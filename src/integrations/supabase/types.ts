@@ -1924,6 +1924,48 @@ export type Database = {
         }
         Relationships: []
       }
+      slide_game_photos: {
+        Row: {
+          created_at: string
+          id: string
+          player_id: string
+          run_id: string
+          src: string
+          step: number
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          player_id: string
+          run_id: string
+          src: string
+          step: number
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          player_id?: string
+          run_id?: string
+          src?: string
+          step?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "slide_game_photos_player_id_fkey"
+            columns: ["player_id"]
+            isOneToOne: false
+            referencedRelation: "slide_game_players"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "slide_game_photos_run_id_fkey"
+            columns: ["run_id"]
+            isOneToOne: false
+            referencedRelation: "slide_game_runs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       slide_game_players: {
         Row: {
           access_hash: string
@@ -1933,6 +1975,7 @@ export type Database = {
           exam_student_id: string | null
           id: string
           name: string
+          player_key: string
           revision: number
           run_id: string
           step: number
@@ -1947,6 +1990,7 @@ export type Database = {
           exam_student_id?: string | null
           id?: string
           name?: string
+          player_key?: string
           revision?: number
           run_id: string
           step?: number
@@ -1961,6 +2005,7 @@ export type Database = {
           exam_student_id?: string | null
           id?: string
           name?: string
+          player_key?: string
           revision?: number
           run_id?: string
           step?: number
@@ -1992,7 +2037,10 @@ export type Database = {
           game: Json
           id: string
           released_at: string
+          shown_at: string
           slide_id: string
+          started_at: string | null
+          visible: boolean
         }
         Insert: {
           answers_shown?: boolean
@@ -2001,7 +2049,10 @@ export type Database = {
           game: Json
           id?: string
           released_at?: string
+          shown_at?: string
           slide_id: string
+          started_at?: string | null
+          visible?: boolean
         }
         Update: {
           answers_shown?: boolean
@@ -2010,7 +2061,10 @@ export type Database = {
           game?: Json
           id?: string
           released_at?: string
+          shown_at?: string
           slide_id?: string
+          started_at?: string | null
+          visible?: boolean
         }
         Relationships: [
           {
