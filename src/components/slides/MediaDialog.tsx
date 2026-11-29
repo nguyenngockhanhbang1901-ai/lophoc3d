@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { Box as BoxIcon, Check, Pencil, Search, Trash2, Upload, X } from "lucide-react";
 import { MODEL_LIBRARY } from "@/lib/slides/model-library";
+import { SOLID_FIGURES } from "@/lib/solids/catalog";
+import { figureDataUrl } from "@/lib/solids/figure";
 import { matchesSearch, type MediaItem } from "@/lib/slides/media-library";
 import {
   Dialog,
@@ -201,6 +203,13 @@ export function MediaDialog({
     [items, query],
   );
   const shared = MODEL_LIBRARY.filter((m) => matchesSearch(`${m.name} ${m.group}`, query));
+  const pictures = useMemo(
+    () => (kind === "image" ? SOLID_FIGURES.map((f) => ({ f, src: figureDataUrl(f) })) : []),
+    [kind],
+  );
+  const shownPictures = pictures.filter(({ f }) =>
+    matchesSearch(`${f.name} ${f.lesson} ${f.caption}`, query),
+  );
 
   async function run(task: () => Promise<void>) {
     setBusy(true);
@@ -360,6 +369,37 @@ export function MediaDialog({
                   </button>
                 ))}
               </div>
+            )}
+          </section>
+        )}
+
+        {kind === "image" && (
+          <section aria-label="Hình vẽ SGK Toán 11" className="flex flex-col gap-2">
+            <h3 className="text-sm font-semibold">
+              Hình vẽ SGK Toán 11 (Chương IV, VII) · dùng chung
+            </h3>
+            {shownPictures.length === 0 ? (
+              <p className="text-sm text-muted-foreground">Không có hình nào khớp.</p>
+            ) : (
+              <ul className="grid max-h-80 grid-cols-2 gap-2 overflow-y-auto sm:grid-cols-4">
+                {shownPictures.map(({ f, src }) => (
+                  <li key={f.id}>
+                    <button
+                      type="button"
+                      className="flex w-full flex-col gap-1 rounded-md border p-1 text-left text-xs hover:border-primary"
+                      title={f.caption}
+                      onClick={() => onPick({ src, alt: f.caption })}
+                    >
+                      <img
+                        src={src}
+                        alt=""
+                        className="aspect-[480/380] w-full rounded bg-white object-contain"
+                      />
+                      <span className="line-clamp-2">{f.name}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
             )}
           </section>
         )}

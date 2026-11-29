@@ -681,7 +681,7 @@ describe("SlideEditor layouts and media", () => {
     const placeholder = screen.getByText("Chọn hình ảnh");
     fireEvent.doubleClick(placeholder);
     fireEvent.click(await screen.findByRole("button", { name: "Mô hình 3D", pressed: false }));
-    fireEvent.click(screen.getByRole("button", { name: /Hình lập phương/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Hình lập phương MNPQ/ }));
     expect(screen.getByTestId("model").getAttribute("data-model")).toBe("cube");
   });
 });
