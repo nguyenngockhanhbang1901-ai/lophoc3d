@@ -1924,6 +1924,104 @@ export type Database = {
         }
         Relationships: []
       }
+      slide_game_players: {
+        Row: {
+          access_hash: string
+          answers: Json
+          completed_at: string | null
+          created_at: string
+          exam_student_id: string | null
+          id: string
+          name: string
+          revision: number
+          run_id: string
+          step: number
+          team_number: number | null
+          timings: Json
+        }
+        Insert: {
+          access_hash?: string
+          answers?: Json
+          completed_at?: string | null
+          created_at?: string
+          exam_student_id?: string | null
+          id?: string
+          name?: string
+          revision?: number
+          run_id: string
+          step?: number
+          team_number?: number | null
+          timings?: Json
+        }
+        Update: {
+          access_hash?: string
+          answers?: Json
+          completed_at?: string | null
+          created_at?: string
+          exam_student_id?: string | null
+          id?: string
+          name?: string
+          revision?: number
+          run_id?: string
+          step?: number
+          team_number?: number | null
+          timings?: Json
+        }
+        Relationships: [
+          {
+            foreignKeyName: "slide_game_players_exam_student_id_fkey"
+            columns: ["exam_student_id"]
+            isOneToOne: false
+            referencedRelation: "exam_students"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "slide_game_players_run_id_fkey"
+            columns: ["run_id"]
+            isOneToOne: false
+            referencedRelation: "slide_game_runs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      slide_game_runs: {
+        Row: {
+          answers_shown: boolean
+          classroom_id: string
+          created_at: string
+          game: Json
+          id: string
+          released_at: string
+          slide_id: string
+        }
+        Insert: {
+          answers_shown?: boolean
+          classroom_id: string
+          created_at?: string
+          game: Json
+          id?: string
+          released_at?: string
+          slide_id: string
+        }
+        Update: {
+          answers_shown?: boolean
+          classroom_id?: string
+          created_at?: string
+          game?: Json
+          id?: string
+          released_at?: string
+          slide_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "slide_game_runs_classroom_id_fkey"
+            columns: ["classroom_id"]
+            isOneToOne: false
+            referencedRelation: "classrooms"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
