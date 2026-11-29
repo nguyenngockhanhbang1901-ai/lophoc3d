@@ -52,10 +52,12 @@ export function ImportWord({
   busy: boolean;
   onSave: (questions: ImportedForSave[], fileName: string) => void;
   onClose: () => void;
-  /** "exam": making an exam straight from the file; every kept question must be complete */
-  mode?: "bank" | "exam";
+  /** "exam": making an exam straight from the file; every kept question must be complete.
+   *  "slide": questions for a slide's activity (essays allowed, no topic or level). */
+  mode?: "bank" | "exam" | "slide";
 }) {
   const exam = mode === "exam";
+  const slide = mode === "slide";
   const [fileName, setFileName] = useState("");
   const [items, setItems] = useState<Item[] | null>(null);
   const [reading, setReading] = useState(false);
@@ -139,12 +141,19 @@ export function ImportWord({
   return (
     <>
       <DialogTitle>
-        {exam ? "Tạo đề thi từ file Word" : `Nhập đề từ Word vào “${bankTitle}”`}
+        {exam
+          ? "Tạo đề thi từ file Word"
+          : slide
+            ? "Nhập đề cho bài tập trên slide"
+            : `Nhập đề từ Word vào “${bankTitle}”`}
       </DialogTitle>
       <DialogDescription>
         Mỗi câu bắt đầu bằng “Câu 1.”, “Câu 2:”… Đáp án đúng là chữ cái (hoặc nội dung) được gạch
         chân, tô màu đỏ, hoặc cả hai; cũng có thể ghi dòng “Đáp án: B”. Công thức gõ LaTeX ($…$),
         chèn bằng Equation của Word, MathType hay Equation Editor 3.0 đều được.
+        {slide
+          ? " Câu không có phương án và không có dòng “Đáp án” được hiểu là câu tự luận; phần “Lời giải” là đáp án hiện khi chữa bài."
+          : ""}
       </DialogDescription>
       <div className="flex flex-wrap items-center gap-3">
         <label className="inline-flex cursor-pointer items-center gap-2 rounded-md border px-3 py-1.5 text-sm hover:bg-muted">
@@ -209,7 +218,9 @@ export function ImportWord({
               từng câu (hoặc bỏ chọn câu đó) trước khi tạo đề.
             </p>
           )}
-          <div className={`flex flex-wrap items-center gap-2 text-sm ${exam ? "hidden" : ""}`}>
+          <div
+            className={`flex flex-wrap items-center gap-2 text-sm ${exam || slide ? "hidden" : ""}`}
+          >
             <label className="flex items-center gap-2">
               Chủ đề cho các câu
               <Input
@@ -325,7 +336,9 @@ export function ImportWord({
                 ? "Đang lưu…"
                 : exam
                   ? `Tiếp tục với ${stats.chosen} câu`
-                  : `Lưu ${stats.chosen} câu vào ngân hàng`}
+                  : slide
+                    ? `Thêm ${stats.chosen} câu vào bài tập`
+                    : `Lưu ${stats.chosen} câu vào ngân hàng`}
             </Button>
           </div>
         </div>

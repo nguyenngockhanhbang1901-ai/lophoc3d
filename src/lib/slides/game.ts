@@ -1,0 +1,173 @@
+import { z } from "zod";
+import {
+  questionDataSchema,
+  questionGaps,
+  questionMediaSchema,
+  type QuestionBody,
+} from "@/lib/exam/questions";
+
+/**
+ * "Chế độ bài tập" of a slide: the slide becomes an activity handed out to teams or individuals.
+ * Stored inside the slide (lesson content JSON), so no schema change is needed to author it.
+ *   kind "answer": like Luyện tập 2 — questions (with or without a figure), typed/photo answers,
+ *                  no speed ranking.
+ *   kind "race":   like Luyện tập 3 (AI NHANH HƠN) — four-choice questions, ranked by correct
+ *                  answers then time.
+ */
+export const GAME_KINDS = ["answer", "race"] as const;
+export type GameKind = (typeof GAME_KINDS)[number];
+export const GAME_KIND_LABEL: Record<GameKind, string> = {
+  answer: "Trả lời câu hỏi",
+  race: "AI NHANH HƠN",
+};
+export const GAME_KIND_HINT: Record<GameKind, string> = {
+  answer:
+    "Như Luyện tập 2: trắc nghiệm, đúng/sai, trả lời ngắn, tự luận; không tính thi đua nhanh hơn",
+  race: "Như Luyện tập 3: trắc nghiệm 4 lựa chọn, xếp hạng đúng nhiều nhất rồi nhanh nhất",
+};
+export type Grouping = "team" | "individual";
+/** How individuals get in: class code + typed name (like Bài 12.1), or their online-exam account. */
+export type Entry = "code_name" | "exam_account";
+/** How students answer an essay question. */
+export type EssayMode = "text" | "photo";
+
+export const MAX_GAME_QUESTIONS = 40;
+export const DEFAULT_SECONDS: Record<GameKind, number> = { answer: 90, race: 30 };
+
+const essaySchema = z.object({
+  kind: z.literal("essay"),
+});
+export const gameDataSchema = z.union([questionDataSchema, essaySchema]);
+export type GameData = z.infer<typeof gameDataSchema>;
+
+export const gameQuestionSchema = z.object({
+  id: z.string().min(1).max(60),
+  stem: z.string().max(4000),
+  media: questionMediaSchema.nullable(),
+  /** model answer / worked solution shown when the teacher reveals answers */
+  explanation: z.string().max(4000),
+  data: gameDataSchema,
+});
+export type GameQuestion = z.infer<typeof gameQuestionSchema>;
+
+export const slideGameSchema = z.object({
+  kind: z.enum(GAME_KINDS),
+  grouping: z.enum(["team", "individual"]),
+  entry: z.enum(["code_name", "exam_account"]).default("code_name"),
+  /** seconds per question; null = no time limit (only for "answer") */
+  seconds: z.number().int().min(10).max(1800).nullable(),
+  essayMode: z.enum(["text", "photo"]).default("text"),
+  /** show the slide's own picture / 3D model next to every question */
+  showFigure: z.boolean().default(true),
+  questions: z.array(gameQuestionSchema).max(MAX_GAME_QUESTIONS),
+});
+export type SlideGame = z.infer<typeof slideGameSchema>;
+
+export function newGame(kind: GameKind = "answer"): SlideGame {
+  return {
+    kind,
+    grouping: "team",
+    entry: "code_name",
+    seconds: DEFAULT_SECONDS[kind],
+    essayMode: "text",
+    showFigure: true,
+    questions: [],
+  };
+}
+
+/**
+ * Switching kinds keeps the questions; a time still at the old kind's default moves to the new
+ * default (90 s ↔ 30 s), a time the teacher typed is kept, and a race always has a time limit.
+ */
+export function changeGameKind(game: SlideGame, kind: GameKind): SlideGame {
+  if (game.kind === kind) return game;
+  const seconds =
+    game.seconds === null
+      ? kind === "race"
+        ? DEFAULT_SECONDS.race
+        : null
+      : game.seconds === DEFAULT_SECONDS[game.kind]
+        ? DEFAULT_SECONDS[kind]
+        : game.seconds;
+  return { ...game, kind, seconds };
+}
+
+/**
+ * Questions from the Word importer. A "short answer" that has no answer at all is an essay
+ * question (tự luận); its worked solution stays as the model answer.
+ */
+export function fromImported(bodies: QuestionBody[], id: () => string): GameQuestion[] {
+  return bodies.map((b) => {
+    const d = b.data;
+    const essay = d.kind === "short" && !d.answers.some((a) => a.trim());
+    return {
+      id: id(),
+      stem: b.stem,
+      media: b.media,
+      explanation: b.explanation,
+      data: essay ? { kind: "essay" as const } : d,
+    };
+  });
+}
+
+/** The question as an exam QuestionBody (for the shared editor and viewer); essays become empty short answers. */
+export function asExamBody(q: GameQuestion): QuestionBody {
+  return {
+    stem: q.stem,
+    media: q.media,
+    explanation: q.explanation,
+    data:
+      q.data.kind === "essay"
+        ? { kind: "short", mode: "text", answers: [""], tolerance: null }
+        : q.data,
+  };
+}
+
+export function fromExamBody(id: string, body: QuestionBody, essay: boolean): GameQuestion {
+  return {
+    id,
+    stem: body.stem,
+    media: body.media,
+    explanation: body.explanation,
+    data: essay ? { kind: "essay" } : body.data,
+  };
+}
+
+export const QUESTION_KIND_LABEL: Record<GameData["kind"], string> = {
+  mcq: "Trắc nghiệm",
+  tf: "Đúng/Sai",
+  short: "Trả lời ngắn",
+  essay: "Tự luận",
+};
+
+/** What still has to be fixed for one question in this game. */
+export function gameQuestionGaps(q: GameQuestion, kind: GameKind): string[] {
+  if (kind === "race" && q.data.kind !== "mcq")
+    return ["AI NHANH HƠN chỉ dùng câu trắc nghiệm 4 lựa chọn"];
+  if (q.data.kind === "essay") return q.stem.trim() ? [] : ["Chưa có đề bài"];
+  return questionGaps(asExamBody(q));
+}
+
+/** Everything that keeps the activity from being handed out (empty = ready). */
+export function gameIssues(game: SlideGame): string[] {
+  const out: string[] = [];
+  if (!game.questions.length) out.push("Chưa có câu hỏi nào");
+  if (game.kind === "race" && game.seconds === null)
+    out.push("AI NHANH HƠN cần thời gian cho mỗi câu");
+  game.questions.forEach((q, i) => {
+    for (const g of gameQuestionGaps(q, game.kind)) out.push(`Câu ${i + 1}: ${g}`);
+  });
+  return out;
+}
+
+/** One line for the slide list and the canvas badge. */
+export function gameSummary(game: SlideGame): string {
+  const who =
+    game.grouping === "team"
+      ? "theo tổ"
+      : game.entry === "exam_account"
+        ? "cá nhân (tài khoản thi)"
+        : "cá nhân (mã lớp + họ tên)";
+  const time = game.seconds === null ? "không giới hạn" : `${game.seconds} giây/câu`;
+  return `${GAME_KIND_LABEL[game.kind]} · ${who} · ${game.questions.length} câu · ${time}`;
+}
