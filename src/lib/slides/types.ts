@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { slideGameSchema } from "./game";
+import { solidExtraSchema } from "@/lib/solids/extras";
 
 /**
  * Slide lesson data, version 2. Stored as JSON in `lessons.content` (no schema change):
@@ -48,6 +49,8 @@ const elementSchema = z.object({
   src: z.string().max(MAX_IMAGE_SRC_LENGTH).optional(),
   alt: z.string().max(200).optional(),
   modelId: z.string().max(60).optional(),
+  /** points, segments, planes and marks the teacher drew on a library solid ("solid:…" models) */
+  solid: solidExtraSchema.optional(),
 });
 const slideSchema = z.object({
   id: z.string().min(1),

@@ -4,7 +4,7 @@
 // model is turned.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { BufferGeometry, DoubleSide, Float32BufferAttribute, Vector3 } from "three";
-import { Canvas, useFrame } from "@react-three/fiber";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Line, OrbitControls } from "@react-three/drei";
 import type { Line2, OrbitControls as Controls } from "three-stdlib";
 import { Minus, Plus, RotateCcw } from "lucide-react";
@@ -23,6 +23,7 @@ import {
   pointHidden,
   rightMark,
   scale,
+  type CameraView,
   type HalfSpace,
   type SolidFigure,
   type Tone,
@@ -134,6 +135,31 @@ function Labels({
   return null;
 }
 
+/** Lets the page read the live camera (in math coordinates) to capture the current view. */
+function CameraBridge({
+  viewRef,
+  controls,
+}: {
+  viewRef: React.MutableRefObject<(() => CameraView) | null>;
+  controls: React.RefObject<Controls | null>;
+}) {
+  const camera = useThree((s) => s.camera);
+  useEffect(() => {
+    viewRef.current = () => {
+      const up = new Vector3(0, 1, 0).applyQuaternion(camera.quaternion);
+      return {
+        eye: fromScene(camera.position),
+        target: fromScene(controls.current?.target ?? new Vector3()),
+        up: fromScene(up),
+      };
+    };
+    return () => {
+      viewRef.current = null;
+    };
+  }, [camera, controls, viewRef]);
+  return null;
+}
+
 function Ready({ onReady }: { onReady: () => void }) {
   const sent = useRef(false);
   useFrame(() => {
@@ -145,7 +171,14 @@ function Ready({ onReady }: { onReady: () => void }) {
   return null;
 }
 
-export default function SolidView({ figure }: { figure: SolidFigure }) {
+export default function SolidView({
+  figure,
+  viewRef,
+}: {
+  figure: SolidFigure;
+  /** filled with a function returning the current camera, for "Chụp ảnh" */
+  viewRef?: React.MutableRefObject<(() => CameraView) | null>;
+}) {
   const controls = useRef<Controls | null>(null);
   const nodes = useRef<Record<string, HTMLDivElement | null>>({});
   const [palette, setPalette] = useState<{ edge: string; face: string; ink: string } | null>(null);
@@ -173,7 +206,7 @@ export default function SolidView({ figure }: { figure: SolidFigure }) {
   const center = useMemo(() => figureCenter(figure), [figure]);
   const radius = useMemo(() => figureRadius(figure), [figure]);
   const camera = useMemo(() => {
-    const dist = (radius / Math.tan(((FOV / 2) * Math.PI) / 180)) * 1.08;
+    const dist = (radius / Math.tan(((FOV / 2) * Math.PI) / 180)) * 1.22;
     const dir = scale(VIEW, 1 / Math.hypot(...VIEW));
     return { position: toScene(add(center, scale(dir, dist))), target: toScene(center) };
   }, [center, radius]);
@@ -266,6 +299,7 @@ export default function SolidView({ figure }: { figure: SolidFigure }) {
             minDistance={radius * 1.4}
             maxDistance={radius * 8}
           />
+          {viewRef ? <CameraBridge viewRef={viewRef} controls={controls} /> : null}
           <Ready onReady={() => setReady(true)} />
         </Canvas>
       )}

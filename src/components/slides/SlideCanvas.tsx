@@ -76,7 +76,7 @@ export function ElementView({
       ) : // a 3D scene only starts once it is on screen
       el.modelId || el.src ? (
         visible || edit ? (
-          <ModelView id={el.modelId} src={el.src} />
+          <ModelView id={el.modelId} src={el.src} solid={el.solid} />
         ) : null
       ) : edit ? (
         <div className="slide-placeholder">Chọn {modelName(undefined).toLowerCase()}</div>
