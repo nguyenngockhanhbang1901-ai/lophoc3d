@@ -1,6 +1,10 @@
+import { CHAPTER_TITLE, SOLID_FIGURES } from "@/lib/solids/catalog";
+
 /** The 3D models a slide can show. Ids are stored in slides; the scenes themselves are the lesson's existing views. */
 export type ModelEntry = { id: string; name: string; group: string };
-export const MODEL_LIBRARY: readonly ModelEntry[] = [
+/** Textbook solids (src/lib/solids) are stored as "solid:<figure id>". */
+export const SOLID_PREFIX = "solid:";
+const BUILT_IN: readonly ModelEntry[] = [
   { id: "line-plane-cut", name: "Đường thẳng cắt mặt phẳng", group: "Đường thẳng và mặt phẳng" },
   {
     id: "line-plane-parallel",
@@ -18,6 +22,14 @@ export const MODEL_LIBRARY: readonly ModelEntry[] = [
   { id: "pair-skew", name: "Hai đường thẳng chéo nhau", group: "Hai đường thẳng" },
   { id: "cube", name: "Hình lập phương MNPQ.M′N′P′Q′", group: "Hình khối" },
   { id: "goal", name: "Khung thành bóng đá (thanh thép và mặt sân)", group: "Mô hình thực tế" },
+];
+export const MODEL_LIBRARY: readonly ModelEntry[] = [
+  ...BUILT_IN,
+  ...SOLID_FIGURES.map((f) => ({
+    id: `${SOLID_PREFIX}${f.id}`,
+    name: f.name,
+    group: `Toán 11 · ${CHAPTER_TITLE[f.chapter].split(".")[0]} · ${f.lesson}`,
+  })),
 ];
 export function modelName(id: string | undefined): string {
   return MODEL_LIBRARY.find((m) => m.id === id)?.name ?? "Mô hình 3D";

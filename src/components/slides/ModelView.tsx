@@ -1,10 +1,12 @@
 import { lazy, Suspense } from "react";
-import { isKnownModel } from "@/lib/slides/model-library";
+import { SOLID_PREFIX, isKnownModel } from "@/lib/slides/model-library";
+import { solidFigure } from "@/lib/solids/catalog";
 
 const GeometryView = lazy(() => import("../GeometryView"));
 const LinePairView = lazy(() => import("../LinePairView"));
 const CubePracticeView = lazy(() => import("../CubePracticeView"));
 const UserModelView = lazy(() => import("./UserModelView"));
+const SolidView = lazy(() => import("../solids/SolidView"));
 const GoalModelViewer = lazy(() =>
   import("../ActivityOne").then((m) => ({ default: m.GoalModelViewer })),
 );
@@ -24,7 +26,9 @@ export function ModelView({ id, src }: { id: string | undefined; src?: string | 
   return (
     <div className="slide-model3d" data-model={id}>
       <Suspense fallback={<p className="slide-model-missing">Đang tải mô hình…</p>}>
-        {id === "line-plane-cut" ? (
+        {id?.startsWith(SOLID_PREFIX) ? (
+          <SolidView figure={solidFigure(id.slice(SOLID_PREFIX.length))!} />
+        ) : id === "line-plane-cut" ? (
           <GeometryView index={0} compact />
         ) : id === "line-plane-parallel" ? (
           <GeometryView index={1} compact />
