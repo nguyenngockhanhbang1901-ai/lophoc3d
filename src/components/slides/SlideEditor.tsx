@@ -97,17 +97,31 @@ import {
 import { domMeasure } from "./measure";
 import { GameDialog } from "./GameDialog";
 import { gameSummary } from "@/lib/slides/game";
+import { SolidExtrasDialog } from "../solids/SolidExtrasDialog";
+import { clampBox } from "@/lib/slides/boxes";
+import { solidFigure } from "@/lib/solids/catalog";
+import { SOLID_PREFIX } from "@/lib/slides/model-library";
+
+/** The library solid behind a model element, if it is one. */
+function solidBase(el: SlideElement | null | undefined) {
+  return el?.type === "model3d" && el.modelId?.startsWith(SOLID_PREFIX)
+    ? solidFigure(el.modelId.slice(SOLID_PREFIX.length))
+    : undefined;
+}
 
 export const OVERFLOW_MESSAGE =
   "Nội dung vượt quá khung của layout. Tiếp tục chỉnh sửa có thể làm slide kém đẹp hơn mặc định. Bạn có muốn tiếp tục?";
 
 function withMedia(el: SlideElement, pick: MediaPick, kind: MediaKind): SlideElement {
-  const { src: _s, modelId: _m, alt: _a, ...rest } = el;
+  const { src: _s, modelId: _m, alt: _a, solid: _d, ...rest } = el;
   void _s;
   void _m;
   void _a;
+  // drawings belong to the old solid; keep them only when the same model is picked again
+  const keep = _d && pick.modelId === _m ? { solid: _d } : {};
   return {
     ...rest,
+    ...keep,
     type: kind,
     ...(pick.src ? { src: pick.src } : {}),
     ...(pick.modelId ? { modelId: pick.modelId } : {}),
@@ -160,6 +174,7 @@ export function SlideEditor({
   const [previewStep, setPreviewStep] = useState<number | null>(null);
   const [editRequest, setEditRequest] = useState<string | null>(null);
   const [gameOpen, setGameOpen] = useState(false);
+  const [solidFor, setSolidFor] = useState<string | null>(null);
   const pending = useRef<Pending | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -913,6 +928,7 @@ export function SlideEditor({
                       onDuplicate={() => selectedEl && copyElement(selectedEl.id)}
                       onDelete={() => selectedEl && removeElement(selectedEl.id)}
                       onMedia={() => selectedEl && openMediaFor(selectedEl)}
+                      onSolid={() => selectedEl && setSolidFor(selectedEl.id)}
                     />
                   </TabsContent>
                   <TabsContent value="anim" className="mt-3">
@@ -934,6 +950,44 @@ export function SlideEditor({
         </div>
       )}
 
+      {solidFor && slide && solidBase(elementById(solidFor)) ? (
+        <SolidExtrasDialog
+          base={solidBase(elementById(solidFor))!}
+          initial={elementById(solidFor)?.solid}
+          onClose={() => setSolidFor(null)}
+          onSave={(extra) => {
+            const el = elementById(solidFor);
+            const sid = slide.id;
+            if (el) {
+              const { solid: _old, ...rest } = el;
+              edit((c) => replaceElement(c, sid, extra ? { ...rest, solid: extra } : rest));
+            }
+            setSolidFor(null);
+          }}
+          onCapture={(src, alt) => {
+            const el = elementById(solidFor);
+            const sid = slide.id;
+            const newId = randomId();
+            edit((c) => {
+              const added = addElement(c, sid, "image", () => newId);
+              const img = findSlide(added, sid)?.slide.elements.find((e) => e.id === newId);
+              if (!img) return added;
+              // the picture takes the model's place beside it when there is room, else its box
+              const box = el
+                ? clampBox({
+                    x: el.x + el.w <= 60 ? el.x + el.w + 2 : el.x,
+                    y: el.y,
+                    w: el.w,
+                    h: el.h,
+                  })
+                : { x: img.x, y: img.y, w: img.w, h: img.h };
+              return replaceElement(added, sid, { ...img, ...box, src, alt });
+            });
+            setSolidFor(null);
+            setElementId(newId);
+          }}
+        />
+      ) : null}
       {gameOpen && slide && slideId ? (
         <GameDialog
           key={slideId}

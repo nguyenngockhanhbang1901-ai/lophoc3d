@@ -213,13 +213,39 @@ const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replac
 export const labelText = (name: string) => name.replace(/'/g, "′");
 
 export function figureSvg(f: SolidFigure): string {
-  const solid = halfSpaces(f);
   const D = obliqueDirection();
+  return drawSvg(f, project, (p) => sub(p, scale(D, 1e4)), false);
+}
+
+/** A camera looking at the figure (math coordinates), as the 3D model's orbit leaves it. */
+export type CameraView = { eye: V3; target: V3; up: V3 };
+
+/**
+ * The picture seen from the 3D model's current camera ("chụp ảnh"): perspective projection,
+ * hidden parts from that very eye, black lines on white when `mono`.
+ */
+export function figureSvgFromView(f: SolidFigure, view: CameraView, mono = true): string {
+  const fwd = unit(sub(view.target, view.eye));
+  const right = unit(cross(fwd, view.up));
+  const upv = cross(right, fwd);
+  const proj = (p: V3): [number, number] => {
+    const d = sub(p, view.eye);
+    const depth = dot(d, fwd) || 1e-9;
+    return [dot(d, right) / depth, -dot(d, upv) / depth];
+  };
+  return drawSvg(f, proj, () => view.eye, mono);
+}
+
+function drawSvg(
+  f: SolidFigure,
+  proj: (p: V3) => [number, number],
+  eyeFor: (p: V3) => V3,
+  mono: boolean,
+): string {
+  const solid = halfSpaces(f);
   const center = figureCenter(f);
-  const far = 1e4;
-  const eyeFor = (p: V3) => sub(p, scale(D, far));
   const pts = Object.entries(f.points);
-  const raw = pts.map(([, p]) => project(p));
+  const raw = pts.map(([, p]) => proj(p));
   const xs = raw.map((p) => p[0]),
     ys = raw.map((p) => p[1]);
   const minX = Math.min(...xs),
@@ -233,22 +259,23 @@ export function figureSvg(f: SolidFigure): string {
   const ox = (PICTURE.width - s * (maxX - minX)) / 2 - s * minX;
   const oy = (PICTURE.height - s * (maxY - minY)) / 2 - s * minY;
   const xy = (p: V3): [number, number] => {
-    const [x, y] = project(p);
+    const [x, y] = proj(p);
     return [+(ox + s * x).toFixed(1), +(oy + s * y).toFixed(1)];
   };
+  const ink = (t: Tone) => (mono ? SVG_TONE.edge : SVG_TONE[t]);
   const out: string[] = [];
   for (const plane of f.planes ?? []) {
     const poly = plane.points.map((n) => xy(figurePoint(f, n)).join(",")).join(" ");
     out.push(
-      `<polygon points="${poly}" fill="${SVG_FILL[plane.tone]}" fill-opacity="0.18" stroke="none"/>`,
+      `<polygon points="${poly}" fill="${mono ? "#9ca3af" : SVG_FILL[plane.tone]}" fill-opacity="${mono ? 0.22 : 0.18}" stroke="none"/>`,
     );
   }
   for (const seg of f.segments) {
     const a = figurePoint(f, seg.from),
       b = figurePoint(f, seg.to);
-    const color = SVG_TONE[seg.tone ?? "edge"];
+    const color = ink(seg.tone ?? "edge");
+    // the eye for a parallel projection is moved with the point, so the view stays parallel
     for (const piece of figureSegmentPieces(f, seg, eyeFor(mid(a, b)), solid)) {
-      // a far eye moved with the point keeps the projection parallel
       const [x1, y1] = xy(piece.a),
         [x2, y2] = xy(piece.b);
       out.push(
@@ -263,7 +290,7 @@ export function figureSvg(f: SolidFigure): string {
       b = figurePoint(f, m.b);
     const line =
       m.kind === "right" ? rightMark(at, a, b, markSize) : angleArc(at, a, b, markSize * 1.6);
-    const color = m.kind === "angle" ? SVG_TONE[m.tone ?? "second"] : SVG_TONE.edge;
+    const color = m.kind === "angle" ? ink(m.tone ?? "second") : SVG_TONE.edge;
     out.push(
       `<polyline points="${line.map((p) => xy(p).join(",")).join(" ")}" fill="none" stroke="${color}" stroke-width="1.3"/>`,
     );
@@ -292,7 +319,9 @@ export function figureSvg(f: SolidFigure): string {
 
 /** The picture as an image source a slide can store (well under the image size limit). */
 export function figureDataUrl(f: SolidFigure): string {
-  const svg = figureSvg(f);
+  return svgDataUrl(figureSvg(f));
+}
+export function svgDataUrl(svg: string): string {
   const bytes = new TextEncoder().encode(svg);
   let bin = "";
   for (const b of bytes) bin += String.fromCharCode(b);

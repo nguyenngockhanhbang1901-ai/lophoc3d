@@ -7,6 +7,7 @@ import {
   Copy,
   ImageIcon,
   Italic,
+  PenLine,
   SendToBack,
   Trash2,
 } from "lucide-react";
@@ -14,7 +15,7 @@ import { useEffect, useState } from "react";
 import type { ElementPatch } from "@/lib/slides/model";
 import { slotOf } from "@/lib/slides/layouts";
 import type { Align, Box, Slide, SlideElement } from "@/lib/slides/types";
-import { modelName } from "@/lib/slides/model-library";
+import { SOLID_PREFIX, modelName } from "@/lib/slides/model-library";
 import { Button } from "../ui/button";
 import { Textarea } from "../ui/textarea";
 import { TYPE_NAMES } from "./labels";
@@ -128,6 +129,7 @@ export function ElementInspector({
   onDuplicate,
   onDelete,
   onMedia,
+  onSolid,
 }: {
   slide: Slide;
   el: SlideElement | null;
@@ -137,6 +139,8 @@ export function ElementInspector({
   onDuplicate: () => void;
   onDelete: () => void;
   onMedia: () => void;
+  /** library solids only: draw on the model and capture pictures */
+  onSolid?: (() => void) | undefined;
 }) {
   if (!el)
     return (
@@ -309,6 +313,12 @@ export function ElementInspector({
           </Button>
         </div>
       )}
+      {!isText && el.type === "model3d" && el.modelId?.startsWith(SOLID_PREFIX) && onSolid ? (
+        <Button size="sm" onClick={onSolid}>
+          <PenLine />
+          Vẽ thêm / Chụp ảnh{el.solid ? " (đã vẽ thêm)" : ""}
+        </Button>
+      ) : null}
 
       <fieldset className="grid grid-cols-2 gap-2">
         <legend className="mb-1 text-xs font-medium">Vị trí và kích thước (% slide)</legend>

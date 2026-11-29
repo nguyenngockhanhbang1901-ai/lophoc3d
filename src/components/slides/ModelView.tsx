@@ -1,6 +1,7 @@
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useMemo } from "react";
 import { SOLID_PREFIX, isKnownModel } from "@/lib/slides/model-library";
 import { solidFigure } from "@/lib/solids/catalog";
+import { applyExtras, type SolidExtra } from "@/lib/solids/extras";
 
 const GeometryView = lazy(() => import("../GeometryView"));
 const LinePairView = lazy(() => import("../LinePairView"));
@@ -12,7 +13,22 @@ const GoalModelViewer = lazy(() =>
 );
 
 /** One library model, drawn by the lesson's own scene component; sized by `.slide-model3d` to fill its box. */
-export function ModelView({ id, src }: { id: string | undefined; src?: string | undefined }) {
+export function ModelView({
+  id,
+  src,
+  solid,
+}: {
+  id: string | undefined;
+  src?: string | undefined;
+  solid?: SolidExtra | undefined;
+}) {
+  // one figure object per change, so the 3D scene is not rebuilt on every render
+  const figure = useMemo(() => {
+    const base = id?.startsWith(SOLID_PREFIX)
+      ? solidFigure(id.slice(SOLID_PREFIX.length))
+      : undefined;
+    return base ? applyExtras(base, solid).figure : undefined;
+  }, [id, solid]);
   if (!id && src)
     return (
       <div className="slide-model3d slide-model-user" data-model="user">
@@ -26,8 +42,8 @@ export function ModelView({ id, src }: { id: string | undefined; src?: string | 
   return (
     <div className="slide-model3d" data-model={id}>
       <Suspense fallback={<p className="slide-model-missing">Đang tải mô hình…</p>}>
-        {id?.startsWith(SOLID_PREFIX) ? (
-          <SolidView figure={solidFigure(id.slice(SOLID_PREFIX.length))!} />
+        {figure ? (
+          <SolidView figure={figure} />
         ) : id === "line-plane-cut" ? (
           <GeometryView index={0} compact />
         ) : id === "line-plane-parallel" ? (
