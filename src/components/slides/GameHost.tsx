@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   Eye,
   EyeOff,
+  FileSpreadsheet,
   ImageIcon,
   Play,
   RotateCcw,
@@ -155,6 +156,22 @@ export function GameHost({
             >
               {view?.run.answersShown ? <EyeOff /> : <Eye />}
               {view?.run.answersShown ? "Ẩn đáp án (F2)" : "Hiện đáp án (F2)"}
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={busy || !view}
+              title="Tải kết quả về máy (chỉ khi cần)"
+              onClick={() =>
+                view &&
+                void act(async () => {
+                  const { downloadGameResults } = await import("@/lib/slides/game-export");
+                  // export the freshest results, not the last poll
+                  await downloadGameResults(await read({ data: { runId: view.run.id } }), title);
+                })
+              }
+            >
+              <FileSpreadsheet /> Xuất Excel
             </Button>
             <Button
               size="sm"

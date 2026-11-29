@@ -20,7 +20,7 @@ export interface ClassListRow {
   locked: boolean;
 }
 
-function safeFileName(text: string): string {
+export function safeFileName(text: string): string {
   return (
     text
       .normalize("NFD")
