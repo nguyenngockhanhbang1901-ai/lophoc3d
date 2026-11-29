@@ -113,6 +113,8 @@ describe("GameDialog", () => {
   it("removes the activity when switched off", () => {
     const onSave = setup({
       kind: "answer",
+      title: "",
+      cover: "figure",
       grouping: "team",
       entry: "code_name",
       seconds: null,

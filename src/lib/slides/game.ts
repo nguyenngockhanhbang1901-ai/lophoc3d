@@ -50,8 +50,18 @@ export const gameQuestionSchema = z.object({
 });
 export type GameQuestion = z.infer<typeof gameQuestionSchema>;
 
+/** What the class sees before F1: the slide's own picture (questions hidden) or only the title. */
+export type GameCover = "figure" | "title";
+export const GAME_COVER_LABEL: Record<GameCover, string> = {
+  figure: "Hình của bài tập (chưa hiện câu hỏi)",
+  title: "Chỉ tiêu đề trò chơi",
+};
+
 export const slideGameSchema = z.object({
   kind: z.enum(GAME_KINDS),
+  /** shown on the cover and above the questions; empty = the activity's title */
+  title: z.string().max(150).default(""),
+  cover: z.enum(["figure", "title"]).default("figure"),
   grouping: z.enum(["team", "individual"]),
   entry: z.enum(["code_name", "exam_account"]).default("code_name"),
   /** seconds per question; null = no time limit (only for "answer") */
@@ -66,6 +76,8 @@ export type SlideGame = z.infer<typeof slideGameSchema>;
 export function newGame(kind: GameKind = "answer"): SlideGame {
   return {
     kind,
+    title: "",
+    cover: "figure",
     grouping: "team",
     entry: "code_name",
     seconds: DEFAULT_SECONDS[kind],
@@ -170,4 +182,36 @@ export function gameSummary(game: SlideGame): string {
         : "cá nhân (mã lớp + họ tên)";
   const time = game.seconds === null ? "không giới hạn" : `${game.seconds} giây/câu`;
   return `${GAME_KIND_LABEL[game.kind]} · ${who} · ${game.questions.length} câu · ${time}`;
+}
+
+/** The title shown to the class: the game's own, else the activity's, else a plain default. */
+export function gameTitle(game: Pick<SlideGame, "title" | "kind">, activityTitle = ""): string {
+  return game.title.trim() || activityTitle.trim() || GAME_KIND_LABEL[game.kind];
+}
+
+/**
+ * Lesson content as students may receive it: every slide's questions and keys removed. Questions reach students solely through the game
+ * run after F1, answers after F2.
+ */
+export function stripGames<T>(content: T): T {
+  if (!content || typeof content !== "object") return content;
+  const c = content as { activities?: unknown };
+  if (!Array.isArray(c.activities)) return content;
+  const out = {
+    ...c,
+    activities: c.activities.map((a: unknown) => {
+      if (!a || typeof a !== "object" || !Array.isArray((a as { slides?: unknown }).slides))
+        return a;
+      const act = a as { slides: unknown[] };
+      return {
+        ...act,
+        slides: act.slides.map((s) => {
+          if (!s || typeof s !== "object" || !("game" in s)) return s;
+          const { game: _game, ...rest } = s as Record<string, unknown>;
+          return rest;
+        }),
+      };
+    }),
+  };
+  return out as T;
 }

@@ -1,7 +1,8 @@
-import { useMemo } from "react";
+import { useMemo, type ReactNode } from "react";
 import { useEnterReview } from "@/hooks/use-enter-review";
 import { lessonTimeline, stepCount, type TimelineState } from "@/lib/slides/animation";
 import { allSlides, parseSlideContent, type SlideContent } from "@/lib/slides/model";
+import type { Slide } from "@/lib/slides/types";
 import { Button } from "../ui/button";
 import { SlideArrows } from "../SlideArrows";
 import { SlideCanvas } from "./SlideCanvas";
@@ -32,11 +33,14 @@ export function SlideLessonView({
   reserve = 240,
   bare = false,
   stepped = true,
+  renderSlide,
 }: {
   content: unknown;
   reserve?: number;
   bare?: boolean;
   stepped?: boolean;
+  /** lets the classroom put a slide activity (GameHost) in place of, or around, the canvas */
+  renderSlide?: (slide: Slide, activityTitle: string, canvas: ReactNode) => ReactNode;
 }) {
   const lesson = useMemo(() => parseSlideContent(content), [content]);
   const timeline = useMemo(
@@ -91,7 +95,15 @@ export function SlideLessonView({
             {activity?.slides.length ?? 1}
           </p>
         )}
-        <SlideCanvas key={slide.id} slide={slide} step={state.step} />
+        {renderSlide ? (
+          renderSlide(
+            slide,
+            activity?.title ?? "",
+            <SlideCanvas key={slide.id} slide={slide} step={state.step} />,
+          )
+        ) : (
+          <SlideCanvas key={slide.id} slide={slide} step={state.step} />
+        )}
       </div>
     </section>
   );

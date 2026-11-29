@@ -14,6 +14,7 @@ import { QuestionEditor } from "@/components/exam/QuestionEditor";
 import { ExamMath, QuestionMediaView, QuestionView } from "@/components/exam/ExamMath";
 import {
   DEFAULT_SECONDS,
+  GAME_COVER_LABEL,
   GAME_KINDS,
   GAME_KIND_HINT,
   GAME_KIND_LABEL,
@@ -26,6 +27,7 @@ import {
   gameIssues,
   gameQuestionGaps,
   newGame,
+  type GameCover,
   type GameQuestion,
   type SlideGame,
 } from "@/lib/slides/game";
@@ -112,6 +114,30 @@ export function GameDialog({
         {on ? (
           <div className="grid gap-4">
             <div className="grid gap-3 rounded-lg border p-3 md:grid-cols-2">
+              <div className="grid gap-1 md:col-span-2">
+                <Label htmlFor="game-title">Tiêu đề trò chơi</Label>
+                <Input
+                  id="game-title"
+                  maxLength={150}
+                  placeholder={`Để trống sẽ dùng tên hoạt động (${slideTitle.split(" · ")[0]})`}
+                  value={game.title}
+                  onChange={(e) => set({ title: e.target.value })}
+                />
+              </div>
+              <div className="md:col-span-2">
+                <Segmented
+                  label="Trước khi giao bài (F1), học sinh thấy"
+                  value={game.cover}
+                  options={(Object.keys(GAME_COVER_LABEL) as GameCover[]).map((c) => ({
+                    value: c,
+                    label: GAME_COVER_LABEL[c],
+                  }))}
+                  onChange={(cover) => set({ cover })}
+                />
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Câu hỏi chỉ hiện trên máy học sinh khi bấm F1 (Giao bài); F2 hiện đáp án.
+                </p>
+              </div>
               <Segmented
                 label="Kiểu trò chơi"
                 value={game.kind}
