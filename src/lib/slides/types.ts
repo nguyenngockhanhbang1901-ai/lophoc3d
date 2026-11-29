@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { slideGameSchema } from "./game";
 
 /**
  * Slide lesson data, version 2. Stored as JSON in `lessons.content` (no schema change):
@@ -54,6 +55,8 @@ const slideSchema = z.object({
   elements: z.array(elementSchema).max(MAX_ELEMENTS_PER_SLIDE),
   /** Element ids in the order they appear on Enter; always lists exactly the slide's elements. */
   order: z.array(z.string()).default([]),
+  /** "Chế độ bài tập": the slide is handed out to teams or individuals (see game.ts). */
+  game: slideGameSchema.optional(),
 });
 const activitySchema = z.object({
   id: z.string().min(1),

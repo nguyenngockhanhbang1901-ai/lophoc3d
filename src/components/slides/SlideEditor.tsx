@@ -4,6 +4,7 @@ import {
   ArrowUp,
   BookOpen,
   Box as BoxIcon,
+  ClipboardList,
   Copy,
   ImagePlus,
   LayoutTemplate,
@@ -94,6 +95,8 @@ import {
   saveMedia,
 } from "@/lib/slides/media-library";
 import { domMeasure } from "./measure";
+import { GameDialog } from "./GameDialog";
+import { gameSummary } from "@/lib/slides/game";
 
 export const OVERFLOW_MESSAGE =
   "Nội dung vượt quá khung của layout. Tiếp tục chỉnh sửa có thể làm slide kém đẹp hơn mặc định. Bạn có muốn tiếp tục?";
@@ -156,6 +159,7 @@ export function SlideEditor({
   const [overflow, setOverflow] = useState<{ apply: () => void } | null>(null);
   const [previewStep, setPreviewStep] = useState<number | null>(null);
   const [editRequest, setEditRequest] = useState<string | null>(null);
+  const [gameOpen, setGameOpen] = useState(false);
   const pending = useRef<Pending | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -712,6 +716,12 @@ export function SlideEditor({
                           className={`w-full truncate rounded px-2 py-1 text-left text-sm ${s.id === slideId ? "bg-primary text-primary-foreground" : "hover:bg-accent"}`}
                           onClick={() => setSelectedId(s.id)}
                         >
+                          {s.game ? (
+                            <ClipboardList
+                              className="mr-1 inline h-3.5 w-3.5"
+                              aria-label="Có bài tập"
+                            />
+                          ) : null}
                           {si + 1}. {label}
                         </button>
                       </li>
@@ -773,6 +783,15 @@ export function SlideEditor({
                     <RotateCcw />
                     Khôi phục layout mặc định
                   </Button>
+                  <span className="mx-1 h-6 w-px bg-border" aria-hidden="true" />
+                  <Button
+                    variant={slide.game ? "default" : "outline"}
+                    size="sm"
+                    onClick={() => setGameOpen(true)}
+                  >
+                    <ClipboardList />
+                    Chế độ bài tập{slide.game ? ": Bật" : ""}
+                  </Button>
                   <Button
                     variant={previewStep !== null ? "default" : "outline"}
                     size="sm"
@@ -783,6 +802,15 @@ export function SlideEditor({
                     {previewStep !== null ? "Dừng xem thử" : "Xem thử"}
                   </Button>
                 </div>
+                {slide.game ? (
+                  <button
+                    type="button"
+                    className="rounded-lg border border-primary/40 bg-primary/5 px-3 py-2 text-left text-sm"
+                    onClick={() => setGameOpen(true)}
+                  >
+                    <b>Bài tập trên slide:</b> {gameSummary(slide.game)}
+                  </button>
+                ) : null}
                 {previewStep !== null ? (
                   <div
                     className="slide-preview"
@@ -906,6 +934,25 @@ export function SlideEditor({
         </div>
       )}
 
+      {gameOpen && slide && slideId ? (
+        <GameDialog
+          key={slideId}
+          userId={userId}
+          slideTitle={`${found?.activity.title || "Hoạt động"} · Slide ${(found?.index ?? 0) + 1}`}
+          initial={slide.game}
+          onClose={() => setGameOpen(false)}
+          onSave={(game) => {
+            const sid = slideId;
+            edit((c) =>
+              updateSlide(c, sid, (s) => {
+                const { game: _old, ...rest } = s;
+                return game ? { ...rest, game } : rest;
+              }),
+            );
+            setGameOpen(false);
+          }}
+        />
+      ) : null}
       <LayoutPicker
         open={layoutFor !== null}
         title={layoutFor?.activityId ? "Chọn layout cho slide mới" : "Đổi layout của slide"}
