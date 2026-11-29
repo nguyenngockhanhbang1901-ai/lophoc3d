@@ -153,7 +153,19 @@ export function SolidExtrasDialog({
               <Suspense
                 fallback={<p className="p-4 text-sm text-muted-foreground">Đang tải mô hình…</p>}
               >
-                <SolidView figure={applied.figure} viewRef={view} />
+                <SolidView
+                  figure={applied.figure}
+                  viewRef={view}
+                  onDraw={(b) =>
+                    tryChange({
+                      ...draft,
+                      points: [...draft.points, ...b.points],
+                      segments: [...draft.segments, ...b.segments],
+                      planes: [...draft.planes, ...b.planes],
+                      unlabeled: [...draft.unlabeled, ...b.unlabeled],
+                    })
+                  }
+                />
               </Suspense>
             </div>
             <div className="flex flex-wrap items-center gap-2">

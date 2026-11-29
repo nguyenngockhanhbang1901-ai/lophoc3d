@@ -116,5 +116,25 @@ describe("drawing on a solid", () => {
       ),
     ).toContain("#dc2626");
     expect(len(cross([0, 0, 1], [0, 0, 1]))).toBe(0);
+    // pen ink on the screen travels into the picture
+    const inked = figureSvgFromView(cube, {
+      eye: [9, -12, 10],
+      target: [1.5, 1.5, 1.5],
+      up: [0, 0, 1],
+      overlay: [
+        { kind: "circle", center: [0.05, -0.02], r: 0.03 },
+        {
+          kind: "path",
+          points: [
+            [-0.1, 0.1],
+            [0.1, 0.12],
+          ],
+        },
+      ],
+    });
+    expect(inked).toMatch(
+      /<circle cx="[\d.]+" cy="[\d.]+" r="[\d.]+" fill="none" stroke="#111827"/,
+    );
+    expect(inked).toContain('<path d="M');
   });
 });
