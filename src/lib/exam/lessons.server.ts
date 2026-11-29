@@ -1,6 +1,7 @@
 // Slide lessons given to an exam class to read. The lesson itself stays in the teacher's
 // `lessons` table; students get its content only through these server functions, read-only,
 // and only once it is open. Bài 11, 11.1, 12 (built-in lessons) are never touched here.
+import { stripGames } from "@/lib/slides/game";
 import { examDb, ownedClass } from "./db.server";
 import { isSlideLessonKey, parseSlideContent } from "@/lib/slides/model";
 import type { SlideContent } from "@/lib/slides/types";
@@ -249,7 +250,8 @@ export async function openLessonForStudent(
     .eq("lesson_key", a.lesson_key)
     .maybeSingle();
   const l = lesson as { title: string; content: unknown } | null;
-  const content = l ? parseSlideContent(l.content) : null;
+  // students never receive slide activities' questions or keys
+  const content = l ? parseSlideContent(stripGames(l.content)) : null;
   if (!l || !content) throw new Error("Bài giảng không còn nữa");
   const at = new Date(now).toISOString();
   const { data: seen } = await db
