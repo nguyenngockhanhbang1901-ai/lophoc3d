@@ -71,9 +71,17 @@ export const solidExtraSchema = z.object({
     )
     .max(10)
     .default([]),
+  /** helper points drawn without a name (ends of a line drawn past the figure) */
+  unlabeled: z.array(ref).max(20).default([]),
 });
 export type SolidExtra = z.infer<typeof solidExtraSchema>;
-export const EMPTY_EXTRA: SolidExtra = { points: [], segments: [], planes: [], marks: [] };
+export const EMPTY_EXTRA: SolidExtra = {
+  points: [],
+  segments: [],
+  planes: [],
+  marks: [],
+  unlabeled: [],
+};
 
 export const POINT_KIND_LABEL: Record<PointSpec["kind"], string> = {
   mid: "Trung điểm",
@@ -194,7 +202,8 @@ export function applyExtras(base: SolidFigure, extra: SolidExtra | undefined): A
       segments: [...base.segments, ...segments],
       planes: [...(base.planes ?? []), ...planes],
       marks: [...(base.marks ?? []), ...marks],
-      dots: [...(base.dots ?? []), ...added],
+      dots: [...(base.dots ?? []), ...added.filter((n) => !extra.unlabeled.includes(n))],
+      unlabeled: [...(base.unlabeled ?? []), ...extra.unlabeled],
     },
     errors,
   };

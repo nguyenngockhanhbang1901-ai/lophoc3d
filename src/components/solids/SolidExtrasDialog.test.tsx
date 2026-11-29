@@ -58,6 +58,7 @@ describe("SolidExtrasDialog", () => {
       segments: [{ from: "M", to: "C'", tone: "second" }],
       planes: [],
       marks: [],
+      unlabeled: [],
     });
   });
 

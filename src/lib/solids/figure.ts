@@ -218,7 +218,14 @@ export function figureSvg(f: SolidFigure): string {
 }
 
 /** A camera looking at the figure (math coordinates), as the 3D model's orbit leaves it. */
-export type CameraView = { eye: V3; target: V3; up: V3 };
+export type CameraView = { eye: V3; target: V3; up: V3; overlay?: readonly Overlay[] };
+/**
+ * Pen ink drawn over the model, in the camera's image plane (x right, y down, in units of
+ * distance/depth, the same as the perspective projection below), so a capture can include it.
+ */
+export type Overlay =
+  | { kind: "path"; points: readonly (readonly [number, number])[]; closed?: boolean }
+  | { kind: "circle"; center: readonly [number, number]; r: number };
 
 /**
  * The picture seen from the 3D model's current camera ("chụp ảnh"): perspective projection,
@@ -233,7 +240,7 @@ export function figureSvgFromView(f: SolidFigure, view: CameraView, mono = true)
     const depth = dot(d, fwd) || 1e-9;
     return [dot(d, right) / depth, -dot(d, upv) / depth];
   };
-  return drawSvg(f, proj, () => view.eye, mono);
+  return drawSvg(f, proj, () => view.eye, mono, view.overlay ?? []);
 }
 
 function drawSvg(
@@ -241,11 +248,15 @@ function drawSvg(
   proj: (p: V3) => [number, number],
   eyeFor: (p: V3) => V3,
   mono: boolean,
+  overlay: readonly Overlay[] = [],
 ): string {
   const solid = halfSpaces(f);
   const center = figureCenter(f);
   const pts = Object.entries(f.points);
-  const raw = pts.map(([, p]) => proj(p));
+  const raw: (readonly [number, number])[] = pts.map(([, p]) => proj(p));
+  for (const o of overlay)
+    if (o.kind === "path") raw.push(...o.points);
+    else raw.push([o.center[0] - o.r, o.center[1] - o.r], [o.center[0] + o.r, o.center[1] + o.r]);
   const xs = raw.map((p) => p[0]),
     ys = raw.map((p) => p[1]);
   const minX = Math.min(...xs),
@@ -294,6 +305,23 @@ function drawSvg(
     out.push(
       `<polyline points="${line.map((p) => xy(p).join(",")).join(" ")}" fill="none" stroke="${color}" stroke-width="1.3"/>`,
     );
+  }
+  const penInk = mono ? SVG_TONE.edge : "#7c3aed";
+  for (const o of overlay) {
+    if (o.kind === "circle") {
+      out.push(
+        `<circle cx="${(ox + s * o.center[0]).toFixed(1)}" cy="${(oy + s * o.center[1]).toFixed(1)}" r="${(s * o.r).toFixed(1)}" fill="none" stroke="${penInk}" stroke-width="1.6"/>`,
+      );
+    } else {
+      const d = o.points
+        .map(
+          (q, i) => `${i ? "L" : "M"}${(ox + s * q[0]).toFixed(1)} ${(oy + s * q[1]).toFixed(1)}`,
+        )
+        .join(" ");
+      out.push(
+        `<path d="${d}${o.closed ? " Z" : ""}" fill="none" stroke="${penInk}" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>`,
+      );
+    }
   }
   for (const n of f.dots ?? []) {
     const [x, y] = xy(figurePoint(f, n));
