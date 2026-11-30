@@ -136,6 +136,27 @@ export interface AttemptScore {
 }
 
 /**
+ * The student's answer in the stored question's own order: shuffled options and statements
+ * are put back where the question has them.
+ */
+export function toOriginalAnswer(
+  item: Pick<DrawnItem, "optionOrder" | "statementOrder">,
+  answer: StudentAnswer | null,
+): StudentAnswer | null {
+  if (answer?.kind === "mcq" && answer.choice !== null && item.optionOrder)
+    return { kind: "mcq", choice: item.optionOrder[answer.choice] ?? null };
+  if (answer?.kind === "tf" && item.statementOrder) {
+    // the student answered statements in their shown order: put each back in its place
+    const choices: (boolean | null)[] = [null, null, null, null];
+    item.statementOrder.forEach((original, shown) => {
+      choices[original] = answer.choices[shown] ?? null;
+    });
+    return { kind: "tf", choices };
+  }
+  return answer;
+}
+
+/**
  * Score of an attempt. Questions are graded against the stored question with the student's
  * option order undone; points are scaled so the full matrix equals the assignment scale.
  */
@@ -147,17 +168,7 @@ export function scoreAttempt(
 ): AttemptScore {
   const results = items.map((item, i) => {
     const body = bodies[i];
-    let answer = answers[i] ?? null;
-    if (body && answer?.kind === "mcq" && answer.choice !== null && item.optionOrder)
-      answer = { kind: "mcq", choice: item.optionOrder[answer.choice] ?? null };
-    if (answer?.kind === "tf" && item.statementOrder) {
-      // the student answered statements in their shown order: put each back in its place
-      const choices: (boolean | null)[] = [null, null, null, null];
-      item.statementOrder.forEach((original, shown) => {
-        choices[original] = answer?.kind === "tf" ? (answer.choices[shown] ?? null) : null;
-      });
-      answer = { kind: "tf", choices };
-    }
+    const answer = toOriginalAnswer(item, answers[i] ?? null);
     const share = body ? scoreShare(body.data, answer, TF_SHARES_THPT) : 0;
     return { share, points: item.points, earned: share * item.points };
   });

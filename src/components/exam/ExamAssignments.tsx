@@ -4,6 +4,8 @@ import {
   BarChart3,
   Download,
   KeyRound,
+  ListChecks,
+  Lock,
   PlayCircle,
   Trophy,
   Pencil,
@@ -15,6 +17,15 @@ import {
 import { ReviewQuestionCard } from "./ExamReview";
 import { WordExams } from "./WordExams";
 import { ExamRace } from "./ExamRace";
+import { QuestionStats } from "./QuestionStats";
+
+/** Per-question statistics open once the whole class has handed in or the assignment closed. */
+function analysisReady(a: AssignmentSummary): boolean {
+  return (
+    a.state === "closed" ||
+    (a.studentCount > 0 && a.finishedCount >= a.studentCount && a.startedCount <= a.finishedCount)
+  );
+}
 import type { AttemptDetail } from "@/lib/exam/review.server";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -25,6 +36,7 @@ import {
   assignmentResults,
   attemptDetail,
   deleteAssignment,
+  closeNow,
   grantRetake,
   openNow,
   revokeRetake,
@@ -95,6 +107,9 @@ export function ExamAssignments({ userId }: { userId: string }) {
   const [results, setResults] = useState<AssignmentSummary | null>(null);
   const [racing, setRacing] = useState<AssignmentSummary | null>(null);
   const [opening, setOpening] = useState<AssignmentSummary | null>(null);
+  const [closing, setClosing] = useState<AssignmentSummary | null>(null);
+  const [analysing, setAnalysing] = useState<AssignmentSummary | null>(null);
+  const closeNowFn = useServerFn(closeNow);
   const openNowFn = useServerFn(openNow);
   const [deleting, setDeleting] = useState<AssignmentSummary | null>(null);
   const [error, setError] = useState("");
@@ -251,6 +266,33 @@ export function ExamAssignments({ userId }: { userId: string }) {
                       <Trophy />
                       Xếp hạng
                     </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="ml-1"
+                      disabled={!analysisReady(a)}
+                      title={
+                        analysisReady(a)
+                          ? "Xem từng câu: số em trả lời, tỉ lệ đúng/sai, em nào đúng, em nào sai"
+                          : "Mở được khi cả lớp đã nộp bài hoặc khi bài đã đóng"
+                      }
+                      onClick={() => setAnalysing(a)}
+                    >
+                      <ListChecks />
+                      Thống kê từng câu
+                    </Button>
+                    {a.state === "open" && (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="ml-1 text-destructive"
+                        title="Đóng bài ngay; bài đang làm dở được thu và chấm"
+                        onClick={() => setClosing(a)}
+                      >
+                        <Lock />
+                        Đóng bài
+                      </Button>
+                    )}
                     <Button size="sm" variant="ghost" title="Sửa" onClick={() => setEditing(a)}>
                       <Pencil />
                     </Button>
@@ -294,6 +336,49 @@ export function ExamAssignments({ userId }: { userId: string }) {
             Mười lăm học sinh đứng đầu, cập nhật mỗi 3 giây
           </DialogDescription>
           {racing && <ExamRace assignmentId={racing.id} title={racing.title} />}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={analysing !== null} onOpenChange={(o) => !o && setAnalysing(null)}>
+        <DialogContent className="max-h-[94vh] max-w-6xl overflow-y-auto">
+          <DialogTitle>Thống kê từng câu · {analysing?.title}</DialogTitle>
+          <DialogDescription>
+            Lớp {analysing?.className}. Bấm vào một câu để xem đề, đáp án và em nào đúng, em nào
+            sai.
+          </DialogDescription>
+          {analysing && <QuestionStats assignmentId={analysing.id} />}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={closing !== null} onOpenChange={(o) => !o && !busy && setClosing(null)}>
+        <DialogContent>
+          <DialogTitle>Đóng bài “{closing?.title}” ngay?</DialogTitle>
+          <DialogDescription>
+            Học sinh không vào làm được nữa. Em nào đang làm dở sẽ bị thu bài ngay và chấm theo các
+            câu đã trả lời. Sau đó vẫn cấp quyền thi lại cho từng em được.
+          </DialogDescription>
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" onClick={() => setClosing(null)}>
+              Không đóng
+            </Button>
+            <Button
+              variant="destructive"
+              disabled={busy}
+              onClick={() =>
+                run(async () => {
+                  if (!closing) return;
+                  await closeNowFn({ data: { assignmentId: closing.id } });
+                  const done = closing;
+                  setClosing(null);
+                  await load();
+                  setAnalysing(done);
+                })
+              }
+            >
+              <Lock />
+              Đóng bài
+            </Button>
+          </div>
         </DialogContent>
       </Dialog>
 
