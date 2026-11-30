@@ -1,6 +1,6 @@
 // Pure planning between a SMAS sheet and a book: which sheet row is which student, which
 // cells to import, and which cells to write back when exporting.
-import { nameKey } from "@/lib/exam/accounts";
+import { nameKey, personKey } from "@/lib/exam/accounts";
 import type { BookColumn, Bonus } from "./scores";
 import { effectiveValues, isNumeric } from "./scores";
 import type { Fill, SmasSheet } from "./smas";
@@ -37,8 +37,11 @@ export function planImport(
     students.filter((s) => s.studentCode).map((s) => [s.studentCode!.trim().toLowerCase(), s]),
   );
   const byName = new Map<string, ClassStudent[]>();
-  for (const s of students)
-    byName.set(nameKey(s.fullName), [...(byName.get(nameKey(s.fullName)) ?? []), s]);
+  const byLooseName = new Map<string, ClassStudent[]>();
+  for (const s of students) {
+    byName.set(personKey(s.fullName), [...(byName.get(personKey(s.fullName)) ?? []), s]);
+    byLooseName.set(nameKey(s.fullName), [...(byLooseName.get(nameKey(s.fullName)) ?? []), s]);
+  }
   const used = new Set<string>();
   const columnMap: Record<string, string> = {};
   sheet.columns.forEach((c, i) => {
@@ -52,7 +55,15 @@ export function planImport(
     let s = r.code ? byCode.get(r.code.toLowerCase()) : undefined;
     let how: RowMatch["how"] = s ? "code" : null;
     if (!s) {
-      const same = (byName.get(nameKey(r.fullName)) ?? []).filter((x) => !used.has(x.id));
+      // Marks must match ("Hào" is not "Hạo"); a name written with no marks at all may still
+      // match its marked spelling when only one student fits.
+      const exact = byName.get(personKey(r.fullName)) ?? [];
+      const pool = exact.length
+        ? exact
+        : nameKey(r.fullName) === personKey(r.fullName)
+          ? (byLooseName.get(nameKey(r.fullName)) ?? [])
+          : [];
+      const same = pool.filter((x) => !used.has(x.id));
       if (same.length === 1) {
         s = same[0];
         how = "name";

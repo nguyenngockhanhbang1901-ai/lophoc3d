@@ -1,5 +1,6 @@
 // Reading attempts back: the teacher's detail and report, the student's history and review.
 // Server-only; ownership (teacher) or the student's own id is checked before anything is read.
+import { byGivenName } from "./accounts";
 import { readSettings, scoreAttempt, type AttemptStatus } from "./assignment";
 import { loadAnswers, loadBodies, type AttemptRow } from "./attempt.server";
 import { examDb } from "./db.server";
@@ -290,12 +291,14 @@ export async function teacherAssignmentReport(
         username: string;
         student_code: string | null;
       }[]
-    ).map((s) => ({
-      id: s.id,
-      fullName: s.full_name,
-      username: s.username,
-      studentCode: s.student_code,
-    })),
+    )
+      .map((s) => ({
+        id: s.id,
+        fullName: s.full_name,
+        username: s.username,
+        studentCode: s.student_code,
+      }))
+      .sort(byGivenName),
     attempts: attempts.map((x) => ({
       studentId: x.student_id,
       attemptNo: x.attempt_no,
