@@ -365,6 +365,7 @@ export type Database = {
           items: Json
           last_heartbeat_at: string | null
           owner_id: string
+          reached_at: string | null
           reached_index: number
           results: Json | null
           rules_accepted_at: string
@@ -393,6 +394,7 @@ export type Database = {
           items: Json
           last_heartbeat_at?: string | null
           owner_id: string
+          reached_at?: string | null
           reached_index?: number
           results?: Json | null
           rules_accepted_at: string
@@ -421,6 +423,7 @@ export type Database = {
           items?: Json
           last_heartbeat_at?: string | null
           owner_id?: string
+          reached_at?: string | null
           reached_index?: number
           results?: Json | null
           rules_accepted_at?: string
