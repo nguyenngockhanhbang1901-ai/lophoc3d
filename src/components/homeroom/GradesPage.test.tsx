@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
+vi.mock("@/lib/teacher-profile.functions", () => ({ uploadTeacherAvatar: vi.fn() }));
 const fns = vi.hoisted(() => ({
   classBooks: vi.fn(),
   listEvaluations: vi.fn(),

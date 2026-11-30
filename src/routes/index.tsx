@@ -6,7 +6,7 @@ import Classroom from '@/components/Classroom';
 export const Route = createFileRoute("/")({
   ssr: false,
   head: () => ({ meta: [
-    { title: 'Bài 11 và Bài 12 · Lớp học Hình học 3D' },
+    { title: 'Lớp Học Số · Hình học 3D' },
     { name: 'description', content: 'Bài học hình học không gian với mô hình 3D, danh mục bài học của giáo viên và câu trả lời theo tổ.' },
     { property: 'og:title', content: 'Hình học 3D · Bài học không gian' },
     { property: 'og:description', content: 'Khám phá hai đường thẳng song song và đường thẳng song song với mặt phẳng trong lớp học tương tác.' },
