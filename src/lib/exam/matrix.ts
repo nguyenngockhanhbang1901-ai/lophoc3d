@@ -367,3 +367,56 @@ export function randomSeed(): number {
   crypto.getRandomValues(a);
   return a[0] ?? 1;
 }
+
+// ---------- points for a whole exam (Word exams) ----------
+
+/** Round to hundredths (score display), nudged so 8.125 → 8.13 despite floating point. */
+export function round2(n: number): string {
+  return (Math.round((n + Math.sign(n) * 1e-9) * 100) / 100).toString().replace(".", ",");
+}
+
+/**
+ * Default points per question so the exam adds up to `total`: one kind of question → shared
+ * equally; several kinds → the THPT exam's proportions (0,25 / 1 / 0,5) scaled to `total`.
+ */
+export function defaultPartPoints(
+  counts: Record<QuestionKind, number>,
+  total: number,
+  mode: "auto" | "even" | "thpt" = "auto",
+): Record<QuestionKind, number> {
+  const kinds = (Object.keys(counts) as QuestionKind[]).filter((k) => counts[k] > 0);
+  const n = kinds.reduce((s, k) => s + counts[k], 0);
+  if (!n) return { mcq: 0, tf: 0, short: 0 };
+  if (mode === "even" || (mode === "auto" && kinds.length === 1)) {
+    const each = total / n;
+    return { mcq: each, tf: each, short: each };
+  }
+  const weight = kinds.reduce((s, k) => s + counts[k] * THPT_POINTS[k], 0);
+  const f = total / weight;
+  return { mcq: THPT_POINTS.mcq * f, tf: THPT_POINTS.tf * f, short: THPT_POINTS.short * f };
+}
+
+/**
+ * Points actually stored per question: the teacher's per-question values kept in proportion
+ * but scaled so that all questions add up to exactly `total`. A paper with every answer right
+ * therefore scores `total`, and each right answer is worth its share of it.
+ */
+export function normalizedPartPoints(
+  counts: Record<QuestionKind, number>,
+  points: Record<QuestionKind, number>,
+  total: number,
+): Record<QuestionKind, number> {
+  const sum = (Object.keys(counts) as QuestionKind[]).reduce(
+    (s, k) => s + counts[k] * points[k],
+    0,
+  );
+  if (sum <= 0) return defaultPartPoints(counts, total, "even");
+  const f = total / sum;
+  return { mcq: points.mcq * f, tf: points.tf * f, short: points.short * f };
+}
+
+/** Assignment scale suggested by an exam: its total points, rounded to hundredths, within 1–100. */
+export function suggestedScale(slots: { points: number }[]): number {
+  const total = Math.round(slots.reduce((s, x) => s + x.points, 0) * 100) / 100;
+  return total >= 1 && total <= 100 ? total : 10;
+}

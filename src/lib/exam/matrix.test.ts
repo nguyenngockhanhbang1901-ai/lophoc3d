@@ -285,3 +285,24 @@ describe("drawing from a branch of the tree", () => {
     }
   });
 });
+
+describe("points for a whole exam", () => {
+  it("shares the total equally when there is one kind of question", async () => {
+    const { defaultPartPoints, normalizedPartPoints, round2, suggestedScale } =
+      await import("./matrix");
+    const counts = { mcq: 15, tf: 0, short: 0 };
+    const p = defaultPartPoints(counts, 10);
+    expect(round2(p.mcq)).toBe("0,67");
+    // the teacher typed 0,7 per question: still exactly 10 in total once stored
+    const stored = normalizedPartPoints(counts, { mcq: 0.7, tf: 0, short: 0 }, 10);
+    expect(stored.mcq * 15).toBeCloseTo(10, 9);
+    expect(suggestedScale(Array.from({ length: 15 }, () => ({ points: stored.mcq })))).toBe(10);
+  });
+  it("keeps THPT proportions scaled to the total for mixed exams", async () => {
+    const { defaultPartPoints } = await import("./matrix");
+    const counts = { mcq: 12, tf: 4, short: 6 };
+    const p = defaultPartPoints(counts, 10);
+    expect(12 * p.mcq + 4 * p.tf + 6 * p.short).toBeCloseTo(10, 9);
+    expect(p.tf / p.mcq).toBeCloseTo(4, 9);
+  });
+});
