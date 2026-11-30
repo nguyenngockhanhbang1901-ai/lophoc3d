@@ -2,7 +2,7 @@
 // spreadsheet (export columns + import that matches rows to existing students).
 // Name, birth date and student code stay on exam_students (shared with exam accounts).
 import { z } from "zod";
-import { nameKey, stripMarks } from "@/lib/exam/accounts";
+import { nameKey, personKey, stripMarks } from "@/lib/exam/accounts";
 import { parseBirthDate, type RosterCell } from "@/lib/exam/roster";
 
 export const STATUSES = ["dang_hoc", "chuyen_den", "chuyen_di", "nghi_hoc"] as const;
@@ -74,14 +74,8 @@ export function primaryGuardian(list: Guardian[]): Guardian | null {
   return list.find((g) => g.isPrimary) ?? list[0] ?? null;
 }
 
-/** Vietnamese class-list order: by given name (last word), then the full name. */
-export function byGivenName<T extends { fullName: string }>(a: T, b: T): number {
-  const given = (s: string) => s.trim().split(/\s+/).pop() ?? "";
-  return (
-    given(a.fullName).localeCompare(given(b.fullName), "vi") ||
-    a.fullName.localeCompare(b.fullName, "vi")
-  );
-}
+/** Vietnamese class-list order: by given name (last word), then family and middle names. */
+export { byGivenName } from "@/lib/exam/accounts";
 
 // ---------- spreadsheet ----------
 
@@ -222,10 +216,13 @@ export function parseProfileSheet(rows: RosterCell[][], students: SheetStudent[]
 
   const byCode = new Map<string, SheetStudent>();
   const byName = new Map<string, SheetStudent[]>();
+  const byLooseName = new Map<string, SheetStudent[]>();
   for (const s of students) {
     if (s.studentCode) byCode.set(s.studentCode.trim().toLowerCase(), s);
-    const k = nameKey(s.fullName);
+    const k = personKey(s.fullName);
     byName.set(k, [...(byName.get(k) ?? []), s]);
+    const loose = nameKey(s.fullName);
+    byLooseName.set(loose, [...(byLooseName.get(loose) ?? []), s]);
   }
   const cell = (row: RosterCell[], c: Col): RosterCell =>
     cols.has(c) ? row[cols.get(c)!] : undefined;
@@ -239,7 +236,12 @@ export function parseProfileSheet(rows: RosterCell[][], students: SheetStudent[]
     const n = r + 1;
     const code = text(cell(row, "code")).toLowerCase();
     const birth = parseBirthDate(cell(row, "birth") ?? null);
-    const same = byName.get(nameKey(name)) ?? [];
+    // Exact name (marks kept) first; only a name typed with no marks at all falls back to the
+    // unmarked spelling, so "Hào" never matches "Hạo".
+    const exact = byName.get(personKey(name)) ?? [];
+    const loose = byLooseName.get(nameKey(name)) ?? [];
+    const typedWithoutMarks = nameKey(name) === personKey(name);
+    const same = exact.length ? exact : typedWithoutMarks ? loose : [];
     const student =
       (code ? byCode.get(code) : undefined) ??
       (birth && birth !== "invalid" ? same.find((s) => s.birthDate === birth) : undefined) ??

@@ -12,6 +12,7 @@ import {
   type AttemptStatus,
   type WindowState,
 } from "./assignment";
+import { compareByGivenName } from "./accounts";
 import { retakeState } from "./anticheat";
 import { analyzeMatrix, matrixSlotsSchema, type MatrixSlot } from "./matrix";
 
@@ -352,8 +353,10 @@ export const assignmentResults = createServerFn({ method: "POST" })
     for (const r of rows) byStudent.set(r.student_id, [...(byStudent.get(r.student_id) ?? []), r]);
     return {
       serverNow: new Date().toISOString(),
-      students: ((students ?? []) as { id: string; full_name: string; username: string }[]).map(
-        (s) => {
+      students: ((students ?? []) as { id: string; full_name: string; username: string }[])
+        .slice()
+        .sort((a, b) => compareByGivenName(a.full_name, b.full_name))
+        .map((s) => {
           const list = byStudent.get(s.id) ?? [];
           const chosen = chosenScore(
             list.map((r) => ({
@@ -400,8 +403,7 @@ export const assignmentResults = createServerFn({ method: "POST" })
               lastSeenAt: r.last_heartbeat_at,
             })),
           };
-        },
-      ),
+        }),
     };
   });
 

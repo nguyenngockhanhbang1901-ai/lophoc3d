@@ -6,7 +6,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireOwner } from "@/lib/owner-middleware";
-import { cleanFullName, makeUsername, passwordProblem } from "./accounts";
+import { byGivenName, cleanFullName, makeUsername, passwordProblem } from "./accounts";
 import { parseRoster } from "./roster";
 
 const uuid = z.string().uuid();
@@ -232,7 +232,7 @@ export const listClassStudents = createServerFn({ method: "POST" })
         if (!lastLogin.has(l.student_id)) lastLogin.set(l.student_id, l.at);
     }
     const key = passwordKey();
-    return Promise.all(
+    const list = await Promise.all(
       students.map(async (s) => ({
         id: s.id,
         fullName: s.full_name,
@@ -246,6 +246,8 @@ export const listClassStudents = createServerFn({ method: "POST" })
         lastLoginAt: lastLogin.get(s.id) ?? null,
       })),
     );
+    // Class-list order: by given name, then family and middle names.
+    return list.sort(byGivenName);
   });
 
 /**

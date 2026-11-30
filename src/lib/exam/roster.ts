@@ -1,7 +1,7 @@
 // Reading a class list from spreadsheet rows (already parsed by read-excel-file).
 // Finds the header row, maps columns by their Vietnamese names, and reports every
 // problem by row number before anything is saved.
-import { cleanFullName, nameKey, stripMarks } from "./accounts";
+import { cleanFullName, nameKey, personKey, stripMarks } from "./accounts";
 
 export type RosterCell = string | number | boolean | Date | null | undefined;
 
@@ -104,9 +104,21 @@ function text(cell: RosterCell): string {
   return String(cell).trim();
 }
 
-/** Two entries are the same student when the names match and the birth dates match (or both are missing). */
+/**
+ * Two entries are the same student when the names match with all their marks (case ignored;
+ * "Hào" and "Hạo" differ) and the birth dates match (or both are missing).
+ */
 function duplicateKey(fullName: string, birthDate: string | null): string {
+  return `${personKey(fullName)}|${birthDate ?? ""}`;
+}
+
+/** Same name with the marks removed: a name typed without any marks still matches its marked spelling. */
+function looseKey(fullName: string, birthDate: string | null): string {
   return `${nameKey(fullName)}|${birthDate ?? ""}`;
+}
+
+function hasNoMarks(fullName: string): boolean {
+  return nameKey(fullName) === personKey(fullName);
 }
 
 export function displayDate(iso: string | null): string {
@@ -132,9 +144,16 @@ export function parseRoster(rows: RosterCell[][], existing: ExistingStudent[] = 
   const students: RosterStudent[] = [];
   const problems: RosterProblem[] = [];
   const seen = new Map<string, number>();
+  // loose key → entries (row, written without marks?) for matching names typed without marks
+  const seenLoose = new Map<string, { row: number; plain: boolean }[]>();
+  const remember = (fullName: string, birthDate: string | null, row: number) => {
+    seen.set(duplicateKey(fullName, birthDate), row);
+    const k = looseKey(fullName, birthDate);
+    seenLoose.set(k, [...(seenLoose.get(k) ?? []), { row, plain: hasNoMarks(fullName) }]);
+  };
   const seenCodes = new Map<string, number>();
   for (const s of existing) {
-    seen.set(duplicateKey(s.fullName, s.birthDate), 0);
+    remember(s.fullName, s.birthDate, 0);
     if (s.studentCode) seenCodes.set(s.studentCode.toLowerCase(), 0);
   }
   const at = (row: RosterCell[], col: Column) => {
@@ -175,8 +194,10 @@ export function parseRoster(rows: RosterCell[][], existing: ExistingStudent[] = 
       problems.push({ row: rowNumber, message: "Mã học sinh dài quá 30 ký tự" });
       continue;
     }
-    const key = duplicateKey(fullName, birth);
-    const earlier = seen.get(key);
+    const plain = hasNoMarks(fullName);
+    const earlier =
+      seen.get(duplicateKey(fullName, birth)) ??
+      (seenLoose.get(looseKey(fullName, birth)) ?? []).find((e) => plain || e.plain)?.row;
     if (earlier !== undefined) {
       problems.push({
         row: rowNumber,
@@ -201,7 +222,7 @@ export function parseRoster(rows: RosterCell[][], existing: ExistingStudent[] = 
       }
       seenCodes.set(code.toLowerCase(), rowNumber);
     }
-    seen.set(key, rowNumber);
+    remember(fullName, birth, rowNumber);
     students.push({ row: rowNumber, fullName, birthDate: birth, studentCode: code });
   }
   if (!students.length && !problems.length)

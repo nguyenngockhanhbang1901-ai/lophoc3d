@@ -16,6 +16,85 @@ export function nameKey(name: string): string {
   return stripMarks(cleanFullName(name)).toLowerCase();
 }
 
+// Vietnamese tone marks (huyền, sắc, hỏi, ngã, nặng) as combining characters, in dictionary order.
+const TONES = ["\u0300", "\u0301", "\u0309", "\u0303", "\u0323"];
+
+/** One word split into its letters (vowel shapes ă â ê ô ơ ư đ kept) and its tone (0 = none, 1–5). */
+function splitTone(word: string): { letters: string; tone: number } {
+  let tone = 0;
+  const letters = word
+    .normalize("NFD")
+    .replace(/[\u0300\u0301\u0303\u0309\u0323]/g, (m) => {
+      tone = TONES.indexOf(m) + 1;
+      return "";
+    })
+    .normalize("NFC")
+    .toLowerCase();
+  return { letters, tone };
+}
+
+/**
+ * Key that tells two students apart: case and spacing ignored, but every Vietnamese mark kept,
+ * so "Nguyễn Nhật Hào" and "Nguyễn Nhật Hạo" are different people. The tone is moved to the end
+ * of each word, so old and new tone placement ("Hoà" / "Hòa") still count as the same name.
+ */
+export function personKey(name: string): string {
+  return cleanFullName(name)
+    .split(" ")
+    .filter(Boolean)
+    .map((w) => {
+      const { letters, tone } = splitTone(w);
+      return tone ? `${letters}${tone}` : letters;
+    })
+    .join(" ");
+}
+
+// Vietnamese alphabet order: a ă â b c d đ e ê g h i k l m n o ô ơ p q r s t u ư v x y
+// (f j w z, digits and anything else fall in at their Latin place).
+const ALPHABET = "aăâbcdđeêfghijklmnoôơpqrstuưvwxyz";
+
+function compareWord(a: string, b: string): number {
+  const x = splitTone(a);
+  const y = splitTone(b);
+  const n = Math.min(x.letters.length, y.letters.length);
+  for (let i = 0; i < n; i++) {
+    const ca = x.letters[i]!;
+    const cb = y.letters[i]!;
+    if (ca === cb) continue;
+    const ia = ALPHABET.indexOf(ca);
+    const ib = ALPHABET.indexOf(cb);
+    if (ia >= 0 && ib >= 0) return ia - ib;
+    return ca < cb ? -1 : 1;
+  }
+  return x.letters.length - y.letters.length || x.tone - y.tone;
+}
+
+function compareWords(a: string[], b: string[]): number {
+  const n = Math.min(a.length, b.length);
+  for (let i = 0; i < n; i++) {
+    const c = compareWord(a[i]!, b[i]!);
+    if (c) return c;
+  }
+  return a.length - b.length;
+}
+
+/**
+ * Vietnamese class-list order: by given name (the last word) in Vietnamese alphabet order
+ * (letters first, then tone: ngang, huyền, sắc, hỏi, ngã, nặng), then by family and middle names.
+ */
+export function compareByGivenName(a: string, b: string): number {
+  const wa = cleanFullName(a).split(" ").filter(Boolean);
+  const wb = cleanFullName(b).split(" ").filter(Boolean);
+  const ga = wa.pop() ?? "";
+  const gb = wb.pop() ?? "";
+  return compareWord(ga, gb) || compareWords(wa, wb);
+}
+
+/** Sort comparator for anything with a fullName, in Vietnamese class-list order. */
+export function byGivenName<T extends { fullName: string }>(a: T, b: T): number {
+  return compareByGivenName(a.fullName, b.fullName);
+}
+
 /**
  * Username stem from a Vietnamese full name: given name, then the first letters of the
  * family and middle names. "Nguyễn Văn An" → "annv". At least 3 characters, at most 20.
