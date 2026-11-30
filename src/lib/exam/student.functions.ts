@@ -32,7 +32,8 @@ async function profileOf(student: import("./db.server").ExamStudentRow): Promise
   try {
     const { data } = await supabaseAdmin.auth.admin.getUserById(student.owner_id);
     const meta = (data.user?.user_metadata ?? {}) as Record<string, unknown>;
-    teacherName = String(meta["full_name"] ?? meta["name"] ?? "");
+    const { DISPLAY_NAME_KEY, providerName } = await import("@/lib/teacher-profile");
+    teacherName = String(meta[DISPLAY_NAME_KEY] ?? "").trim() || providerName(meta, null);
   } catch {
     teacherName = "";
   }
