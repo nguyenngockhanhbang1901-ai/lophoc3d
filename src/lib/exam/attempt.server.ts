@@ -42,6 +42,8 @@ export interface AttemptRow {
   started_at: string;
   deadline_at: string;
   completed_all_at: string | null;
+  /** when the furthest question was first answered (live ranking) */
+  reached_at?: string | null;
   finished_at: string | null;
   score: number | null;
   correct_count: number | null;
@@ -370,7 +372,11 @@ export async function recordAnswer(
     const finishing = next >= attempt.items.length && !completedAll;
     const { data: moved } = await db
       .from("exam_attempts")
-      .update({ reached_index: next, ...(finishing ? { completed_all_at: at } : {}) })
+      .update({
+        reached_index: next,
+        reached_at: at,
+        ...(finishing ? { completed_all_at: at } : {}),
+      })
       .eq("id", attempt.id)
       .eq("reached_index", reached)
       .select("reached_index")

@@ -832,3 +832,29 @@ html.presenting .teacher-presentation .goal-results-layout.quiz-results .case-bu
 .site-brand { color: var(--site-navy); font-family: var(--font-banner); font-weight: 800; letter-spacing: 0.01em; }
 .site-brand small { font-family: var(--font-sans); font-style: italic; letter-spacing: 0; }
 .app-footer.site-footer { justify-content: flex-end; }
+
+/* Thi online · bảng xếp hạng trực tiếp của giáo viên (dùng lại đường đua AI NHANH HƠN) */
+.exam-race-panel:fullscreen { padding: 24px 32px; overflow-y: auto; }
+.exam-race .quiz-lane { grid-template-columns: 28px minmax(110px, 200px) minmax(0, 1fr) 112px; }
+.exam-race .exam-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.exam-race .exam-fill-progress { border-radius: 999px 0 0 999px; background: linear-gradient(90deg, color-mix(in oklab, var(--primary) 55%, var(--card)), var(--primary)); }
+.exam-race .medal-1 .quiz-rank { background: #f59e0b; color: #fff; }
+.exam-race .medal-2 .quiz-rank { background: #94a3b8; color: #fff; }
+.exam-race .medal-3 .quiz-rank { background: #b45309; color: #fff; }
+.exam-race .exam-lane.bumped .quiz-track { animation: exam-lane-glow 1.2s ease-out; }
+.exam-race .exam-lane.overtaking { animation: exam-overtake .9s ease-out; }
+.exam-race .exam-bump { position: absolute; left: 50%; bottom: 100%; transform: translateX(-50%); font-size: 12px; font-weight: 800; color: var(--success); animation: exam-bump 1.3s ease-out forwards; pointer-events: none; }
+.exam-race .exam-lane.leader .quiz-car { animation: exam-leader 1.6s ease-in-out infinite; }
+.exam-podium-crown { animation: exam-pulse 1.6s ease-in-out infinite; }
+.exam-podium-step { animation: exam-rise .8s cubic-bezier(.2,.8,.2,1) both; transform-origin: bottom; }
+@keyframes exam-lane-glow { 0% { box-shadow: 0 0 0 0 color-mix(in oklab, var(--success) 60%, transparent); } 100% { box-shadow: 0 0 0 10px transparent; } }
+@keyframes exam-overtake { 0%, 100% { background: transparent; } 30% { background: color-mix(in oklab, #f59e0b 18%, transparent); } }
+@keyframes exam-bump { 0% { opacity: 0; transform: translate(-50%, 6px); } 20% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -18px); } }
+@keyframes exam-leader { 0%, 100% { transform: translate(-50%, -50%) scale(1.1); } 50% { transform: translate(-50%, -50%) scale(1.25); } }
+@keyframes exam-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.2) rotate(-6deg); } }
+@keyframes exam-rise { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+@media (prefers-reduced-motion: reduce) {
+  .exam-race .exam-lane.bumped .quiz-track, .exam-race .exam-lane.overtaking, .exam-race .exam-bump,
+  .exam-race .exam-lane.leader .quiz-car, .exam-podium-crown, .exam-podium-step { animation: none; }
+}
+@media (max-width: 640px) { .exam-race .quiz-lane { grid-template-columns: 24px 84px minmax(0, 1fr) 74px; gap: 6px; } }
