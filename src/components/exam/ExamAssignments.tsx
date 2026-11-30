@@ -4,6 +4,8 @@ import {
   BarChart3,
   Download,
   KeyRound,
+  PlayCircle,
+  Trophy,
   Pencil,
   Plus,
   RefreshCw,
@@ -12,6 +14,7 @@ import {
 } from "lucide-react";
 import { ReviewQuestionCard } from "./ExamReview";
 import { WordExams } from "./WordExams";
+import { ExamRace } from "./ExamRace";
 import type { AttemptDetail } from "@/lib/exam/review.server";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -23,6 +26,7 @@ import {
   attemptDetail,
   deleteAssignment,
   grantRetake,
+  openNow,
   revokeRetake,
   listAssignments,
   saveAssignment,
@@ -89,6 +93,9 @@ export function ExamAssignments({ userId }: { userId: string }) {
   /** exam to preselect in a new assignment (after making one from a Word file) */
   const [preset, setPreset] = useState<string | null>(null);
   const [results, setResults] = useState<AssignmentSummary | null>(null);
+  const [racing, setRacing] = useState<AssignmentSummary | null>(null);
+  const [opening, setOpening] = useState<AssignmentSummary | null>(null);
+  const openNowFn = useServerFn(openNow);
   const [deleting, setDeleting] = useState<AssignmentSummary | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -219,9 +226,30 @@ export function ExamAssignments({ userId }: { userId: string }) {
                     {a.finishedCount} / {a.startedCount} / {a.studentCount}
                   </td>
                   <td className="whitespace-nowrap p-2 text-right">
+                    {a.state === "scheduled" && (
+                      <Button
+                        size="sm"
+                        className="mr-1"
+                        title="Mở bài cho cả lớp ngay bây giờ; giờ đóng giữ nguyên"
+                        onClick={() => setOpening(a)}
+                      >
+                        <PlayCircle />
+                        Giao bài ngay
+                      </Button>
+                    )}
                     <Button size="sm" variant="outline" onClick={() => setResults(a)}>
                       <BarChart3 />
                       Kết quả
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="ml-1"
+                      title="Bảng xếp hạng trực tiếp (chỉ giáo viên thấy)"
+                      onClick={() => setRacing(a)}
+                    >
+                      <Trophy />
+                      Xếp hạng
                     </Button>
                     <Button size="sm" variant="ghost" title="Sửa" onClick={() => setEditing(a)}>
                       <Pencil />
@@ -256,6 +284,48 @@ export function ExamAssignments({ userId }: { userId: string }) {
               }
             />
           )}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={racing !== null} onOpenChange={(o) => !o && setRacing(null)}>
+        <DialogContent className="max-h-[94vh] max-w-5xl overflow-y-auto">
+          <DialogTitle className="sr-only">Bảng xếp hạng trực tiếp</DialogTitle>
+          <DialogDescription className="sr-only">
+            Mười lăm học sinh đứng đầu, cập nhật mỗi 3 giây
+          </DialogDescription>
+          {racing && <ExamRace assignmentId={racing.id} title={racing.title} />}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={opening !== null} onOpenChange={(o) => !o && !busy && setOpening(null)}>
+        <DialogContent>
+          <DialogTitle>Giao bài “{opening?.title}” ngay?</DialogTitle>
+          <DialogDescription>
+            Bài đang hẹn mở lúc {opening ? formatTime(opening.opensAt) : ""}. Bấm Giao bài ngay thì
+            cả lớp {opening?.className} vào làm được từ bây giờ; giờ đóng vẫn là{" "}
+            {opening ? formatTime(opening.closesAt) : ""}. Mỗi em vẫn có đủ{" "}
+            {opening?.durationMinutes} phút tính từ lúc em bắt đầu làm. Không bấm gì thì bài tự mở
+            đúng giờ hẹn.
+          </DialogDescription>
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" onClick={() => setOpening(null)}>
+              Để đúng giờ hẹn
+            </Button>
+            <Button
+              disabled={busy}
+              onClick={() =>
+                run(async () => {
+                  if (!opening) return;
+                  await openNowFn({ data: { assignmentId: opening.id } });
+                  setOpening(null);
+                  await load();
+                })
+              }
+            >
+              <PlayCircle />
+              Giao bài ngay
+            </Button>
+          </div>
         </DialogContent>
       </Dialog>
 

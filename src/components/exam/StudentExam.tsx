@@ -156,11 +156,13 @@ export function AssignedList({
       })
       .catch((e) => setError(message(e)));
   }, [load, token]);
+  // faster while something is scheduled, so an early hand-out shows up quickly
+  const anyScheduled = (rows ?? []).some((a) => new Date(a.opensAt).getTime() > Date.now());
   useEffect(() => {
     refresh();
-    const t = window.setInterval(refresh, 30_000);
+    const t = window.setInterval(refresh, anyScheduled ? 10_000 : 30_000);
     return () => window.clearInterval(t);
-  }, [refresh]);
+  }, [refresh, anyScheduled]);
   const now = useServerClock(serverNow);
   if (error) return <p className="error-note">{error}</p>;
   if (rows === null) return <p className="p-4 text-muted-foreground">Đang tải…</p>;
@@ -300,6 +302,13 @@ function RulesScreen({
       refresh();
     }
   }, [opensIn, rules?.state, refresh]);
+  // the teacher may hand the paper out early ("Giao bài ngay"): look again every few seconds
+  const waiting = rules?.state === "scheduled";
+  useEffect(() => {
+    if (!waiting) return;
+    const t = window.setInterval(refresh, 5_000);
+    return () => window.clearInterval(t);
+  }, [waiting, refresh]);
 
   if (error && !rules)
     return (

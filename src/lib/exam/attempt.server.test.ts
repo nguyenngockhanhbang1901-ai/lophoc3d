@@ -16,6 +16,7 @@ const {
 } = await import("./attempt.server");
 const { teacherAttemptDetail, teacherAssignmentReport, studentHistory, studentReview } =
   await import("./review.server");
+const { teacherRace, openAssignmentNow } = await import("./race.server");
 type AssignmentRow = import("./attempt.server").AssignmentRow;
 type AttemptRow = import("./attempt.server").AttemptRow;
 
@@ -350,5 +351,47 @@ describe("looking back at attempts", () => {
     const rv = await studentReview(STUDENT, id, T0 + 3600_000);
     expect(rv.questions[3]!.correct).toEqual({ kind: "short", answers: ["2,5"] });
     await expect(studentReview("other", id, T0 + 3600_000)).rejects.toThrow();
+  });
+});
+
+describe("teacher's live ranking and handing out early", () => {
+  it("ranks by each student's own time and switches to correct answers at the end", async () => {
+    const a = seed();
+    const S2 = "cccccccc-0000-4000-8000-000000000002";
+    db.rows("exam_students").push(
+      { id: STUDENT, class_id: a.class_id, full_name: "Học sinh 1" },
+      { id: S2, class_id: a.class_id, full_name: "Học sinh 2" },
+    );
+    const row = (id: string) => db.rows("exam_attempts").find((r) => r["id"] === id) as never;
+    // hs1 starts at 8:00 and finishes câu 1 at 8:02; hs2 starts at 8:02, finishes it at 8:03
+    const p1 = await beginAttempt(STUDENT, a, "", T0, "d1");
+    const p2 = await beginAttempt(S2, a, "", T0 + 120_000, "d2");
+    await recordAnswer(row(p1), 0, { kind: "mcq", choice: 0 }, T0 + 120_000);
+    await recordAnswer(row(p2), 0, { kind: "mcq", choice: 0 }, T0 + 180_000);
+    let board = await teacherRace(OWNER, a.id, T0 + 200_000);
+    expect(board).toMatchObject({ mode: "live", working: 2, classSize: 2, notStarted: 0 });
+    expect(board.lanes.map((l) => l.fullName)).toEqual(["Học sinh 2", "Học sinh 1"]);
+    await expect(teacherRace("someone", a.id)).rejects.toThrow();
+
+    await finishAttempt(row(p1), "submitted", { now: T0 + 300_000 });
+    board = await teacherRace(OWNER, a.id, T0 + 310_000);
+    expect(board.mode).toBe("live");
+    await finishAttempt(row(p2), "submitted", { now: T0 + 400_000 });
+    board = await teacherRace(OWNER, a.id, T0 + 410_000);
+    expect(board.mode).toBe("final");
+    expect(board.lanes.every((l) => l.finished)).toBe(true);
+  });
+
+  it("opens a scheduled assignment now and keeps the closing time", async () => {
+    const a = seed();
+    const row = db.rows("exam_assignments")[0]!;
+    row["opens_at"] = new Date(T0 + 3600_000).toISOString();
+    row["closes_at"] = new Date(T0 + 7200_000).toISOString();
+    await expect(openAssignmentNow("someone", a.id, T0)).rejects.toThrow();
+    const r = await openAssignmentNow(OWNER, a.id, T0);
+    expect(r.changed).toBe(true);
+    expect(row["opens_at"]).toBe(new Date(T0).toISOString());
+    expect(row["closes_at"]).toBe(new Date(T0 + 7200_000).toISOString());
+    expect((await openAssignmentNow(OWNER, a.id, T0 + 1000)).changed).toBe(false);
   });
 });

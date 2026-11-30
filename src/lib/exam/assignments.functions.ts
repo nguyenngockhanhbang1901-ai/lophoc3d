@@ -449,3 +449,21 @@ export const assignmentReport = createServerFn({ method: "POST" })
     const { teacherAssignmentReport } = await import("./review.server");
     return teacherAssignmentReport(context.userId, data.assignmentId);
   });
+
+/** The live ranking (teacher only): top 15, each student timed from their own start. */
+export const assignmentRace = createServerFn({ method: "POST" })
+  .middleware([requireOwner])
+  .inputValidator(z.object({ assignmentId: uuid }))
+  .handler(async ({ data, context }) => {
+    const { teacherRace } = await import("./race.server");
+    return teacherRace(context.userId, data.assignmentId);
+  });
+
+/** "Giao bài ngay": open a scheduled assignment for everyone now; the closing time stays. */
+export const openNow = createServerFn({ method: "POST" })
+  .middleware([requireOwner])
+  .inputValidator(z.object({ assignmentId: uuid }))
+  .handler(async ({ data, context }) => {
+    const { openAssignmentNow } = await import("./race.server");
+    return openAssignmentNow(context.userId, data.assignmentId);
+  });

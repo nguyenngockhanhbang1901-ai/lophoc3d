@@ -106,6 +106,10 @@ class Query implements PromiseLike<{
     this.filters.push((r) => v.includes(r[c]));
     return this;
   }
+  gt(c: string, v: string) {
+    this.filters.push((r) => String(r[c]) > v);
+    return this;
+  }
   lt(c: string, v: string) {
     this.filters.push((r) => String(r[c]) < v);
     return this;
