@@ -40,6 +40,8 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { AuthorCredit, SiteLogo } from "./brand";
+import { ProfileDialog, TeacherAvatar } from "./ProfileDialog";
+import { displayAvatar, displayName } from "@/lib/teacher-profile";
 
 export type TeacherNavKey =
   | "overview"
@@ -115,21 +117,22 @@ const GROUPS: { title?: string; items: Item[] }[] = [
   },
 ];
 
+/** The teacher's display name: their own choice (Thông tin tài khoản), else the Google name. */
 export function teacherName(user: User | null | undefined): string {
   if (!user) return "";
-  const meta = user.user_metadata ?? {};
-  const name = (meta["full_name"] || meta["name"] || "") as string;
-  return name.trim() || (user.email ?? "").split("@")[0] || "Giáo viên";
+  return displayName(user.user_metadata, user.email);
 }
 
 function SideNav({
   current,
   actions,
   onPick,
+  onProfile,
 }: {
   current: TeacherNavKey;
   actions?: Partial<Record<TeacherNavKey, () => void>> | undefined;
   onPick?: () => void;
+  onProfile?: (() => void) | undefined;
 }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -184,6 +187,19 @@ function SideNav({
           </div>
         ))}
         <p className="side-nav-group">Cá nhân</p>
+        {onProfile && (
+          <button
+            type="button"
+            className="side-nav-link"
+            onClick={() => {
+              onPick?.();
+              onProfile();
+            }}
+          >
+            <UserRound />
+            Thông tin tài khoản
+          </button>
+        )}
         <button
           type="button"
           className="side-nav-link"
@@ -230,18 +246,24 @@ export function TeacherShell({
   const user = useTeacher();
   const [open, setOpen] = useState(false);
   const navigate = useNavigate();
+  const [profileOpen, setProfileOpen] = useState(false);
   const name = teacherName(user);
-  const avatar = (user?.user_metadata?.["avatar_url"] || user?.user_metadata?.["picture"]) as
-    string | undefined;
+  const avatar = user ? displayAvatar(user.user_metadata) : null;
+  const openProfile = user ? () => setProfileOpen(true) : undefined;
   return (
     <div className="site-page lg:grid lg:grid-cols-[240px_1fr]">
       <aside className="sticky top-0 hidden h-screen border-r bg-card/80 backdrop-blur lg:block">
-        <SideNav current={current} actions={actions} />
+        <SideNav current={current} actions={actions} onProfile={openProfile} />
       </aside>
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetContent side="left" className="w-[260px] p-0">
           <SheetTitle className="sr-only">Menu</SheetTitle>
-          <SideNav current={current} actions={actions} onPick={() => setOpen(false)} />
+          <SideNav
+            current={current}
+            actions={actions}
+            onPick={() => setOpen(false)}
+            onProfile={openProfile}
+          />
         </SheetContent>
       </Sheet>
       <div className="flex min-h-screen min-w-0 flex-col">
@@ -276,13 +298,7 @@ export function TeacherShell({
           {user && (
             <DropdownMenu>
               <DropdownMenuTrigger className="ml-auto flex items-center gap-2 rounded-full py-1 pl-1 pr-2 text-sm hover:bg-muted">
-                {avatar ? (
-                  <img src={avatar} alt="" className="h-8 w-8 rounded-full object-cover" />
-                ) : (
-                  <span className="grid h-8 w-8 place-items-center rounded-full bg-primary/10 text-primary">
-                    <UserRound size={16} />
-                  </span>
-                )}
+                <TeacherAvatar src={avatar} name={name} size={32} />
                 <span className="hidden max-w-[180px] truncate font-medium sm:inline">{name}</span>
                 <ChevronDown size={14} />
               </DropdownMenuTrigger>
@@ -294,6 +310,10 @@ export function TeacherShell({
                   </div>
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={() => setProfileOpen(true)}>
+                  <UserRound />
+                  Thông tin tài khoản
+                </DropdownMenuItem>
                 <DropdownMenuItem
                   onClick={() => {
                     void supabase.auth
@@ -315,6 +335,7 @@ export function TeacherShell({
         <footer className="flex justify-end px-6 pb-4">
           <AuthorCredit />
         </footer>
+        {user && <ProfileDialog user={user} open={profileOpen} onOpenChange={setProfileOpen} />}
       </div>
     </div>
   );
