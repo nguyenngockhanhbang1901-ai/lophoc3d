@@ -163,7 +163,10 @@ export function scoreAttempt(
   });
   const total = items.reduce((s, it) => s + it.points, 0);
   const earned = results.reduce((s, r) => s + r.earned, 0);
-  const score = total > 0 ? Math.round((earned / total) * scale * 100) / 100 : 0;
+  // Every right answer is worth its share of the scale; rounded to hundredths at the end only
+  // (the tiny nudge keeps 9,125 from showing as 9,12 because of floating point).
+  const raw = total > 0 ? (earned / total) * scale : 0;
+  const score = Math.round((raw + 1e-9) * 100) / 100;
   return { score, correctCount: results.filter((r) => r.share >= 1).length, results };
 }
 

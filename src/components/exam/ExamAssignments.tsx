@@ -40,7 +40,7 @@ import {
   WINDOW_LABEL,
   type AssignmentSettings,
 } from "@/lib/exam/assignment";
-import { formatPoints } from "@/lib/exam/matrix";
+import { formatPoints, suggestedScale } from "@/lib/exam/matrix";
 
 function message(e: unknown): string {
   return e instanceof Error ? e.message : "Có lỗi, hãy thử lại";
@@ -443,7 +443,11 @@ function AssignmentForm({
       initial?.closesAt ?? new Date(new Date(roundedNow).getTime() + 60 * 60_000).toISOString(),
     durationMinutes: initial?.durationMinutes ?? 15,
     maxAttempts: initial?.maxAttempts ?? 1,
-    settings: initial?.settings ?? DEFAULT_SETTINGS,
+    // a new assignment's scale starts at the exam's own total (10 unless the teacher chose another)
+    settings: initial?.settings ?? {
+      ...DEFAULT_SETTINGS,
+      scale: first ? suggestedScale(first.slots) : DEFAULT_SETTINGS.scale,
+    },
   }));
   const set = (patch: Partial<FormValues>) => setV((x) => ({ ...x, ...patch }));
   const setS = (patch: Partial<AssignmentSettings>) =>
@@ -490,6 +494,9 @@ function AssignmentForm({
                 const m = matrices.find((x) => x.id === e.target.value);
                 set({
                   matrixId: e.target.value,
+                  ...(m && !initial
+                    ? { settings: { ...v.settings, scale: suggestedScale(m.slots) } }
+                    : {}),
                   ...(m && (!v.title || matrices.some((x) => x.title === v.title))
                     ? { title: m.title }
                     : {}),

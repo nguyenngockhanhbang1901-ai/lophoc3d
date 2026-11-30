@@ -108,6 +108,23 @@ describe("assignment rules", () => {
     expect(s.correctCount).toBe(2);
   });
 
+  it("15 questions on 10: all right = 10, one wrong = 9,33, from the stored exact points", () => {
+    const items = Array.from({ length: 15 }, () => ({ points: 10 / 15, optionOrder: null }));
+    const right = Array.from({ length: 15 }, () => ({ kind: "mcq" as const, choice: 2 }));
+    const all = scoreAttempt(items, Array(15).fill(mcq), right, 10);
+    expect(all.score).toBe(10);
+    const oneWrong = scoreAttempt(
+      items,
+      Array(15).fill(mcq),
+      right.map((a, i) => (i === 3 ? { kind: "mcq" as const, choice: 1 } : a)),
+      10,
+    );
+    expect(oneWrong.score).toBe(9.33);
+    // per-question points the teacher typed (0,7 × 15 = 10,5) still give 10 for a full paper
+    const typed = Array.from({ length: 15 }, () => ({ points: 0.7, optionOrder: null }));
+    expect(scoreAttempt(typed, Array(15).fill(mcq), right, 10).score).toBe(10);
+  });
+
   it("picks the score that counts", () => {
     const a = [
       { score: 6, attempt_no: 1, counts: true },
