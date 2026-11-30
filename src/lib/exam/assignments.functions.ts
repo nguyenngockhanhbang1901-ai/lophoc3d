@@ -469,3 +469,21 @@ export const openNow = createServerFn({ method: "POST" })
     const { openAssignmentNow } = await import("./race.server");
     return openAssignmentNow(context.userId, data.assignmentId);
   });
+
+/** Per-question analysis: who got each question right, partly right, wrong or left it blank. */
+export const assignmentQuestionStats = createServerFn({ method: "POST" })
+  .middleware([requireOwner])
+  .inputValidator(z.object({ assignmentId: uuid }))
+  .handler(async ({ data, context }) => {
+    const { questionAnalysis } = await import("./analysis.server");
+    return questionAnalysis(context.userId, data.assignmentId);
+  });
+
+/** "Đóng bài": close now and collect papers still being written. */
+export const closeNow = createServerFn({ method: "POST" })
+  .middleware([requireOwner])
+  .inputValidator(z.object({ assignmentId: uuid }))
+  .handler(async ({ data, context }) => {
+    const { closeAssignmentNow } = await import("./analysis.server");
+    return closeAssignmentNow(context.userId, data.assignmentId);
+  });

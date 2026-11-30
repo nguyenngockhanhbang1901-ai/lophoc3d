@@ -17,6 +17,7 @@ const {
 const { teacherAttemptDetail, teacherAssignmentReport, studentHistory, studentReview } =
   await import("./review.server");
 const { teacherRace, openAssignmentNow } = await import("./race.server");
+const { questionAnalysis, closeAssignmentNow } = await import("./analysis.server");
 type AssignmentRow = import("./attempt.server").AssignmentRow;
 type AttemptRow = import("./attempt.server").AttemptRow;
 
@@ -393,5 +394,41 @@ describe("teacher's live ranking and handing out early", () => {
     expect(row["opens_at"]).toBe(new Date(T0).toISOString());
     expect(row["closes_at"]).toBe(new Date(T0 + 7200_000).toISOString());
     expect((await openAssignmentNow(OWNER, a.id, T0 + 1000)).changed).toBe(false);
+  });
+});
+
+describe("per-question statistics and closing early", () => {
+  it("closes now, collects the paper being written and counts each question", async () => {
+    const a = seed();
+    const S2 = "cccccccc-0000-4000-8000-000000000002";
+    db.rows("exam_students").push(
+      { id: STUDENT, class_id: a.class_id, full_name: "An" },
+      { id: S2, class_id: a.class_id, full_name: "Bình" },
+    );
+    const row = (id: string) => db.rows("exam_attempts").find((r) => r["id"] === id) as never;
+    const p1 = await beginAttempt(STUDENT, a, "", T0, "d1");
+    const p2 = await beginAttempt(S2, a, "", T0 + 1000, "d2");
+    await recordAnswer(row(p1), 0, { kind: "mcq", choice: 0 }, T0 + 10_000);
+    await finishAttempt(row(p1), "submitted", { now: T0 + 20_000 });
+    await recordAnswer(row(p2), 0, { kind: "mcq", choice: 0 }, T0 + 30_000);
+
+    let stats = await questionAnalysis(OWNER, a.id, T0 + 40_000);
+    expect(stats.ready).toBe(false);
+    await expect(closeAssignmentNow("someone", a.id, T0)).rejects.toThrow();
+    const closed = await closeAssignmentNow(OWNER, a.id, T0 + 50_000);
+    expect(closed.collected).toBe(1);
+    expect(row(p2)["status" as never]).toBe("timeout");
+    expect(db.rows("exam_assignments")[0]!["closes_at"]).toBe(new Date(T0 + 50_000).toISOString());
+    await expect(beginAttempt(STUDENT, a, "", T0 + 60_000, "d1")).rejects.toThrow();
+
+    stats = await questionAnalysis(OWNER, a.id, T0 + 60_000);
+    expect(stats).toMatchObject({ ready: true, classSize: 2, papers: 2 });
+    // each student drew their own paper from the matrix: every paper's questions are counted once
+    const papers = (row(p1)["items" as never] as unknown[]).length * 2;
+    expect(stats.questions.reduce((n, q) => n + q.seen, 0)).toBe(papers);
+    expect(stats.questions.reduce((n, q) => n + q.answered + q.blank, 0)).toBe(papers);
+    expect(new Set(stats.questions.flatMap((q) => q.students.map((x) => x.fullName)))).toEqual(
+      new Set(["An", "Bình"]),
+    );
   });
 });
