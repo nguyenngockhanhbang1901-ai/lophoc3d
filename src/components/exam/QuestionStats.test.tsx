@@ -62,3 +62,27 @@ it("lists every question with counts and rates, sorts, and opens who got it righ
   expect(screen.getByText("Đúng (1)")).toBeTruthy();
   expect(screen.getByText("Sai 2")).toBeTruthy();
 });
+
+it("shows one question on the whole screen with wrong answers grouped, most common first", async () => {
+  const one = q("q1", "Câu toàn màn hình", 1, 3);
+  one.choices = [1, 1, 2, 0];
+  one.students[1]!.answer = "C";
+  one.students[2]!.answer = "C";
+  stats.mockResolvedValue({
+    ready: true,
+    classSize: 4,
+    papers: 4,
+    questions: [one, q("q2", "Câu hai", 2, 2)],
+  });
+  render(<QuestionStats assignmentId="a1" />);
+  await waitFor(() => expect(screen.getByText("Câu toàn màn hình")).toBeTruthy());
+  fireEvent.click(screen.getByRole("button", { name: "Toàn màn hình" }));
+  const full = screen.getByRole("dialog", { name: "Thống kê từng câu toàn màn hình" });
+  expect(full.textContent).toContain("Học sinh trả lời sai (3)");
+  const groups = [...full.querySelectorAll("h4")].map((h) => h.textContent);
+  expect(groups).toEqual(["Chọn C2 em", "Chọn B1 em"]);
+  fireEvent.click(screen.getByRole("button", { name: "Câu sau" }));
+  expect(full.textContent).toContain("Câu hai");
+  fireEvent.click(screen.getByRole("button", { name: /Thoát toàn màn hình/ }));
+  expect(screen.queryByRole("dialog", { name: "Thống kê từng câu toàn màn hình" })).toBeNull();
+});

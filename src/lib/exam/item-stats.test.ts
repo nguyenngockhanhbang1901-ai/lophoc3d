@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import type { QuestionBody } from "./questions";
-import { questionStats } from "./item-stats";
+import { questionStats, wrongGroups, type Verdict } from "./item-stats";
 
 const Q1 = "11111111-1111-4111-8111-111111111111";
 const Q2 = "22222222-2222-4222-8222-222222222222";
@@ -81,4 +81,31 @@ it("counts answers per question in the question's own order and lists who got wh
   ]);
   expect(tf).toMatchObject({ answered: 2, correct: 1, partial: 1, wrong: 0, choices: null });
   expect(tf!.students[0]!.answer).toBe("aĐ bS cĐ dS");
+});
+
+it("groups wrong answers by what was chosen, the most common first", () => {
+  const s = (id: string, verdict: Verdict, answer: string) => ({
+    studentId: id,
+    fullName: id,
+    verdict,
+    answer,
+    share: verdict === "partial" ? 0.5 : verdict === "correct" ? 1 : 0,
+  });
+  const groups = wrongGroups({
+    students: [
+      s("a", "correct", "A"),
+      s("b", "wrong", "C"),
+      s("c", "wrong", "B"),
+      s("d", "wrong", "B"),
+      s("e", "blank", ""),
+      s("f", "wrong", "D"),
+      s("g", "partial", "aĐ bS cĐ dĐ"),
+    ],
+  });
+  expect(groups.map((g) => [g.answer, g.students.length])).toEqual([
+    ["B", 2],
+    ["aĐ bS cĐ dĐ", 1],
+    ["C", 1],
+    ["D", 1],
+  ]);
 });
