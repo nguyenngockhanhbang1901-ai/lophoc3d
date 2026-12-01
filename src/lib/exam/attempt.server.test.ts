@@ -98,6 +98,32 @@ describe("attempt engine", () => {
     a = seed();
   });
 
+  it("lets only phones start a phone-only assignment", async () => {
+    a.settings = { ...(a.settings as object), devices: "phone" };
+    await expect(
+      beginAttempt(STUDENT, a, "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/130", T0 + 60_000),
+    ).rejects.toThrow("chỉ được làm trên điện thoại");
+    const id = await beginAttempt(
+      STUDENT,
+      a,
+      "Mozilla/5.0 (Linux; Android 14; SM-A145F) Chrome/130 Mobile Safari/537.36",
+      T0 + 60_000,
+    );
+    expect(id).toBeTruthy();
+  });
+
+  it("checks the device again when a paper moves to another device", async () => {
+    const { deviceRefusal } = await import("./attempt.server");
+    expect(deviceRefusal({ devices: "phone" }, "Mozilla/5.0 (Windows NT 10.0)")).toMatch(
+      "điện thoại",
+    );
+    expect(deviceRefusal({ devices: "phone" }, "Mozilla/5.0 (iPhone) Mobile")).toBeNull();
+    expect(deviceRefusal({ devices: "computer" }, "Mozilla/5.0 (iPhone) Mobile")).toMatch(
+      "máy tính",
+    );
+    expect(deviceRefusal({}, "anything")).toBeNull();
+  });
+
   it("respects the opening window and the number of attempts", async () => {
     await expect(beginAttempt(STUDENT, a, "", T0 - 1000)).rejects.toThrow("chưa đến giờ mở");
     await expect(beginAttempt(STUDENT, a, "", T0 + 3600_000)).rejects.toThrow("đã đóng");

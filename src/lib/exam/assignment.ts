@@ -8,7 +8,7 @@ import type { QuestionBody, QuestionKind, QuestionMedia } from "./questions";
 export const assignmentSettingsSchema = z.object({
   /** violations (leaving full screen, switching tab) before the paper is collected */
   maxWarnings: z.number().int().min(1).max(50).default(3),
-  devices: z.enum(["any", "computer"]).default("any"),
+  devices: z.enum(["any", "computer", "phone"]).default("any"),
   /** paper_then_key: the paper at once, the key once the assignment is closed.
    * paper: the student sees their own paper again, never the key or which answers were right */
   review: z.enum(["none", "paper", "paper_then_key", "after_close", "immediate"]).default("none"),
