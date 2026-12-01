@@ -14,10 +14,16 @@ export const createExamFromWord = createServerFn({ method: "POST" })
       title: z.string().trim().min(1).max(150),
       sourceFile: z.string().max(200),
       questions: z
-        .array(z.object({ level, body: z.unknown() }))
+        .array(
+          z.object({
+            level,
+            body: z.unknown(),
+            points,
+            statementPoints: z.array(points).length(4).nullable().optional(),
+          }),
+        )
         .min(1)
         .max(200),
-      points: z.object({ mcq: points, tf: points, short: points }),
       shuffleOptions: z.boolean(),
       shuffleOrder: z.boolean(),
       shuffleStatements: z.boolean(),
@@ -31,6 +37,8 @@ export const createExamFromWord = createServerFn({ method: "POST" })
         ...data,
         questions: data.questions.map((q) => ({
           level: q.level,
+          points: q.points,
+          statementPoints: q.statementPoints ?? null,
           body: questionBodySchema.parse(q.body),
         })),
       }),

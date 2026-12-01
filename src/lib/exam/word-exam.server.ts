@@ -3,6 +3,8 @@
 // pinned to one of them, so drawing, timing, anti-cheat and grading are the matrix ones.
 import { examDb } from "./db.server";
 import { KIND_ORDER, matrixSlotsSchema, type MatrixSlot } from "./matrix";
+import { examPointsProblem, pinnedSlots } from "./word-points";
+export { pinnedSlots } from "./word-points";
 import {
   questionBodySchema,
   questionGaps,
@@ -14,8 +16,13 @@ import {
 export interface WordExamInput {
   title: string;
   sourceFile: string;
-  questions: { level: QuestionLevel; body: QuestionBody }[];
-  points: Record<QuestionKind, number>;
+  /** points of each question; đúng/sai with statementPoints is scored statement by statement */
+  questions: {
+    level: QuestionLevel;
+    body: QuestionBody;
+    points: number;
+    statementPoints?: number[] | null | undefined;
+  }[];
   shuffleOptions: boolean;
   shuffleOrder: boolean;
   shuffleStatements: boolean;
@@ -31,20 +38,6 @@ export function wordExamProblems(questions: { body: unknown }[]): string[] {
   });
   if (!questions.length) problems.push("Đề chưa có câu nào");
   return problems;
-}
-
-/** Slots in exam order (Phần I, II, III; file order inside a part), each pinned to one question. */
-export function pinnedSlots(
-  bankId: string,
-  questions: { id: string; kind: QuestionKind; level: QuestionLevel; position: number }[],
-  points: Record<QuestionKind, number>,
-): MatrixSlot[] {
-  return KIND_ORDER.flatMap((kind) =>
-    questions
-      .filter((q) => q.kind === kind)
-      .sort((a, b) => a.position - b.position)
-      .map((q) => ({ bankId, kind, level: q.level, points: points[kind], questionId: q.id })),
-  );
 }
 
 export async function createWordExam(ownerId: string, input: WordExamInput): Promise<string> {
@@ -91,7 +84,9 @@ export async function createWordExam(ownerId: string, input: WordExamInput): Pro
       if (error || !data) throw new Error("Không lưu được câu hỏi của đề");
       saved.push(...(data as typeof saved));
     }
-    const slots = matrixSlotsSchema.parse(pinnedSlots(bankId, saved, input.points));
+    const slots = matrixSlotsSchema.parse(pinnedSlots(bankId, saved, input.questions));
+    const pointsProblem = examPointsProblem(slots);
+    if (pointsProblem) throw new Error(pointsProblem);
     const { data: matrix, error } = await db
       .from("exam_matrices")
       .insert({
@@ -183,6 +178,7 @@ export async function wordExamQuestions(ownerId: string, id: string) {
     questions: slots.map((s) => ({
       id: s.questionId ?? "",
       points: s.points,
+      statementPoints: s.statementPoints ?? null,
       level: byId.get(s.questionId ?? "")?.level ?? s.level ?? "nb",
       body: byId.get(s.questionId ?? "")?.body ?? null,
     })),
@@ -219,11 +215,26 @@ export async function updateWordExamQuestion(
   const kind = body.data.kind;
   const partPoints = (k: QuestionKind, fallback: number) =>
     slots.find((s) => s.kind === k && s.questionId !== questionId)?.points ?? fallback;
-  const next = slots.map((s) =>
-    s.questionId === questionId
-      ? { ...s, kind, level, points: kind === s.kind ? s.points : partPoints(kind, s.points) }
-      : s,
+  // a new kind takes the points of that part; đúng/sai follows the part's rule (per statement
+  // or THPT), statements sharing the points equally
+  const partStatements = slots.some(
+    (s) => s.kind === "tf" && s.questionId !== questionId && s.statementPoints,
   );
+  const next: MatrixSlot[] = slots.map((s) => {
+    if (s.questionId !== questionId) return s;
+    if (kind === s.kind) return { ...s, level };
+    const points = partPoints(kind, s.points);
+    const { statementPoints: _drop, ...rest } = s;
+    return {
+      ...rest,
+      kind,
+      level,
+      points,
+      ...(kind === "tf" && partStatements
+        ? { statementPoints: [0, 0, 0, 0].map(() => points / 4) }
+        : {}),
+    };
+  });
   const ordered = KIND_ORDER.flatMap((k) => next.filter((s) => s.kind === k));
   await db.from("exam_matrices").update({ slots: ordered }).eq("id", id);
   if (assignments.length)

@@ -1,7 +1,7 @@
 // Assignments and attempts: settings the teacher chooses, the open/close window on the server
 // clock, what a student may see of a question, answer shapes, and scoring a finished attempt.
 import { z } from "zod";
-import { TF_SHARES_THPT, scoreShare, type StudentAnswer } from "./grading";
+import { TF_SHARES_THPT, scoreShare, statementShare, type StudentAnswer } from "./grading";
 import type { DrawnItem } from "./matrix";
 import type { QuestionBody, QuestionKind, QuestionMedia } from "./questions";
 
@@ -163,7 +163,7 @@ export function toOriginalAnswer(
  * option order undone; points are scaled so the full matrix equals the assignment scale.
  */
 export function scoreAttempt(
-  items: Pick<DrawnItem, "points" | "optionOrder" | "statementOrder">[],
+  items: Pick<DrawnItem, "points" | "optionOrder" | "statementOrder" | "statementPoints">[],
   bodies: (QuestionBody | null)[],
   answers: (StudentAnswer | null)[],
   scale: number,
@@ -171,7 +171,11 @@ export function scoreAttempt(
   const results = items.map((item, i) => {
     const body = bodies[i];
     const answer = toOriginalAnswer(item, answers[i] ?? null);
-    const share = body ? scoreShare(body.data, answer, TF_SHARES_THPT) : 0;
+    const share = !body
+      ? 0
+      : body.data.kind === "tf" && item.statementPoints
+        ? statementShare(body.data, answer, item.statementPoints)
+        : scoreShare(body.data, answer, TF_SHARES_THPT);
     return { share, points: item.points, earned: share * item.points };
   });
   const total = items.reduce((s, it) => s + it.points, 0);
