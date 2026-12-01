@@ -165,3 +165,33 @@ describe("SMAS import/export plan", () => {
     ]);
   });
 });
+
+describe("nextTxColumn (Lấy điểm tự động)", () => {
+  it("takes the first TX column nobody has a score in, else adds TX3 after the last TX", async () => {
+    const { defaultColumns, nextTxColumn } = await import("./scores");
+    const cols = defaultColumns(2);
+    expect(nextTxColumn(cols, new Set())).toMatchObject({ key: "tx1", columns: null });
+    expect(nextTxColumn(cols, new Set(["tx1", "gk"]))).toMatchObject({ key: "tx2", columns: null });
+    const added = nextTxColumn(cols, new Set(["tx1", "tx2"]));
+    expect(added).toMatchObject({ key: "tx3", label: "TX3" });
+    expect("columns" in added && added.columns!.map((c) => c.key)).toEqual([
+      "tx1",
+      "tx2",
+      "tx3",
+      "gk",
+      "ck",
+      "nx",
+    ]);
+  });
+
+  it("stops at 20 columns", async () => {
+    const { nextTxColumn } = await import("./scores");
+    const full = Array.from({ length: 20 }, (_, i) => ({
+      key: `tx${i + 1}`,
+      kind: "tx" as const,
+      label: `TX${i + 1}`,
+    }));
+    const used = new Set(full.map((c) => c.key));
+    expect(nextTxColumn(full, used)).toHaveProperty("error");
+  });
+});

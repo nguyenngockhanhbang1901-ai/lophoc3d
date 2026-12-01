@@ -363,7 +363,7 @@ export function ExamAssignments({ userId }: { userId: string }) {
                 run(async () => {
                   const r = await linkFn({ data: { id: linking.id, target } });
                   setNotice(
-                    `Đã bật lấy điểm bài “${linking.title}”: ghi ${r.written} điểm vào sổ. Bài nộp sau và mỗi lần chấm lại sẽ tự cập nhật.`,
+                    `Đã bật lấy điểm bài “${linking.title}” vào cột ${r.column ?? ""}${r.addedColumn ? " (cột mới vừa thêm vào sổ)" : ""}: ghi ${r.written} điểm. Bài nộp sau và mỗi lần chấm lại sẽ tự cập nhật.`,
                   );
                   setLinking(null);
                   await load();
@@ -1487,7 +1487,7 @@ function GradebookLinkForm({
       .then((b) => {
         setBooks(b);
         setBookId(b[0]?.id ?? "");
-        setColumn(b[0]?.columns[0]?.key ?? "");
+        setColumn("auto");
       })
       .catch((e) => setError(message(e)));
   }, [load, assignment.classId]);
@@ -1522,7 +1522,7 @@ function GradebookLinkForm({
               value={bookId}
               onChange={(e) => {
                 setBookId(e.target.value);
-                setColumn(books.find((b) => b.id === e.target.value)?.columns[0]?.key ?? "");
+                setColumn("auto");
               }}
             >
               {books.map((b) => (
@@ -1539,6 +1539,9 @@ function GradebookLinkForm({
               value={column}
               onChange={(e) => setColumn(e.target.value)}
             >
+              <option value="auto">
+                Tự động: cột TX còn trống đầu tiên (hết thì thêm cột TX mới)
+              </option>
               {book?.columns.map((c) => (
                 <option key={c.key} value={c.key}>
                   {c.label}
@@ -1546,10 +1549,17 @@ function GradebookLinkForm({
               ))}
             </select>
           </label>
-          <p className="text-xs text-amber-800">
-            Điểm cũ trong cột này của các em đã làm bài sẽ được thay bằng điểm bài thi; em chưa làm
-            bài giữ nguyên ô.
-          </p>
+          {column === "auto" ? (
+            <p className="text-xs text-muted-foreground">
+              Ví dụ sổ có TX1, TX2: TX1 chưa em nào có điểm thì ghi vào TX1; TX1 đã có điểm thì ghi
+              vào TX2; cả hai đã có điểm thì tự thêm cột TX3.
+            </p>
+          ) : (
+            <p className="text-xs text-amber-800">
+              Điểm cũ trong cột này của các em đã làm bài sẽ được thay bằng điểm bài thi; em chưa
+              làm bài giữ nguyên ô.
+            </p>
+          )}
         </>
       )}
       <div className="flex justify-end gap-2">
