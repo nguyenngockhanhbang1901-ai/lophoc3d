@@ -580,7 +580,13 @@ export const setGradebookLink = createServerFn({ method: "POST" })
   .inputValidator(
     z.object({
       id: uuid,
-      target: z.object({ bookId: uuid, column: z.string().regex(/^[a-z0-9_]{1,20}$/) }).nullable(),
+      /** column "auto": the first empty TX column, or a new TX column when all are used */
+      target: z
+        .object({
+          bookId: uuid,
+          column: z.union([z.literal("auto"), z.string().regex(/^[a-z0-9_]{1,20}$/)]),
+        })
+        .nullable(),
     }),
   )
   .handler(async ({ data, context }) => {
@@ -594,6 +600,9 @@ export const setGradebookLink = createServerFn({ method: "POST" })
       .maybeSingle();
     if (!row) throw new Error("Không tìm thấy bài giao");
     const a = row as { class_id: string; settings: unknown };
+    let target: { bookId: string; column: string } | null = null;
+    let columnLabel: string | null = null;
+    let addedColumn = false;
     if (data.target) {
       const { data: book } = await db
         .from("gb_books")
@@ -604,18 +613,51 @@ export const setGradebookLink = createServerFn({ method: "POST" })
       const b = book as { class_id: string; columns: unknown } | null;
       if (!b || b.class_id !== a.class_id)
         throw new Error("Sổ điểm này không phải của lớp được giao bài");
+      let column = data.target.column;
+      if (column === "auto") {
+        // the first TX column nobody has a score in, or a new TX column after the last one
+        const { columnsSchema, nextTxColumn } = await import("@/lib/gradebook/scores");
+        const columns = columnsSchema.parse(b.columns);
+        const { data: filled } = await db
+          .from("gb_scores")
+          .select("column_key,num,txt")
+          .eq("book_id", data.target.bookId);
+        const used = new Set(
+          ((filled ?? []) as { column_key: string; num: number | null; txt: string | null }[])
+            .filter((r) => r.num !== null || !!r.txt)
+            .map((r) => r.column_key),
+        );
+        const pick = nextTxColumn(columns, used);
+        if ("error" in pick) throw new Error(pick.error);
+        if (pick.columns) {
+          const { error } = await db
+            .from("gb_books")
+            .update({ columns: pick.columns, updated_at: new Date().toISOString() })
+            .eq("id", data.target.bookId);
+          if (error) throw new Error("Không thêm được cột điểm mới");
+          b.columns = pick.columns;
+          addedColumn = true;
+        }
+        column = pick.key;
+      }
       const col = (Array.isArray(b.columns) ? b.columns : []).find(
-        (c: { key?: string }) => c?.key === data.target!.column,
-      ) as { kind?: string } | undefined;
+        (c: { key?: string }) => c?.key === column,
+      ) as { kind?: string; label?: string } | undefined;
       if (!col || !["tx", "gk", "ck"].includes(col.kind ?? ""))
         throw new Error("Hãy chọn một cột điểm số (TX, GK hoặc CK)");
+      target = { bookId: data.target.bookId, column };
+      columnLabel = col.label ?? column;
     }
-    const settings = { ...readSettings(a.settings), gradebook: data.target };
+    const settings = { ...readSettings(a.settings), gradebook: target };
     const { error } = await db
       .from("exam_assignments")
       .update({ settings, updated_at: new Date().toISOString() })
       .eq("id", data.id);
     if (error) throw new Error("Không lưu được");
     const { syncGradebook } = await import("./regrade.server");
-    return { written: data.target ? await syncGradebook(data.id) : 0 };
+    return {
+      written: target ? await syncGradebook(data.id) : 0,
+      column: columnLabel,
+      addedColumn,
+    };
   });

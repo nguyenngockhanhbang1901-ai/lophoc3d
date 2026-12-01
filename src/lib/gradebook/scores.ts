@@ -191,3 +191,30 @@ export const SCORE_TONE_CLASS: Record<"" | "low" | "very_low", string> = {
   very_low: "text-red-900 font-bold bg-red-100",
 };
 export const scoreClass = (v: number | null | undefined) => SCORE_TONE_CLASS[scoreTone(v)];
+
+/**
+ * The column an exam's scores go to when the teacher lets it choose ("Lấy điểm" automatically):
+ * the first ĐĐG TX column nobody has a score in yet; when every TX column is used, a new one
+ * (TX3, TX4…) is added right after the last TX column. Returns the column key and, when a
+ * column was added, the book's new column list.
+ */
+export function nextTxColumn(
+  columns: BookColumn[],
+  usedKeys: ReadonlySet<string>,
+): { key: string; label: string; columns: BookColumn[] | null } | { error: string } {
+  const tx = columns.filter((c) => c.kind === "tx");
+  const free = tx.find((c) => !usedKeys.has(c.key));
+  if (free) return { key: free.key, label: free.label, columns: null };
+  if (columns.length >= 20) return { error: "Sổ điểm đã đủ 20 cột, không thêm cột TX được nữa" };
+  const keys = new Set(columns.map((c) => c.key));
+  let n = tx.length + 1;
+  while (keys.has(`tx${n}`)) n += 1;
+  const added: BookColumn = { key: `tx${n}`, kind: "tx", label: `TX${tx.length + 1}` };
+  const last = columns.lastIndexOf(tx[tx.length - 1]!);
+  const at = last >= 0 ? last + 1 : 0;
+  return {
+    key: added.key,
+    label: added.label,
+    columns: [...columns.slice(0, at), added, ...columns.slice(at)],
+  };
+}

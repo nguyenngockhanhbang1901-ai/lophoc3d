@@ -73,7 +73,7 @@ beforeEach(() => {
       ],
     },
   ]);
-  fns.setGradebookLink.mockResolvedValue({ written: 38 });
+  fns.setGradebookLink.mockResolvedValue({ written: 38, column: "TX3", addedColumn: true });
 });
 
 describe("assignment points and Lấy điểm", () => {
@@ -105,6 +105,18 @@ describe("assignment points and Lấy điểm", () => {
     expect(fns.setGradebookLink).toHaveBeenCalledWith({
       data: { id: "a1", target: { bookId: "b1", column: "gk" } },
     });
-    expect(await screen.findByText(/ghi 38 điểm vào sổ/)).toBeTruthy();
+    expect(await screen.findByText(/ghi 38 điểm/)).toBeTruthy();
+  });
+
+  it("chooses the TX column automatically by default", async () => {
+    render(<ExamAssignments userId="t" />);
+    fireEvent.click(await screen.findByLabelText(/Lấy điểm vào sổ điểm/));
+    await waitFor(() => expect(screen.getByText("Toán · HKI · 2026-2027")).toBeTruthy());
+    expect((screen.getByLabelText("Cột điểm") as HTMLSelectElement).value).toBe("auto");
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Lấy điểm" })));
+    expect(fns.setGradebookLink).toHaveBeenCalledWith({
+      data: { id: "a1", target: { bookId: "b1", column: "auto" } },
+    });
+    expect(await screen.findByText(/vào cột TX3 \(cột mới vừa thêm vào sổ\)/)).toBeTruthy();
   });
 });
