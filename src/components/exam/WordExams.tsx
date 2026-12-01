@@ -8,9 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import {
   KIND_ORDER,
-  defaultPartPoints,
   drawExam,
-  normalizedPartPoints,
   round2,
   formatPoints,
   seededRandom,
@@ -21,10 +19,26 @@ import {
 import type { MatrixRow } from "@/lib/exam/matrix-store";
 import {
   KIND_LABEL,
+  STATEMENT_LETTERS,
   type QuestionBody,
   type QuestionKind,
   type QuestionLevel,
 } from "@/lib/exam/questions";
+import {
+  initialPartTotals,
+  parsePoints,
+  partTotal,
+  pinnedSlots,
+  planFromParts,
+  planScores,
+  planTotal,
+  setPartTotal,
+  setQuestionPoints,
+  setStatementPoints,
+  showPoints,
+  type PointsPlan,
+  type QuestionScore,
+} from "@/lib/exam/word-points";
 import {
   createExamFromWord,
   fixWordExamQuestion,
@@ -214,25 +228,54 @@ export function WordExams({
 interface CreateValues {
   title: string;
   sourceFile: string;
-  questions: { level: QuestionLevel; body: QuestionBody }[];
-  points: Record<QuestionKind, number>;
+  questions: {
+    level: QuestionLevel;
+    body: QuestionBody;
+    points: number;
+    statementPoints: number[] | null;
+  }[];
   shuffleOptions: boolean;
   shuffleOrder: boolean;
   shuffleStatements: boolean;
 }
 
-/** "0,7" or "0.7" → 0.7; null when it is not a number. */
-function parseDecimal(text: string): number | null {
-  const t = text.trim().replace(",", ".");
-  if (!/^\d+(\.\d*)?$|^\.\d+$/.test(t)) return null;
-  return Number(t);
+/** A small points box: shows hundredths, accepts "0,6" or "0.6", reports each valid number. */
+function PointBox({
+  value,
+  onChange,
+  label,
+  className = "w-16",
+}: {
+  value: number;
+  onChange: (n: number) => void;
+  label: string;
+  className?: string;
+}) {
+  const [text, setText] = useState(showPoints(value));
+  useEffect(() => {
+    const typed = parsePoints(text);
+    // follow changes made elsewhere (a part total shared again), not the box's own typing
+    if (typed === null || Math.abs(typed - value) > 0.005) setText(showPoints(value));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [value]);
+  return (
+    <Input
+      inputMode="decimal"
+      aria-label={label}
+      className={`h-8 px-2 text-right tabular-nums ${className}`}
+      value={text}
+      aria-invalid={parsePoints(text) === null}
+      onChange={(e) => {
+        setText(e.target.value);
+        const n = parsePoints(e.target.value);
+        if (n !== null) onChange(n);
+      }}
+      onBlur={() => setText(showPoints(value))}
+    />
+  );
 }
 
-function showPoints(p: Record<QuestionKind, number>): Record<QuestionKind, string> {
-  return { mcq: round2(p.mcq), tf: round2(p.tf), short: round2(p.short) };
-}
-
-function ExamSettings({
+export function ExamSettings({
   picked,
   busy,
   onBack,
@@ -243,51 +286,24 @@ function ExamSettings({
   onBack: () => void;
   onCreate: (v: CreateValues) => Promise<void>;
 }) {
-  const counts = useMemo(() => {
-    const c: Record<QuestionKind, number> = { mcq: 0, tf: 0, short: 0 };
-    for (const q of picked.questions) c[q.body.data.kind] += 1;
-    return c;
-  }, [picked]);
+  const kinds = useMemo(() => picked.questions.map((q) => q.body.data.kind), [picked]);
   const [title, setTitle] = useState(picked.fileName.replace(/\.docx$/i, "").slice(0, 150));
-  const kindsUsed = KIND_ORDER.filter((k) => counts[k] > 0);
-  const questionCount = picked.questions.length;
-  const [total, setTotal] = useState(10);
-  const [totalText, setTotalText] = useState("10");
-  const [points, setPoints] = useState<Record<QuestionKind, number>>(() =>
-    defaultPartPoints(counts, 10),
-  );
-  // what the teacher sees/types in each box; numbers shown rounded to hundredths
-  const [pointText, setPointText] = useState<Record<QuestionKind, string>>(() =>
-    showPoints(defaultPartPoints(counts, 10)),
+  const kindsUsed = KIND_ORDER.filter((k) => kinds.includes(k));
+  const [plan, setPlan] = useState<PointsPlan>(() =>
+    planFromParts(kinds, initialPartTotals(kinds)),
   );
   const [shuffleOptions, setShuffleOptions] = useState(true);
   const [shuffleOrder, setShuffleOrder] = useState(true);
   const [shuffleStatements, setShuffleStatements] = useState(true);
   const [error, setError] = useState("");
-  const sum = kindsUsed.reduce((t, k) => t + counts[k] * points[k], 0);
-  // stored points: same proportions, scaled so every question together is exactly `total`
-  const stored = useMemo(
-    () => normalizedPartPoints(counts, points, total),
-    [counts, points, total],
-  );
-  const apply = (p: Record<QuestionKind, number>) => {
-    setPoints(p);
-    setPointText(showPoints(p));
-  };
-  const changeTotal = (text: string) => {
-    setTotalText(text);
-    const n = parseDecimal(text);
-    if (n === null || n < 1 || n > 100) return;
-    setTotal(n);
-    // keep the teacher's proportions between parts, rescaled to the new total
-    apply(sum > 0 ? normalizedPartPoints(counts, points, n) : defaultPartPoints(counts, n));
-  };
-  const totalProblem = (() => {
-    const n = parseDecimal(totalText);
-    return n === null || n < 1 || n > 100 ? "Tổng điểm phải từ 1 đến 100" : "";
-  })();
-  // the example uses a whole-point question (trắc nghiệm or trả lời ngắn), not đúng/sai
-  const firstKind = kindsUsed.find((k) => k !== "tf");
+  const total = planTotal(plan);
+  const totalProblem =
+    total <= 0
+      ? "Tổng điểm của đề phải lớn hơn 0"
+      : total > 100.000001
+        ? "Tổng điểm của đề không quá 100"
+        : "";
+  const scores = useMemo(() => planScores(plan), [plan]);
   return (
     <form
       className="grid gap-3"
@@ -298,8 +314,12 @@ function ExamSettings({
         onCreate({
           title,
           sourceFile: picked.fileName,
-          questions: picked.questions.map((q) => ({ level: q.level, body: q.body })),
-          points: stored,
+          questions: picked.questions.map((q, i) => ({
+            level: q.level,
+            body: q.body,
+            points: scores[i]!.points,
+            statementPoints: scores[i]!.statementPoints,
+          })),
           shuffleOptions,
           shuffleOrder,
           shuffleStatements,
@@ -315,86 +335,84 @@ function ExamSettings({
         Tên đề
         <Input required maxLength={150} value={title} onChange={(e) => setTitle(e.target.value)} />
       </label>
-      <div className="grid gap-2 rounded-md border p-3 text-sm">
-        <label className="flex flex-wrap items-center gap-2">
-          <span className="w-48 font-medium">Tổng điểm bài</span>
-          <Input
-            inputMode="decimal"
-            className="w-24"
-            value={totalText}
-            onChange={(e) => changeTotal(e.target.value)}
-            aria-invalid={!!totalProblem}
-          />
-          <span className="text-muted-foreground">điểm (đúng hết được đúng số điểm này)</span>
-        </label>
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="font-medium">Điểm mỗi câu</span>
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            onClick={() => apply(defaultPartPoints(counts, total, "even"))}
-          >
-            Chia đều {round2(total)} điểm
-          </Button>
-          {kindsUsed.length > 1 && (
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              onClick={() => apply(defaultPartPoints(counts, total, "thpt"))}
-            >
-              Theo tỉ lệ đề tốt nghiệp (0,25 / 1 / 0,5)
-            </Button>
-          )}
-        </div>
-        {kindsUsed.map((k) => (
-          <label key={k} className="flex flex-wrap items-center gap-2">
-            <span className="w-48">{PART[k]}</span>
-            <span className="w-16 text-muted-foreground">{counts[k]} câu ×</span>
-            <Input
-              inputMode="decimal"
-              className="w-24"
-              value={pointText[k]}
-              onChange={(e) => {
-                const text = e.target.value;
-                setPointText((p) => ({ ...p, [k]: text }));
-                const n = parseDecimal(text);
-                if (n !== null && n >= 0 && n <= 100) setPoints((p) => ({ ...p, [k]: n }));
-              }}
-            />
-            <span className="text-muted-foreground">= {round2(counts[k] * points[k])} điểm</span>
-          </label>
-        ))}
+      <div className="grid gap-3 rounded-md border p-3 text-sm">
+        <p className="text-muted-foreground">
+          Nhập tổng điểm từng phần: điểm được chia đều cho các câu (câu đúng/sai chia đều cho 4 ý).
+          Muốn khác thì sửa trực tiếp ô điểm của từng câu, từng ý.
+        </p>
+        {kindsUsed.map((k) => {
+          const indexes = kinds.flatMap((x, i) => (x === k ? [i] : []));
+          const part = partTotal(plan, kinds, k);
+          const perStatement = k === "tf" && !plan.tfThpt;
+          return (
+            <section key={k} className="grid gap-2 rounded-md border bg-muted/20 p-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-semibold">{PART[k]}</span>
+                <span className="text-muted-foreground">{indexes.length} câu · tổng</span>
+                <PointBox
+                  label={`Tổng điểm ${PART[k]}`}
+                  className="w-20"
+                  value={part}
+                  onChange={(n) => setPlan((p) => setPartTotal(p, kinds, k, n))}
+                />
+                <span className="text-muted-foreground">điểm</span>
+                {k === "tf" && (
+                  <label className="ml-auto flex items-center gap-1.5">
+                    <input
+                      type="checkbox"
+                      checked={plan.tfThpt}
+                      onChange={(e) => setPlan((p) => ({ ...p, tfThpt: e.target.checked }))}
+                    />
+                    Tính theo THPT (đúng 1 ý 10%, 2 ý 25%, 3 ý 50%, 4 ý 100% điểm câu)
+                  </label>
+                )}
+              </div>
+              <div className={perStatement ? "grid gap-1" : "flex flex-wrap gap-x-3 gap-y-1"}>
+                {indexes.map((qi, n) => {
+                  const sc = plan.scores[qi]!;
+                  return (
+                    <div key={qi} className="flex items-center gap-1">
+                      <span className="w-14 text-xs text-muted-foreground">Câu {n + 1}</span>
+                      {perStatement && sc.statementPoints ? (
+                        <>
+                          {sc.statementPoints.map((sp, j) => (
+                            <span key={j} className="flex items-center gap-0.5">
+                              <span className="text-xs font-semibold">{STATEMENT_LETTERS[j]})</span>
+                              <PointBox
+                                label={`Câu ${n + 1} ý ${STATEMENT_LETTERS[j]}`}
+                                className="w-14"
+                                value={sp}
+                                onChange={(v) => setPlan((p) => setStatementPoints(p, qi, j, v))}
+                              />
+                            </span>
+                          ))}
+                          <span className="ml-1 text-xs text-muted-foreground">=</span>
+                          <PointBox
+                            label={`Điểm ${PART[k]} câu ${n + 1}`}
+                            value={sc.points}
+                            onChange={(v) => setPlan((p) => setQuestionPoints(p, qi, v))}
+                          />
+                        </>
+                      ) : (
+                        <PointBox
+                          label={`Điểm ${PART[k]} câu ${n + 1}`}
+                          value={sc.points}
+                          onChange={(v) => setPlan((p) => setQuestionPoints(p, qi, v))}
+                        />
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          );
+        })}
         {totalProblem ? (
           <p className="text-destructive">{totalProblem}</p>
         ) : (
-          <div className="grid gap-0.5 text-green-800">
-            {Math.abs(sum - total) > 0.005 && (
-              <p className="text-amber-800">
-                Các câu cộng lại {round2(sum)} điểm; điểm bài được quy về tổng {round2(total)} điểm
-                theo đúng tỉ lệ điểm giữa các câu.
-              </p>
-            )}
-            <p>
-              Đúng hết: <b>{round2(total)}</b> điểm.{" "}
-              {kindsUsed.map((k, i) => (
-                <span key={k}>
-                  {i > 0 && "; "}
-                  {kindsUsed.length > 1 ? `${PART[k]}: mỗi` : "Mỗi"} câu đúng ≈ {round2(stored[k])}{" "}
-                  điểm
-                </span>
-              ))}
-              .
-            </p>
-            {firstKind && questionCount > 1 && (
-              <p className="text-muted-foreground">
-                Ví dụ: sai 1 câu {kindsUsed.length > 1 ? `ở ${PART[firstKind]} ` : ""}→{" "}
-                {round2(total - stored[firstKind])} điểm (tính trên số câu đúng, làm tròn đến hàng
-                phần trăm).
-              </p>
-            )}
-          </div>
+          <p className="text-green-800">
+            Tổng điểm bài (đúng hết): <b>{showPoints(total)}</b> điểm.
+          </p>
         )}
       </div>
       <div className="grid gap-1 rounded-md border p-3 text-sm">
@@ -426,7 +444,7 @@ function ExamSettings({
       </div>
       <Preview
         questions={picked.questions}
-        points={stored}
+        scores={scores}
         shuffle={{ shuffleOptions, shuffleOrder, shuffleStatements }}
       />
       {error && <p className="error-note">{error}</p>}
@@ -445,23 +463,26 @@ function ExamSettings({
 /** What one student might receive, with the same drawing code the server uses. */
 function Preview({
   questions,
-  points,
+  scores,
   shuffle,
 }: {
   questions: ImportedForSave[];
-  points: Record<QuestionKind, number>;
+  scores: QuestionScore[];
   shuffle: { shuffleOptions: boolean; shuffleOrder: boolean; shuffleStatements: boolean };
 }) {
   const [seed, setSeed] = useState<number | null>(null);
   const exam: DrawnExam | null = useMemo(() => {
     if (seed === null) return null;
     const ids = questions.map((_, i) => `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`);
-    const slots = KIND_ORDER.flatMap((k) =>
-      questions.flatMap((q, i) =>
-        q.body.data.kind === k
-          ? [{ bankId: ids[0]!, kind: k, level: q.level, points: points[k], questionId: ids[i]! }]
-          : [],
-      ),
+    const slots = pinnedSlots(
+      ids[0]!,
+      questions.map((q, i) => ({
+        id: ids[i]!,
+        kind: q.body.data.kind,
+        level: q.level,
+        position: i,
+      })),
+      scores,
     );
     const pool = questions.map((q, i) => ({
       id: ids[i]!,
@@ -471,7 +492,7 @@ function Preview({
       position: i,
     }));
     return drawExam(slots, pool, seededRandom(seed), shuffle);
-  }, [seed, questions, points, shuffle]);
+  }, [seed, questions, scores, shuffle]);
   const index = (id: string) => Number(id.slice(-12));
   return (
     <div className="grid gap-2">
@@ -492,7 +513,10 @@ function Preview({
             return (
               <li key={it.questionId} className="rounded border p-2">
                 <div className="mb-1 text-xs text-muted-foreground">
-                  Câu {n + 1} · {KIND_LABEL[it.kind]} · mã đề {exam.code}
+                  Câu {n + 1} · {KIND_LABEL[it.kind]} · {showPoints(it.points)} điểm
+                  {it.statementPoints &&
+                    ` (${it.statementPoints.map((p) => showPoints(p)).join(" · ")} theo thứ tự gốc a–d)`}{" "}
+                  · mã đề {exam.code}
                 </div>
                 <QuestionView
                   body={withOptionOrder(body, it.optionOrder, it.statementOrder)}
@@ -520,7 +544,13 @@ function ExamQuestions({
   const fix = useServerFn(fixWordExamQuestion);
   const [data, setData] = useState<{
     locked: boolean;
-    questions: { id: string; points: number; level: QuestionLevel; body: QuestionBody | null }[];
+    questions: {
+      id: string;
+      points: number;
+      statementPoints: number[] | null;
+      level: QuestionLevel;
+      body: QuestionBody | null;
+    }[];
   } | null>(null);
   const [editing, setEditing] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
@@ -552,6 +582,11 @@ function ExamQuestions({
               <div className="mb-1 flex items-center gap-2 text-xs text-muted-foreground">
                 <span className="font-semibold text-foreground">Câu {i + 1}</span>
                 {q.body && KIND_LABEL[q.body.data.kind]} · {round2(q.points)} điểm
+                {q.statementPoints
+                  ? ` (${q.statementPoints.map((p, j) => `${STATEMENT_LETTERS[j]}) ${showPoints(p)}`).join(", ")})`
+                  : q.body?.data.kind === "tf"
+                    ? " (tính theo THPT)"
+                    : ""}
                 {!data.locked && q.body && (
                   <Button
                     size="sm"

@@ -17,6 +17,11 @@ export const matrixSlotSchema = z.object({
    * toán below it); bankId then repeats this id
    */
   topicId: z.string().uuid().optional(),
+  /**
+   * đúng/sai only: points of statements a–d (question's own order), each earned on its own;
+   * absent = the national exam's rule (1 → 10%, 2 → 25%, 3 → 50%, 4 → 100% of points)
+   */
+  statementPoints: z.array(z.number().min(0).max(100)).length(4).optional(),
 });
 export const matrixSlotsSchema = z.array(matrixSlotSchema).max(200);
 export type MatrixSlot = z.infer<typeof matrixSlotSchema>;
@@ -268,6 +273,8 @@ export interface DrawnItem {
   optionOrder: number[] | null;
   /** order the four statements are shown in (original indices), tf only; absent = a, b, c, d */
   statementOrder?: number[] | null;
+  /** đúng/sai scored per statement (copied from the slot); absent = THPT rule */
+  statementPoints?: number[] | null;
 }
 
 export interface DrawnExam {
@@ -316,6 +323,9 @@ export function drawExam(
           : null,
       ...(slot.kind === "tf" && options.shuffleStatements
         ? { statementOrder: shuffle([0, 1, 2, 3], random) }
+        : {}),
+      ...(slot.kind === "tf" && slot.statementPoints
+        ? { statementPoints: slot.statementPoints }
         : {}),
     };
   }

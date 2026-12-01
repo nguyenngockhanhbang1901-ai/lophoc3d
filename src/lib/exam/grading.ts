@@ -40,6 +40,24 @@ export function shortAnswerMatches(
   });
 }
 
+/**
+ * Share of a đúng/sai question scored statement by statement: each statement right earns its
+ * own points (statementPoints, in the question's own order), out of their sum.
+ */
+export function statementShare(
+  data: Extract<QuestionData, { kind: "tf" }>,
+  answer: StudentAnswer | null,
+  statementPoints: readonly number[],
+): number {
+  const total = statementPoints.reduce((s, p) => s + p, 0);
+  if (!answer || answer.kind !== "tf" || total <= 0) return 0;
+  const earned = data.correct.reduce(
+    (s, c, i) => s + (c !== null && answer.choices[i] === c ? (statementPoints[i] ?? 0) : 0),
+    0,
+  );
+  return earned / total;
+}
+
 /** Fraction of the question's points earned, 0..1. */
 export function scoreShare(
   data: QuestionData,

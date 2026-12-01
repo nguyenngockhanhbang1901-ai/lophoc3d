@@ -42,8 +42,11 @@ const short: QuestionBody = {
 const input = (questions: QuestionBody[]) => ({
   title: "Kiểm tra 15 phút",
   sourceFile: "de-15-phut.docx",
-  questions: questions.map((body) => ({ level: "nb" as const, body })),
-  points: { mcq: 0.25, tf: 1, short: 0.5 },
+  questions: questions.map((body) => ({
+    level: "nb" as const,
+    body,
+    points: { mcq: 0.25, tf: 1, short: 0.5 }[body.data.kind],
+  })),
   shuffleOptions: true,
   shuffleOrder: true,
   shuffleStatements: true,
@@ -159,5 +162,34 @@ describe("exams made from a Word file", () => {
     await deleteWordExam(OWNER, id);
     expect(db.rows("exam_matrices")).toHaveLength(0);
     expect(db.rows("exam_banks")).toHaveLength(0);
+  });
+});
+
+describe("points per question and per statement", () => {
+  it("keeps the teacher's points and grades đúng/sai statement by statement", async () => {
+    const id = await createWordExam(OWNER, {
+      ...input([mcq(1), tf]),
+      questions: [
+        { level: "nb", body: mcq(1), points: 0.6 },
+        { level: "nb", body: tf, points: 4, statementPoints: [1, 1, 1, 1] },
+      ],
+    });
+    const slots = db.rows("exam_matrices")[0]!["slots"] as {
+      points: number;
+      statementPoints?: number[];
+    }[];
+    expect(slots.map((s) => s.points)).toEqual([0.6, 4]);
+    expect(slots[1]!.statementPoints).toEqual([1, 1, 1, 1]);
+    const q = await wordExamQuestions(OWNER, id);
+    expect(q.questions[1]!.statementPoints).toEqual([1, 1, 1, 1]);
+  });
+
+  it("refuses an exam worth nothing", async () => {
+    await expect(
+      createWordExam(OWNER, {
+        ...input([mcq(1)]),
+        questions: [{ level: "nb", body: mcq(1), points: 0 }],
+      }),
+    ).rejects.toThrow("lớn hơn 0");
   });
 });
