@@ -27,6 +27,7 @@ function analysisReady(a: AssignmentSummary): boolean {
   );
 }
 import type { AttemptDetail } from "@/lib/exam/review.server";
+import { paperSummary, type MissedQuestion, type ReviewQuestion } from "@/lib/exam/review";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -846,7 +847,10 @@ function Results({ assignment }: { assignment: AssignmentSummary }) {
   const revokeFn = useServerFn(revokeRetake);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [granting, setGranting] = useState(false);
-  const [detailOf, setDetailOf] = useState<StudentResult | null>(null);
+  const [detailOf, setDetailOf] = useState<{
+    student: StudentResult;
+    tab: "timeline" | "questions";
+  } | null>(null);
   const reportFn = useServerFn(assignmentReport);
   const [exporting, setExporting] = useState(false);
   const [now, setNow] = useState(() => Date.now());
@@ -974,14 +978,24 @@ function Results({ assignment }: { assignment: AssignmentSummary }) {
                     <td className="p-2">{i + 1}</td>
                     <td className="p-2 font-medium">
                       {r.attempts.length ? (
-                        <button
-                          type="button"
-                          className="text-left underline-offset-2 hover:underline"
-                          title="Xem chi tiết quá trình làm bài"
-                          onClick={() => setDetailOf(r)}
-                        >
-                          {r.fullName}
-                        </button>
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                          <button
+                            type="button"
+                            className="text-left underline-offset-2 hover:underline"
+                            title="Xem chi tiết quá trình làm bài"
+                            onClick={() => setDetailOf({ student: r, tab: "timeline" })}
+                          >
+                            {r.fullName}
+                          </button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="h-6 px-2 text-xs"
+                            onClick={() => setDetailOf({ student: r, tab: "questions" })}
+                          >
+                            Xem bài
+                          </Button>
+                        </div>
                       ) : (
                         r.fullName
                       )}
@@ -1056,7 +1070,13 @@ function Results({ assignment }: { assignment: AssignmentSummary }) {
       )}
       <Dialog open={!!detailOf} onOpenChange={(o) => !o && setDetailOf(null)}>
         <DialogContent className="max-h-[90vh] max-w-4xl overflow-y-auto">
-          {detailOf && <AttemptDetailView student={detailOf} />}
+          {detailOf && (
+            <AttemptDetailView
+              key={`${detailOf.student.studentId}:${detailOf.tab}`}
+              student={detailOf.student}
+              initialTab={detailOf.tab}
+            />
+          )}
         </DialogContent>
       </Dialog>
       <Dialog open={granting} onOpenChange={setGranting}>
@@ -1120,11 +1140,17 @@ const CLOCK = new Intl.DateTimeFormat("vi-VN", {
   second: "2-digit",
 });
 
-function AttemptDetailView({ student }: { student: StudentResult }) {
+function AttemptDetailView({
+  student,
+  initialTab = "timeline",
+}: {
+  student: StudentResult;
+  initialTab?: "timeline" | "questions";
+}) {
   const load = useServerFn(attemptDetail);
   const [attemptId, setAttemptId] = useState(student.attempts[student.attempts.length - 1]!.id);
   const [detail, setDetail] = useState<AttemptDetail | null>(null);
-  const [tab, setTab] = useState<"timeline" | "questions">("timeline");
+  const [tab, setTab] = useState<"timeline" | "questions">(initialTab);
   const [error, setError] = useState("");
   useEffect(() => {
     setDetail(null);
@@ -1220,14 +1246,87 @@ function AttemptDetailView({ student }: { student: StudentResult }) {
             </ol>
           ) : (
             <div className="grid gap-2">
+              <PaperSummaryView questions={detail.questions} labels={detail.labels} />
               {detail.questions.map((q, i) => (
-                <ReviewQuestionCard key={i} label={detail.labels[i] ?? `Câu ${i + 1}`} q={q} />
+                <ReviewQuestionCard
+                  key={i}
+                  id={`paper-q-${i}`}
+                  framed
+                  label={detail.labels[i] ?? `Câu ${i + 1}`}
+                  q={q}
+                />
               ))}
             </div>
           )}
         </>
       )}
     </div>
+  );
+}
+
+const MISSED_TONE: Record<MissedQuestion["kind"], string> = {
+  wrong: "border-red-400 bg-red-50 text-red-800",
+  partial: "border-amber-400 bg-amber-50 text-amber-800",
+  blank: "border-gray-300 bg-muted text-muted-foreground",
+};
+
+/** Right and wrong counts for one paper, and the wrong questions as links to their cards. */
+function PaperSummaryView({
+  questions,
+  labels,
+}: {
+  questions: ReviewQuestion[];
+  labels: string[];
+}) {
+  const { correct, missed } = paperSummary(questions, labels);
+  const partial = missed.filter((m) => m.kind === "partial").length;
+  const blank = missed.filter((m) => m.kind === "blank").length;
+  return (
+    <section className="grid gap-2 rounded-lg border bg-muted/30 p-3 text-sm">
+      <div className="flex flex-wrap gap-2">
+        <span className="rounded-md border-2 border-green-600 bg-green-50 px-2 py-1 font-semibold text-green-800">
+          Đúng: {correct}/{questions.length}
+        </span>
+        <span className="rounded-md border-2 border-red-500 bg-red-50 px-2 py-1 font-semibold text-red-800">
+          Sai: {missed.length}/{questions.length}
+        </span>
+        {(partial > 0 || blank > 0) && (
+          <span className="self-center text-xs text-muted-foreground">
+            (trong đó{" "}
+            {[
+              partial > 0 && `${partial} câu đúng một phần`,
+              blank > 0 && `${blank} câu không trả lời`,
+            ]
+              .filter(Boolean)
+              .join(", ")}
+            )
+          </span>
+        )}
+      </div>
+      {missed.length > 0 ? (
+        <div>
+          <p className="mb-1 font-medium">Các câu sai (bấm để xem):</p>
+          <div className="flex flex-wrap gap-1">
+            {missed.map((m) => (
+              <button
+                key={m.index}
+                type="button"
+                className={`rounded border px-2 py-0.5 text-xs font-medium hover:opacity-80 ${MISSED_TONE[m.kind]}`}
+                onClick={() =>
+                  document
+                    .getElementById(`paper-q-${m.index}`)
+                    ?.scrollIntoView({ behavior: "smooth", block: "start" })
+                }
+              >
+                {m.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : (
+        <p className="font-medium text-green-800">Em làm đúng tất cả các câu.</p>
+      )}
+    </section>
   );
 }
 

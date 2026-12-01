@@ -284,3 +284,25 @@ export function attemptTimeline(input: {
   };
   return list.sort((a, b) => ms(a.at) - ms(b.at) || order[a.kind] - order[b.kind]);
 }
+
+export interface MissedQuestion {
+  index: number;
+  label: string;
+  /** partial: some đúng/sai statements right; blank: nothing answered */
+  kind: "wrong" | "partial" | "blank";
+}
+
+/** How a paper went question by question: how many were fully right, and which were not. */
+export function paperSummary(
+  questions: ReviewQuestion[],
+  labels: string[],
+): { correct: number; missed: MissedQuestion[] } {
+  const missed: MissedQuestion[] = [];
+  questions.forEach((q, index) => {
+    if (q.share >= 1) return;
+    const label = labels[index] ?? `Câu ${index + 1}`;
+    const kind = q.answer === null ? "blank" : q.share > 0 ? "partial" : "wrong";
+    missed.push({ index, label, kind });
+  });
+  return { correct: questions.length - missed.length, missed };
+}
