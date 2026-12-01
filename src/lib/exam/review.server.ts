@@ -12,6 +12,8 @@ import {
   itemLabels,
   reviewAllowed,
   reviewQuestion,
+  reviewShowsKey,
+  withoutKey,
   type AnswerEvent,
   type LoggedAnswer,
   type ReviewQuestion,
@@ -412,6 +414,7 @@ export async function studentReview(
   score: number | null;
   scale: number;
   labels: string[];
+  keyHidden: boolean;
   questions: ReviewQuestion[];
 }> {
   const db = examDb();
@@ -435,13 +438,15 @@ export async function studentReview(
     throw new Error(
       s.review === "after_close"
         ? "Em được xem lại đáp án sau giờ đóng bài"
-        : "Giáo viên không cho xem lại đáp án bài này",
+        : "Giáo viên không cho xem lại bài này",
     );
+  const questions = await questionsOf(attempt, s.scale);
   return {
     title: m.title,
     score: attempt.score === null ? null : Number(attempt.score),
     scale: s.scale,
     labels: itemLabels(attempt.items.map((i) => i.kind)),
-    questions: await questionsOf(attempt, s.scale),
+    keyHidden: !reviewShowsKey(s.review),
+    questions: reviewShowsKey(s.review) ? questions : questions.map(withoutKey),
   };
 }

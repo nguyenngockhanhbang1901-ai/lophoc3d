@@ -687,6 +687,7 @@ function AssignmentForm({
               onChange={(e) => setS({ review: e.target.value as AssignmentSettings["review"] })}
             >
               <option value="none">Không xem lại (chỉ thấy điểm)</option>
+              <option value="paper">Xem lại bài làm, không hiện đáp án/đúng sai</option>
               <option value="after_close">Xem lại sau khi đóng đề</option>
               <option value="immediate">Xem lại ngay</option>
             </select>

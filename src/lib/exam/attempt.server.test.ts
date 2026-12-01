@@ -351,7 +351,22 @@ describe("looking back at attempts", () => {
     expect(h[0]!.reviewFrom).toBe(a.closes_at);
     const rv = await studentReview(STUDENT, id, T0 + 3600_000);
     expect(rv.questions[3]!.correct).toEqual({ kind: "short", answers: ["2,5"] });
+    expect(rv.keyHidden).toBe(false);
     await expect(studentReview("other", id, T0 + 3600_000)).rejects.toThrow();
+
+    // "paper": the student's own answers right away, but no key, points or solution leave the server
+    db.rows("exam_assignments")[0]!["settings"] = { scale: 10, review: "paper" };
+    h = await studentHistory(STUDENT, T0 + 70_000);
+    expect(h[0]).toMatchObject({ canReview: true, reviewFrom: null });
+    const paper = await studentReview(STUDENT, id, T0 + 70_000);
+    expect(paper.keyHidden).toBe(true);
+    for (const q of paper.questions) {
+      expect(q.hidden).toBe(true);
+      expect(q).toMatchObject({ share: 0, earned: 0, points: 0, explanation: "" });
+      expect(JSON.stringify(q.correct)).not.toMatch(/true|false|\d/);
+    }
+    expect(paper.questions[3]!.correct).toEqual({ kind: "short", answers: [] });
+    expect(paper.questions.some((q) => q.answer !== null)).toBe(true);
   });
 });
 

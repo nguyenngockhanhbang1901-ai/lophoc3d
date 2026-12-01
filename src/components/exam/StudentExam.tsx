@@ -347,9 +347,11 @@ function RulesScreen({
     "Toàn bộ quá trình làm bài được ghi lại để giáo viên xem.",
     s.review === "none"
       ? "Sau khi nộp, em thấy điểm; giáo viên không mở phần xem lại đáp án."
-      : s.review === "after_close"
-        ? "Sau khi nộp, em thấy điểm; xem lại đáp án sau khi bài đóng."
-        : "Sau khi nộp, em thấy điểm và được xem lại đáp án.",
+      : s.review === "paper"
+        ? "Sau khi nộp, em thấy điểm và được xem lại bài làm của mình (không hiện đáp án, không biết câu nào đúng/sai)."
+        : s.review === "after_close"
+          ? "Sau khi nộp, em thấy điểm; xem lại đáp án sau khi bài đóng."
+          : "Sau khi nộp, em thấy điểm và được xem lại đáp án.",
   ];
   const parts = (["mcq", "tf", "short"] as const)
     .filter((k) => rules.partCounts[k])
@@ -814,6 +816,11 @@ function ExamRunner({
         {view.settings.review === "immediate" && (
           <Button variant="outline" onClick={() => setReviewing(true)}>
             Xem lại bài làm và đáp án
+          </Button>
+        )}
+        {view.settings.review === "paper" && (
+          <Button variant="outline" onClick={() => setReviewing(true)}>
+            Xem lại bài làm
           </Button>
         )}
         {view.settings.review === "after_close" && (

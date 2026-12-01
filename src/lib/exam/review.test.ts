@@ -36,6 +36,8 @@ describe("review", () => {
     expect(reviewAllowed("immediate", "cancelled_edit", close, Date.parse(t(0)))).toBe(false);
     expect(reviewAllowed("after_close", "timeout", close, Date.parse(t(50)))).toBe(false);
     expect(reviewAllowed("after_close", "timeout", close, Date.parse(t(100)))).toBe(true);
+    expect(reviewAllowed("paper", "submitted", close, Date.parse(t(0)))).toBe(true);
+    expect(reviewAllowed("paper", "in_progress", close, Date.parse(t(0)))).toBe(false);
   });
 
   it("labels questions per part and writes answers briefly", () => {

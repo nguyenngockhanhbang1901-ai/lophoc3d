@@ -102,6 +102,7 @@ export function ReviewView({ token, attemptId }: { token: string; attemptId: str
     score: number | null;
     scale: number;
     labels: string[];
+    keyHidden: boolean;
     questions: ReviewQuestion[];
   } | null>(null);
   const [error, setError] = useState("");
@@ -116,10 +117,17 @@ export function ReviewView({ token, attemptId }: { token: string; attemptId: str
       <DialogDescription>
         {data?.score !== null && data?.score !== undefined
           ? `Điểm: ${formatPoints(data.score)}/${data.scale}`
-          : "Đáp án và lời giải từng câu."}
+          : data?.keyHidden
+            ? "Bài làm của em."
+            : "Đáp án và lời giải từng câu."}
       </DialogDescription>
       {error && <p className="error-note">{error}</p>}
       {!data && !error && <p>Đang tải…</p>}
+      {data?.keyHidden && (
+        <p className="text-sm text-muted-foreground">
+          Giáo viên chỉ cho xem lại bài làm, không hiện đáp án và đúng/sai.
+        </p>
+      )}
       {data?.questions.map((q, i) => (
         <ReviewQuestionCard key={i} label={data.labels[i] ?? `Câu ${i + 1}`} q={q} />
       ))}
