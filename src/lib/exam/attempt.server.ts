@@ -16,6 +16,7 @@ import {
   editVerdict,
   editedCount,
   isMobileUserAgent,
+  isPhoneUserAgent,
   networkDecision,
   retakeState,
   type DropOutcome,
@@ -198,6 +199,16 @@ export async function finishIfExpired(attemptId: string): Promise<AttemptRow | n
 }
 
 /** Start a new attempt, or return the one already running. Throws the reason when not allowed. */
+/** Why this device may not sit the assignment, or null when it may. */
+export function deviceRefusal(settings: unknown, userAgent: string): string | null {
+  const { devices } = readSettings(settings);
+  if (devices === "computer" && isMobileUserAgent(userAgent))
+    return "Bài này chỉ được làm trên máy tính";
+  if (devices === "phone" && !isPhoneUserAgent(userAgent))
+    return "Bài này chỉ được làm trên điện thoại";
+  return null;
+}
+
 export async function beginAttempt(
   studentId: string,
   assignment: AssignmentRow,
@@ -227,8 +238,8 @@ export async function beginAttempt(
   if (open) return open.id;
 
   const settings = readSettings(assignment.settings);
-  if (settings.devices === "computer" && isMobileUserAgent(userAgent))
-    throw new Error("Bài này chỉ được làm trên máy tính");
+  const refusal = deviceRefusal(settings, userAgent);
+  if (refusal) throw new Error(refusal);
   const state = windowState(assignment.opens_at, assignment.closes_at, now);
   const grant = await activeGrant(assignment.id, studentId, now);
   const retake = retakeState(

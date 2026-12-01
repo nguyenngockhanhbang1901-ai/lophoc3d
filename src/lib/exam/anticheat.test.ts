@@ -5,6 +5,7 @@ import {
   editVerdict,
   editedCount,
   isMobileUserAgent,
+  isPhoneUserAgent,
   networkDecision,
   retakeState,
 } from "./anticheat";
@@ -118,4 +119,23 @@ it("recognises phones and tablets", () => {
   expect(isMobileUserAgent("Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)")).toBe(true);
   expect(isMobileUserAgent("Mozilla/5.0 (Linux; Android 14; SM-A145F)")).toBe(true);
   expect(isMobileUserAgent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/130")).toBe(false);
+});
+
+it("tells phones from tablets and computers", () => {
+  expect(
+    isPhoneUserAgent("Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) Mobile/15E148"),
+  ).toBe(true);
+  expect(
+    isPhoneUserAgent("Mozilla/5.0 (Linux; Android 14; SM-A145F) Chrome/130 Mobile Safari/537.36"),
+  ).toBe(true);
+  expect(
+    isPhoneUserAgent("Mozilla/5.0 (Linux; Android 13; SM-X200) Chrome/130 Safari/537.36"),
+  ).toBe(false);
+  expect(isPhoneUserAgent("Mozilla/5.0 (iPad; CPU OS 17_0 like Mac OS X) Mobile/15E148")).toBe(
+    false,
+  );
+  expect(isPhoneUserAgent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/130")).toBe(false);
+  expect(isPhoneUserAgent("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Safari/605")).toBe(
+    false,
+  );
 });

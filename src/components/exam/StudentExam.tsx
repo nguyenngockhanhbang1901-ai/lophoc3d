@@ -38,6 +38,7 @@ import {
   DROP_OUTCOME_LABEL,
   HEARTBEAT_MS,
   isMobileUserAgent,
+  isPhoneUserAgent,
   type ViolationKind,
 } from "@/lib/exam/anticheat";
 import {
@@ -112,6 +113,12 @@ function onMobileDevice(): boolean {
     isMobileUserAgent(navigator.userAgent) ||
     (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)
   );
+}
+
+/** A phone with a touch screen (a laptop browser pretending to be a phone usually has none). */
+function onPhone(): boolean {
+  if (typeof navigator === "undefined") return false;
+  return isPhoneUserAgent(navigator.userAgent) && navigator.maxTouchPoints > 0;
 }
 
 function seconds(ms: number): string {
@@ -326,9 +333,15 @@ function RulesScreen({
   const e = s.editRule;
   const pct = (x: number) => `${Math.round(x * 100)}%`;
   const mobileBlocked = s.devices === "computer" && onMobileDevice();
+  const phoneOnlyBlocked = s.devices === "phone" && !onPhone();
   const ruleList = [
     ...(s.devices === "computer"
       ? ["Bài này chỉ được làm trên máy tính (không làm trên điện thoại, máy tính bảng)."]
+      : []),
+    ...(s.devices === "phone"
+      ? [
+          "Bài này chỉ được làm trên điện thoại (không làm trên máy tính, laptop, máy tính bảng). Nếu trình duyệt đang bật “Trang web cho máy tính” thì em tắt đi.",
+        ]
       : []),
     "Phải làm bài ở chế độ toàn màn hình; thoát toàn màn hình là một lần cảnh báo.",
     `Không chuyển tab, không mở ứng dụng khác; mỗi lần là một cảnh báo. Quá ${s.maxWarnings} lần cảnh báo thì bị tự động thu bài.`,
@@ -439,10 +452,18 @@ function RulesScreen({
             Bài này chỉ làm trên máy tính. Em hãy đăng nhập bằng máy tính để làm bài.
           </p>
         )}
+        {phoneOnlyBlocked && (
+          <p className="error-note">
+            Bài này chỉ làm trên điện thoại. Em hãy đăng nhập bằng điện thoại để làm bài.
+          </p>
+        )}
         <Button
           size="lg"
           disabled={
-            busy || mobileBlocked || (!resume && (!agreed || !rules.canStart || opensIn > 0))
+            busy ||
+            mobileBlocked ||
+            phoneOnlyBlocked ||
+            (!resume && (!agreed || !rules.canStart || opensIn > 0))
           }
           onClick={() => {
             setBusy(true);

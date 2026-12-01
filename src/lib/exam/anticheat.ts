@@ -100,6 +100,12 @@ export function isMobileUserAgent(ua: string): boolean {
   return /Android|iPhone|iPad|iPod|Mobile|Windows Phone|Silk|Kindle/i.test(ua);
 }
 
+/** Phones only: tablets (iPad, Android without "Mobile") and computers are not phones. */
+export function isPhoneUserAgent(ua: string): boolean {
+  if (/iPad|Tablet|Kindle|Silk/i.test(ua)) return false;
+  return /iPhone|iPod|Windows Phone/i.test(ua) || (/Android/i.test(ua) && /Mobile/i.test(ua));
+}
+
 const CANCELLED: AttemptStatus[] = ["cancelled_network", "cancelled_edit"];
 export function isCancelled(status: AttemptStatus): boolean {
   return CANCELLED.includes(status);

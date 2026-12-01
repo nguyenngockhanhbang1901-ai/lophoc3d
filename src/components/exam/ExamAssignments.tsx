@@ -702,6 +702,7 @@ function AssignmentForm({
             >
               <option value="any">Mọi thiết bị</option>
               <option value="computer">Chỉ máy tính</option>
+              <option value="phone">Chỉ điện thoại</option>
             </select>
           </label>
           <label className="grid gap-1 text-sm">

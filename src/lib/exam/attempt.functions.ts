@@ -123,7 +123,23 @@ async function ownAttempt(tokenValue: string, attemptId: string, deviceKey?: str
   let drop: DropInfo | null = null;
   if (deviceKey && attempt.status === "in_progress") {
     const { hashToken } = await import("./secrets");
-    const touched = await touchAttempt(attempt, await hashToken(deviceKey));
+    const hash = await hashToken(deviceKey);
+    if (attempt.session_hash !== null && attempt.session_hash !== hash) {
+      // moving the paper to another device: that device must also be allowed
+      const { requestUserAgent } = await import("./db.server");
+      const { deviceRefusal } = await import("./attempt.server");
+      const { data: a } = await examDb()
+        .from("exam_assignments")
+        .select("settings")
+        .eq("id", attempt.assignment_id)
+        .maybeSingle();
+      const refusal = deviceRefusal(
+        (a as { settings: unknown } | null)?.settings,
+        requestUserAgent(),
+      );
+      if (refusal) throw new Error(refusal);
+    }
+    const touched = await touchAttempt(attempt, hash);
     attempt = touched.attempt;
     drop = touched.drop;
   }
