@@ -1,0 +1,110 @@
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { DEFAULT_SETTINGS } from "@/lib/exam/assignment";
+
+const fns = vi.hoisted(() => ({
+  listAssignments: vi.fn(),
+  saveAssignment: vi.fn(),
+  setGradebookLink: vi.fn(),
+  gradebookTargets: vi.fn(),
+}));
+vi.mock("@tanstack/react-start", () => ({ useServerFn: (f: unknown) => f }));
+vi.mock("@/lib/exam/assignments.functions", () => ({
+  ...fns,
+  assignmentReport: vi.fn(),
+  assignmentResults: vi.fn(),
+  attemptDetail: vi.fn(),
+  deleteAssignment: vi.fn(),
+  closeNow: vi.fn(),
+  grantRetake: vi.fn(),
+  openNow: vi.fn(),
+  revokeRetake: vi.fn(),
+  assignmentRace: vi.fn(),
+  assignmentQuestionStats: vi.fn(),
+}));
+vi.mock("@/lib/exam/classes.functions", () => ({
+  listExamClasses: vi
+    .fn()
+    .mockResolvedValue([{ id: "c1", name: "11A1", studentCount: 40, archived: false }]),
+}));
+vi.mock("@/lib/exam/matrix-store", () => ({
+  listMatrices: vi
+    .fn()
+    .mockResolvedValue([{ id: "m1", title: "Đề Word", slots: [], purpose: "word_exam" }]),
+}));
+vi.mock("./WordExams", () => ({ WordExams: () => null }));
+
+const { ExamAssignments } = await import("./ExamAssignments");
+
+const assignment = {
+  id: "a1",
+  classId: "c1",
+  className: "11A1",
+  matrixId: "m1",
+  title: "Kiểm tra 15 phút",
+  opensAt: "2026-12-01T01:00:00.000Z",
+  closesAt: "2026-12-01T02:00:00.000Z",
+  durationMinutes: 15,
+  maxAttempts: 1,
+  questionCount: 3,
+  settings: DEFAULT_SETTINGS,
+  state: "closed",
+  studentCount: 40,
+  startedCount: 40,
+  finishedCount: 40,
+  locked: true,
+  slots: [
+    { kind: "mcq", points: 3, statementPoints: null },
+    { kind: "mcq", points: 3, statementPoints: null },
+    { kind: "tf", points: 4, statementPoints: null },
+  ],
+};
+
+beforeEach(() => {
+  fns.listAssignments.mockResolvedValue({ serverNow: "", assignments: [assignment] });
+  fns.saveAssignment.mockResolvedValue({ id: "a1", regraded: 40 });
+  fns.gradebookTargets.mockResolvedValue([
+    {
+      id: "b1",
+      label: "Toán · HKI · 2026-2027",
+      columns: [
+        { key: "tx1", label: "TX1" },
+        { key: "gk", label: "GK" },
+      ],
+    },
+  ]);
+  fns.setGradebookLink.mockResolvedValue({ written: 38 });
+});
+
+describe("assignment points and Lấy điểm", () => {
+  it("changes the points of an exam already taken and reports the regrade", async () => {
+    render(<ExamAssignments userId="t" />);
+    fireEvent.click(await screen.findByTitle("Sửa"));
+    expect(screen.getByText(/mọi bài đã nộp được chấm lại/)).toBeTruthy();
+    // given with the THPT rule: untick it, then make Phần I worth 6
+    fireEvent.click(screen.getByLabelText(/Tính theo THPT/));
+    fireEvent.change(screen.getByLabelText(/^Tổng điểm Phần I –/), { target: { value: "6" } });
+    fireEvent.change(screen.getByLabelText("Câu 1 ý d"), { target: { value: "2" } });
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Lưu" })));
+    const sent = fns.saveAssignment.mock.calls[0]![0].data;
+    expect(sent.slotPoints).toEqual([
+      { points: 3, statementPoints: null },
+      { points: 3, statementPoints: null },
+      { points: 5, statementPoints: [1, 1, 1, 2] },
+    ]);
+    expect(sent.settings.scale).toBe(11);
+    expect(await screen.findByText(/chấm lại 40 bài làm/)).toBeTruthy();
+  });
+
+  it("links an assignment to a gradebook column", async () => {
+    render(<ExamAssignments userId="t" />);
+    fireEvent.click(await screen.findByLabelText(/Lấy điểm vào sổ điểm/));
+    await waitFor(() => expect(screen.getByText("Toán · HKI · 2026-2027")).toBeTruthy());
+    fireEvent.change(screen.getByLabelText("Cột điểm"), { target: { value: "gk" } });
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Lấy điểm" })));
+    expect(fns.setGradebookLink).toHaveBeenCalledWith({
+      data: { id: "a1", target: { bookId: "b1", column: "gk" } },
+    });
+    expect(await screen.findByText(/ghi 38 điểm vào sổ/)).toBeTruthy();
+  });
+});

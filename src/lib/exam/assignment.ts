@@ -32,6 +32,11 @@ export const assignmentSettingsSchema = z.object({
       slowLimit: z.number().min(0).max(1).default(0.6),
     })
     .default({}),
+  /** "Lấy điểm": counted scores are copied to this column of the teacher's own gradebook */
+  gradebook: z
+    .object({ bookId: z.string().uuid(), column: z.string().regex(/^[a-z0-9_]{1,20}$/) })
+    .nullable()
+    .default(null),
 });
 export type AssignmentSettings = z.infer<typeof assignmentSettingsSchema>;
 export const DEFAULT_SETTINGS: AssignmentSettings = assignmentSettingsSchema.parse({});
@@ -202,4 +207,32 @@ export function kindNumbering(kinds: QuestionKind[]): number[] {
   // "Câu 1, 2, … " restarts for each part, like the national exam paper
   const seen: Record<string, number> = {};
   return kinds.map((k) => (seen[k] = (seen[k] ?? 0) + 1));
+}
+
+/**
+ * Items with the points the assignment gives them now: the teacher may change a question's
+ * points (or a đúng/sai question's per-statement points) after papers were handed in.
+ */
+export function withSlotPoints<T extends Pick<DrawnItem, "slot" | "points" | "statementPoints">>(
+  items: T[],
+  slots: unknown,
+): T[] {
+  if (!Array.isArray(slots)) return items;
+  return items.map((it) => {
+    const slot = slots[it.slot] as
+      { points?: unknown; statementPoints?: unknown; kind?: unknown } | undefined;
+    if (!slot || typeof slot.points !== "number") return it;
+    const { statementPoints: _old, ...rest } = it;
+    const sp =
+      Array.isArray(slot.statementPoints) && slot.statementPoints.length === 4
+        ? (slot.statementPoints as number[])
+        : null;
+    return { ...rest, points: slot.points, ...(sp ? { statementPoints: sp } : {}) } as T;
+  });
+}
+
+/** A score on the assignment's scale as a gradebook mark out of 10, to hundredths. */
+export function gradebookValue(score: number, scale: number): number {
+  const ten = scale > 0 ? (score / scale) * 10 : 0;
+  return Math.min(10, Math.max(0, Math.round((ten + 1e-9) * 100) / 100));
 }
