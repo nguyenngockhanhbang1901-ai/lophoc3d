@@ -18,6 +18,31 @@ import { analyzeMatrix, matrixSlotsSchema, type MatrixSlot } from "./matrix";
 
 const uuid = z.string().uuid();
 
+/**
+ * New points for the questions of an exam, same order and count. A đúng/sai question with
+ * statement points is worth their sum; without them it follows the THPT rule.
+ */
+function applySlotPoints(
+  slots: MatrixSlot[],
+  points: { points: number; statementPoints: number[] | null }[],
+): MatrixSlot[] {
+  if (points.length !== slots.length)
+    throw new Error("Số câu không khớp với đề, hãy tải lại trang");
+  const next = slots.map((s, i) => {
+    const p = points[i]!;
+    const { statementPoints: _old, ...rest } = s;
+    const sp = s.kind === "tf" ? p.statementPoints : null;
+    return {
+      ...rest,
+      points: sp ? Math.round(sp.reduce((a, b) => a + b, 0) * 1e6) / 1e6 : p.points,
+      ...(sp ? { statementPoints: sp } : {}),
+    };
+  });
+  const total = next.reduce((t, s) => t + s.points, 0);
+  if (total <= 0) throw new Error("Tổng điểm của đề phải lớn hơn 0");
+  return next;
+}
+
 export interface AssignmentSummary {
   id: string;
   classId: string;
@@ -36,6 +61,8 @@ export interface AssignmentSummary {
   finishedCount: number;
   /** attempts exist: matrix and duration can no longer change */
   locked: boolean;
+  /** the exam as given: kind and points of each question (points can still change) */
+  slots: { kind: "mcq" | "tf" | "short"; points: number; statementPoints: number[] | null }[];
 }
 
 export const listAssignments = createServerFn({ method: "POST" })
@@ -125,6 +152,14 @@ export const listAssignments = createServerFn({ method: "POST" })
           startedCount: started.get(r.id)?.size ?? 0,
           finishedCount: finished.get(r.id)?.size ?? 0,
           locked: (started.get(r.id)?.size ?? 0) > 0,
+          slots: (Array.isArray(r.slots) ? r.slots : []).map((x) => {
+            const s = x as {
+              kind: "mcq" | "tf" | "short";
+              points: number;
+              statementPoints?: number[];
+            };
+            return { kind: s.kind, points: s.points, statementPoints: s.statementPoints ?? null };
+          }),
         })),
       };
     },
@@ -143,6 +178,16 @@ export const saveAssignment = createServerFn({ method: "POST" })
       durationMinutes: z.number().int().min(1).max(300),
       maxAttempts: z.number().int().min(1).max(20),
       settings: assignmentSettingsSchema,
+      /** new points per question, in exam order (also after papers were handed in) */
+      slotPoints: z
+        .array(
+          z.object({
+            points: z.number().min(0).max(100),
+            statementPoints: z.array(z.number().min(0).max(100)).length(4).nullable(),
+          }),
+        )
+        .max(200)
+        .optional(),
     }),
   )
   .handler(async ({ data, context }) => {
@@ -176,7 +221,7 @@ export const saveAssignment = createServerFn({ method: "POST" })
     };
     const exam = {
       matrix_id: data.matrixId,
-      slots,
+      slots: data.slotPoints ? applySlotPoints(slots, data.slotPoints) : slots,
       shuffle_options: (matrix as { shuffle_options: boolean }).shuffle_options,
       shuffle_order: (matrix as { shuffle_order: boolean }).shuffle_order,
       shuffle_statements: !!(matrix as { shuffle_statements?: boolean }).shuffle_statements,
@@ -185,7 +230,7 @@ export const saveAssignment = createServerFn({ method: "POST" })
     if (data.id) {
       const { data: current } = await db
         .from("exam_assignments")
-        .select("id,class_id,matrix_id,duration_minutes")
+        .select("id,class_id,matrix_id,duration_minutes,slots")
         .eq("id", data.id)
         .eq("owner_id", context.userId)
         .maybeSingle();
@@ -205,13 +250,26 @@ export const saveAssignment = createServerFn({ method: "POST" })
         throw new Error(
           "Đã có học sinh làm bài: không đổi được lớp, ma trận hay thời lượng. Hãy giao một bài mới.",
         );
+      // once papers exist the exam stays as given; only its points may change
+      const givenSlots = matrixSlotsSchema.parse((current as { slots: unknown }).slots);
       const { error } = await db
         .from("exam_assignments")
-        .update(started ? common : { ...common, ...exam, class_id: data.classId })
+        .update(
+          started
+            ? {
+                ...common,
+                ...(data.slotPoints ? { slots: applySlotPoints(givenSlots, data.slotPoints) } : {}),
+              }
+            : { ...common, ...exam, class_id: data.classId },
+        )
         .eq("id", data.id)
         .eq("owner_id", context.userId);
       if (error) throw new Error("Không lưu được bài giao");
-      return { id: data.id };
+      // new points, scale or score rule: grade every handed-in paper again (and the gradebook)
+      const { regradeAssignment, syncGradebook } = await import("./regrade.server");
+      const regraded = started ? await regradeAssignment(data.id) : 0;
+      if (!started) await syncGradebook(data.id);
+      return { id: data.id, regraded };
     }
     const { data: row, error } = await db
       .from("exam_assignments")
@@ -486,4 +544,78 @@ export const closeNow = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { closeAssignmentNow } = await import("./analysis.server");
     return closeAssignmentNow(context.userId, data.assignmentId);
+  });
+
+/** The class's gradebooks and their score columns, for "Lấy điểm". */
+export const gradebookTargets = createServerFn({ method: "POST" })
+  .middleware([requireOwner])
+  .inputValidator(z.object({ classId: uuid }))
+  .handler(async ({ data, context }) => {
+    const { examDb } = await import("./db.server");
+    const { data: rows } = await examDb()
+      .from("gb_books")
+      .select("id,subject,semester,school_year,columns")
+      .eq("owner_id", context.userId)
+      .eq("class_id", data.classId);
+    return (
+      (rows ?? []) as {
+        id: string;
+        subject: string;
+        semester: number;
+        school_year: string;
+        columns: unknown;
+      }[]
+    ).map((b) => ({
+      id: b.id,
+      label: `${b.subject} · HK${b.semester === 1 ? "I" : "II"} · ${b.school_year}`,
+      columns: (Array.isArray(b.columns) ? b.columns : [])
+        .filter((c: { kind?: string }) => ["tx", "gk", "ck"].includes(c?.kind ?? ""))
+        .map((c: { key: string; label: string }) => ({ key: c.key, label: c.label })),
+    }));
+  });
+
+/** Turn "Lấy điểm" on (book + column) or off for one assignment; on copies the scores now. */
+export const setGradebookLink = createServerFn({ method: "POST" })
+  .middleware([requireOwner])
+  .inputValidator(
+    z.object({
+      id: uuid,
+      target: z.object({ bookId: uuid, column: z.string().regex(/^[a-z0-9_]{1,20}$/) }).nullable(),
+    }),
+  )
+  .handler(async ({ data, context }) => {
+    const { examDb } = await import("./db.server");
+    const db = examDb();
+    const { data: row } = await db
+      .from("exam_assignments")
+      .select("id,class_id,settings")
+      .eq("id", data.id)
+      .eq("owner_id", context.userId)
+      .maybeSingle();
+    if (!row) throw new Error("Không tìm thấy bài giao");
+    const a = row as { class_id: string; settings: unknown };
+    if (data.target) {
+      const { data: book } = await db
+        .from("gb_books")
+        .select("id,class_id,columns")
+        .eq("id", data.target.bookId)
+        .eq("owner_id", context.userId)
+        .maybeSingle();
+      const b = book as { class_id: string; columns: unknown } | null;
+      if (!b || b.class_id !== a.class_id)
+        throw new Error("Sổ điểm này không phải của lớp được giao bài");
+      const col = (Array.isArray(b.columns) ? b.columns : []).find(
+        (c: { key?: string }) => c?.key === data.target!.column,
+      ) as { kind?: string } | undefined;
+      if (!col || !["tx", "gk", "ck"].includes(col.kind ?? ""))
+        throw new Error("Hãy chọn một cột điểm số (TX, GK hoặc CK)");
+    }
+    const settings = { ...readSettings(a.settings), gradebook: data.target };
+    const { error } = await db
+      .from("exam_assignments")
+      .update({ settings, updated_at: new Date().toISOString() })
+      .eq("id", data.id);
+    if (error) throw new Error("Không lưu được");
+    const { syncGradebook } = await import("./regrade.server");
+    return { written: data.target ? await syncGradebook(data.id) : 0 };
   });

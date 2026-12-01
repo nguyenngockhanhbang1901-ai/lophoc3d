@@ -18,6 +18,13 @@ export interface PointsPlan {
   tfThpt: boolean;
 }
 
+/** Part names on the exam paper. */
+export const PART: Record<QuestionKind, string> = {
+  mcq: "Phần I – trắc nghiệm",
+  tf: "Phần II – đúng/sai",
+  short: "Phần III – trả lời ngắn",
+};
+
 const r6 = (n: number) => Math.round(n * 1e6) / 1e6;
 
 /** Hundredths for display: 0.6 → "0,6", 0.8333 → "0,83". */
@@ -164,4 +171,24 @@ export function examPointsProblem(slots: { points: number }[]): string | null {
   if (total <= 0) return "Tổng điểm của đề phải lớn hơn 0";
   if (total > 100.000001) return "Tổng điểm của đề không quá 100";
   return null;
+}
+
+/** The plan of an exam already given: its questions' points as stored. */
+export function planFromSlots(
+  slots: { kind: QuestionKind; points: number; statementPoints?: number[] | null }[],
+): PointsPlan {
+  const tf = slots.filter((s) => s.kind === "tf");
+  return {
+    // đúng/sai without per-statement points is scored the THPT way
+    tfThpt: tf.length > 0 && tf.every((s) => !s.statementPoints),
+    scores: slots.map((s) => ({
+      points: s.points,
+      statementPoints: s.kind === "tf" ? (s.statementPoints ?? spread(s.points)) : null,
+    })),
+  };
+}
+
+/** Did the teacher change anything that changes a score? */
+export function samePlan(a: PointsPlan, b: PointsPlan): boolean {
+  return JSON.stringify(planScores(a)) === JSON.stringify(planScores(b));
 }

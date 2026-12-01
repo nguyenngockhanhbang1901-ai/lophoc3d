@@ -1,0 +1,147 @@
+// After the teacher changes how an assignment is scored (question points, per-statement points,
+// the THPT rule, the scale): every handed-in paper is graded again with the new points. And
+// "Lấy điểm": each student's counted score is written to a column of the teacher's gradebook.
+import {
+  chosenScore,
+  gradebookValue,
+  readSettings,
+  scoreAttempt,
+  withSlotPoints,
+  type AttemptStatus,
+} from "./assignment";
+import { loadAnswers, loadBodies, type AttemptRow } from "./attempt.server";
+import { examDb } from "./db.server";
+
+const CANCELLED: AttemptStatus[] = ["cancelled_network", "cancelled_edit"];
+
+/** Grade every finished paper again with the assignment's current points; returns how many. */
+export async function regradeAssignment(assignmentId: string): Promise<number> {
+  const db = examDb();
+  const { data: a } = await db
+    .from("exam_assignments")
+    .select("id,settings,slots")
+    .eq("id", assignmentId)
+    .maybeSingle();
+  if (!a) throw new Error("Không tìm thấy bài giao");
+  const { settings: raw, slots } = a as { settings: unknown; slots: unknown };
+  const settings = readSettings(raw);
+  const { data: rows } = await db
+    .from("exam_attempts")
+    .select("*")
+    .eq("assignment_id", assignmentId);
+  const finished = ((rows ?? []) as AttemptRow[]).filter((r) => r.status !== "in_progress");
+  const bodies = await loadBodies([
+    ...new Set(finished.flatMap((r) => r.items.map((i) => i.questionId))),
+  ]);
+  let count = 0;
+  for (const attempt of finished) {
+    const items = withSlotPoints(attempt.items, slots);
+    const answers = await loadAnswers(attempt.id, items.length);
+    const graded = scoreAttempt(
+      items,
+      items.map((i) => bodies.get(i.questionId) ?? null),
+      answers,
+      settings.scale,
+    );
+    const cancelled = CANCELLED.includes(attempt.status);
+    const { error } = await db
+      .from("exam_attempts")
+      .update({
+        items,
+        results: graded.results,
+        score: cancelled ? null : graded.score,
+        correct_count: cancelled ? null : graded.correctCount,
+      })
+      .eq("id", attempt.id);
+    if (error) throw new Error("Không chấm lại được bài làm");
+    count += 1;
+  }
+  await syncGradebook(assignmentId);
+  return count;
+}
+
+/**
+ * Copy counted scores (by the assignment's score rule, out of 10) to the gradebook column the
+ * teacher chose. Only students of the assignment's class with a counted score are written;
+ * everyone else's cell is left as it is. Returns how many cells were written (0 when off).
+ */
+export async function syncGradebook(assignmentId: string, studentId?: string): Promise<number> {
+  const db = examDb();
+  const { data: a } = await db
+    .from("exam_assignments")
+    .select("id,owner_id,class_id,settings")
+    .eq("id", assignmentId)
+    .maybeSingle();
+  if (!a) return 0;
+  const assignment = a as { owner_id: string; class_id: string; settings: unknown };
+  const settings = readSettings(assignment.settings);
+  const target = settings.gradebook;
+  if (!target) return 0;
+  const { data: book } = await db
+    .from("gb_books")
+    .select("id,class_id,columns")
+    .eq("id", target.bookId)
+    .eq("owner_id", assignment.owner_id)
+    .maybeSingle();
+  const b = book as { class_id: string; columns: unknown } | null;
+  if (!b || b.class_id !== assignment.class_id) return 0;
+  const column = (Array.isArray(b.columns) ? b.columns : []).find(
+    (c: { key?: string }) => c?.key === target.column,
+  ) as { kind?: string } | undefined;
+  if (!column || !["tx", "gk", "ck"].includes(column.kind ?? "")) return 0;
+
+  let query = db
+    .from("exam_attempts")
+    .select("student_id,score,attempt_no,counts_toward_attempts,status")
+    .eq("assignment_id", assignmentId);
+  if (studentId) query = query.eq("student_id", studentId);
+  const { data: rows } = await query;
+  const byStudent = new Map<
+    string,
+    { score: number | null; attempt_no: number; counts: boolean }[]
+  >();
+  for (const r of (rows ?? []) as {
+    student_id: string;
+    score: number | string | null;
+    attempt_no: number;
+    counts_toward_attempts: boolean;
+    status: AttemptStatus;
+  }[]) {
+    if (r.status === "in_progress" || CANCELLED.includes(r.status)) continue;
+    byStudent.set(r.student_id, [
+      ...(byStudent.get(r.student_id) ?? []),
+      {
+        score: r.score === null ? null : Number(r.score),
+        attempt_no: r.attempt_no,
+        counts: r.counts_toward_attempts,
+      },
+    ]);
+  }
+  const { data: students } = await db
+    .from("exam_students")
+    .select("id")
+    .eq("class_id", assignment.class_id);
+  const inClass = new Set(((students ?? []) as { id: string }[]).map((s) => s.id));
+  const now = new Date().toISOString();
+  let written = 0;
+  for (const [id, list] of byStudent) {
+    if (!inClass.has(id)) continue;
+    const pick = chosenScore(list, settings.scoreRule);
+    if (!pick || pick.score === null) continue;
+    const { error } = await db.from("gb_scores").upsert(
+      {
+        book_id: target.bookId,
+        student_id: id,
+        column_key: target.column,
+        num: gradebookValue(pick.score, settings.scale),
+        txt: null,
+        updated_at: now,
+      },
+      { onConflict: "book_id,student_id,column_key" },
+    );
+    if (error) throw new Error("Không ghi được điểm vào sổ điểm");
+    written += 1;
+  }
+  if (written) await db.from("gb_books").update({ updated_at: now }).eq("id", target.bookId);
+  return written;
+}

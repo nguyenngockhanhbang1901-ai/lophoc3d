@@ -484,3 +484,73 @@ describe("per-question statistics and closing early", () => {
     );
   });
 });
+
+describe("changing points after papers are in, and Lấy điểm", () => {
+  it("grades handed-in papers again and copies counted scores to the gradebook", async () => {
+    const a = seed();
+    const { regradeAssignment, syncGradebook } = await import("./regrade.server");
+    const id = await beginAttempt(STUDENT, a, "", T0);
+    const t = T0 + 60_000;
+    const row = () => attempt(id);
+    const right0 = row().items[0]!.optionOrder!.indexOf(1);
+    await recordAnswer(row(), 0, { kind: "mcq", choice: right0 }, t);
+    const wrong1 = row().items[1]!.optionOrder!.indexOf(0);
+    await recordAnswer(row(), 1, { kind: "mcq", choice: wrong1 }, t);
+    // 3 of 4 statements right
+    await recordAnswer(row(), 2, { kind: "tf", choices: [true, true, false, true] }, t);
+    await recordAnswer(row(), 3, { kind: "short", text: "2,5" }, t);
+
+    // the teacher links the gradebook first; the score arrives when the paper is handed in
+    db.rows("exam_students").push({ id: STUDENT, class_id: a.class_id, full_name: "An" });
+    const BOOK = "ffffffff-0000-4000-8000-000000000000";
+    db.rows("gb_books").push({
+      id: BOOK,
+      owner_id: OWNER,
+      class_id: a.class_id,
+      columns: [
+        { key: "tx1", kind: "tx", label: "TX1" },
+        { key: "nx", kind: "nx", label: "Nhận xét" },
+      ],
+    });
+    const assignmentRow = db.rows("exam_assignments")[0]!;
+    assignmentRow["settings"] = { scale: 10, gradebook: { bookId: BOOK, column: "tx1" } };
+
+    // THPT rule: 0,25 + 0 + 50% of 1 + 0,5 = 1,25 of 2 → 6,25
+    const done = await finishAttempt(row(), "submitted", { now: t });
+    expect(Number(done!.score)).toBe(6.25);
+    const cell = () =>
+      db.rows("gb_scores").find((r) => r["student_id"] === STUDENT && r["column_key"] === "tx1");
+    expect(cell()?.["num"]).toBe(6.25);
+
+    // new points: each statement 0,25 (3 right → 0,75) and the short answer worth 1
+    const slots = assignmentRow["slots"] as Record<string, unknown>[];
+    slots[2] = { ...slots[2], points: 1, statementPoints: [0.25, 0.25, 0.25, 0.25] };
+    slots[3] = { ...slots[3], points: 1 };
+    assignmentRow["settings"] = { scale: 10, gradebook: { bookId: BOOK, column: "tx1" } };
+    expect(await regradeAssignment(a.id)).toBe(1);
+    // 0,25 + 0 + 0,75 + 1 = 2 of 2,5 → 8
+    expect(Number(row().score)).toBe(8);
+    expect(row().items[2]!.statementPoints).toEqual([0.25, 0.25, 0.25, 0.25]);
+    expect(cell()?.["num"]).toBe(8);
+
+    // a gradebook of another class or a comment column is never written
+    assignmentRow["settings"] = { scale: 10, gradebook: { bookId: BOOK, column: "nx" } };
+    expect(await syncGradebook(a.id)).toBe(0);
+    // off: nothing written, the cell keeps its value
+    assignmentRow["settings"] = { scale: 20 };
+    expect(await syncGradebook(a.id)).toBe(0);
+    expect(cell()?.["num"]).toBe(8);
+  });
+
+  it("puts a score out of 10 into the gradebook", async () => {
+    const { gradebookValue, withSlotPoints } = await import("./assignment");
+    expect(gradebookValue(15, 20)).toBe(7.5);
+    expect(gradebookValue(6.25, 10)).toBe(6.25);
+    expect(gradebookValue(2, 3)).toBe(6.67);
+    const items = [{ slot: 0, points: 1, questionId: "q" }];
+    expect(withSlotPoints(items as never, [{ points: 2 }])).toEqual([
+      { slot: 0, points: 2, questionId: "q" },
+    ]);
+    expect(withSlotPoints(items as never, null)).toBe(items);
+  });
+});

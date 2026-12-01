@@ -8,6 +8,7 @@ import {
   scoreAttempt,
   studentAnswerSchema,
   windowState,
+  withSlotPoints,
   type AttemptStatus,
 } from "./assignment";
 import {
@@ -150,15 +151,17 @@ export async function finishAttempt(
   const db = examDb();
   const { data: a } = await db
     .from("exam_assignments")
-    .select("settings")
+    .select("settings,slots")
     .eq("id", attempt.assignment_id)
     .maybeSingle();
   const settings = readSettings((a as { settings: unknown } | null)?.settings);
-  const bodies = await loadBodies(attempt.items.map((i) => i.questionId));
-  const answers = await loadAnswers(attempt.id, attempt.items.length);
+  // points as the assignment gives them now (the teacher may have changed them)
+  const items = withSlotPoints(attempt.items, (a as { slots?: unknown } | null)?.slots);
+  const bodies = await loadBodies(items.map((i) => i.questionId));
+  const answers = await loadAnswers(attempt.id, items.length);
   const graded = scoreAttempt(
-    attempt.items,
-    attempt.items.map((i) => bodies.get(i.questionId) ?? null),
+    items,
+    items.map((i) => bodies.get(i.questionId) ?? null),
     answers,
     settings.scale,
   );
@@ -170,6 +173,7 @@ export async function finishAttempt(
     .update({
       ...options.extra,
       status,
+      items,
       finished_at: finishedAt,
       // a cancelled paper keeps its answers for the teacher but has no score
       score: cancelled ? null : graded.score,
@@ -182,6 +186,11 @@ export async function finishAttempt(
     .select("*")
     .maybeSingle();
   if (error) throw new Error("Không nộp được bài");
+  if (data && !cancelled && settings.gradebook) {
+    // "Lấy điểm": the student's counted score goes to the teacher's gradebook; never blocks
+    const { syncGradebook } = await import("./regrade.server");
+    await syncGradebook(attempt.assignment_id, attempt.student_id).catch(() => undefined);
+  }
   return (data as AttemptRow | null) ?? null;
 }
 

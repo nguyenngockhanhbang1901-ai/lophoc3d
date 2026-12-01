@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import {
   BarChart3,
@@ -15,6 +15,16 @@ import {
   Undo2,
 } from "lucide-react";
 import { ReviewQuestionCard } from "./ExamReview";
+import { PointsEditor } from "./PointsEditor";
+import {
+  planFromSlots,
+  planScores,
+  planTotal,
+  samePlan,
+  showPoints,
+  type PointsPlan,
+  type QuestionScore,
+} from "@/lib/exam/word-points";
 import { WordExams } from "./WordExams";
 import { ExamRace } from "./ExamRace";
 import { QuestionStats } from "./QuestionStats";
@@ -43,6 +53,8 @@ import {
   revokeRetake,
   listAssignments,
   saveAssignment,
+  setGradebookLink,
+  gradebookTargets,
   type AssignmentSummary,
   type StudentResult,
 } from "@/lib/exam/assignments.functions";
@@ -114,7 +126,10 @@ export function ExamAssignments({ userId }: { userId: string }) {
   const openNowFn = useServerFn(openNow);
   const [deleting, setDeleting] = useState<AssignmentSummary | null>(null);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
+  const [linking, setLinking] = useState<AssignmentSummary | null>(null);
+  const linkFn = useServerFn(setGradebookLink);
 
   const load = useCallback(async () => {
     try {
@@ -186,6 +201,11 @@ export function ExamAssignments({ userId }: { userId: string }) {
           {error}
         </p>
       )}
+      {notice && (
+        <p className="rounded-md border border-green-300 bg-green-50 p-2 text-sm text-green-900">
+          {notice}
+        </p>
+      )}
       <WordExams
         userId={userId}
         exams={matrices.filter((m) => m.purpose === "word_exam")}
@@ -226,6 +246,29 @@ export function ExamAssignments({ userId }: { userId: string }) {
                     <div className="text-xs font-normal text-muted-foreground">
                       {a.questionCount} câu · {a.maxAttempts} lần làm
                     </div>
+                    <label
+                      className="mt-1 flex w-fit cursor-pointer items-center gap-1.5 text-xs font-normal"
+                      title="Điểm của học sinh tự động cập nhật vào sổ điểm cá nhân, đúng tên, đúng lớp"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={!!a.settings.gradebook}
+                        disabled={busy}
+                        onChange={(e) => {
+                          if (e.target.checked) setLinking(a);
+                          else
+                            void run(async () => {
+                              await linkFn({ data: { id: a.id, target: null } });
+                              setNotice(
+                                `Đã tắt lấy điểm bài “${a.title}”. Điểm đã ghi trong sổ vẫn giữ nguyên.`,
+                              );
+                              await load();
+                            });
+                        }}
+                      />
+                      Lấy điểm vào sổ điểm
+                      {a.settings.gradebook && <GradebookTargetLabel assignment={a} />}
+                    </label>
                   </td>
                   <td className="p-2">{a.className}</td>
                   <td className="p-2 whitespace-nowrap">{formatTime(a.opensAt)}</td>
@@ -308,6 +351,29 @@ export function ExamAssignments({ userId }: { userId: string }) {
         </div>
       )}
 
+      <Dialog open={linking !== null} onOpenChange={(o) => !o && !busy && setLinking(null)}>
+        <DialogContent className="max-w-md">
+          {linking && (
+            <GradebookLinkForm
+              assignment={linking}
+              busy={busy}
+              outerError={error}
+              onCancel={() => setLinking(null)}
+              onLink={(target) =>
+                run(async () => {
+                  const r = await linkFn({ data: { id: linking.id, target } });
+                  setNotice(
+                    `Đã bật lấy điểm bài “${linking.title}”: ghi ${r.written} điểm vào sổ. Bài nộp sau và mỗi lần chấm lại sẽ tự cập nhật.`,
+                  );
+                  setLinking(null);
+                  await load();
+                })
+              }
+            />
+          )}
+        </DialogContent>
+      </Dialog>
+
       <Dialog open={editing !== null} onOpenChange={(o) => !o && !busy && setEditing(null)}>
         <DialogContent className="max-h-[94vh] max-w-2xl overflow-y-auto">
           {editing && (
@@ -320,7 +386,14 @@ export function ExamAssignments({ userId }: { userId: string }) {
               error={error}
               onSubmit={(v) =>
                 run(async () => {
-                  await save({ data: { ...v, ...(editing !== "new" ? { id: editing.id } : {}) } });
+                  const r = await save({
+                    data: { ...v, ...(editing !== "new" ? { id: editing.id } : {}) },
+                  });
+                  setNotice(
+                    "regraded" in r && r.regraded
+                      ? `Đã lưu và chấm lại ${r.regraded} bài làm theo cách tính điểm mới.`
+                      : "",
+                  );
                   setEditing(null);
                   await load();
                 })
@@ -454,6 +527,8 @@ export function ExamAssignments({ userId }: { userId: string }) {
 }
 
 interface FormValues {
+  /** new points per question (only when changed on an assignment already given) */
+  slotPoints?: QuestionScore[];
   classId: string;
   matrixId: string;
   title: string;
@@ -540,6 +615,13 @@ function AssignmentForm({
     setV((x) => ({ ...x, settings: { ...x.settings, ...patch } }));
   const locked = initial?.locked ?? false;
   const s = v.settings;
+  // points of the exam as given; editable even after papers were handed in (graded again)
+  const kinds = useMemo(() => (initial?.slots ?? []).map((x) => x.kind), [initial]);
+  const givenPlan = useMemo(() => planFromSlots(initial?.slots ?? []), [initial]);
+  const [plan, setPlan] = useState<PointsPlan>(givenPlan);
+  const pointsEditable = !!initial && v.matrixId === initial.matrixId && kinds.length > 0;
+  const pointsChanged = pointsEditable && !samePlan(plan, givenPlan);
+  const planSum = planTotal(plan);
   return (
     <>
       <DialogTitle>{initial ? "Sửa bài giao" : "Giao bài mới"}</DialogTitle>
@@ -551,7 +633,7 @@ function AssignmentForm({
         className="grid gap-3"
         onSubmit={(e) => {
           e.preventDefault();
-          onSubmit(v);
+          onSubmit(pointsChanged ? { ...v, slotPoints: planScores(plan) } : v);
         }}
       >
         <div className="grid gap-3 sm:grid-cols-2">
@@ -816,12 +898,44 @@ function AssignmentForm({
             </p>
           </div>
         </details>
+        {pointsEditable && (
+          <details className="rounded-md border p-3" open={locked}>
+            <summary className="cursor-pointer text-sm font-medium">
+              Cách tính điểm từng câu{pointsChanged ? " (đã sửa)" : ""}
+            </summary>
+            <div className="mt-2 grid gap-3 text-sm">
+              {locked && (
+                <p className="rounded bg-amber-50 p-2 text-amber-900">
+                  Đã có học sinh làm bài: bấm Lưu thì mọi bài đã nộp được chấm lại theo cách tính
+                  điểm mới (và cập nhật vào sổ điểm nếu bài đang “Lấy điểm”).
+                </p>
+              )}
+              <PointsEditor
+                kinds={kinds}
+                plan={plan}
+                onChange={(update) =>
+                  setPlan((p) => {
+                    const next = update(p);
+                    // the scale follows the exam's new total, so a full paper scores it
+                    const total = planTotal(next);
+                    if (total >= 1 && total <= 100) setS({ scale: Math.round(total * 100) / 100 });
+                    return next;
+                  })
+                }
+              />
+              <p className={planSum > 0 ? "text-green-800" : "text-destructive"}>
+                Tổng điểm các câu: <b>{showPoints(planSum)}</b> · thang điểm bài:{" "}
+                <b>{showPoints(s.scale)}</b>
+              </p>
+            </div>
+          </details>
+        )}
         {error && (
           <p className="error-note" role="alert">
             {error}
           </p>
         )}
-        <Button disabled={busy || !v.classId || !v.matrixId}>
+        <Button disabled={busy || !v.classId || !v.matrixId || (pointsChanged && planSum <= 0)}>
           {busy ? "Đang lưu…" : initial ? "Lưu" : "Giao bài"}
         </Button>
       </form>
@@ -1327,6 +1441,124 @@ function PaperSummaryView({
         <p className="font-medium text-green-800">Em làm đúng tất cả các câu.</p>
       )}
     </section>
+  );
+}
+
+type Target = { id: string; label: string; columns: { key: string; label: string }[] };
+
+/** Which gradebook and column an assignment's scores go to, e.g. "→ Toán · HKI · TX2". */
+function GradebookTargetLabel({ assignment }: { assignment: AssignmentSummary }) {
+  const load = useServerFn(gradebookTargets);
+  const [text, setText] = useState("");
+  const g = assignment.settings.gradebook;
+  useEffect(() => {
+    if (!g) return;
+    load({ data: { classId: assignment.classId } })
+      .then((books) => {
+        const b = books.find((x) => x.id === g.bookId);
+        const c = b?.columns.find((x) => x.key === g.column);
+        setText(b && c ? `→ ${b.label} · ${c.label}` : "→ (sổ hoặc cột không còn)");
+      })
+      .catch(() => setText(""));
+  }, [load, assignment.classId, g]);
+  return <span className="text-green-800">{text}</span>;
+}
+
+function GradebookLinkForm({
+  assignment,
+  busy,
+  outerError,
+  onCancel,
+  onLink,
+}: {
+  assignment: AssignmentSummary;
+  busy: boolean;
+  outerError: string;
+  onCancel: () => void;
+  onLink: (target: { bookId: string; column: string }) => void;
+}) {
+  const load = useServerFn(gradebookTargets);
+  const [books, setBooks] = useState<Target[] | null>(null);
+  const [bookId, setBookId] = useState("");
+  const [column, setColumn] = useState("");
+  const [error, setError] = useState("");
+  useEffect(() => {
+    load({ data: { classId: assignment.classId } })
+      .then((b) => {
+        setBooks(b);
+        setBookId(b[0]?.id ?? "");
+        setColumn(b[0]?.columns[0]?.key ?? "");
+      })
+      .catch((e) => setError(message(e)));
+  }, [load, assignment.classId]);
+  const book = books?.find((b) => b.id === bookId);
+  return (
+    <form
+      className="grid gap-3 text-sm"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (bookId && column) onLink({ bookId, column });
+      }}
+    >
+      <DialogTitle>Lấy điểm vào sổ điểm</DialogTitle>
+      <DialogDescription>
+        Điểm bài “{assignment.title}” của lớp {assignment.className} (quy về thang 10, theo cách
+        tính điểm lần làm của bài) được ghi vào sổ điểm cá nhân, đúng từng học sinh. Bài nộp sau và
+        mỗi lần chấm lại đều tự cập nhật.
+      </DialogDescription>
+      {(error || outerError) && <p className="error-note">{error || outerError}</p>}
+      {!books ? (
+        <p>Đang tải…</p>
+      ) : !books.length ? (
+        <p className="text-amber-800">
+          Lớp {assignment.className} chưa có sổ điểm. Hãy tạo sổ điểm của lớp ở mục Sổ điểm trước.
+        </p>
+      ) : (
+        <>
+          <label className="grid gap-1">
+            Sổ điểm
+            <select
+              className="entry-select"
+              value={bookId}
+              onChange={(e) => {
+                setBookId(e.target.value);
+                setColumn(books.find((b) => b.id === e.target.value)?.columns[0]?.key ?? "");
+              }}
+            >
+              {books.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="grid gap-1">
+            Cột điểm
+            <select
+              className="entry-select"
+              value={column}
+              onChange={(e) => setColumn(e.target.value)}
+            >
+              {book?.columns.map((c) => (
+                <option key={c.key} value={c.key}>
+                  {c.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <p className="text-xs text-amber-800">
+            Điểm cũ trong cột này của các em đã làm bài sẽ được thay bằng điểm bài thi; em chưa làm
+            bài giữ nguyên ô.
+          </p>
+        </>
+      )}
+      <div className="flex justify-end gap-2">
+        <Button type="button" variant="outline" disabled={busy} onClick={onCancel}>
+          Hủy
+        </Button>
+        <Button disabled={busy || !bookId || !column}>{busy ? "Đang ghi…" : "Lấy điểm"}</Button>
+      </div>
+    </form>
   );
 }
 

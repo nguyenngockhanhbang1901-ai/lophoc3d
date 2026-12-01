@@ -81,9 +81,11 @@ class Query implements PromiseLike<{
     this.payload = values;
     return this;
   }
-  upsert(row: Row) {
+  private conflict: string[] | null = null;
+  upsert(row: Row, options?: { onConflict?: string }) {
     this.mode = "upsert";
     this.payload = row;
+    this.conflict = options?.onConflict ? options.onConflict.split(",") : null;
     return this;
   }
   delete() {
@@ -188,7 +190,8 @@ class Query implements PromiseLike<{
       for (const r of out) Object.assign(r, this.payload);
     } else if (this.mode === "upsert") {
       const p = this.payload as Row;
-      const key = Object.keys(p).filter((k) => k === "attempt_id" || k === "item_index");
+      const key =
+        this.conflict ?? Object.keys(p).filter((k) => k === "attempt_id" || k === "item_index");
       const existing = all.find((r) => key.every((k) => r[k] === p[k]));
       if (existing) Object.assign(existing, p);
       else all.push({ ...p });
