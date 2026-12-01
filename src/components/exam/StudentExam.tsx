@@ -505,6 +505,10 @@ function ExamRunner({
   const [questions, setQuestions] = useState<Map<number, StudentQuestion>>(new Map());
   const [answers, setAnswers] = useState<(StudentAnswer | null)[]>([]);
   const [shortDraft, setShortDraft] = useState("");
+  /** đúng/sai: the one statement on screen; later ones open as earlier ones are answered */
+  const [tfStep, setTfStep] = useState(0);
+  const answersNow = useRef(answers);
+  answersNow.current = answers;
   const [reached, setReached] = useState(0);
   const [saving, setSaving] = useState(0);
   const [offline, setOffline] = useState(false);
@@ -571,6 +575,13 @@ function ExamRunner({
     const a = answers[index];
     setShortDraft(a?.kind === "short" ? a.text : "");
   }, [index, answers]);
+
+  // opening a question shows its first unanswered statement (or a when all are answered)
+  useEffect(() => {
+    const a = answersNow.current[index];
+    const first = a?.kind === "tf" ? a.choices.findIndex((c) => c === null) : 0;
+    setTfStep(first < 0 ? 0 : first);
+  }, [index]);
 
   const finish = useCallback(async () => {
     if (submitting.current) return;
@@ -1011,41 +1022,64 @@ function ExamRunner({
                   })}
                 </div>
               )}
-              {q.kind === "tf" && (
-                <div className="grid gap-2">
-                  {q.statements.map((st, i) => {
-                    const choices =
-                      current?.kind === "tf" ? current.choices : [null, null, null, null];
-                    return (
+              {q.kind === "tf" &&
+                (() => {
+                  const choices =
+                    current?.kind === "tf" ? current.choices : [null, null, null, null];
+                  // a statement opens once every statement before it has an answer
+                  const opened = (i: number) => choices.slice(0, i).every((c) => c !== null);
+                  const step = Math.min(tfStep, q.statements.length - 1);
+                  const st = q.statements[step] ?? "";
+                  return (
+                    <div className="grid gap-2">
+                      <nav aria-label="Các ý" className="flex gap-1.5">
+                        {q.statements.map((_, i) => (
+                          <button
+                            key={i}
+                            type="button"
+                            disabled={!opened(i)}
+                            aria-current={i === step}
+                            onClick={() => setTfStep(i)}
+                            title={opened(i) ? "" : "Trả lời ý trước để mở ý này"}
+                            className={`h-8 min-w-8 rounded-md border px-2 text-sm font-semibold ${i === step ? "border-primary bg-primary text-primary-foreground" : choices[i] !== null && choices[i] !== undefined ? "border-emerald-300 bg-emerald-50 text-emerald-800" : opened(i) ? "hover:bg-muted" : "cursor-not-allowed bg-muted text-muted-foreground opacity-50"}`}
+                          >
+                            {STATEMENT_LETTERS[i]}
+                          </button>
+                        ))}
+                      </nav>
                       <div
-                        key={i}
-                        className="flex flex-wrap items-start gap-2 rounded-md border p-2"
+                        key={step}
+                        className="flex flex-wrap items-start gap-2 rounded-md border p-3"
                       >
-                        <span className="font-semibold">{STATEMENT_LETTERS[i]})</span>
+                        <span className="font-semibold">{STATEMENT_LETTERS[step]})</span>
                         <ProtectedMath text={st} protect={highCopy} className="min-w-0 flex-1" />
                         <div className="flex gap-1">
                           {[true, false].map((v) => (
                             <button
                               key={String(v)}
                               type="button"
-                              aria-pressed={choices[i] === v}
+                              aria-pressed={choices[step] === v}
                               onClick={() => {
                                 const next = [...choices];
-                                next[i] = v;
+                                next[step] = v;
                                 answer({ kind: "tf", choices: next });
+                                if (step < q.statements.length - 1)
+                                  window.setTimeout(() => setTfStep(step + 1), 250);
                               }}
-                              className={`rounded-md border px-3 py-1 text-sm ${choices[i] === v ? (v ? "border-green-600 bg-green-600 text-white" : "border-red-600 bg-red-600 text-white") : "hover:bg-muted"}`}
+                              className={`rounded-md border px-3 py-1 text-sm ${choices[step] === v ? (v ? "border-green-600 bg-green-600 text-white" : "border-red-600 bg-red-600 text-white") : "hover:bg-muted"}`}
                             >
                               {v ? "Đúng" : "Sai"}
                             </button>
                           ))}
                         </div>
                       </div>
-                    );
-                  })}
-                  <p className="text-xs text-muted-foreground">Chọn Đúng hoặc Sai cho cả bốn ý.</p>
-                </div>
-              )}
+                      <p className="text-xs text-muted-foreground">
+                        Các ý hiện lần lượt a, b, c, d: chọn Đúng hoặc Sai để mở ý tiếp theo. Bấm
+                        vào chữ cái để xem lại ý đã làm.
+                      </p>
+                    </div>
+                  );
+                })()}
               {q.kind === "short" && (
                 <form
                   className="flex flex-wrap items-center gap-2"

@@ -102,7 +102,7 @@ export function QuestionStatsFull({
         </Button>
       </header>
       <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-        <section className="overflow-y-auto p-6 text-xl leading-relaxed">
+        <section className="overflow-y-auto p-6 text-[1.75rem] leading-relaxed">
           {q.body ? <QuestionView body={q.body} showAnswer /> : <p>(Câu hỏi đã bị xóa)</p>}
         </section>
         <aside className="grid content-start gap-3 overflow-y-auto border-l bg-muted/30 p-3 text-sm">
