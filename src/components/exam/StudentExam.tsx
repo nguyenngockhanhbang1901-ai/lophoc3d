@@ -347,11 +347,13 @@ function RulesScreen({
     "Toàn bộ quá trình làm bài được ghi lại để giáo viên xem.",
     s.review === "none"
       ? "Sau khi nộp, em thấy điểm; giáo viên không mở phần xem lại đáp án."
-      : s.review === "paper"
-        ? "Sau khi nộp, em thấy điểm và được xem lại bài làm của mình (không hiện đáp án, không biết câu nào đúng/sai)."
-        : s.review === "after_close"
-          ? "Sau khi nộp, em thấy điểm; xem lại đáp án sau khi bài đóng."
-          : "Sau khi nộp, em thấy điểm và được xem lại đáp án.",
+      : s.review === "paper_then_key"
+        ? "Sau khi nộp, em thấy điểm và được xem lại bài làm (chưa hiện đáp án); khi giáo viên đóng bài thì xem được đáp án."
+        : s.review === "paper"
+          ? "Sau khi nộp, em thấy điểm và được xem lại bài làm của mình (không hiện đáp án, không biết câu nào đúng/sai)."
+          : s.review === "after_close"
+            ? "Sau khi nộp, em thấy điểm; xem lại đáp án sau khi bài đóng."
+            : "Sau khi nộp, em thấy điểm và được xem lại đáp án.",
   ];
   const parts = (["mcq", "tf", "short"] as const)
     .filter((k) => rules.partCounts[k])
@@ -829,7 +831,7 @@ function ExamRunner({
             Xem lại bài làm và đáp án
           </Button>
         )}
-        {view.settings.review === "paper" && (
+        {(view.settings.review === "paper" || view.settings.review === "paper_then_key") && (
           <Button variant="outline" onClick={() => setReviewing(true)}>
             Xem lại bài làm
           </Button>

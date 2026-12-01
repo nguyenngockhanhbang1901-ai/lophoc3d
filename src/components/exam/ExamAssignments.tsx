@@ -688,6 +688,7 @@ function AssignmentForm({
             >
               <option value="none">Không xem lại (chỉ thấy điểm)</option>
               <option value="paper">Xem lại bài làm, không hiện đáp án/đúng sai</option>
+              <option value="paper_then_key">Xem lại bài làm ngay, đóng bài mới hiện đáp án</option>
               <option value="after_close">Xem lại sau khi đóng đề</option>
               <option value="immediate">Xem lại ngay</option>
             </select>

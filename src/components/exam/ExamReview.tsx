@@ -36,8 +36,12 @@ export function ReviewQuestionCard({
             return (
               <li
                 key={i}
-                className={`flex items-start gap-2 rounded px-2 py-1 ${
-                  right ? "bg-green-100 text-green-900" : chosen ? "bg-red-100 text-red-900" : ""
+                className={`flex items-start gap-2 rounded-md border-2 px-2 py-1 ${
+                  right
+                    ? "border-green-600 bg-green-50 text-green-900"
+                    : chosen
+                      ? "border-red-500 bg-red-50 text-red-900"
+                      : "border-transparent"
                 }`}
               >
                 <span className="font-semibold">{OPTION_LETTERS[i]}.</span>
@@ -70,7 +74,9 @@ export function ReviewQuestionCard({
                   <td className="p-1">
                     <ExamMath text={st} />
                   </td>
-                  <td className={`p-1 font-medium ${ok ? "text-green-700" : "text-destructive"}`}>
+                  <td
+                    className={`rounded-md border-2 p-1 font-medium ${ok ? "border-green-600 bg-green-50 text-green-700" : "border-red-500 bg-red-50 text-destructive"}`}
+                  >
                     {mine === null || mine === undefined ? "—" : mine ? "Đúng" : "Sai"}
                     {ok ? (
                       <Check size={14} className="ml-1 inline" />
@@ -90,7 +96,9 @@ export function ReviewQuestionCard({
       {q.correct.kind === "short" && (
         <p className="text-sm">
           <span className="text-muted-foreground">Em trả lời: </span>
-          <span className="font-mono font-semibold">
+          <span
+            className={`rounded-md border-2 px-2 py-0.5 font-mono font-semibold ${q.share >= 1 ? "border-green-600 bg-green-50 text-green-800" : "border-red-500 bg-red-50 text-red-800"}`}
+          >
             {q.answer?.kind === "short" && q.answer.text ? q.answer.text : "—"}
           </span>
           <span className="ml-3 text-muted-foreground">Đáp án: </span>
