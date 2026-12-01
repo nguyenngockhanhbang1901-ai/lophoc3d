@@ -94,7 +94,7 @@ export function reviewAllowed(
 ): boolean {
   if (status === "in_progress" || status === "cancelled_network" || status === "cancelled_edit")
     return false;
-  if (review === "immediate" || review === "paper") return true;
+  if (review === "immediate" || review === "paper" || review === "paper_then_key") return true;
   if (review === "after_close") return now >= new Date(closesAt).getTime();
   return false;
 }
@@ -102,13 +102,19 @@ export function reviewAllowed(
 export const REVIEW_LABEL: Record<AssignmentSettings["review"], string> = {
   none: "Không cho xem lại đáp án",
   paper: "Xem lại bài làm, không hiện đáp án và đúng/sai",
+  paper_then_key: "Xem lại bài làm ngay, đáp án hiện khi đóng bài",
   after_close: "Xem đáp án sau giờ đóng bài",
   immediate: "Xem đáp án ngay sau khi nộp",
 };
 
 /** Whether this review setting reveals the key (and so which answers were right). */
-export function reviewShowsKey(review: AssignmentSettings["review"]): boolean {
-  return review === "immediate" || review === "after_close";
+export function reviewShowsKey(
+  review: AssignmentSettings["review"],
+  closesAt: string,
+  now: number,
+): boolean {
+  if (review === "immediate" || review === "after_close") return true;
+  return review === "paper_then_key" && now >= new Date(closesAt).getTime();
 }
 
 /** The question with its key, points and solution removed: only what the student saw and chose. */

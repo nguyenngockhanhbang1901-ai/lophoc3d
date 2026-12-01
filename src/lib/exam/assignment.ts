@@ -9,8 +9,9 @@ export const assignmentSettingsSchema = z.object({
   /** violations (leaving full screen, switching tab) before the paper is collected */
   maxWarnings: z.number().int().min(1).max(50).default(3),
   devices: z.enum(["any", "computer"]).default("any"),
-  /** paper: the student sees their own paper again, never the key or which answers were right */
-  review: z.enum(["none", "paper", "after_close", "immediate"]).default("none"),
+  /** paper_then_key: the paper at once, the key once the assignment is closed.
+   * paper: the student sees their own paper again, never the key or which answers were right */
+  review: z.enum(["none", "paper", "paper_then_key", "after_close", "immediate"]).default("none"),
   scale: z.number().min(1).max(100).default(10),
   scoreRule: z.enum(["latest", "highest", "first"]).default("latest"),
   antiCopy: z.enum(["normal", "high"]).default("normal"),

@@ -415,6 +415,8 @@ export async function studentReview(
   scale: number;
   labels: string[];
   keyHidden: boolean;
+  /** paper_then_key before closing: when the key will show */
+  keyFrom: string | null;
   questions: ReviewQuestion[];
 }> {
   const db = examDb();
@@ -441,12 +443,14 @@ export async function studentReview(
         : "Giáo viên không cho xem lại bài này",
     );
   const questions = await questionsOf(attempt, s.scale);
+  const showKey = reviewShowsKey(s.review, m.closes_at, now);
   return {
     title: m.title,
     score: attempt.score === null ? null : Number(attempt.score),
     scale: s.scale,
     labels: itemLabels(attempt.items.map((i) => i.kind)),
-    keyHidden: !reviewShowsKey(s.review),
-    questions: reviewShowsKey(s.review) ? questions : questions.map(withoutKey),
+    keyHidden: !showKey,
+    keyFrom: !showKey && s.review === "paper_then_key" ? m.closes_at : null,
+    questions: showKey ? questions : questions.map(withoutKey),
   };
 }

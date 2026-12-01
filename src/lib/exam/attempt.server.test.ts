@@ -367,6 +367,17 @@ describe("looking back at attempts", () => {
     }
     expect(paper.questions[3]!.correct).toEqual({ kind: "short", answers: [] });
     expect(paper.questions.some((q) => q.answer !== null)).toBe(true);
+
+    // "paper_then_key": the paper alone while open, the key once the assignment closes
+    db.rows("exam_assignments")[0]!["settings"] = { scale: 10, review: "paper_then_key" };
+    const open = await studentReview(STUDENT, id, T0 + 70_000);
+    expect(open.keyHidden).toBe(true);
+    expect(open.keyFrom).toBe(a.closes_at);
+    expect(open.questions[3]!.correct).toEqual({ kind: "short", answers: [] });
+    const closed = await studentReview(STUDENT, id, Date.parse(a.closes_at) + 1);
+    expect(closed.keyHidden).toBe(false);
+    expect(closed.keyFrom).toBeNull();
+    expect(closed.questions[3]!.correct).toEqual({ kind: "short", answers: ["2,5"] });
   });
 });
 
