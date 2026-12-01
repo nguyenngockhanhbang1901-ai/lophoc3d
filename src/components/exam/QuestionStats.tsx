@@ -1,8 +1,8 @@
 // Teacher: every question of an assignment with how many students answered it and the share
 // right / partly right / wrong; opening a question shows it with its key and who got what.
-import { Fragment, useEffect, useMemo, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { ChevronDown, ChevronRight } from "lucide-react";
+import { ChevronDown, ChevronRight, Maximize } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { assignmentQuestionStats } from "@/lib/exam/assignments.functions";
 import type { QuestionAnalysis } from "@/lib/exam/analysis.server";
@@ -10,6 +10,7 @@ import { percent, rate, type QuestionStat, type Verdict } from "@/lib/exam/item-
 import { KIND_LABEL, OPTION_LETTERS } from "@/lib/exam/questions";
 import { itemLabels } from "@/lib/exam/review";
 import { ExamMath, QuestionView } from "./ExamMath";
+import { QuestionStatsFull } from "./QuestionStatsFull";
 
 function message(e: unknown): string {
   return e instanceof Error ? e.message : "Có lỗi, hãy thử lại";
@@ -36,6 +37,7 @@ export function QuestionStats({ assignmentId }: { assignmentId: string }) {
   const [error, setError] = useState("");
   const [open, setOpen] = useState<string | null>(null);
   const [sort, setSort] = useState<Sort>("exam");
+  const [full, setFull] = useState<number | null>(null);
   useEffect(() => {
     load({ data: { assignmentId } })
       .then(setData)
@@ -57,6 +59,8 @@ export function QuestionStats({ assignmentId }: { assignmentId: string }) {
       );
     return list;
   }, [data, sort]);
+
+  const closeFull = useCallback(() => setFull(null), []);
 
   if (error) return <p className="error-note">{error}</p>;
   if (!data) return <p className="text-sm text-muted-foreground">Đang tải…</p>;
@@ -86,7 +90,28 @@ export function QuestionStats({ assignmentId }: { assignmentId: string }) {
             {label}
           </Button>
         ))}
+        {rows.length > 0 && (
+          <Button
+            size="sm"
+            variant="outline"
+            className="ml-auto"
+            onClick={() =>
+              setFull(
+                Math.max(
+                  0,
+                  rows.findIndex((r) => r.questionId === open),
+                ),
+              )
+            }
+          >
+            <Maximize />
+            Toàn màn hình
+          </Button>
+        )}
       </div>
+      {full !== null && (
+        <QuestionStatsFull rows={rows} labels={labels} start={full} onClose={closeFull} />
+      )}
       {!rows.length ? (
         <p className="rounded-md border border-dashed p-6 text-center text-sm text-muted-foreground">
           Chưa có bài nào được tính điểm.
@@ -164,6 +189,15 @@ export function QuestionStats({ assignmentId }: { assignmentId: string }) {
                       <tr className="border-b">
                         <td colSpan={6} className="bg-muted/30 p-3">
                           <Detail q={q} />
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="mt-2"
+                            onClick={() => setFull(rows.indexOf(q))}
+                          >
+                            <Maximize />
+                            Xem câu này toàn màn hình
+                          </Button>
                         </td>
                       </tr>
                     )}

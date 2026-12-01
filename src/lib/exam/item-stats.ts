@@ -121,3 +121,27 @@ export function rate(part: number, of: number): number {
 export function percent(x: number): string {
   return `${Math.round(x * 100)}%`;
 }
+
+export interface AnswerGroup {
+  /** the answer as written in the question's own order ("B", "aĐ bS cĐ dS", "2,5") */
+  answer: string;
+  students: StudentOnQuestion[];
+}
+
+/**
+ * Students who did not get full marks, grouped by the answer they gave, the most common wrong
+ * answer first (ties by the answer itself, so B comes before C). Partly right đúng/sai answers
+ * are included: they are not the key either.
+ */
+export function wrongGroups(q: Pick<QuestionStat, "students">): AnswerGroup[] {
+  const groups = new Map<string, StudentOnQuestion[]>();
+  for (const s of q.students) {
+    if (s.verdict !== "wrong" && s.verdict !== "partial") continue;
+    groups.set(s.answer, [...(groups.get(s.answer) ?? []), s]);
+  }
+  return [...groups.entries()]
+    .map(([answer, students]) => ({ answer, students }))
+    .sort(
+      (a, b) => b.students.length - a.students.length || a.answer.localeCompare(b.answer, "vi"),
+    );
+}
