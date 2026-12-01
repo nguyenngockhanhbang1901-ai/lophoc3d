@@ -10,18 +10,43 @@ export function ReviewQuestionCard({
   label,
   q,
   showSolution = true,
+  framed = false,
+  id,
 }: {
   label: string;
   q: ReviewQuestion;
   showSolution?: boolean;
+  /** green frame for a fully right question, red otherwise (the teacher's view of a paper) */
+  framed?: boolean;
+  id?: string;
 }) {
   if (q.hidden) return <PaperQuestionCard label={label} q={q} />;
   const verdict =
     q.share >= 1 ? "text-green-700" : q.share > 0 ? "text-amber-700" : "text-destructive";
+  const frame = !framed
+    ? "border"
+    : q.share >= 1
+      ? "border-2 border-green-600"
+      : "border-2 border-red-500";
   return (
-    <article className="grid gap-2 rounded-lg border bg-card p-3">
+    <article id={id} className={`grid scroll-mt-4 gap-2 rounded-lg bg-card p-3 ${frame}`}>
       <header className="flex flex-wrap items-baseline justify-between gap-2">
-        <h3 className="font-semibold">{label}</h3>
+        <h3 className="font-semibold">
+          {label}
+          {framed && (
+            <span
+              className={`ml-2 rounded px-1.5 py-0.5 text-xs font-semibold ${q.share >= 1 ? "bg-green-100 text-green-800" : q.share > 0 ? "bg-amber-100 text-amber-800" : "bg-red-100 text-red-800"}`}
+            >
+              {q.share >= 1
+                ? "Đúng"
+                : q.answer === null
+                  ? "Không trả lời"
+                  : q.share > 0
+                    ? "Đúng một phần"
+                    : "Sai"}
+            </span>
+          )}
+        </h3>
         <span className={`text-sm font-medium ${verdict}`}>
           {formatPoints(Math.round(q.earned * 1000) / 1000)}/{formatPoints(q.points)} điểm
         </span>
