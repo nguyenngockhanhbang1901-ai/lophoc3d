@@ -15,6 +15,7 @@ export function ReviewQuestionCard({
   q: ReviewQuestion;
   showSolution?: boolean;
 }) {
+  if (q.hidden) return <PaperQuestionCard label={label} q={q} />;
   const verdict =
     q.share >= 1 ? "text-green-700" : q.share > 0 ? "text-amber-700" : "text-destructive";
   return (
@@ -103,6 +104,71 @@ export function ReviewQuestionCard({
           <div className="mb-1 font-medium">Lời giải</div>
           <ExamMath text={q.explanation} />
         </div>
+      )}
+    </article>
+  );
+}
+
+/** The student's own paper without the key: what they chose, nothing marked right or wrong. */
+function PaperQuestionCard({ label, q }: { label: string; q: ReviewQuestion }) {
+  return (
+    <article className="grid gap-2 rounded-lg border bg-card p-3">
+      <h3 className="font-semibold">{label}</h3>
+      <ExamMath text={q.stem} />
+      <QuestionMediaView media={q.media} />
+      {q.kind === "mcq" && (
+        <ol className="grid gap-1">
+          {q.options.map((o, i) => {
+            const chosen = q.answer?.kind === "mcq" && q.answer.choice === i;
+            return (
+              <li
+                key={i}
+                className={`flex items-start gap-2 rounded px-2 py-1 ${
+                  chosen ? "bg-primary/10 font-medium ring-1 ring-primary/40" : ""
+                }`}
+              >
+                <span className="font-semibold">{OPTION_LETTERS[i]}.</span>
+                <ExamMath text={o} className="flex-1" />
+                {chosen && <span className="text-xs font-semibold">Em chọn</span>}
+              </li>
+            );
+          })}
+        </ol>
+      )}
+      {q.kind === "tf" && (
+        <table className="text-sm">
+          <thead>
+            <tr className="text-left text-xs text-muted-foreground">
+              <th className="p-1" />
+              <th className="p-1">Mệnh đề</th>
+              <th className="p-1">Em chọn</th>
+            </tr>
+          </thead>
+          <tbody>
+            {q.statements.map((st, i) => {
+              const mine = q.answer?.kind === "tf" ? q.answer.choices[i] : null;
+              return (
+                <tr key={i} className="border-t align-top">
+                  <td className="p-1 font-semibold">{STATEMENT_LETTERS[i]})</td>
+                  <td className="p-1">
+                    <ExamMath text={st} />
+                  </td>
+                  <td className="p-1 font-medium">
+                    {mine === null || mine === undefined ? "—" : mine ? "Đúng" : "Sai"}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      )}
+      {q.kind === "short" && (
+        <p className="text-sm">
+          <span className="text-muted-foreground">Em trả lời: </span>
+          <span className="font-mono font-semibold">
+            {q.answer?.kind === "short" && q.answer.text ? q.answer.text : "—"}
+          </span>
+        </p>
       )}
     </article>
   );

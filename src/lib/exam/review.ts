@@ -31,6 +31,8 @@ export interface ReviewQuestion {
       };
   share: number;
   points: number;
+  /** true when the key, points and solution were stripped on the server */
+  hidden?: boolean;
   earned: number;
   explanation: string;
 }
@@ -92,16 +94,33 @@ export function reviewAllowed(
 ): boolean {
   if (status === "in_progress" || status === "cancelled_network" || status === "cancelled_edit")
     return false;
-  if (review === "immediate") return true;
+  if (review === "immediate" || review === "paper") return true;
   if (review === "after_close") return now >= new Date(closesAt).getTime();
   return false;
 }
 
 export const REVIEW_LABEL: Record<AssignmentSettings["review"], string> = {
   none: "Không cho xem lại đáp án",
+  paper: "Xem lại bài làm, không hiện đáp án và đúng/sai",
   after_close: "Xem đáp án sau giờ đóng bài",
   immediate: "Xem đáp án ngay sau khi nộp",
 };
+
+/** Whether this review setting reveals the key (and so which answers were right). */
+export function reviewShowsKey(review: AssignmentSettings["review"]): boolean {
+  return review === "immediate" || review === "after_close";
+}
+
+/** The question with its key, points and solution removed: only what the student saw and chose. */
+export function withoutKey(q: ReviewQuestion): ReviewQuestion {
+  const correct: ReviewQuestion["correct"] =
+    q.correct.kind === "mcq"
+      ? { kind: "mcq", choice: null }
+      : q.correct.kind === "tf"
+        ? { kind: "tf", values: q.correct.values.map(() => null) }
+        : { kind: "short", answers: [] };
+  return { ...q, correct, share: 0, earned: 0, points: 0, explanation: "", hidden: true };
+}
 
 const PART = { mcq: "I", tf: "II", short: "III" } as const;
 
