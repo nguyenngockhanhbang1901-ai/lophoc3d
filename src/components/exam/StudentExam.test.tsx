@@ -248,4 +248,81 @@ describe("student exam screens", () => {
       data: expect.objectContaining({ attemptId: "t3" }),
     });
   });
+
+  it("shows the đúng/sai statements one at a time, a then b then c then d", async () => {
+    fns.assignmentRules.mockResolvedValue({
+      id: "a3",
+      title: "Đúng sai",
+      className: "11A1",
+      opensAt: now,
+      closesAt: later,
+      durationMinutes: 15,
+      questionCount: 1,
+      partCounts: { mcq: 0, tf: 1, short: 0 },
+      state: "open",
+      serverNow: now,
+      maxAttempts: 1,
+      attemptsUsed: 0,
+      inProgressId: null,
+      settings: DEFAULT_SETTINGS,
+      canStart: true,
+      blocked: null,
+    });
+    fns.startAttempt.mockResolvedValue({ attemptId: "t3" });
+    fns.attemptView.mockResolvedValue({
+      id: "t3",
+      title: "Đúng sai",
+      status: "in_progress",
+      serverNow: now,
+      deadlineAt: later,
+      kinds: ["tf"],
+      points: [1],
+      reachedIndex: 0,
+      answers: [null],
+      settings: DEFAULT_SETTINGS,
+      score: null,
+      correctCount: null,
+      assignmentId: "a3",
+      violationCount: 0,
+      disconnectCount: 0,
+      editWarned: false,
+      drop: null,
+      retake: null,
+    });
+    fns.attemptQuestion.mockResolvedValue({
+      kind: "tf",
+      stem: "Cho hàm số",
+      media: null,
+      statements: ["Ý một", "Ý hai", "Ý ba", "Ý bốn"],
+    });
+    fns.saveAnswer.mockResolvedValue({
+      reachedIndex: 0,
+      completedAll: false,
+      editWarning: false,
+      status: "in_progress",
+      drop: null,
+    });
+    render(
+      <ExamFlow
+        token={"a".repeat(64)}
+        assignmentId="a3"
+        studentName="An"
+        studentUsername="an"
+        onExit={() => undefined}
+      />,
+    );
+    fireEvent.click(await screen.findByLabelText(/đã đọc và đồng ý/));
+    fireEvent.click(screen.getByRole("button", { name: "Bắt đầu làm bài" }));
+    await screen.findByText("Ý một");
+    expect(screen.queryByText("Ý hai")).toBeNull();
+    const letter = (l: string) => screen.getByRole("button", { name: l }) as HTMLButtonElement;
+    expect(letter("b").disabled).toBe(true);
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Đúng" })));
+    await screen.findByText("Ý hai");
+    expect(screen.queryByText("Ý một")).toBeNull();
+    expect(letter("b").disabled).toBe(false);
+    expect(letter("c").disabled).toBe(true);
+    fireEvent.click(letter("a"));
+    expect(screen.getByText("Ý một")).toBeTruthy();
+  });
 });
