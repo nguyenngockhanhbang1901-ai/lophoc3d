@@ -102,11 +102,14 @@ export function ExamMatrices() {
         listTopics().catch(() => [] as Topic[]),
       ]);
       const p = await listPoolQuestions(bankPaths(t, b));
-      setMatrices(m.filter((x) => x.purpose !== "word_exam"));
+      // exams made from a Word file live in their own section, never here (so they can never
+      // be opened, changed or deleted as a matrix)
+      const own = m.filter((x) => x.purpose === "bank");
+      setMatrices(own);
       setBanks(b);
       setTopics(t);
       setPool(p);
-      return m;
+      return own;
     } catch (e) {
       setMatrices([]);
       setError(message(e));

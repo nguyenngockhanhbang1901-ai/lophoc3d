@@ -18,6 +18,7 @@ const body = (i: number): QuestionBody => ({
   data: { kind: "mcq", options: ["A1", "B1", "C1", "D1"], correct: 0 },
 });
 const saveMatrix = vi.fn(() => Promise.resolve("m1"));
+const listMatrices = vi.fn(() => Promise.resolve([] as unknown[]));
 
 vi.mock("@/lib/exam/topic-store", () => ({
   listTopics: () =>
@@ -49,7 +50,7 @@ vi.mock("@/lib/exam/bank-store", () => ({
     ]),
 }));
 vi.mock("@/lib/exam/matrix-store", () => ({
-  listMatrices: () => Promise.resolve([]),
+  listMatrices: () => listMatrices(),
   listPoolQuestions: () => Promise.resolve(pool),
   getQuestionBodies: (ids: string[]) =>
     Promise.resolve(new Map(ids.map((id) => [id, body(Number(id.slice(1)))]))),
@@ -104,5 +105,26 @@ describe("ExamMatrices", () => {
     fireEvent.click(screen.getByRole("button", { name: /Thêm 3 câu vào ma trận/ }));
     expect((screen.getByLabelText("Nguồn vị trí 1") as HTMLSelectElement).value).toBe("t:L");
     expect(screen.getByText("60")).toBeTruthy(); // 5 · 4 · 3
+  });
+
+  it("never opens an exam made from a Word file as a matrix", async () => {
+    listMatrices.mockResolvedValueOnce([
+      {
+        id: "w1",
+        title: "Đề Word",
+        description: "",
+        slots: [{ bankId: B1, kind: "mcq", level: null, points: 1, questionId: "q1" }],
+        shuffle_options: true,
+        shuffle_order: true,
+        shuffle_statements: true,
+        purpose: "word_exam",
+        source_file: "de.docx",
+        updated_at: "",
+      },
+    ]);
+    render(<ExamMatrices />);
+    await waitFor(() => expect(screen.getByText(/Chưa có ma trận nào/)).toBeTruthy());
+    expect(screen.queryByDisplayValue("Đề Word")).toBeNull();
+    expect(screen.queryByRole("button", { name: /Xóa/ })).toBeNull();
   });
 });
