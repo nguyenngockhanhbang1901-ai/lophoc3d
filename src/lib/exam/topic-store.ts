@@ -8,9 +8,16 @@ function db(): SupabaseClient {
 }
 
 function fail(what: string, error: { message?: string; code?: string } | null): never {
-  if (error?.message?.includes("exam_topics"))
-    throw new Error(`${what}. Bảng dữ liệu cây phân loại đã được tạo chưa?`);
-  throw new Error(what);
+  const msg = error?.message ?? "";
+  // only a missing table means the tree's database change has not been applied yet
+  if (
+    /does not exist|could not find the table|schema cache/i.test(msg) &&
+    msg.includes("exam_topics")
+  )
+    throw new Error(`${what}. Bảng dữ liệu cây phân loại chưa được tạo.`);
+  if (/row-level security|permission denied/i.test(msg))
+    throw new Error(`${what}: không có quyền với mục này (hãy đăng nhập lại).`);
+  throw new Error(msg ? `${what} (${msg})` : what);
 }
 
 export async function listTopics(): Promise<Topic[]> {

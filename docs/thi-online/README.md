@@ -68,3 +68,6 @@ server functions trong `src/lib/exam/` quản lý; chỉ service_role đọc đ�
 
 > Hãy tạo migration mới với đúng SQL trong `docs/thi-online/11-bang-xep-hang.sql`
 > (cột reached_at cho exam_attempts), rồi cập nhật lại types. Không sửa code khác.
+
+## 12 · Sửa quyền cây phân loại (migration 0017)
+`12-sua-quyen-cay-phan-loai.sql`: quy tắc thêm/sửa khối, chương, bài của `exam_topics` tra lại chính bảng nên Postgres báo "infinite recursion". Kiểm tra mục cha chuyển vào hàm `exam_topic_is_mine` (SECURITY DEFINER).
