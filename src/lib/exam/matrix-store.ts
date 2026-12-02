@@ -58,7 +58,11 @@ export async function saveMatrix(
     updated_at: new Date().toISOString(),
   };
   if (m.id) {
-    const { error } = await db().from("exam_matrices").update(values).eq("id", m.id);
+    const { error } = await db()
+      .from("exam_matrices")
+      .update(values)
+      .eq("id", m.id)
+      .eq("purpose", "bank");
     if (error) fail("Không lưu được ma trận", error);
     return m.id;
   }
@@ -67,8 +71,9 @@ export async function saveMatrix(
   return (data as { id: string }).id;
 }
 
+/** Only the teacher's own matrices: an exam made from a Word file is deleted from its section. */
 export async function deleteMatrix(id: string): Promise<void> {
-  const { error } = await db().from("exam_matrices").delete().eq("id", id);
+  const { error } = await db().from("exam_matrices").delete().eq("id", id).eq("purpose", "bank");
   if (error) fail("Không xóa được ma trận", error);
 }
 
