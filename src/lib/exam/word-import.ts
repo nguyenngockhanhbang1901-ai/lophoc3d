@@ -4,7 +4,11 @@
 //   true/false statements "a) … b) … c) … d) …";
 //   the right answer is the option (or statement) whose letter or text is underlined and/or red,
 //   or given in a line "Đáp án: B" / "Đáp án: ĐSĐS" / "Đáp án: 3,5";
-//   "Lời giải" / "Hướng dẫn giải" starts the worked solution.
+//   "Lời giải" / "Hướng dẫn giải" starts the worked solution;
+//   part headings may also read "I. Trắc nghiệm…", "II - Trắc nghiệm đúng sai", "III. Trả lời ngắn";
+//   a closing section "ĐÁP ÁN VÀ HƯỚNG DẪN GIẢI" (or "HƯỚNG DẪN GIẢI", "LỜI GIẢI CHI TIẾT",
+//   "BẢNG ĐÁP ÁN") holds a key "Đáp án: 1-C; 2-B; …" and "Câu n. Chọn C. …" solutions, which are
+//   attached to question n (the n-th "Câu n" of the file when numbering restarts per part).
 // Formulas arrive as LaTeX ($…$, \(…\), \[…\]) typed in the text, as Word equations, or as
 // MathType / Equation Editor 3.0 objects (converted by mtef.ts).
 import type { DocParagraph, DocToken } from "./docx-reader";
@@ -326,6 +330,79 @@ function blockQuestion(
   return { number, level: levelOf(tag), body, mediaPath, issues, source };
 }
 
+/** "I. Trắc nghiệm…", "II - Trắc nghiệm đúng sai", "TRẢ LỜI NGẮN": the kind a part heading names. */
+const ROMAN_HEADING = /^[ \t\u00a0]*(III|II|I|[123])[ \t]*[.\-–—:)][ \t]*(.*)$/i;
+const WORD_HEADING =
+  /^[ \t\u00a0]*(?:(?:dạng|câu hỏi|câu)[ \t]+)?(trắc[ \t]+nghiệm|đúng[ \t]*\/?[ \t]*sai|trả[ \t]+lời[ \t]+ngắn|tự[ \t]+luận)/i;
+function headingKind(text: string): QuestionKind | null {
+  const t = text.trim();
+  if (!t || t.length > 100 || QUESTION_START.test(t)) return null;
+  const roman = ROMAN_HEADING.exec(t);
+  const words = roman ? roman[2]! : WORD_HEADING.test(t) ? t : "";
+  if (!words) return null;
+  if (/đúng[ \t]*\/?[ \t]*sai/i.test(words)) return "tf";
+  if (/trả[ \t]+lời[ \t]+ngắn|tự[ \t]+luận|điền/i.test(words)) return "short";
+  if (/trắc[ \t]+nghiệm/i.test(words)) return "mcq";
+  return null;
+}
+
+/** "ĐÁP ÁN VÀ HƯỚNG DẪN GIẢI", "HƯỚNG DẪN GIẢI", "LỜI GIẢI CHI TIẾT", "BẢNG ĐÁP ÁN" on a line alone. */
+const SOLUTIONS_HEADING =
+  /^[ \t\u00a0]*(?:PH[ẦA]N[ \t]+)?(?:ĐÁP ÁN VÀ (?:HƯỚNG DẪN GIẢI|LỜI GIẢI)(?: CHI TIẾT)?|HƯỚNG DẪN GIẢI(?: CHI TIẾT)?|LỜI GIẢI(?: CHI TIẾT)?|BẢNG ĐÁP ÁN|ĐÁP ÁN)[ \t]*[:.]?[ \t]*$/;
+function solutionsHeading(text: string): boolean {
+  const t = text.trim();
+  // capitals only, so a question's own "Lời giải" line keeps starting its solution
+  return SOLUTIONS_HEADING.test(t) && t === t.toLocaleUpperCase("vi");
+}
+
+/** "Đáp án: 1-C; 2-B; 3.D" → number → letter (or Đ/S string) in order of appearance. */
+function keyTable(text: string): { number: number; answer: string }[] {
+  const body = ANSWER.exec(text)?.[1] ?? text;
+  const out: { number: number; answer: string }[] = [];
+  for (const m of body.matchAll(/(\d{1,3})[ \t]*[-–.:)][ \t]*([A-D]|[ĐSTF]{4})(?![\p{L}])/giu))
+    out.push({ number: Number(m[1]), answer: m[2]!.toUpperCase() });
+  return out;
+}
+
+const CHOOSE_LEAD = /^[ \t\u00a0]*Chọn[ \t]*[:.]?[ \t]*([A-D])\b[ \t]*[.:,;]?[ \t]*/i;
+
+interface Solution {
+  /** "Chọn C" at the start, or the key table's entry */
+  answer: string | null;
+  text: string;
+}
+
+const NO_MCQ_KEY = "Không nhận ra đáp án đúng";
+const NO_TF_KEY = "Không nhận ra ý nào Đúng/Sai";
+
+/** Put a solution (and the key it gives) on its question; a different key is left for the teacher. */
+function attachSolution(q: ImportedQuestion, sol: Solution): void {
+  if (sol.text) {
+    q.body.explanation = q.body.explanation ? `${q.body.explanation}\n\n${sol.text}` : sol.text;
+    q.source += `\n[Hướng dẫn giải] ${sol.text}`;
+  }
+  const key = sol.answer;
+  if (!key) return;
+  const d = q.body.data;
+  if (d.kind === "mcq" && /^[A-D]$/.test(key)) {
+    const i = "ABCD".indexOf(key);
+    if (d.correct === null) {
+      d.correct = i as 0 | 1 | 2 | 3;
+      q.issues = q.issues.filter((x) => !x.startsWith(NO_MCQ_KEY));
+    } else if (d.correct !== i)
+      q.issues.push(
+        `Đáp án gạch chân/tô đỏ là ${"ABCD"[d.correct]} nhưng phần hướng dẫn giải ghi ${key}, cần xem lại`,
+      );
+  } else if (d.kind === "tf" && /^[ĐSTF]{4}$/.test(key)) {
+    const values = [...key].map((c) => c === "Đ" || c === "T");
+    if (d.correct.every((c) => c === null)) {
+      d.correct = values as [boolean, boolean, boolean, boolean];
+      q.issues = q.issues.filter((x) => !x.startsWith(NO_TF_KEY));
+    } else if (d.correct.some((c, j) => c !== values[j]))
+      q.issues.push(`Đáp án đánh dấu khác với phần hướng dẫn giải (${key}), cần xem lại`);
+  }
+}
+
 /** All questions in the file, in order. */
 export function splitQuestions(paragraphs: DocParagraph[]): ImportedQuestion[] {
   const questions: ImportedQuestion[] = [];
@@ -336,6 +413,30 @@ export function splitQuestions(paragraphs: DocParagraph[]): ImportedQuestion[] {
     section: QuestionKind | null;
     paragraphs: Tok[][];
   } | null = null;
+  // after "ĐÁP ÁN VÀ HƯỚNG DẪN GIẢI": solutions, keyed by number and occurrence of that number
+  let inSolutions = false;
+  const keys = new Map<string, string>();
+  const solutions = new Map<string, Solution>();
+  const seenKey = new Map<number, number>();
+  const seenSolution = new Map<number, number>();
+  let solution: { key: string; paragraphs: Tok[][] } | null = null;
+  const occurrence = (seen: Map<number, number>, n: number) => {
+    const k = (seen.get(n) ?? 0) + 1;
+    seen.set(n, k);
+    return `${n}#${k}`;
+  };
+  const flushSolution = () => {
+    if (!solution) return;
+    const toks = solution.paragraphs.flatMap((p, i) =>
+      i ? [{ k: "c", ch: "\n", marked: false } as Tok, ...p] : p,
+    );
+    const lead = CHOOSE_LEAD.exec(plain(toks));
+    solutions.set(solution.key, {
+      answer: lead ? lead[1]!.toUpperCase() : null,
+      text: render(toks.slice(lead ? lead[0].length : 0)),
+    });
+    solution = null;
+  };
   const flush = () => {
     if (current && current.paragraphs.some((p) => plain(p).trim() || p.some((t) => t.k !== "c")))
       questions.push(
@@ -352,10 +453,37 @@ export function splitQuestions(paragraphs: DocParagraph[]): ImportedQuestion[] {
     }
     for (const toks of pieces) {
       const text = plain(toks);
+      if (!inSolutions && solutionsHeading(text)) {
+        flush();
+        inSolutions = true;
+        continue;
+      }
+      if (inSolutions) {
+        const start = QUESTION_START.exec(text);
+        if (start) {
+          flushSolution();
+          solution = {
+            key: occurrence(seenSolution, Number(start[1])),
+            paragraphs: [toks.slice(start[0].length)],
+          };
+        } else if (ANSWER.test(text) && keyTable(text).length) {
+          flushSolution();
+          for (const k of keyTable(text)) keys.set(occurrence(seenKey, k.number), k.answer);
+        } else if (headingKind(text) || SECTION.test(text)) flushSolution();
+        else if (solution) solution.paragraphs.push(toks);
+        continue;
+      }
       const sec = SECTION.exec(text);
       if (sec && !QUESTION_START.test(text)) {
         flush();
         section = sectionKind(sec);
+        continue;
+      }
+      const named = headingKind(text);
+      if (named) {
+        // "II - Trắc nghiệm đúng sai" is a heading, not the end of the option above it
+        flush();
+        section = named;
         continue;
       }
       const start = QUESTION_START.exec(text);
@@ -371,5 +499,22 @@ export function splitQuestions(paragraphs: DocParagraph[]): ImportedQuestion[] {
     }
   }
   flush();
+  flushSolution();
+  if (solutions.size || keys.size) {
+    const seen = new Map<number, number>();
+    for (const q of questions) {
+      if (q.number === null) continue;
+      const k = occurrence(seen, q.number);
+      const sol = solutions.get(k);
+      const answer = sol?.answer ?? keys.get(k) ?? null;
+      if (sol || answer) attachSolution(q, { answer, text: sol?.text ?? "" });
+      // the key table and "Chọn X" must agree too
+      const table = keys.get(k);
+      if (sol?.answer && table && table !== sol.answer)
+        q.issues.push(
+          `Bảng đáp án ghi ${table} nhưng lời giải ghi “Chọn ${sol.answer}”, cần xem lại`,
+        );
+    }
+  }
   return questions;
 }

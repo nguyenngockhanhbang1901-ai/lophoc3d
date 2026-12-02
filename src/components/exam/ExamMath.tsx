@@ -133,7 +133,7 @@ export function QuestionView({
       )}
       {showAnswer && body.explanation.trim() && (
         <div className="mt-1 rounded border-l-4 border-primary/40 bg-muted/50 p-2 text-sm">
-          <div className="mb-1 font-medium">Lời giải</div>
+          <div className="mb-1 font-semibold text-primary">Hướng dẫn giải</div>
           <ExamMath text={body.explanation} />
         </div>
       )}

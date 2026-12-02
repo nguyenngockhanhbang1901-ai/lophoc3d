@@ -149,3 +149,110 @@ describe("Word import with MathType equations", () => {
     expect(qs[2]!.issues.some((i) => i.includes("MathType"))).toBe(true);
   });
 });
+
+describe("solutions section and part headings", () => {
+  // a line of text; "*x*" marks x as underlined/red
+  const line = (s: string) =>
+    s
+      .split(/(\*[^*]+\*)/)
+      .filter(Boolean)
+      .map((part) =>
+        part.startsWith("*")
+          ? { kind: "text" as const, text: part.slice(1, -1), marked: true }
+          : { kind: "text" as const, text: part, marked: false },
+      );
+
+  it("reads the teacher's sample: 8 questions with keys and worked solutions", () => {
+    const doc = readDocx(
+      new Uint8Array(
+        readFileSync(resolve(process.cwd(), "src/lib/exam/__fixtures__/de-co-huong-dan-giai.docx")),
+      ),
+    );
+    const qs = splitQuestions(doc.paragraphs);
+    expect(qs.map((q) => q.number)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+    expect(qs.every((q) => q.body.data.kind === "mcq")).toBe(true);
+    expect(qs.map((q) => (q.body.data.kind === "mcq" ? "ABCD"[q.body.data.correct!] : ""))).toEqual(
+      ["C", "B", "B", "B", "B", "B", "D", "D"],
+    );
+    expect(qs.flatMap((q) => q.issues)).toEqual([]);
+    expect(qs[0]!.body.explanation).toMatch(/^Có \$4\$ cách xác định một mặt phẳng/);
+    expect(qs[0]!.body.explanation).not.toMatch(/Chọn/);
+  });
+
+  it("keeps a part heading out of the option above it and uses it as the part's kind", () => {
+    const qs = splitQuestions([
+      line("I. TRẮC NGHIỆM NHIỀU LỰA CHỌN"),
+      line("Câu 1. Chọn số chẵn"),
+      line("*A.* 2"),
+      line("B. 3"),
+      line("C. 5"),
+      line("D. 7"),
+      line("II - Trắc nghiệm đúng sai"),
+      line("Câu 1. Cho hàm số"),
+      line("*a)* Ý một"),
+      line("b) Ý hai"),
+      line("*c)* Ý ba"),
+      line("d) Ý bốn"),
+      line("III. Trả lời ngắn"),
+      line("Câu 1. Tính 2+3"),
+      line("Đáp án: 5"),
+    ]);
+    expect(qs.map((q) => q.body.data.kind)).toEqual(["mcq", "tf", "short"]);
+    const d = qs[0]!.body.data;
+    expect(d.kind === "mcq" && d.options[3]).toBe("7");
+    expect(qs.flatMap((q) => q.issues)).toEqual([]);
+  });
+
+  it("matches solutions when numbering restarts per part, and flags a disagreeing key", () => {
+    const qs = splitQuestions([
+      line("PHẦN I"),
+      line("Câu 1. Một"),
+      line("A. 1"),
+      line("B. 2"),
+      line("C. 3"),
+      line("D. 4"),
+      line("Câu 2. Hai"),
+      line("*A.* 1"),
+      line("B. 2"),
+      line("C. 3"),
+      line("D. 4"),
+      line("PHẦN II"),
+      line("Câu 1. Ba"),
+      line("a) x"),
+      line("b) y"),
+      line("c) z"),
+      line("d) t"),
+      line("HƯỚNG DẪN GIẢI"),
+      line("Đáp án: 1-D; 2-B"),
+      line("Câu 1. Chọn D. Vì bốn."),
+      line("Câu 2. Chọn B. Vì hai."),
+      line("Câu 1. Đáp án ĐSĐS. Vì vậy."),
+    ]);
+    expect(qs).toHaveLength(3);
+    expect(qs[0]!.body.data).toMatchObject({ kind: "mcq", correct: 3 });
+    expect(qs[0]!.body.explanation).toBe("Vì bốn.");
+    expect(qs[0]!.issues).toEqual([]);
+    // marked A, but the solution says B
+    expect(qs[1]!.issues.some((i) => /hướng dẫn giải ghi B/.test(i))).toBe(true);
+    expect(qs[2]!.body.explanation).toBe("Đáp án ĐSĐS. Vì vậy.");
+  });
+
+  it("keeps a question's own mixed-case “Lời giải” line as its solution", () => {
+    const qs = splitQuestions([
+      line("Câu 1. Một"),
+      line("*A.* 1"),
+      line("B. 2"),
+      line("C. 3"),
+      line("D. 4"),
+      line("Lời giải"),
+      line("Vì một."),
+      line("Câu 2. Hai"),
+      line("*A.* 1"),
+      line("B. 2"),
+      line("C. 3"),
+      line("D. 4"),
+    ]);
+    expect(qs).toHaveLength(2);
+    expect(qs[0]!.body.explanation).toBe("Vì một.");
+  });
+});

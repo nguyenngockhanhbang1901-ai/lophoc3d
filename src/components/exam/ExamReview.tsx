@@ -134,7 +134,7 @@ export function ReviewQuestionCard({
       )}
       {showSolution && q.explanation.trim() && (
         <div className="rounded border-l-4 border-primary/40 bg-muted/50 p-2 text-sm">
-          <div className="mb-1 font-medium">Lời giải</div>
+          <div className="mb-1 font-semibold text-primary">Hướng dẫn giải</div>
           <ExamMath text={q.explanation} />
         </div>
       )}
