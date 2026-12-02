@@ -38,7 +38,7 @@ export async function saveSlideLesson(
       owner_id: ownerId,
       lesson_key: row.lesson_key,
       title: row.title.trim() || "Bài học mới",
-      content: row.content as unknown as Json,
+      content: row.content as unknown as NonNullable<Json>,
     },
     { onConflict: "owner_id,lesson_key" },
   );

@@ -88,7 +88,7 @@ export async function saveMedia(
       owner_id: ownerId,
       lesson_key: item.key,
       title: item.name,
-      content: { kind: "media", type, src, thumb } as unknown as Json,
+      content: { kind: "media", type, src, thumb } as unknown as NonNullable<Json>,
     },
     { onConflict: "owner_id,lesson_key" },
   );
