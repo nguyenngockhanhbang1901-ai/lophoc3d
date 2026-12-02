@@ -17,96 +17,97 @@ export type Database = {
       classroom_teams: {
         Row: {
           access_hash: string
-          activity3_answers: Json
+          activity3_answers: NonNullable<Json>
           activity3_completed_at: string | null
           activity3_step: number
-          answers: Json
+          answers: NonNullable<Json>
           classroom_id: string
-          goal_answers: Json
+          goal_answers: NonNullable<Json>
           goal_completed_at: string | null
           goal_revision: number
           goal_step: number
-          goal_timings: Json
+          goal_timings: NonNullable<Json>
           id: string
           number: number
-          photo_answers: Json
+          photo_answers: NonNullable<Json>
           photo_completed_at: string | null
           photo_step: number
-          practice_answers: Json
+          practice_answers: NonNullable<Json>
           practice_completed_at: string | null
           practice_revision: number
           practice_step: number
-          practice_timings: Json
-          quiz_answers: Json
+          practice_timings: NonNullable<Json>
+          quiz_answers: NonNullable<Json>
           quiz_completed_at: string | null
           quiz_revision: number
           quiz_step: number
-          quiz_timings: Json
+          quiz_timings: NonNullable<Json>
           step: number
           submitted_at: string | null
-          timings: Json
+          timings: NonNullable<Json>
         }
+        ComputedFields: never
         Insert: {
           access_hash: string
-          activity3_answers?: Json
+          activity3_answers?: NonNullable<Json>
           activity3_completed_at?: string | null
           activity3_step?: number
-          answers?: Json
+          answers?: NonNullable<Json>
           classroom_id: string
-          goal_answers?: Json
+          goal_answers?: NonNullable<Json>
           goal_completed_at?: string | null
           goal_revision?: number
           goal_step?: number
-          goal_timings?: Json
+          goal_timings?: NonNullable<Json>
           id?: string
           number: number
-          photo_answers?: Json
+          photo_answers?: NonNullable<Json>
           photo_completed_at?: string | null
           photo_step?: number
-          practice_answers?: Json
+          practice_answers?: NonNullable<Json>
           practice_completed_at?: string | null
           practice_revision?: number
           practice_step?: number
-          practice_timings?: Json
-          quiz_answers?: Json
+          practice_timings?: NonNullable<Json>
+          quiz_answers?: NonNullable<Json>
           quiz_completed_at?: string | null
           quiz_revision?: number
           quiz_step?: number
-          quiz_timings?: Json
+          quiz_timings?: NonNullable<Json>
           step?: number
           submitted_at?: string | null
-          timings?: Json
+          timings?: NonNullable<Json>
         }
         Update: {
           access_hash?: string
-          activity3_answers?: Json
+          activity3_answers?: NonNullable<Json>
           activity3_completed_at?: string | null
           activity3_step?: number
-          answers?: Json
+          answers?: NonNullable<Json>
           classroom_id?: string
-          goal_answers?: Json
+          goal_answers?: NonNullable<Json>
           goal_completed_at?: string | null
           goal_revision?: number
           goal_step?: number
-          goal_timings?: Json
+          goal_timings?: NonNullable<Json>
           id?: string
           number?: number
-          photo_answers?: Json
+          photo_answers?: NonNullable<Json>
           photo_completed_at?: string | null
           photo_step?: number
-          practice_answers?: Json
+          practice_answers?: NonNullable<Json>
           practice_completed_at?: string | null
           practice_revision?: number
           practice_step?: number
-          practice_timings?: Json
-          quiz_answers?: Json
+          practice_timings?: NonNullable<Json>
+          quiz_answers?: NonNullable<Json>
           quiz_completed_at?: string | null
           quiz_revision?: number
           quiz_step?: number
-          quiz_timings?: Json
+          quiz_timings?: NonNullable<Json>
           step?: number
           submitted_at?: string | null
-          timings?: Json
+          timings?: NonNullable<Json>
         }
         Relationships: [
           {
@@ -132,7 +133,7 @@ export type Database = {
           current_activity: number
           current_step: number
           id: string
-          lesson_content: Json
+          lesson_content: NonNullable<Json>
           lesson_key: string
           lesson_mode: string
           lesson_title: string
@@ -149,6 +150,7 @@ export type Database = {
           team_count: number
           title: string
         }
+        ComputedFields: never
         Insert: {
           activity1_answers_visible?: boolean
           activity2_started_at?: string | null
@@ -162,7 +164,7 @@ export type Database = {
           current_activity?: number
           current_step?: number
           id?: string
-          lesson_content?: Json
+          lesson_content?: NonNullable<Json>
           lesson_key?: string
           lesson_mode?: string
           lesson_title?: string
@@ -192,7 +194,7 @@ export type Database = {
           current_activity?: number
           current_step?: number
           id?: string
-          lesson_content?: Json
+          lesson_content?: NonNullable<Json>
           lesson_key?: string
           lesson_mode?: string
           lesson_title?: string
@@ -213,21 +215,22 @@ export type Database = {
       }
       exam_answer_events: {
         Row: {
-          answer: Json
+          answer: NonNullable<Json>
           at: string
           attempt_id: string
           id: number
           item_index: number
         }
+        ComputedFields: never
         Insert: {
-          answer: Json
+          answer: NonNullable<Json>
           at?: string
           attempt_id: string
           id?: never
           item_index: number
         }
         Update: {
-          answer?: Json
+          answer?: NonNullable<Json>
           at?: string
           attempt_id?: string
           id?: never
@@ -245,21 +248,22 @@ export type Database = {
       }
       exam_answers: {
         Row: {
-          answer: Json
+          answer: NonNullable<Json>
           answer_at_completion: Json | null
           attempt_id: string
           item_index: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
-          answer: Json
+          answer: NonNullable<Json>
           answer_at_completion?: Json | null
           attempt_id: string
           item_index: number
           updated_at?: string
         }
         Update: {
-          answer?: Json
+          answer?: NonNullable<Json>
           answer_at_completion?: Json | null
           attempt_id?: string
           item_index?: number
@@ -286,14 +290,15 @@ export type Database = {
           max_attempts: number
           opens_at: string
           owner_id: string
-          settings: Json
+          settings: NonNullable<Json>
           shuffle_options: boolean
           shuffle_order: boolean
           shuffle_statements: boolean
-          slots: Json
+          slots: NonNullable<Json>
           title: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           class_id: string
           closes_at: string
@@ -304,11 +309,11 @@ export type Database = {
           max_attempts?: number
           opens_at: string
           owner_id?: string
-          settings?: Json
+          settings?: NonNullable<Json>
           shuffle_options?: boolean
           shuffle_order?: boolean
           shuffle_statements?: boolean
-          slots: Json
+          slots: NonNullable<Json>
           title: string
           updated_at?: string
         }
@@ -322,11 +327,11 @@ export type Database = {
           max_attempts?: number
           opens_at?: string
           owner_id?: string
-          settings?: Json
+          settings?: NonNullable<Json>
           shuffle_options?: boolean
           shuffle_order?: boolean
           shuffle_statements?: boolean
-          slots?: Json
+          slots?: NonNullable<Json>
           title?: string
           updated_at?: string
         }
@@ -362,7 +367,7 @@ export type Database = {
           edit_warned_at: string | null
           finished_at: string | null
           id: string
-          items: Json
+          items: NonNullable<Json>
           last_heartbeat_at: string | null
           owner_id: string
           reached_at: string | null
@@ -377,6 +382,7 @@ export type Database = {
           user_agent: string
           violation_count: number
         }
+        ComputedFields: never
         Insert: {
           assignment_id: string
           attempt_no: number
@@ -391,7 +397,7 @@ export type Database = {
           edit_warned_at?: string | null
           finished_at?: string | null
           id?: string
-          items: Json
+          items: NonNullable<Json>
           last_heartbeat_at?: string | null
           owner_id: string
           reached_at?: string | null
@@ -420,7 +426,7 @@ export type Database = {
           edit_warned_at?: string | null
           finished_at?: string | null
           id?: string
-          items?: Json
+          items?: NonNullable<Json>
           last_heartbeat_at?: string | null
           owner_id?: string
           reached_at?: string | null
@@ -465,6 +471,7 @@ export type Database = {
           topic_id: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           description?: string
@@ -510,6 +517,7 @@ export type Database = {
           school_year: string
           subject: string
         }
+        ComputedFields: never
         Insert: {
           archived?: boolean
           created_at?: string
@@ -545,6 +553,7 @@ export type Database = {
           started_at: string
           student_id: string
         }
+        ComputedFields: never
         Insert: {
           assignment_id: string
           attempt_id: string
@@ -602,6 +611,7 @@ export type Database = {
           opens_at: string
           owner_id: string
         }
+        ComputedFields: never
         Insert: {
           class_id: string
           created_at?: string
@@ -637,6 +647,7 @@ export type Database = {
           owner_id: string
           student_id: string
         }
+        ComputedFields: never
         Insert: {
           first_opened_at?: string
           last_opened_at?: string
@@ -679,6 +690,7 @@ export type Database = {
           user_agent: string
           username: string
         }
+        ComputedFields: never
         Insert: {
           at?: string
           id?: string
@@ -715,12 +727,13 @@ export type Database = {
           shuffle_options: boolean
           shuffle_order: boolean
           shuffle_statements: boolean
-          slots: Json
+          slots: NonNullable<Json>
           source_bank_id: string | null
           source_file: string
           title: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           description?: string
@@ -730,7 +743,7 @@ export type Database = {
           shuffle_options?: boolean
           shuffle_order?: boolean
           shuffle_statements?: boolean
-          slots?: Json
+          slots?: NonNullable<Json>
           source_bank_id?: string | null
           source_file?: string
           title: string
@@ -745,7 +758,7 @@ export type Database = {
           shuffle_options?: boolean
           shuffle_order?: boolean
           shuffle_statements?: boolean
-          slots?: Json
+          slots?: NonNullable<Json>
           source_bank_id?: string | null
           source_file?: string
           title?: string
@@ -773,6 +786,7 @@ export type Database = {
           read_at: string | null
           student_id: string
         }
+        ComputedFields: never
         Insert: {
           assignment_id?: string | null
           body?: string
@@ -822,7 +836,7 @@ export type Database = {
       exam_questions: {
         Row: {
           bank_id: string
-          body: Json
+          body: NonNullable<Json>
           created_at: string
           hidden: boolean
           id: string
@@ -833,9 +847,10 @@ export type Database = {
           topic: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           bank_id: string
-          body: Json
+          body: NonNullable<Json>
           created_at?: string
           hidden?: boolean
           id?: string
@@ -848,7 +863,7 @@ export type Database = {
         }
         Update: {
           bank_id?: string
-          body?: Json
+          body?: NonNullable<Json>
           created_at?: string
           hidden?: boolean
           id?: string
@@ -882,6 +897,7 @@ export type Database = {
           used_at: string | null
           used_attempt_id: string | null
         }
+        ComputedFields: never
         Insert: {
           assignment_id: string
           created_at?: string
@@ -939,6 +955,7 @@ export type Database = {
           token_hash: string
           user_agent: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           expires_at: string
@@ -981,6 +998,7 @@ export type Database = {
           student_code: string | null
           username: string
         }
+        ComputedFields: never
         Insert: {
           birth_date?: string | null
           class_id: string
@@ -1032,6 +1050,7 @@ export type Database = {
           title: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -1072,6 +1091,7 @@ export type Database = {
           kind: string
           owner_id: string
         }
+        ComputedFields: never
         Insert: {
           at?: string
           attempt_id: string
@@ -1109,6 +1129,7 @@ export type Database = {
           student_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           book_id: string
           minus?: number
@@ -1155,6 +1176,7 @@ export type Database = {
           plus_old: number
           student_id: string
         }
+        ComputedFields: never
         Insert: {
           at?: string
           book_id: string
@@ -1201,7 +1223,7 @@ export type Database = {
           bonus_rule: Json | null
           bonus_target: string | null
           class_id: string
-          columns: Json
+          columns: NonNullable<Json>
           created_at: string
           id: string
           owner_id: string
@@ -1212,11 +1234,12 @@ export type Database = {
           subject: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           bonus_rule?: Json | null
           bonus_target?: string | null
           class_id: string
-          columns: Json
+          columns: NonNullable<Json>
           created_at?: string
           id?: string
           owner_id: string
@@ -1231,7 +1254,7 @@ export type Database = {
           bonus_rule?: Json | null
           bonus_target?: string | null
           class_id?: string
-          columns?: Json
+          columns?: NonNullable<Json>
           created_at?: string
           id?: string
           owner_id?: string
@@ -1261,6 +1284,7 @@ export type Database = {
           txt: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           book_id: string
           column_key: string
@@ -1307,6 +1331,7 @@ export type Database = {
           student_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           class_id: string
           created_at?: string
@@ -1356,6 +1381,7 @@ export type Database = {
           session: string
           taken_at: string
         }
+        ComputedFields: never
         Insert: {
           class_id: string
           day: string
@@ -1392,6 +1418,7 @@ export type Database = {
           student_id: string
           subject: string
         }
+        ComputedFields: never
         Insert: {
           class_id: string
           created_at?: string
@@ -1445,6 +1472,7 @@ export type Database = {
           year_end: string | null
           year_start: string | null
         }
+        ComputedFields: never
         Insert: {
           alert_consecutive?: number
           alert_unexcused_month?: number
@@ -1492,6 +1520,7 @@ export type Database = {
           term: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           class_id: string
           comment?: string
@@ -1542,6 +1571,7 @@ export type Database = {
           student_id: string
           zalo: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           full_name: string
@@ -1591,6 +1621,7 @@ export type Database = {
           type: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           action?: string
           category: string
@@ -1652,6 +1683,7 @@ export type Database = {
           student_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           channel: string
           class_id: string
@@ -1717,6 +1749,7 @@ export type Database = {
           student_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           care_note?: string
           class_role?: string
@@ -1772,6 +1805,7 @@ export type Database = {
           student_id: string
           week_start: string
         }
+        ComputedFields: never
         Insert: {
           class_id: string
           level: string
@@ -1816,6 +1850,7 @@ export type Database = {
           question_key: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           answer: string
           owner_id?: string
@@ -1838,6 +1873,7 @@ export type Database = {
           question_key: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           answer: string
           classroom_id: string
@@ -1865,16 +1901,17 @@ export type Database = {
       lesson111_students: {
         Row: {
           access_hash: string
-          answers: Json
+          answers: NonNullable<Json>
           classroom_id: string
           id: string
           name: string | null
           slot: number
           submitted_at: string | null
         }
+        ComputedFields: never
         Insert: {
           access_hash: string
-          answers?: Json
+          answers?: NonNullable<Json>
           classroom_id: string
           id?: string
           name?: string | null
@@ -1883,7 +1920,7 @@ export type Database = {
         }
         Update: {
           access_hash?: string
-          answers?: Json
+          answers?: NonNullable<Json>
           classroom_id?: string
           id?: string
           name?: string | null
@@ -1902,15 +1939,16 @@ export type Database = {
       }
       lessons: {
         Row: {
-          content: Json
+          content: NonNullable<Json>
           created_at: string
           id: string
           lesson_key: string
           owner_id: string
           title: string
         }
+        ComputedFields: never
         Insert: {
-          content?: Json
+          content?: NonNullable<Json>
           created_at?: string
           id?: string
           lesson_key: string
@@ -1918,7 +1956,7 @@ export type Database = {
           title: string
         }
         Update: {
-          content?: Json
+          content?: NonNullable<Json>
           created_at?: string
           id?: string
           lesson_key?: string
@@ -1936,6 +1974,7 @@ export type Database = {
           src: string
           step: number
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -1972,7 +2011,7 @@ export type Database = {
       slide_game_players: {
         Row: {
           access_hash: string
-          answers: Json
+          answers: NonNullable<Json>
           completed_at: string | null
           created_at: string
           exam_student_id: string | null
@@ -1983,11 +2022,12 @@ export type Database = {
           run_id: string
           step: number
           team_number: number | null
-          timings: Json
+          timings: NonNullable<Json>
         }
+        ComputedFields: never
         Insert: {
           access_hash?: string
-          answers?: Json
+          answers?: NonNullable<Json>
           completed_at?: string | null
           created_at?: string
           exam_student_id?: string | null
@@ -1998,11 +2038,11 @@ export type Database = {
           run_id: string
           step?: number
           team_number?: number | null
-          timings?: Json
+          timings?: NonNullable<Json>
         }
         Update: {
           access_hash?: string
-          answers?: Json
+          answers?: NonNullable<Json>
           completed_at?: string | null
           created_at?: string
           exam_student_id?: string | null
@@ -2013,7 +2053,7 @@ export type Database = {
           run_id?: string
           step?: number
           team_number?: number | null
-          timings?: Json
+          timings?: NonNullable<Json>
         }
         Relationships: [
           {
@@ -2037,7 +2077,7 @@ export type Database = {
           answers_shown: boolean
           classroom_id: string
           created_at: string
-          game: Json
+          game: NonNullable<Json>
           id: string
           released_at: string
           shown_at: string
@@ -2045,11 +2085,12 @@ export type Database = {
           started_at: string | null
           visible: boolean
         }
+        ComputedFields: never
         Insert: {
           answers_shown?: boolean
           classroom_id: string
           created_at?: string
-          game: Json
+          game: NonNullable<Json>
           id?: string
           released_at?: string
           shown_at?: string
@@ -2061,7 +2102,7 @@ export type Database = {
           answers_shown?: boolean
           classroom_id?: string
           created_at?: string
-          game?: Json
+          game?: NonNullable<Json>
           id?: string
           released_at?: string
           shown_at?: string
@@ -2089,6 +2130,7 @@ export type Database = {
         Returns: string
       }
       begin_classroom_assignment: { Args: { room_id: string }; Returns: string }
+      exam_topic_is_mine: { Args: { _topic_id: string }; Returns: boolean }
       set_classroom_activity: {
         Args: { activity: number; room_id: string }
         Returns: number
