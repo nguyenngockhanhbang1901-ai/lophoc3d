@@ -11,6 +11,7 @@ import {
   Save,
   Trash2,
   X,
+  Send,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -254,6 +255,21 @@ export function ExamMatrices() {
                 >
                   <Dices />
                   Xem thử đề
+                </Button>
+                <Button
+                  disabled={busy || analysis.distinctExams === 0}
+                  title="Đặt cách tính điểm rồi giao bài: mỗi học sinh một đề ngẫu nhiên theo ma trận"
+                  onClick={() =>
+                    run(async () => {
+                      // an unsaved matrix is saved first, so the exam is exactly what is on screen
+                      const id = dirty || !draft.id ? await saveMatrix(draft) : draft.id;
+                      setDirty(false);
+                      window.location.assign(`/giao-bai?taoDe=${encodeURIComponent(id)}`);
+                    })
+                  }
+                >
+                  <Send />
+                  Tạo đề thi
                 </Button>
                 {draft.id && (
                   <>

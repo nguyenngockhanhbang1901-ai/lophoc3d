@@ -30,7 +30,19 @@ vi.mock("@/lib/exam/classes.functions", () => ({
 vi.mock("@/lib/exam/matrix-store", () => ({
   listMatrices: vi
     .fn()
-    .mockResolvedValue([{ id: "m1", title: "Đề Word", slots: [], purpose: "word_exam" }]),
+    .mockResolvedValue([
+      { id: "m1", title: "Đề Word", slots: [], purpose: "word_exam" },
+      {
+        id: "m2",
+        title: "Ma trận 15 phút",
+        purpose: "bank",
+        slots: [
+          { bankId: "b", kind: "mcq", level: null, points: 0.25 },
+          { bankId: "b", kind: "mcq", level: null, points: 0.25 },
+          { bankId: "b", kind: "tf", level: null, points: 1 },
+        ],
+      },
+    ]),
 }));
 vi.mock("./WordExams", () => ({ WordExams: () => null }));
 
@@ -118,5 +130,24 @@ describe("assignment points and Lấy điểm", () => {
       data: { id: "a1", target: { bookId: "b1", column: "auto" } },
     });
     expect(await screen.findByText(/vào cột TX3 \(cột mới vừa thêm vào sổ\)/)).toBeTruthy();
+  });
+
+  it("opens a new assignment of a matrix from “Tạo đề thi” with its points editable", async () => {
+    window.history.replaceState(null, "", "/giao-bai?taoDe=m2");
+    render(<ExamAssignments userId="t" />);
+    expect(await screen.findByRole("dialog")).toBeTruthy();
+    expect(window.location.search).toBe("");
+    fireEvent.change(screen.getByLabelText(/^Tổng điểm Phần I –/), { target: { value: "6" } });
+    fireEvent.change(screen.getByLabelText(/^Tổng điểm Phần II/), { target: { value: "4" } });
+    fireEvent.click(screen.getByLabelText(/Tính theo THPT/));
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Giao bài" })));
+    const sent = fns.saveAssignment.mock.calls.at(-1)![0].data;
+    expect(sent.matrixId).toBe("m2");
+    expect(sent.slotPoints).toEqual([
+      { points: 3, statementPoints: null },
+      { points: 3, statementPoints: null },
+      { points: 4, statementPoints: [1, 1, 1, 1] },
+    ]);
+    expect(sent.settings.scale).toBe(10);
   });
 });

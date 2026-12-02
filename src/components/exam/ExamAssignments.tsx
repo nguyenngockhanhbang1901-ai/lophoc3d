@@ -154,6 +154,23 @@ export function ExamAssignments({ userId }: { userId: string }) {
     return () => window.clearInterval(t);
   }, [load, list]);
 
+  // "Tạo đề thi" on a matrix lands here with ?taoDe=<matrix>: open a new assignment of it
+  const [fromMatrix, setFromMatrix] = useState(() =>
+    typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("taoDe"),
+  );
+  useEffect(() => {
+    if (!fromMatrix || assignments === null) return;
+    setFromMatrix(null);
+    window.history.replaceState(null, "", window.location.pathname);
+    if (!matrices.some((m) => m.id === fromMatrix)) return;
+    if (!classes.length) {
+      setError("Hãy tạo lớp trước (thẻ Lớp và tài khoản) rồi bấm Tạo đề thi ở ma trận.");
+      return;
+    }
+    setPreset(fromMatrix);
+    setEditing("new");
+  }, [fromMatrix, assignments, matrices, classes]);
+
   async function run(task: () => Promise<void>) {
     setBusy(true);
     setError("");
@@ -615,11 +632,20 @@ function AssignmentForm({
     setV((x) => ({ ...x, settings: { ...x.settings, ...patch } }));
   const locked = initial?.locked ?? false;
   const s = v.settings;
-  // points of the exam as given; editable even after papers were handed in (graded again)
-  const kinds = useMemo(() => (initial?.slots ?? []).map((x) => x.kind), [initial]);
-  const givenPlan = useMemo(() => planFromSlots(initial?.slots ?? []), [initial]);
+  // points of the exam: as given (editable even after papers were handed in, which are then
+  // graded again), or for a new assignment the chosen matrix's own points
+  const sourceSlots = useMemo(
+    () =>
+      initial && v.matrixId === initial.matrixId
+        ? initial.slots
+        : (matrices.find((m) => m.id === v.matrixId)?.slots ?? []),
+    [initial, v.matrixId, matrices],
+  );
+  const kinds = useMemo(() => sourceSlots.map((x) => x.kind), [sourceSlots]);
+  const givenPlan = useMemo(() => planFromSlots(sourceSlots), [sourceSlots]);
   const [plan, setPlan] = useState<PointsPlan>(givenPlan);
-  const pointsEditable = !!initial && v.matrixId === initial.matrixId && kinds.length > 0;
+  useEffect(() => setPlan(givenPlan), [givenPlan]);
+  const pointsEditable = kinds.length > 0;
   const pointsChanged = pointsEditable && !samePlan(plan, givenPlan);
   const planSum = planTotal(plan);
   return (
@@ -899,7 +925,7 @@ function AssignmentForm({
           </div>
         </details>
         {pointsEditable && (
-          <details className="rounded-md border p-3" open={locked}>
+          <details className="rounded-md border p-3" open={locked || !initial}>
             <summary className="cursor-pointer text-sm font-medium">
               Cách tính điểm từng câu{pointsChanged ? " (đã sửa)" : ""}
             </summary>
