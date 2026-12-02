@@ -20,7 +20,7 @@ describe("review card", () => {
     render(<ReviewQuestionCard label="Câu 1 (Phần I)" q={mcq} />);
     expect(screen.getByLabelText("Đáp án đúng")).toBeTruthy();
     expect(screen.getByText(/điểm/)).toBeTruthy();
-    expect(screen.getByText("Lời giải")).toBeTruthy();
+    expect(screen.getByText("Hướng dẫn giải")).toBeTruthy();
   });
 
   it("shows only the student's choice when the key is hidden", () => {
@@ -28,7 +28,7 @@ describe("review card", () => {
     expect(screen.getByText("Em chọn")).toBeTruthy();
     expect(screen.queryByLabelText("Đáp án đúng")).toBeNull();
     expect(screen.queryByText(/điểm/)).toBeNull();
-    expect(screen.queryByText("Lời giải")).toBeNull();
+    expect(screen.queryByText("Hướng dẫn giải")).toBeNull();
     expect(document.querySelector(".bg-red-100, .bg-green-100")).toBeNull();
   });
 });

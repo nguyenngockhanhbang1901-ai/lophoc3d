@@ -20,13 +20,13 @@ describe("QuestionView", () => {
     expect(container.querySelectorAll(".katex").length).toBeGreaterThanOrEqual(3);
     expect(container.querySelector(".katex-display")).not.toBeNull();
     expect(screen.queryByText("Đúng")).toBeNull();
-    expect(screen.queryByText("Lời giải")).toBeNull();
+    expect(screen.queryByText("Hướng dẫn giải")).toBeNull();
   });
   it("marks answers and shows the explanation for the teacher", () => {
     render(<QuestionView body={tf} showAnswer />);
     expect(screen.getAllByText("Đúng")).toHaveLength(2);
     expect(screen.getAllByText("Sai")).toHaveLength(2);
-    expect(screen.getByText("Lời giải")).toBeTruthy();
+    expect(screen.getByText("Hướng dẫn giải")).toBeTruthy();
   });
   it("shows accepted short answers with tolerance", () => {
     render(
