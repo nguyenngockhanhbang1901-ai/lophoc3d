@@ -175,7 +175,7 @@ export function examPointsProblem(slots: { points: number }[]): string | null {
 
 /** The plan of an exam already given: its questions' points as stored. */
 export function planFromSlots(
-  slots: { kind: QuestionKind; points: number; statementPoints?: number[] | null }[],
+  slots: { kind: QuestionKind; points: number; statementPoints?: number[] | null | undefined }[],
 ): PointsPlan {
   const tf = slots.filter((s) => s.kind === "tf");
   return {
