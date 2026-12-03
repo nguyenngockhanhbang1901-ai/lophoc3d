@@ -78,22 +78,41 @@ function BookCard({ book }: { book: StudentBook }) {
               {m.kind === "dg" ? (m.text ?? "—") : m.value === null ? "—" : formatScore(m.value)}
             </p>
             {m.subs && m.subs.some((s) => s.num !== null) && (
-              <div className="mt-1 flex flex-wrap justify-center gap-1">
-                {m.subs.map((s, i) => (
-                  <span
-                    key={i}
-                    title={s.label}
-                    className={`rounded px-1 text-[11px] ${
-                      s.green
-                        ? "bg-emerald-500 text-white"
-                        : s.num === null
-                          ? "bg-muted text-muted-foreground"
-                          : "bg-sky-100 text-sky-900"
-                    }`}
-                  >
-                    {s.num === null ? "·" : formatScore(s.num)}
-                  </span>
-                ))}
+              <div className="mt-1 grid gap-1">
+                {(m.subs.some((s) => s.part) ? (["lop", "onl"] as const) : [undefined]).map(
+                  (part) => {
+                    const list = m.subs!.filter((s) => s.part === part);
+                    if (!list.length) return null;
+                    return (
+                      <div key={part ?? "all"}>
+                        {part ? (
+                          <p className="text-[10px] text-muted-foreground">
+                            {part === "lop" ? "Ở lớp" : "Online"}
+                          </p>
+                        ) : null}
+                        <div className="flex flex-wrap justify-center gap-1">
+                          {list.map((s, i) => (
+                            <span
+                              key={i}
+                              title={s.label}
+                              className={`rounded px-1 text-[11px] ${
+                                s.green
+                                  ? "bg-emerald-500 text-white"
+                                  : s.num === null
+                                    ? "bg-muted text-muted-foreground"
+                                    : part === "onl"
+                                      ? "bg-violet-100 text-violet-900"
+                                      : "bg-sky-100 text-sky-900"
+                              }`}
+                            >
+                              {s.num === null ? "·" : formatScore(s.num)}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    );
+                  },
+                )}
               </div>
             )}
           </div>

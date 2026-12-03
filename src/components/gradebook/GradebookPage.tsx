@@ -16,13 +16,7 @@ import {
 } from "@/lib/gradebook/gradebook.functions";
 import { readSmasSheet, fillSmasSheet, type SmasSheet } from "@/lib/gradebook/smas";
 import { exportFills } from "@/lib/gradebook/smas-plan";
-import {
-  effectiveValues,
-  isNumeric,
-  termAverage,
-  totalBonus,
-  withExtraSub,
-} from "@/lib/gradebook/scores";
+import { effectiveValues, isNumeric, termAverage, totalBonus } from "@/lib/gradebook/scores";
 import { downloadTable, fileSafe } from "@/components/homeroom/sheets";
 import { BonusDialog, BookSettingsDialog, NewBookDialog, SmasImportDialog } from "./BookDialogs";
 import { BehaviorPanel } from "./BehaviorPanel";
@@ -297,13 +291,6 @@ export function GradebookPage() {
               }
               onBonus={(student) => setDialog({ kind: "bonus", student })}
               onSubs={(student, c) => setDialog({ kind: "subs", student, key: c.key })}
-              onAddSub={(c) =>
-                void update({
-                  data: { bookId: data.book.id, columns: withExtraSub(data.book.columns, c.key) },
-                })
-                  .then(refreshBook)
-                  .catch((e) => setError(errorText(e)))
-              }
             />
           </TabsContent>
           <TabsContent value="ghi-nhan">

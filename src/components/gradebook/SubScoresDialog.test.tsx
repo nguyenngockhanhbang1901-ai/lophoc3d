@@ -7,6 +7,7 @@ const fns = vi.hoisted(() => ({
   updateBook: vi.fn().mockResolvedValue({ ok: true }),
   saveBonus: vi.fn().mockResolvedValue({ ok: true }),
   deleteSubColumn: vi.fn().mockResolvedValue({ removed: 1 }),
+  saveClassSubs: vi.fn().mockResolvedValue({ ok: true }),
 }));
 vi.mock("@/lib/gradebook/gradebook.functions", () => fns);
 
@@ -103,15 +104,103 @@ describe("SubScoresDialog", () => {
       />,
     );
     fireEvent.click(screen.getByRole("button", { name: /Thêm cột/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Xóa cột 1.3" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Xóa cột 1.3/ }));
     expect(screen.queryByLabelText("Điểm 1.3")).toBeNull();
     expect(ask).not.toHaveBeenCalled();
-    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Xóa cột 1.1" })));
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: /^Xóa cột 1.1/ })));
     expect(ask.mock.calls[0]![0]).toMatch(/Xóa cột 1.1 của cả lớp\? 1 điểm/);
     expect(fns.deleteSubColumn).toHaveBeenCalledWith({
       data: { bookId: "b1", key: "tx1", slot: 0 },
     });
     expect(onChanged).toHaveBeenCalled();
+    ask.mockRestore();
+  });
+
+  it("two tables: class marks are this student's own, online columns are the class's", async () => {
+    vi.clearAllMocks();
+    const ask = vi.spyOn(window, "confirm").mockReturnValue(true);
+    const split: BookData = {
+      ...data,
+      book: {
+        ...data.book,
+        columns: defaultColumns(2).map((c) =>
+          c.key === "tx1"
+            ? { ...c, subs: { labels: ["O1", "O2"], mode: "avg" as const, split: true } }
+            : c,
+        ),
+      },
+      // A: 10, 10, 10 in class and 9, 9 online → 48/5 = 9,6
+      subs: [
+        { studentId: "s1", key: "tx1", slot: 0, num: 10, green: false },
+        { studentId: "s1", key: "tx1", slot: 1, num: 10, green: false },
+        { studentId: "s1", key: "tx1", slot: 2, num: 10, green: true },
+        { studentId: "s1", key: "tx1", slot: 30, num: 9, green: false },
+        { studentId: "s1", key: "tx1", slot: 31, num: 9, green: false },
+      ],
+      bonus: [
+        {
+          studentId: "s1",
+          plus: 0,
+          minus: 0,
+          autoPlus: 13,
+          autoMinus: 1,
+          converted: 10,
+          note: "",
+        },
+      ],
+    };
+    const onChanged = vi.fn().mockResolvedValue(undefined);
+    render(
+      <SubScoresDialog
+        data={split}
+        student={split.students[0]!}
+        columnKey="tx1"
+        onClose={() => {}}
+        onChanged={onChanged}
+      />,
+    );
+    expect(screen.getByText("Điểm ở lớp")).toBeTruthy();
+    expect(screen.getByText("Điểm kiểm tra online")).toBeTruthy();
+    // the boxes show what is left after the green 10 (13 − 10) and every penalty
+    expect((screen.getByLabelText("Điểm cộng") as HTMLInputElement).value).toBe("3");
+    expect((screen.getByLabelText("Điểm trừ") as HTMLInputElement).value).toBe("1");
+    fireEvent.change(screen.getByLabelText("Điểm cộng"), { target: { value: "0" } });
+    fireEvent.change(screen.getByLabelText("Điểm trừ"), { target: { value: "0" } });
+    expect(screen.getByText("9,6")).toBeTruthy();
+
+    // removing a class column is this student's only: no question, nothing sent yet
+    fireEvent.click(screen.getByRole("button", { name: /^Xóa cột 1.2 của Dương Hoàng An/ }));
+    expect(ask).not.toHaveBeenCalled();
+    fireEvent.click(screen.getAllByRole("button", { name: /Thêm cột/ })[0]!);
+    fireEvent.change(screen.getByLabelText("Điểm 1.3"), { target: { value: "7" } });
+    fireEvent.change(screen.getByLabelText("Điểm O2"), { target: { value: "8" } });
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: /Lưu/ })));
+    expect(fns.saveClassSubs).toHaveBeenCalledWith({
+      data: {
+        bookId: "b1",
+        studentId: "s1",
+        key: "tx1",
+        items: [
+          { num: 10, from: 0 },
+          { num: 10, from: 2 },
+          { num: 7, from: null },
+        ],
+      },
+    });
+    expect(fns.saveSub).toHaveBeenCalledWith({
+      data: { bookId: "b1", studentId: "s1", key: "tx1", slot: 31, num: 8 },
+    });
+    expect(fns.saveBonus).toHaveBeenCalledWith({
+      data: { bookId: "b1", studentId: "s1", plus: 0, minus: 0, note: "" },
+    });
+
+    // an online column goes for the whole class, after asking
+    await act(async () =>
+      fireEvent.click(screen.getByRole("button", { name: /^Xóa cột O1 của cả lớp/ })),
+    );
+    expect(fns.deleteSubColumn).toHaveBeenCalledWith({
+      data: { bookId: "b1", key: "tx1", slot: 30 },
+    });
     ask.mockRestore();
   });
 });

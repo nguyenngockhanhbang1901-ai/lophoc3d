@@ -4,7 +4,15 @@ import { FakeDb } from "@/test/fake-supabase";
 let db: FakeDb;
 vi.mock("@/lib/exam/db.server", () => ({ examDb: () => db }));
 
-const { refreshBook, setSub, bonusColumn, removeSubColumn } = await import("./subscores.server");
+const {
+  refreshBook,
+  setSub,
+  bonusColumn,
+  removeSubColumn,
+  splitColumn,
+  mergeColumn,
+  setClassSubs,
+} = await import("./subscores.server");
 
 const BOOK = "b0000000-0000-4000-8000-000000000000";
 const CLASS = "c0000000-0000-4000-8000-000000000000";
@@ -161,5 +169,85 @@ describe("điểm phụ on the server", () => {
     expect(g("x2")).toMatchObject({ slot: 1 });
     await expect(removeSubColumn(b, "t", "tx1", 0)).resolves.toBe(1);
     await expect(removeSubColumn(b, "t", "tx1", 0)).rejects.toThrow("ít nhất một");
+  });
+
+  it("splits one table into Điểm ở lớp + online, and merges it back, keeping each mark", async () => {
+    const BINH = "b1000000-0000-4000-8000-000000000000";
+    db.rows("exam_students").push({ id: BINH, class_id: CLASS, full_name: "Bình" });
+    const b = book([tx("tx1", "TX1", { labels: ["1.1", "1.2", "1.3", "1.4"], mode: "avg" })]);
+    // An: 10 (typed), 9 (exam x1 in 1.2), 10 (typed); Bình: only 1.2 (exam) and 1.4 (typed)
+    for (const [slot, n] of [
+      [0, 10],
+      [1, 9],
+      [3, 10],
+    ])
+      await setSub(b, AN, "tx1", slot!, n!);
+    await setSub(b, BINH, "tx1", 1, 6);
+    await setSub(b, BINH, "tx1", 3, 7);
+    db.rows("exam_assignments").push({
+      id: "x1",
+      owner_id: "t",
+      settings: { gradebook: { bookId: BOOK, column: "tx1", slot: 1, mode: "replace" } },
+    });
+    await refreshBook(b, TERM);
+    const before = mark();
+    await splitColumn(b, "t", "tx1");
+    expect(subs()).toEqual([
+      [0, 10, false],
+      [1, 10, false],
+      [30, 9, false],
+    ]);
+    const binh = db
+      .rows("gb_subscores")
+      .filter((r) => r["student_id"] === BINH)
+      .map((r) => [r["slot"], r["num"]])
+      .sort((x, y) => Number(x[0]) - Number(y[0]));
+    expect(binh).toEqual([
+      [0, 7],
+      [30, 6],
+    ]);
+    const col = () =>
+      (db.rows("gb_books")[0]!["columns"] as { subs: { labels: string[]; split: boolean } }[])[0]!
+        .subs;
+    expect(col()).toMatchObject({ labels: ["O1"], split: true });
+    const link = () =>
+      (db.rows("exam_assignments")[0]!["settings"] as { gradebook: { slot: number } }).gradebook;
+    expect(link().slot).toBe(30);
+    await refreshBook(b, TERM);
+    expect(mark()).toBe(before);
+
+    // this student's own class marks: one more for An only
+    await setClassSubs(b, AN, "tx1", [
+      { num: 10, from: 0 },
+      { num: 10, from: 1 },
+      { num: 10, from: null },
+    ]);
+    await refreshBook(b, TERM);
+    // A: 10, 10, 10 and 9 → 39/4 = 9,75 → 9,8
+    expect(mark()).toBe(9.8);
+    expect(binh.length).toBe(2);
+
+    await mergeColumn(b, "t", "tx1");
+    // the longest class list (An's 3) comes first, then the online column
+    expect(col()).toMatchObject({ labels: ["1.1", "1.2", "1.3", "1.4"], split: false });
+    expect(subs().map((x) => x[0])).toEqual([0, 1, 2, 3]);
+    expect(link().slot).toBe(3);
+  });
+
+  it("removes an online column for the class without touching class marks", async () => {
+    const b = book([tx("tx1", "TX1", { labels: ["O1", "O2"], mode: "avg", split: true })]);
+    await setSub(b, AN, "tx1", 0, 8);
+    await setSub(b, AN, "tx1", 30, 5);
+    await setSub(b, AN, "tx1", 31, 7);
+    expect(await removeSubColumn(b, "t", "tx1", 30)).toBe(1);
+    expect(subs()).toEqual([
+      [0, 8, false],
+      [30, 7, false],
+    ]);
+    await expect(removeSubColumn(b, "t", "tx1", 0)).rejects.toThrow("riêng từng học sinh");
+    // the last online column may go too
+    await removeSubColumn(b, "t", "tx1", 30);
+    const cols = db.rows("gb_books")[0]!["columns"] as { subs: { labels: string[] } }[];
+    expect(cols[0]!.subs.labels).toEqual([]);
   });
 });

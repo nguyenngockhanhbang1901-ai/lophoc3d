@@ -26,6 +26,7 @@ import {
   DEFAULT_RULE,
   defaultColumns,
   formatScore,
+  shownBonus,
   parseScore,
   subLabels,
   type BonusRule,
@@ -457,48 +458,77 @@ export function BookSettingsDialog({
           <section className="grid gap-2 rounded-lg border p-3">
             <span className="font-medium">Cột điểm phụ</span>
             <p className="text-xs text-muted-foreground">
-              Cột TX có điểm phụ gồm nhiều điểm nhỏ (1.1, 1.2, …, tối đa 30); ô TX hiện trung bình
-              (hoặc tổng) của chúng. Bật xong, thêm cột phụ bằng nút ＋ ngay ở đầu cột trong bảng
-              điểm.
+              Cột TX có điểm phụ gồm nhiều điểm nhỏ; ô TX trên bảng điểm chỉ hiện điểm chính (trung
+              bình hoặc tổng của chúng). Chọn thêm “2 bảng” để tách thành <b>Điểm ở lớp</b> (riêng
+              từng học sinh, mỗi em số cột khác nhau) và <b>Điểm kiểm tra online</b> (chung cả lớp,
+              nơi bài thi “Lấy điểm” đổ vào).
             </p>
-            <div className="flex flex-wrap gap-x-4 gap-y-1">
+            <div className="grid gap-1.5">
               {tx.map((c) => (
-                <label key={c.key} className="inline-flex items-center gap-1.5">
-                  <input
-                    type="checkbox"
-                    checked={!!c.subs}
-                    onChange={(e) => {
-                      if (
-                        !e.target.checked &&
-                        !confirm(
-                          `Bỏ điểm phụ của ${c.label}? Các điểm phụ sẽ bị xóa, ô ${c.label} giữ điểm đang hiện.`,
+                <div key={c.key} className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                  <label className="inline-flex min-w-[110px] items-center gap-1.5">
+                    <input
+                      type="checkbox"
+                      checked={!!c.subs}
+                      onChange={(e) => {
+                        if (
+                          !e.target.checked &&
+                          !confirm(
+                            `Bỏ điểm phụ của ${c.label}? Các điểm phụ sẽ bị xóa, ô ${c.label} giữ điểm đang hiện.`,
+                          )
                         )
-                      )
-                        return;
-                      setColumns(
-                        columns.map((x) =>
-                          x.key !== c.key
-                            ? x
-                            : e.target.checked
-                              ? {
-                                  ...x,
-                                  subs: {
-                                    labels: subLabels(columns, c.key, 1),
-                                    mode: "avg" as const,
+                          return;
+                        setColumns(
+                          columns.map((x) =>
+                            x.key !== c.key
+                              ? x
+                              : e.target.checked
+                                ? {
+                                    ...x,
+                                    subs: {
+                                      labels: subLabels(columns, c.key, 1),
+                                      mode: "avg" as const,
+                                      split: false,
+                                    },
+                                  }
+                                : {
+                                    key: x.key,
+                                    kind: x.kind,
+                                    label: x.label,
+                                    ...(x.smasCode ? { smasCode: x.smasCode } : {}),
                                   },
-                                }
-                              : {
-                                  key: x.key,
-                                  kind: x.kind,
-                                  label: x.label,
-                                  ...(x.smasCode ? { smasCode: x.smasCode } : {}),
-                                },
-                        ),
-                      );
-                    }}
-                  />
-                  {c.label}
-                </label>
+                          ),
+                        );
+                      }}
+                    />
+                    {c.label} có điểm phụ
+                  </label>
+                  {c.subs ? (
+                    <label className="inline-flex items-center gap-1.5 text-muted-foreground">
+                      <input
+                        type="checkbox"
+                        checked={!!c.subs.split}
+                        onChange={(e) => {
+                          if (
+                            !e.target.checked &&
+                            !confirm(
+                              `Gộp 2 bảng của ${c.label} thành một bảng chung cả lớp? Điểm ở lớp của từng em xếp ở các cột đầu, các cột online xếp tiếp theo.`,
+                            )
+                          )
+                            return;
+                          setColumns(
+                            columns.map((x) =>
+                              x.key === c.key && x.subs
+                                ? { ...x, subs: { ...x.subs, split: e.target.checked } }
+                                : x,
+                            ),
+                          );
+                        }}
+                      />
+                      2 bảng (Điểm ở lớp + Điểm kiểm tra online)
+                    </label>
+                  ) : null}
+                </div>
               ))}
             </div>
           </section>
@@ -626,8 +656,9 @@ export function BonusDialog({
   const save = useServerFn(saveBonus);
   const history = useServerFn(bonusHistory);
   const current = data.bonus.find((b) => b.studentId === student.id);
-  const [plus, setPlus] = useState(formatScore(current?.plus || null));
-  const [minus, setMinus] = useState(formatScore(current?.minus || null));
+  const shown = shownBonus(current);
+  const [plus, setPlus] = useState(formatScore(shown.plus || null));
+  const [minus, setMinus] = useState(formatScore(shown.minus || null));
   const [note, setNote] = useState(current?.note ?? "");
   const [log, setLog] = useState<Awaited<ReturnType<typeof history>> | null>(null);
   const [busy, setBusy] = useState(false);
@@ -639,7 +670,7 @@ export function BonusDialog({
     const p = parseBonus(plus);
     const m = parseBonus(minus);
     if (p === "invalid" || m === "invalid") {
-      setError("Điểm cộng/trừ nhập tay là số từ 0 đến 99, tối đa 2 chữ số thập phân");
+      setError("Điểm cộng/trừ là số từ 0 đến 99, tối đa 2 chữ số thập phân");
       return;
     }
     setBusy(true);
@@ -657,8 +688,10 @@ export function BonusDialog({
       <DialogContent className="max-w-sm">
         <DialogTitle>Điểm cộng / trừ · {student.fullName}</DialogTitle>
         <DialogDescription>
-          {targetLabel ? `Áp vào cột ${targetLabel}.` : "Sổ chưa có cột TX để nhận điểm cộng."} Ô
-          dưới đây là phần nhập tay, cộng thêm vào phần tự động theo ghi nhận.
+          {targetLabel ? `Áp vào cột ${targetLabel}.` : "Sổ chưa có cột TX để nhận điểm cộng."} Hai
+          ô là tổng điểm cộng/trừ hiện có, tính từ Ghi nhận trong tiết. Sửa số ở đây thì Ghi nhận
+          trong tiết được sửa theo (thêm Phát biểu / Không làm BT hôm nay, hoặc bỏ các lượt mới
+          nhất).
         </DialogDescription>
         <div className="grid gap-3 text-sm">
           <div className="grid grid-cols-2 gap-2">
@@ -706,14 +739,12 @@ export function BonusDialog({
                     .join(" · ")
                 : "Chưa có"}
             </p>
-            <p className="mt-1">
-              Tự động:{" "}
-              <span className="text-emerald-700">+{formatScore(current?.autoPlus || 0)}</span> /{" "}
-              <span className="text-red-700">−{formatScore(current?.autoMinus || 0)}</span>
-              {current?.converted
-                ? ` · đã đổi ${formatScore(current.converted)} điểm thành ${Math.round(current.converted / 10)} điểm 10 xanh`
-                : ""}
-            </p>
+            {current?.converted ? (
+              <p className="mt-1">
+                Đã đổi {formatScore(current.converted)} điểm cộng thành{" "}
+                {Math.round(current.converted / 10)} điểm 10 xanh (không tính lại vào ô Điểm cộng).
+              </p>
+            ) : null}
           </div>
           {log ? (
             <ul className="max-h-40 overflow-y-auto text-xs">

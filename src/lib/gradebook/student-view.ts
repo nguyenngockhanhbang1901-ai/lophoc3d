@@ -1,6 +1,8 @@
 // What a student sees of their own marks in the teacher's gradebook ("Kết quả học tập"): read
 // only, numbers as they count (bonus included), sub-scores listed, no comments or bonus details.
 import {
+  classCells,
+  ONLINE_BASE,
   effectiveValues,
   isNumeric,
   markRank,
@@ -21,8 +23,11 @@ export interface StudentMark {
   value: number | null;
   /** Đ / CĐ of a column graded by comment */
   text: string | null;
-  /** the sub-scores of a TX column that has them, in order; green = a 10 earned from bonus */
-  subs?: { label: string; num: number | null; green: boolean }[];
+  /**
+   * the sub-scores of a TX column that has them, in order; green = a 10 earned from bonus;
+   * part "lop" / "onl" when the column has two tables (Điểm ở lớp, Điểm kiểm tra online)
+   */
+  subs?: { label: string; num: number | null; green: boolean; part?: "lop" | "onl" }[];
 }
 
 export interface StudentBook {
@@ -75,7 +80,32 @@ export function studentBook(
       value: isNumeric(c) ? (eff[c.key] ?? null) : null,
       text: c.kind === "dg" ? (text.get(c.key) ?? null) : null,
     };
-    if (c.subs) {
+    if (c.subs?.split) {
+      const cells = subs.get(c.key) ?? [];
+      const n = book.columns.filter((x) => x.kind === "tx").findIndex((x) => x.key === c.key) + 1;
+      const mine = classCells(cells);
+      const online = Math.max(
+        c.subs.labels.length,
+        ...cells.filter((x) => x.slot >= ONLINE_BASE).map((x) => x.slot - ONLINE_BASE + 1),
+      );
+      mark.subs = [
+        ...mine.map((x, i) => ({
+          label: `${n || 1}.${i + 1}`,
+          num: x.num,
+          green: x.green,
+          part: "lop" as const,
+        })),
+        ...Array.from({ length: online }, (_, i) => {
+          const cell = cells.find((x) => x.slot === ONLINE_BASE + i);
+          return {
+            label: c.subs!.labels[i] ?? `O${i + 1}`,
+            num: cell?.num ?? null,
+            green: false,
+            part: "onl" as const,
+          };
+        }),
+      ];
+    } else if (c.subs) {
       const cells = subs.get(c.key) ?? [];
       const last = Math.max(c.subs.labels.length, ...cells.map((x) => x.slot + 1));
       mark.subs = Array.from({ length: last }, (_, i) => {
