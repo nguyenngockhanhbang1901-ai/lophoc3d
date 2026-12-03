@@ -1,13 +1,33 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { listTopics } from "@/lib/exam/topic-store";
-import { pathLabels, type Topic } from "@/lib/exam/topics";
+import { matchingIds, pathLabels, type Topic } from "@/lib/exam/topics";
 import { TopicTree } from "./TopicTree";
-import { ArrowDown, ArrowUp, Copy, Eye, EyeOff, FileUp, Pencil, Plus, Trash2 } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowUp,
+  BookOpen,
+  ChevronDown,
+  Copy,
+  Database,
+  Eye,
+  EyeOff,
+  FileQuestion,
+  FileUp,
+  Filter,
+  FolderOpen,
+  Pencil,
+  Plus,
+  Search,
+  Sparkles,
+  Trash2,
+} from "lucide-react";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import {
+  banksWithQuestionText,
   copyQuestion,
   deleteBank,
   deleteQuestion,
@@ -27,6 +47,7 @@ import {
   emptyBody,
   questionGaps,
   type QuestionKind,
+  type QuestionLevel,
   type QuestionRow,
 } from "@/lib/exam/questions";
 import { QuestionView } from "./ExamMath";
@@ -55,6 +76,9 @@ export function QuestionBank({ userId }: { userId: string }) {
   const [showAnswers, setShowAnswers] = useState(true);
   const [importing, setImporting] = useState(false);
   const [tab, setTab] = useState<"all" | QuestionKind>("all");
+  const [level, setLevel] = useState<"all" | QuestionLevel>("all");
+  const [search, setSearch] = useState("");
+  const [textHits, setTextHits] = useState<Set<string>>(new Set());
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -71,7 +95,7 @@ export function QuestionBank({ userId }: { userId: string }) {
           ? select
           : list.some((b) => b.id === id)
             ? id
-            : (list[0]?.id ?? ""),
+            : "",
       );
     } catch (e) {
       setBanks([]);
@@ -158,6 +182,24 @@ export function QuestionBank({ userId }: { userId: string }) {
     );
   }
 
+  // search: dạng whose questions contain the words (asked of the database, debounced)
+  useEffect(() => {
+    if (search.trim().length < 2) return setTextHits(new Set());
+    const t = window.setTimeout(() => {
+      void banksWithQuestionText(search).then(setTextHits);
+    }, 300);
+    return () => window.clearTimeout(t);
+  }, [search]);
+  const visible = useMemo(
+    () => (search.trim() ? matchingIds(topics, banks ?? [], search, textHits) : null),
+    [search, topics, banks, textHits],
+  );
+  const filtered = useMemo(
+    () => questions.filter((q) => level === "all" || q.level === level),
+    [questions, level],
+  );
+  const filterCount = (tab === "all" ? 0 : 1) + (level === "all" ? 0 : 1);
+
   const ready = useMemo(
     () => questions.filter((q) => !q.hidden && questionGaps(q.body).length === 0).length,
     [questions],
@@ -166,235 +208,315 @@ export function QuestionBank({ userId }: { userId: string }) {
   if (banks === null) return <p className="text-muted-foreground">Đang tải…</p>;
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[280px_1fr]">
-      <aside className="rounded-lg border bg-card p-3">
-        <TopicTree
-          topics={topics}
-          banks={banks}
-          selected={bankId}
-          onSelect={setBankId}
-          onChanged={(select) => loadBanks(select)}
-        />
-      </aside>
-
-      <section className="min-w-0 rounded-lg border bg-card p-4">
-        {error && (
-          <p className="error-note mb-3" role="alert">
-            {error}
+    <div className="grid gap-4">
+      <header className="flex flex-wrap items-center gap-3">
+        <span className="grid size-11 place-items-center rounded-xl bg-blue-600 text-white shadow-sm">
+          <Database size={24} aria-hidden />
+        </span>
+        <div className="mr-auto">
+          <h1 className="text-2xl font-bold text-slate-900">Ngân hàng đề</h1>
+          <p className="text-sm italic text-slate-500">
+            Quản lý kho câu hỏi theo cấu trúc cây, dễ dàng tìm kiếm và sử dụng
           </p>
-        )}
-        {notice && (
-          <p className="mb-3 text-sm text-green-700" role="status">
-            {notice}
-          </p>
-        )}
-        {!bank ? (
-          <p className="text-muted-foreground">
-            Chọn một dạng toán trong cây bên trái để soạn câu hỏi. Chưa có thì thêm khối → chương →
-            bài → dạng toán.
-          </p>
-        ) : (
-          <>
-            <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
-              <div>
-                {bank.topic_id && (
-                  <p className="text-xs text-muted-foreground">
-                    {(pathLabels(topics, banks).get(bank.id) ?? "")
-                      .split(" › ")
-                      .slice(0, -1)
-                      .join(" › ")}
-                  </p>
-                )}
-                <h2 className="text-xl font-semibold">{bank.title}</h2>
-                <p className="text-sm text-muted-foreground">
-                  {bank.topic ? `${bank.topic} · ` : ""}
-                  {questions.length} câu · {ready} câu sẵn sàng dùng trong đề
-                </p>
-                {bank.description && <p className="mt-1 text-sm">{bank.description}</p>}
-              </div>
-              <div className="flex flex-wrap gap-2">
-                <Button size="sm" variant="outline" onClick={() => setBankDialog({ edit: bank })}>
-                  <Pencil />
-                  Sửa
-                </Button>
-                <Button size="sm" variant="outline" onClick={() => setConfirmDelete("bank")}>
-                  <Trash2 />
-                  Xóa
-                </Button>
-              </div>
-            </div>
-            <div className="mb-3 flex flex-wrap items-center gap-2">
-              <span className="text-sm text-muted-foreground">Thêm câu:</span>
-              {(["mcq", "tf", "short"] as QuestionKind[]).map((k) => (
-                <Button
-                  key={k}
-                  size="sm"
-                  variant="outline"
-                  onClick={() => setEditing({ level: "nb", topic: bank.topic, body: emptyBody(k) })}
-                >
-                  <Plus />
-                  {KIND_LABEL[k]}
-                </Button>
-              ))}
-              <Button size="sm" onClick={() => setImporting(true)}>
-                <FileUp />
-                Nhập từ Word
+        </div>
+        <label className="relative w-full sm:w-72">
+          <Search
+            size={16}
+            className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+            aria-hidden
+          />
+          <Input
+            aria-label="Tìm kiếm chủ đề, nội dung"
+            className="h-10 rounded-xl bg-white pl-9 shadow-sm"
+            placeholder="Tìm kiếm chủ đề, nội dung…"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+        </label>
+        <Popover>
+          <PopoverTrigger asChild>
+            <Button variant="outline" className="h-10 rounded-xl bg-white shadow-sm">
+              <Filter />
+              Bộ lọc{filterCount ? ` (${filterCount})` : ""}
+              <ChevronDown />
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent align="end" className="grid w-64 gap-3 text-sm">
+            <label className="grid gap-1">
+              Dạng câu
+              <select
+                className="entry-select"
+                value={tab}
+                onChange={(e) => setTab(e.target.value as "all" | QuestionKind)}
+              >
+                <option value="all">Tất cả</option>
+                {(["mcq", "tf", "short"] as QuestionKind[]).map((k) => (
+                  <option key={k} value={k}>
+                    {KIND_LABEL[k]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="grid gap-1">
+              Mức độ
+              <select
+                className="entry-select"
+                value={level}
+                onChange={(e) => setLevel(e.target.value as "all" | QuestionLevel)}
+              >
+                <option value="all">Tất cả</option>
+                {(Object.keys(LEVEL_LABEL) as QuestionLevel[]).map((l) => (
+                  <option key={l} value={l}>
+                    {LEVEL_LABEL[l]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {filterCount > 0 && (
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => {
+                  setTab("all");
+                  setLevel("all");
+                }}
+              >
+                Bỏ lọc
               </Button>
-              <Button size="sm" variant="ghost" onClick={() => setShowAnswers((v) => !v)}>
-                {showAnswers ? <EyeOff /> : <Eye />}
-                {showAnswers ? "Ẩn đáp án" : "Hiện đáp án"}
-              </Button>
-            </div>
-            <div
-              role="tablist"
-              aria-label="Lọc theo dạng câu"
-              className="mb-3 flex flex-wrap gap-1 border-b"
-            >
-              {(["all", "mcq", "tf", "short"] as const).map((k) => {
-                const count =
-                  k === "all" ? questions.length : questions.filter((q) => q.kind === k).length;
-                return (
-                  <button
-                    key={k}
-                    type="button"
-                    role="tab"
-                    aria-selected={tab === k}
-                    onClick={() => setTab(k)}
-                    className={`-mb-px border-b-2 px-3 py-1.5 text-sm ${tab === k ? "border-primary font-semibold text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}
-                  >
-                    {k === "all" ? "Tất cả" : KIND_LABEL[k]} ({count})
-                  </button>
-                );
-              })}
-            </div>
-            {questions.length === 0 ? (
-              <p className="rounded-md border border-dashed p-6 text-center text-sm text-muted-foreground">
-                Ngân hàng chưa có câu nào. Nên có ít nhất 3 câu tương đương để mỗi học sinh nhận câu
-                khác nhau.
-              </p>
-            ) : (
-              <div className="grid gap-5">
-                {(["mcq", "tf", "short"] as QuestionKind[])
-                  .filter((k) => tab === "all" || tab === k)
-                  .map((kind) => {
-                    const group = questions.filter((q) => q.kind === kind);
-                    if (!group.length)
-                      return tab === kind ? (
-                        <p
-                          key={kind}
-                          className="rounded-md border border-dashed p-6 text-center text-sm text-muted-foreground"
-                        >
-                          Chưa có câu {KIND_LABEL[kind].toLowerCase()} trong dạng toán này.
-                        </p>
-                      ) : null;
-                    return (
-                      <section key={kind}>
-                        <h3 className="mb-2 font-semibold">
-                          {PART_TITLE[kind]} · {group.length} câu
-                        </h3>
-                        <ol className="grid gap-3">
-                          {group.map((q, i) => {
-                            const gaps = questionGaps(q.body);
-                            return (
-                              <li
-                                key={q.id}
-                                className={`rounded-lg border p-3 ${q.hidden ? "opacity-60" : ""}`}
-                              >
-                                <div className="mb-2 flex flex-wrap items-center gap-2 text-xs">
-                                  <span className="font-semibold">Câu {i + 1}</span>
-                                  <span className="rounded bg-muted px-1.5 py-0.5">
-                                    {KIND_LABEL[q.kind]}
-                                  </span>
-                                  <span className="rounded bg-muted px-1.5 py-0.5">
-                                    {LEVEL_LABEL[q.level]}
-                                  </span>
-                                  {q.topic && (
-                                    <span className="rounded bg-muted px-1.5 py-0.5">
-                                      {q.topic}
-                                    </span>
-                                  )}
-                                  {q.hidden && (
-                                    <span className="rounded bg-amber-100 px-1.5 py-0.5 text-amber-900">
-                                      Đang ẩn
-                                    </span>
-                                  )}
-                                  {gaps.length > 0 && (
-                                    <span className="rounded bg-red-100 px-1.5 py-0.5 text-red-900">
-                                      {gaps[0]}
-                                    </span>
-                                  )}
-                                  <span className="ml-auto flex gap-0.5">
-                                    <IconButton
-                                      title="Lên"
-                                      disabled={busy || i === 0}
-                                      onClick={() => run(() => move(q.id, -1))}
-                                      icon={<ArrowUp />}
-                                    />
-                                    <IconButton
-                                      title="Xuống"
-                                      disabled={busy || i === group.length - 1}
-                                      onClick={() => run(() => move(q.id, 1))}
-                                      icon={<ArrowDown />}
-                                    />
-                                    <IconButton
-                                      title="Sửa"
-                                      onClick={() =>
-                                        setEditing({
-                                          id: q.id,
-                                          level: q.level,
-                                          topic: q.topic,
-                                          body: q.body,
-                                        })
-                                      }
-                                      icon={<Pencil />}
-                                    />
-                                    <IconButton
-                                      title="Nhân bản / chép sang dạng toán khác"
-                                      disabled={busy}
-                                      onClick={() => setCopying(q)}
-                                      icon={<Copy />}
-                                    />
-                                    <IconButton
-                                      title={
-                                        q.hidden
-                                          ? "Hiện lại (dùng trong đề)"
-                                          : "Ẩn (không dùng trong đề)"
-                                      }
-                                      disabled={busy}
-                                      onClick={() =>
-                                        run(async () => {
-                                          await setQuestionHidden(q.id, !q.hidden);
-                                          setQuestions((list) =>
-                                            list.map((x) =>
-                                              x.id === q.id ? { ...x, hidden: !q.hidden } : x,
-                                            ),
-                                          );
-                                          adjustCounts(0, q.hidden ? -1 : 1);
-                                        })
-                                      }
-                                      icon={q.hidden ? <Eye /> : <EyeOff />}
-                                    />
-                                    <IconButton
-                                      title="Xóa"
-                                      disabled={busy}
-                                      onClick={() => setConfirmDelete(q)}
-                                      icon={<Trash2 />}
-                                    />
-                                  </span>
-                                </div>
-                                <QuestionView body={q.body} showAnswer={showAnswers} />
-                              </li>
-                            );
-                          })}
-                        </ol>
-                      </section>
-                    );
-                  })}
-              </div>
             )}
-          </>
-        )}
-      </section>
+          </PopoverContent>
+        </Popover>
+      </header>
+      <div className="grid gap-4 lg:grid-cols-[340px_1fr]">
+        <aside className="overflow-hidden rounded-2xl border bg-white shadow-sm lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)]">
+          <TopicTree
+            topics={topics}
+            banks={banks}
+            selected={bankId}
+            onSelect={setBankId}
+            onChanged={(select) => loadBanks(select)}
+            visible={visible}
+          />
+        </aside>
+
+        <section className="min-w-0 rounded-2xl border bg-white p-4 shadow-sm">
+          {error && (
+            <p className="error-note mb-3" role="alert">
+              {error}
+            </p>
+          )}
+          {notice && (
+            <p className="mb-3 text-sm text-green-700" role="status">
+              {notice}
+            </p>
+          )}
+          {!bank ? (
+            <EmptyPick />
+          ) : (
+            <>
+              <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  {bank.topic_id && (
+                    <p className="text-xs text-muted-foreground">
+                      {(pathLabels(topics, banks).get(bank.id) ?? "")
+                        .split(" › ")
+                        .slice(0, -1)
+                        .join(" › ")}
+                    </p>
+                  )}
+                  <h2 className="text-xl font-semibold">{bank.title}</h2>
+                  <p className="text-sm text-muted-foreground">
+                    {bank.topic ? `${bank.topic} · ` : ""}
+                    {questions.length} câu · {ready} câu sẵn sàng dùng trong đề
+                  </p>
+                  {bank.description && <p className="mt-1 text-sm">{bank.description}</p>}
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <Button size="sm" variant="outline" onClick={() => setBankDialog({ edit: bank })}>
+                    <Pencil />
+                    Sửa
+                  </Button>
+                  <Button size="sm" variant="outline" onClick={() => setConfirmDelete("bank")}>
+                    <Trash2 />
+                    Xóa
+                  </Button>
+                </div>
+              </div>
+              <div className="mb-3 flex flex-wrap items-center gap-2">
+                <span className="text-sm text-muted-foreground">Thêm câu:</span>
+                {(["mcq", "tf", "short"] as QuestionKind[]).map((k) => (
+                  <Button
+                    key={k}
+                    size="sm"
+                    variant="outline"
+                    onClick={() =>
+                      setEditing({ level: "nb", topic: bank.topic, body: emptyBody(k) })
+                    }
+                  >
+                    <Plus />
+                    {KIND_LABEL[k]}
+                  </Button>
+                ))}
+                <Button size="sm" onClick={() => setImporting(true)}>
+                  <FileUp />
+                  Nhập từ Word
+                </Button>
+                <Button size="sm" variant="ghost" onClick={() => setShowAnswers((v) => !v)}>
+                  {showAnswers ? <EyeOff /> : <Eye />}
+                  {showAnswers ? "Ẩn đáp án" : "Hiện đáp án"}
+                </Button>
+              </div>
+              <div
+                role="tablist"
+                aria-label="Lọc theo dạng câu"
+                className="mb-3 flex flex-wrap gap-1 border-b"
+              >
+                {(["all", "mcq", "tf", "short"] as const).map((k) => {
+                  const count =
+                    k === "all" ? questions.length : questions.filter((q) => q.kind === k).length;
+                  return (
+                    <button
+                      key={k}
+                      type="button"
+                      role="tab"
+                      aria-selected={tab === k}
+                      onClick={() => setTab(k)}
+                      className={`-mb-px border-b-2 px-3 py-1.5 text-sm ${tab === k ? "border-primary font-semibold text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}
+                    >
+                      {k === "all" ? "Tất cả" : KIND_LABEL[k]} ({count})
+                    </button>
+                  );
+                })}
+              </div>
+              {questions.length === 0 ? (
+                <p className="rounded-md border border-dashed p-6 text-center text-sm text-muted-foreground">
+                  Ngân hàng chưa có câu nào. Nên có ít nhất 3 câu tương đương để mỗi học sinh nhận
+                  câu khác nhau.
+                </p>
+              ) : (
+                <div className="grid gap-5">
+                  {(["mcq", "tf", "short"] as QuestionKind[])
+                    .filter((k) => tab === "all" || tab === k)
+                    .map((kind) => {
+                      const group = filtered.filter((q) => q.kind === kind);
+                      if (!group.length)
+                        return tab === kind ? (
+                          <p
+                            key={kind}
+                            className="rounded-md border border-dashed p-6 text-center text-sm text-muted-foreground"
+                          >
+                            Chưa có câu {KIND_LABEL[kind].toLowerCase()} trong dạng toán này.
+                          </p>
+                        ) : null;
+                      return (
+                        <section key={kind}>
+                          <h3 className="mb-2 font-semibold">
+                            {PART_TITLE[kind]} · {group.length} câu
+                          </h3>
+                          <ol className="grid gap-3">
+                            {group.map((q, i) => {
+                              const gaps = questionGaps(q.body);
+                              return (
+                                <li
+                                  key={q.id}
+                                  className={`rounded-lg border p-3 ${q.hidden ? "opacity-60" : ""}`}
+                                >
+                                  <div className="mb-2 flex flex-wrap items-center gap-2 text-xs">
+                                    <span className="font-semibold">Câu {i + 1}</span>
+                                    <span className="rounded bg-muted px-1.5 py-0.5">
+                                      {KIND_LABEL[q.kind]}
+                                    </span>
+                                    <span className="rounded bg-muted px-1.5 py-0.5">
+                                      {LEVEL_LABEL[q.level]}
+                                    </span>
+                                    {q.topic && (
+                                      <span className="rounded bg-muted px-1.5 py-0.5">
+                                        {q.topic}
+                                      </span>
+                                    )}
+                                    {q.hidden && (
+                                      <span className="rounded bg-amber-100 px-1.5 py-0.5 text-amber-900">
+                                        Đang ẩn
+                                      </span>
+                                    )}
+                                    {gaps.length > 0 && (
+                                      <span className="rounded bg-red-100 px-1.5 py-0.5 text-red-900">
+                                        {gaps[0]}
+                                      </span>
+                                    )}
+                                    <span className="ml-auto flex gap-0.5">
+                                      <IconButton
+                                        title="Lên"
+                                        disabled={busy || i === 0}
+                                        onClick={() => run(() => move(q.id, -1))}
+                                        icon={<ArrowUp />}
+                                      />
+                                      <IconButton
+                                        title="Xuống"
+                                        disabled={busy || i === group.length - 1}
+                                        onClick={() => run(() => move(q.id, 1))}
+                                        icon={<ArrowDown />}
+                                      />
+                                      <IconButton
+                                        title="Sửa"
+                                        onClick={() =>
+                                          setEditing({
+                                            id: q.id,
+                                            level: q.level,
+                                            topic: q.topic,
+                                            body: q.body,
+                                          })
+                                        }
+                                        icon={<Pencil />}
+                                      />
+                                      <IconButton
+                                        title="Nhân bản / chép sang dạng toán khác"
+                                        disabled={busy}
+                                        onClick={() => setCopying(q)}
+                                        icon={<Copy />}
+                                      />
+                                      <IconButton
+                                        title={
+                                          q.hidden
+                                            ? "Hiện lại (dùng trong đề)"
+                                            : "Ẩn (không dùng trong đề)"
+                                        }
+                                        disabled={busy}
+                                        onClick={() =>
+                                          run(async () => {
+                                            await setQuestionHidden(q.id, !q.hidden);
+                                            setQuestions((list) =>
+                                              list.map((x) =>
+                                                x.id === q.id ? { ...x, hidden: !q.hidden } : x,
+                                              ),
+                                            );
+                                            adjustCounts(0, q.hidden ? -1 : 1);
+                                          })
+                                        }
+                                        icon={q.hidden ? <Eye /> : <EyeOff />}
+                                      />
+                                      <IconButton
+                                        title="Xóa"
+                                        disabled={busy}
+                                        onClick={() => setConfirmDelete(q)}
+                                        icon={<Trash2 />}
+                                      />
+                                    </span>
+                                  </div>
+                                  <QuestionView body={q.body} showAnswer={showAnswers} />
+                                </li>
+                              );
+                            })}
+                          </ol>
+                        </section>
+                      );
+                    })}
+                </div>
+              )}
+            </>
+          )}
+        </section>
+      </div>
 
       <Dialog open={bankDialog !== null} onOpenChange={(o) => !o && !busy && setBankDialog(null)}>
         <DialogContent>
@@ -552,6 +674,44 @@ export function QuestionBank({ userId }: { userId: string }) {
           )}
         </DialogContent>
       </Dialog>
+    </div>
+  );
+}
+
+/** The right pane before a dạng toán is picked. */
+function EmptyPick() {
+  return (
+    <div className="grid min-h-[380px] place-items-center text-center">
+      <div className="grid justify-items-center gap-3">
+        <div className="relative grid size-48 place-items-center">
+          <div className="absolute inset-4 rounded-full bg-blue-50" />
+          <Sparkles size={18} className="absolute left-6 top-10 text-amber-400" aria-hidden />
+          <Sparkles size={14} className="absolute right-8 top-6 text-amber-400" aria-hidden />
+          <FolderOpen
+            size={96}
+            strokeWidth={1.4}
+            className="relative fill-blue-100 text-blue-500"
+            aria-hidden
+          />
+          <FileQuestion
+            size={38}
+            className="absolute left-[46%] top-[34%] rounded-md bg-white text-blue-600"
+            aria-hidden
+          />
+          <BookOpen size={34} className="absolute bottom-8 left-4 text-blue-400" aria-hidden />
+          <Search
+            size={40}
+            strokeWidth={2.5}
+            className="absolute bottom-6 right-6 text-blue-600"
+            aria-hidden
+          />
+        </div>
+        <h2 className="text-lg font-bold text-slate-900">Chọn một chủ đề trong cây câu hỏi</h2>
+        <p className="max-w-sm text-sm text-slate-500">
+          Bạn có thể mở rộng các thư mục để xem chi tiết và chọn dạng toán để soạn, nhập câu hỏi.
+          Chưa có thì bấm “Thêm khối”, rồi thêm chương → bài → dạng toán.
+        </p>
+      </div>
     </div>
   );
 }

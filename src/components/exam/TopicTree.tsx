@@ -1,13 +1,18 @@
 // The question library as a tree the teacher builds: Khối → Chương → Bài → Dạng toán.
 // Every dạng toán is a bank; selecting one shows its questions. Old banks wait in
 // "Chưa phân loại" until moved into a bài.
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   ArrowDown,
   ArrowUp,
   ChevronDown,
   ChevronRight,
+  ChevronUp,
+  Database,
+  FileText,
+  Folder,
   FolderInput,
+  Network,
   Pencil,
   Plus,
   Trash2,
@@ -17,12 +22,18 @@ import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import type { BankSummary } from "@/lib/exam/bank-store";
 import { placeBank, saveBank } from "@/lib/exam/bank-store";
-import { addTopic, deleteTopic, renameTopic, setTopicPosition } from "@/lib/exam/topic-store";
+import {
+  addTopic,
+  branchUsage,
+  deleteBranch,
+  renameTopic,
+  setTopicPosition,
+} from "@/lib/exam/topic-store";
 import {
   CHILD_OF,
   LEVEL_NAME,
+  branchOf,
   buildTree,
-  isEmptyTopic,
   pathLabels,
   unclassified,
   type Topic,
@@ -49,12 +60,15 @@ export function TopicTree({
   selected,
   onSelect,
   onChanged,
+  visible = null,
 }: {
   topics: Topic[];
   banks: BankSummary[];
   selected: string;
   onSelect: (bankId: string) => void;
   onChanged: (select?: string) => Promise<void>;
+  /** search results: only these topics and dạng are shown (and opened); null shows everything */
+  visible?: ReadonlySet<string> | null;
 }) {
   const tree = useMemo(() => buildTree(topics, banks), [topics, banks]);
   const loose = useMemo(() => unclassified(topics, banks), [topics, banks]);
@@ -64,6 +78,7 @@ export function TopicTree({
   const [adding, setAdding] = useState<Adding>(null);
   const [renaming, setRenaming] = useState<Topic | null>(null);
   const [moving, setMoving] = useState<BankSummary | null>(null);
+  const [removing, setRemoving] = useState<{ topic: Topic } | { bank: BankSummary } | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -122,20 +137,23 @@ export function TopicTree({
     });
   }
 
+  const shown = (id: string) => !visible || visible.has(id);
+  const total = banks.reduce((s, b) => s + b.questionCount, 0);
+  const picked = banks.find((b) => b.id === selected)?.questionCount ?? 0;
+
   const node = (n: TreeNode, depth: number) => {
     const t = n.topic;
-    const open = !closed.has(t.id);
+    if (!shown(t.id)) return null;
+    const open = visible ? true : !closed.has(t.id);
     const child = CHILD_OF[t.level];
-    const empty = isEmptyTopic(topics, banks, t.id);
     return (
       <li key={t.id}>
         <div
-          className="group flex items-center gap-1 rounded-md py-1 pr-1 hover:bg-muted"
-          style={{ paddingLeft: depth * 12 }}
+          className={`group relative flex items-center gap-1.5 rounded-lg px-1.5 py-1.5 hover:bg-blue-50/70 ${t.level === "grade" ? "bg-blue-50/60" : ""}`}
         >
           <button
             type="button"
-            className="shrink-0 rounded p-0.5"
+            className="shrink-0 rounded p-0.5 text-slate-500 hover:text-slate-900"
             aria-label={open ? `Thu gọn ${t.title}` : `Mở ${t.title}`}
             onClick={() =>
               setClosed((s) => {
@@ -146,16 +164,19 @@ export function TopicTree({
               })
             }
           >
-            {open ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+            {open ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
           </button>
+          <Folder size={17} className="shrink-0 fill-blue-500 text-blue-500" aria-hidden />
           <span
-            className={`min-w-0 flex-1 truncate text-sm ${t.level === "grade" ? "font-semibold" : t.level === "chapter" ? "font-medium" : ""}`}
+            className={`min-w-0 flex-1 truncate text-sm text-slate-800 ${t.level === "grade" ? "font-bold" : "font-semibold"}`}
             title={t.title}
           >
             {t.title}
           </span>
-          <span className="text-xs text-muted-foreground">{count.get(t.id) ?? 0}</span>
-          <span className="flex opacity-0 group-hover:opacity-100 focus-within:opacity-100">
+          <span className="shrink-0 rounded-full bg-blue-100/80 px-2 py-0.5 text-xs font-medium text-blue-800 group-hover:invisible group-focus-within:invisible">
+            {count.get(t.id) ?? 0} câu
+          </span>
+          <span className="absolute right-1 hidden items-center rounded-md border bg-white shadow-sm group-hover:flex group-focus-within:flex">
             <Tiny
               label={`Thêm ${LEVEL_NAME[child].toLowerCase()} vào ${t.title}`}
               onClick={() => {
@@ -178,20 +199,13 @@ export function TopicTree({
             <Tiny label={`Xuống ${t.title}`} onClick={() => moveTopic(t, 1)}>
               <ArrowDown size={13} />
             </Tiny>
-            <Tiny
-              label={empty ? `Xóa ${t.title}` : "Chỉ xóa được nhánh trống"}
-              disabled={!empty}
-              onClick={() =>
-                window.confirm(`Xóa ${LEVEL_NAME[t.level].toLowerCase()} “${t.title}”?`) &&
-                void run(() => deleteTopic(t.id))
-              }
-            >
+            <Tiny label={`Xóa ${t.title}`} danger onClick={() => setRemoving({ topic: t })}>
               <Trash2 size={13} />
             </Tiny>
           </span>
         </div>
         {open && (
-          <ul>
+          <ul className="ml-[13px] min-w-0 border-l border-slate-200 pl-2">
             {n.children.map((c) => node(c, depth + 1))}
             {n.forms.map((f) => {
               const bank = banks.find((b) => b.id === f.id)!;
@@ -204,42 +218,51 @@ export function TopicTree({
     );
   };
 
-  const form = (b: BankSummary, siblings: { id: string; position: number }[], depth: number) => (
-    <li key={b.id}>
-      <div
-        className={`group flex items-center gap-1 rounded-md py-1 pr-1 ${b.id === selected ? "bg-primary text-primary-foreground" : "hover:bg-muted"}`}
-        style={{ paddingLeft: depth * 12 + 18 }}
-      >
-        <button
-          type="button"
-          className="min-w-0 flex-1 truncate text-left text-sm"
-          title={b.title}
-          onClick={() => onSelect(b.id)}
+  const form = (b: BankSummary, siblings: { id: string; position: number }[], _depth: number) =>
+    !shown(b.id) ? null : (
+      <li key={b.id}>
+        <div
+          className={`group relative flex items-center gap-1.5 rounded-lg px-1.5 py-1.5 ${b.id === selected ? "bg-blue-600 text-white" : "text-slate-700 hover:bg-blue-50/70"}`}
         >
-          {b.title}
-        </button>
-        <span className="text-xs opacity-80">
-          {b.questionCount}
-          {b.hiddenCount ? ` (${b.hiddenCount} ẩn)` : ""}
-        </span>
-        <span className="flex opacity-0 group-hover:opacity-100 focus-within:opacity-100">
-          {b.topic_id && (
-            <>
-              <Tiny label={`Lên ${b.title}`} onClick={() => moveForm(b, siblings, -1)}>
-                <ArrowUp size={13} />
-              </Tiny>
-              <Tiny label={`Xuống ${b.title}`} onClick={() => moveForm(b, siblings, 1)}>
-                <ArrowDown size={13} />
-              </Tiny>
-            </>
-          )}
-          <Tiny label={`Chuyển ${b.title} sang bài khác`} onClick={() => setMoving(b)}>
-            <FolderInput size={13} />
-          </Tiny>
-        </span>
-      </div>
-    </li>
-  );
+          <FileText
+            size={15}
+            className={`ml-5 shrink-0 ${b.id === selected ? "text-white" : "text-blue-500"}`}
+            aria-hidden
+          />
+          <button
+            type="button"
+            className="min-w-0 flex-1 truncate text-left text-sm"
+            title={b.title}
+            onClick={() => onSelect(b.id)}
+          >
+            {b.title}
+          </button>
+          <span
+            className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium group-hover:invisible group-focus-within:invisible ${b.id === selected ? "bg-white/20 text-white" : "bg-slate-100 text-slate-700"}`}
+          >
+            {b.questionCount} câu{b.hiddenCount ? ` · ${b.hiddenCount} ẩn` : ""}
+          </span>
+          <span className="absolute right-1 hidden items-center rounded-md border bg-white text-slate-700 shadow-sm group-hover:flex group-focus-within:flex">
+            {b.topic_id && (
+              <>
+                <Tiny label={`Lên ${b.title}`} onClick={() => moveForm(b, siblings, -1)}>
+                  <ArrowUp size={13} />
+                </Tiny>
+                <Tiny label={`Xuống ${b.title}`} onClick={() => moveForm(b, siblings, 1)}>
+                  <ArrowDown size={13} />
+                </Tiny>
+              </>
+            )}
+            <Tiny label={`Chuyển ${b.title} sang bài khác`} onClick={() => setMoving(b)}>
+              <FolderInput size={13} />
+            </Tiny>
+            <Tiny label={`Xóa ${b.title}`} danger onClick={() => setRemoving({ bank: b })}>
+              <Trash2 size={13} />
+            </Tiny>
+          </span>
+        </div>
+      </li>
+    );
 
   const addRow = (depth: number) => (
     <li style={{ paddingLeft: depth * 12 + 4 }}>
@@ -275,42 +298,98 @@ export function TopicTree({
     </li>
   );
 
+  const allClosed = tree.length > 0 && tree.every((n) => closed.has(n.topic.id));
   return (
-    <div className="grid gap-2">
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="font-semibold">Cây câu hỏi</h2>
-        <Button size="sm" onClick={() => setAdding({ parentId: null, level: "grade" })}>
+    <div className="flex h-full min-w-0 flex-col">
+      <div className="flex items-center gap-2 border-b bg-blue-50/60 px-3 py-3">
+        <Network size={20} className="text-blue-600" aria-hidden />
+        <h2 className="flex-1 font-bold text-slate-900">Cây câu hỏi</h2>
+        <Button
+          size="sm"
+          className="h-8"
+          onClick={() => setAdding({ parentId: null, level: "grade" })}
+        >
           <Plus />
           Thêm khối
         </Button>
+        <button
+          type="button"
+          className="grid size-8 place-items-center rounded-full border bg-white text-slate-600 shadow-sm hover:text-slate-900"
+          aria-label={allClosed ? "Mở tất cả" : "Thu gọn tất cả"}
+          title={allClosed ? "Mở tất cả" : "Thu gọn tất cả"}
+          onClick={() => setClosed(allClosed ? new Set() : new Set(topics.map((t) => t.id)))}
+        >
+          {allClosed ? <ChevronDown size={16} /> : <ChevronUp size={16} />}
+        </button>
       </div>
-      {error && <p className="error-note text-xs">{error}</p>}
-      {!tree.length && !loose.length && adding?.parentId !== null && (
-        <p className="text-sm text-muted-foreground">
-          Chưa có gì. Bấm “Thêm khối”, rồi rê chuột vào khối và bấm + để thêm chương, bài, dạng
-          toán.
-        </p>
-      )}
-      <ul className="grid">
-        {tree.map((n) => node(n, 0))}
-        {adding?.parentId === null && addRow(0)}
-      </ul>
-      {loose.length > 0 && (
-        <div className="mt-2 border-t pt-2">
-          <p className="mb-1 text-xs font-medium text-muted-foreground">
-            Chưa phân loại — bấm <FolderInput size={12} className="inline" /> để chuyển vào một bài
+      <div className="flex min-w-0 flex-1 flex-col gap-1 overflow-y-auto overflow-x-hidden p-2">
+        {error && <p className="error-note text-xs">{error}</p>}
+        {visible && visible.size === 0 && (
+          <p className="p-2 text-sm text-muted-foreground">
+            Không tìm thấy chủ đề hay câu hỏi nào.
           </p>
-          <ul>
-            {loose.map((f) =>
-              form(
-                banks.find((b) => b.id === f.id)!,
-                loose,
-                0,
-              ),
-            )}
-          </ul>
+        )}
+        {!tree.length && !loose.length && adding?.parentId !== null && (
+          <p className="text-sm text-muted-foreground">
+            Chưa có gì. Bấm “Thêm khối”, rồi rê chuột vào khối và bấm + để thêm chương, bài, dạng
+            toán.
+          </p>
+        )}
+        <ul className="min-w-0">
+          {tree.map((n) => node(n, 0))}
+          {adding?.parentId === null && addRow(0)}
+        </ul>
+        {loose.some((f) => shown(f.id)) && (
+          <div className="mt-2 border-t pt-2">
+            <p className="mb-1 text-xs font-medium text-muted-foreground">
+              Chưa phân loại — bấm <FolderInput size={12} className="inline" /> để chuyển vào một
+              bài
+            </p>
+            <ul>
+              {loose.map((f) =>
+                form(
+                  banks.find((b) => b.id === f.id)!,
+                  loose,
+                  0,
+                ),
+              )}
+            </ul>
+          </div>
+        )}
+      </div>
+      <div className="flex items-end justify-between gap-2 border-t bg-slate-50/80 px-4 py-3">
+        <div className="flex items-center gap-2">
+          <Database size={20} className="text-blue-600" aria-hidden />
+          <div>
+            <div className="text-xs text-slate-500">Tổng số câu hỏi</div>
+            <div className="text-xl font-bold leading-tight text-slate-900">{total}</div>
+          </div>
         </div>
-      )}
+        <div className="text-right">
+          <div className="text-xs text-slate-500">Đang chọn</div>
+          <div className="text-xl font-bold leading-tight text-slate-900">{picked} câu</div>
+        </div>
+      </div>
+
+      <Dialog open={!!removing} onOpenChange={(o) => !o && !busy && setRemoving(null)}>
+        <DialogContent>
+          {removing && (
+            <RemoveBranch
+              what={removing}
+              topics={topics}
+              banks={banks}
+              busy={busy}
+              onCancel={() => setRemoving(null)}
+              onRemove={(topicIds, bankIds) =>
+                void run(async () => {
+                  await deleteBranch(topicIds, bankIds);
+                  setRemoving(null);
+                })
+              }
+            />
+          )}
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={!!renaming} onOpenChange={(o) => !o && setRenaming(null)}>
         <DialogContent>
@@ -363,11 +442,13 @@ function Tiny({
   label,
   onClick,
   disabled,
+  danger,
   children,
 }: {
   label: string;
   onClick: () => void;
   disabled?: boolean;
+  danger?: boolean;
   children: React.ReactNode;
 }) {
   return (
@@ -377,7 +458,7 @@ function Tiny({
       title={label}
       disabled={disabled}
       onClick={onClick}
-      className="rounded p-1 hover:bg-background disabled:opacity-30"
+      className={`rounded p-1.5 hover:bg-slate-100 disabled:opacity-30 ${danger ? "text-red-600" : ""}`}
     >
       {children}
     </button>
@@ -466,6 +547,101 @@ function MoveForm({
         </p>
       )}
       <Button disabled={busy || !lessons.length}>{busy ? "Đang chuyển…" : "Chuyển"}</Button>
+    </form>
+  );
+}
+
+/**
+ * Confirm deleting a khối/chương/bài (with everything inside) or one dạng toán. Questions go
+ * with their dạng, so the teacher ticks that explicitly; a branch an assignment draws from is
+ * refused, because students' papers need those questions to be reviewed.
+ */
+function RemoveBranch({
+  what,
+  topics,
+  banks,
+  busy,
+  onCancel,
+  onRemove,
+}: {
+  what: { topic: Topic } | { bank: BankSummary };
+  topics: Topic[];
+  banks: BankSummary[];
+  busy: boolean;
+  onCancel: () => void;
+  onRemove: (topicIds: string[], bankIds: string[]) => void;
+}) {
+  const { topicIds, bankIds } =
+    "topic" in what
+      ? branchOf(topics, banks, what.topic.id)
+      : { topicIds: [] as string[], bankIds: [what.bank.id] };
+  const name =
+    "topic" in what
+      ? `${LEVEL_NAME[what.topic.level].toLowerCase()} “${what.topic.title}”`
+      : `dạng toán “${what.bank.title}”`;
+  const questions = banks
+    .filter((b) => bankIds.includes(b.id))
+    .reduce((s, b) => s + b.questionCount, 0);
+  const [usage, setUsage] = useState<{ assignments: string[]; matrices: string[] } | null>(null);
+  const [error, setError] = useState("");
+  const [sure, setSure] = useState(false);
+  useEffect(() => {
+    branchUsage(topicIds, bankIds)
+      .then(setUsage)
+      .catch((e) => setError(message(e)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const inner = topicIds.length - 1;
+  const blocked = !!usage?.assignments.length;
+  return (
+    <form
+      className="grid gap-3 text-sm"
+      onSubmit={(e) => {
+        e.preventDefault();
+        onRemove(topicIds, bankIds);
+      }}
+    >
+      <DialogTitle>Xóa {name}?</DialogTitle>
+      <DialogDescription>
+        {"topic" in what
+          ? `Xóa cả nhánh: ${inner > 0 ? `${inner} mục con, ` : ""}${bankIds.length} dạng toán và ${questions} câu hỏi bên trong.`
+          : `Xóa dạng toán này cùng ${questions} câu hỏi của nó.`}{" "}
+        Không hoàn tác được.
+      </DialogDescription>
+      {error && <p className="error-note">{error}</p>}
+      {!usage && !error && (
+        <p className="text-muted-foreground">Đang kiểm tra nhánh có đang được dùng…</p>
+      )}
+      {blocked && (
+        <p className="rounded-md border border-red-200 bg-red-50 p-2 text-red-900">
+          Không xóa được: câu hỏi ở đây đang dùng trong bài đã giao{" "}
+          {usage!.assignments.map((t) => `“${t}”`).join(", ")}. Bài làm của học sinh cần các câu này
+          để xem lại và chấm lại. Hãy xóa các bài giao đó trước (hoặc giữ nhánh lại).
+        </p>
+      )}
+      {!blocked && !!usage?.matrices.length && (
+        <p className="rounded-md border border-amber-200 bg-amber-50 p-2 text-amber-900">
+          Ma trận {usage.matrices.map((t) => `“${t}”`).join(", ")} đang lấy câu từ đây; sau khi xóa
+          cần sửa lại các ma trận đó.
+        </p>
+      )}
+      {!blocked && questions > 0 && (
+        <label className="flex items-center gap-2">
+          <input type="checkbox" checked={sure} onChange={(e) => setSure(e.target.checked)} />
+          Tôi hiểu: {questions} câu hỏi sẽ bị xóa luôn.
+        </label>
+      )}
+      <div className="flex justify-end gap-2">
+        <Button type="button" variant="outline" disabled={busy} onClick={onCancel}>
+          Hủy
+        </Button>
+        <Button
+          variant="destructive"
+          disabled={busy || !usage || blocked || (questions > 0 && !sure)}
+        >
+          {busy ? "Đang xóa…" : "Xóa"}
+        </Button>
+      </div>
     </form>
   );
 }

@@ -27,6 +27,8 @@ vi.mock("@/lib/exam/topic-store", () => ({
   renameTopic: vi.fn(),
   deleteTopic: vi.fn(),
   setTopicPosition: vi.fn(),
+  deleteBranch: vi.fn(),
+  branchUsage: vi.fn(),
 }));
 vi.mock("@/lib/exam/bank-store", () => ({
   listBanks: () =>
@@ -60,11 +62,15 @@ vi.mock("@/lib/exam/bank-store", () => ({
   saveQuestions: vi.fn(),
   swapPositions: vi.fn(),
   copyQuestion: vi.fn(),
+  banksWithQuestionText: () => Promise.resolve(new Set()),
 }));
 
 describe("QuestionBank kinds", () => {
   it("groups questions by kind and filters with tabs", async () => {
     render(<QuestionBank userId="u" />);
+    // nothing is open until the teacher picks a dạng toán in the tree
+    expect(await screen.findByText("Chọn một chủ đề trong cây câu hỏi")).toBeTruthy();
+    fireEvent.click(screen.getAllByTitle("Bài 11").find((e) => e.tagName === "BUTTON")!);
     await waitFor(() => expect(screen.getByText("Câu TN 2")).toBeTruthy());
     expect(screen.getByRole("tab", { name: "Tất cả (4)" })).toBeTruthy();
     expect(screen.getByText(/Phần II\. Trắc nghiệm đúng\/sai · 1 câu/)).toBeTruthy();
