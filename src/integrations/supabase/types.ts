@@ -1122,7 +1122,10 @@ export type Database = {
       }
       gb_bonus: {
         Row: {
+          auto_minus: number
+          auto_plus: number
           book_id: string
+          converted: number
           minus: number
           note: string
           plus: number
@@ -1131,7 +1134,10 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          auto_minus?: number
+          auto_plus?: number
           book_id: string
+          converted?: number
           minus?: number
           note?: string
           plus?: number
@@ -1139,7 +1145,10 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          auto_minus?: number
+          auto_plus?: number
           book_id?: string
+          converted?: number
           minus?: number
           note?: string
           plus?: number
@@ -1311,6 +1320,52 @@ export type Database = {
           },
           {
             foreignKeyName: "gb_scores_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "exam_students"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      gb_subscores: {
+        Row: {
+          book_id: string
+          column_key: string
+          green: boolean
+          num: number
+          slot: number
+          student_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          book_id: string
+          column_key: string
+          green?: boolean
+          num: number
+          slot: number
+          student_id: string
+          updated_at?: string
+        }
+        Update: {
+          book_id?: string
+          column_key?: string
+          green?: boolean
+          num?: number
+          slot?: number
+          student_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "gb_subscores_book_id_fkey"
+            columns: ["book_id"]
+            isOneToOne: false
+            referencedRelation: "gb_books"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "gb_subscores_student_id_fkey"
             columns: ["student_id"]
             isOneToOne: false
             referencedRelation: "exam_students"

@@ -127,6 +127,13 @@
       "when": 1796231696461,
       "tag": "0017_fix_exam_topics_recursive_policies",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1796289563403,
+      "tag": "0018_add_gradebook_subscores_and_automatic_bonus",
+      "breakpoints": true
     }
   ]
 }
