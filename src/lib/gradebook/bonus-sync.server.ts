@@ -1,0 +1,163 @@
+// The bonus boxes and "Ghi nhận trong tiết" tell one story: typing a new Điểm cộng / Điểm trừ
+// adds or removes the student's records of this subject in the term (newest first; a typed rise
+// becomes Phát biểu, a typed penalty Không làm BT), and only what records cannot express (a part
+// smaller than one record's points) stays as the book's manual bonus.
+import { examDb } from "@/lib/exam/db.server";
+import { vnToday } from "@/lib/homeroom/periods";
+import { DEFAULT_POINTS, type BehaviorKind, type BonusRule } from "./scores";
+
+export interface SyncBook {
+  id: string;
+  class_id: string;
+  subject: string;
+  bonus_rule: BonusRule | null;
+}
+
+interface EventRow {
+  id: string;
+  kind: BehaviorKind;
+  owner_id: string;
+  created_at: string;
+}
+
+const r2 = (n: number) => Math.round(n * 100) / 100;
+
+/**
+ * Which records go and how many new ones come so that the side adds up to `target`: the newest
+ * of the teacher's own records go while the total is above it, then whole records of `unit`
+ * points fill the gap and the rest (less than one record) is returned as `manual`.
+ */
+export function planSide(
+  events: { id: string; weight: number; own: boolean }[],
+  target: number,
+  unit: number,
+): { remove: string[]; add: number; manual: number } {
+  let sum = events.reduce((a, e) => a + e.weight, 0);
+  const remove: string[] = [];
+  for (const e of [...events].reverse()) {
+    if (sum <= target + 1e-9) break;
+    if (!e.own) continue;
+    remove.push(e.id);
+    sum -= e.weight;
+  }
+  const gap = Math.max(0, target - sum);
+  const add = unit > 0 ? Math.floor(gap / unit + 1e-9) : 0;
+  return { remove, add, manual: r2(Math.max(0, gap - add * unit)) };
+}
+
+/** The day new records get: today, kept inside the term. */
+export function recordDay(term: { from: string; to: string }, today = vnToday()): string {
+  if (today < term.from) return term.from;
+  if (today > term.to) return term.to;
+  return today;
+}
+
+/**
+ * Make the student's bonus show `plus` (still to count, after green 10s) and `minus`.
+ * Returns the old shown values (for the log). The caller works the book out again.
+ */
+export async function syncBonus(
+  book: SyncBook,
+  ownerId: string,
+  studentId: string,
+  term: { from: string; to: string },
+  plus: number,
+  minus: number,
+): Promise<void> {
+  const db = examDb();
+  const points = { ...DEFAULT_POINTS, ...(book.bonus_rule?.points ?? {}) };
+  const [{ data: evs, error }, { data: row }] = await Promise.all([
+    db
+      .from("hr_behavior_events")
+      .select("id,kind,owner_id,created_at")
+      .eq("class_id", book.class_id)
+      .eq("subject", book.subject)
+      .eq("student_id", studentId)
+      .gte("day", term.from)
+      .lte("day", term.to)
+      .order("created_at"),
+    db
+      .from("gb_bonus")
+      .select("converted")
+      .eq("book_id", book.id)
+      .eq("student_id", studentId)
+      .maybeSingle(),
+  ]);
+  if (error) throw new Error("Không tải được ghi nhận");
+  const events = (evs ?? []) as EventRow[];
+  const converted = Number((row as { converted?: number | string } | null)?.converted ?? 0);
+  const side = (positive: boolean) =>
+    events
+      .filter((e) => (positive ? points[e.kind] > 0 : points[e.kind] < 0))
+      .map((e) => ({ id: e.id, weight: Math.abs(points[e.kind]), own: e.owner_id === ownerId }));
+  const up = planSide(side(true), r2(plus + converted), points.phat_bieu);
+  const down = planSide(side(false), r2(minus), -points.khong_lam_bai);
+
+  const remove = [...up.remove, ...down.remove];
+  if (remove.length) {
+    const { error: e } = await db
+      .from("hr_behavior_events")
+      .delete()
+      .in("id", remove)
+      .eq("owner_id", ownerId);
+    if (e) throw new Error("Không xóa được ghi nhận");
+  }
+  const day = recordDay(term);
+  const make = (kind: BehaviorKind, n: number) =>
+    Array.from({ length: n }, () => ({
+      class_id: book.class_id,
+      student_id: studentId,
+      owner_id: ownerId,
+      day,
+      kind,
+      subject: book.subject,
+      note: "Sửa từ sổ điểm",
+    }));
+  const add = [...make("phat_bieu", up.add), ...make("khong_lam_bai", down.add)];
+  if (add.length) {
+    const { error: e } = await db.from("hr_behavior_events").insert(add);
+    if (e) throw new Error("Không lưu được ghi nhận");
+  }
+  const { error: e } = await db.from("gb_bonus").upsert(
+    {
+      book_id: book.id,
+      student_id: studentId,
+      plus: Math.min(99.99, up.manual),
+      minus: Math.min(99.99, down.manual),
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: "book_id,student_id" },
+  );
+  if (e) throw new Error("Không lưu được điểm cộng/trừ");
+}
+
+/**
+ * Manual bonuses typed before the boxes were tied to the records: turn the whole-record part into
+ * records once (what is left is less than one record). Returns the students changed.
+ */
+export async function recordsFromManual(
+  book: SyncBook,
+  ownerId: string,
+  term: { from: string; to: string },
+  rows: {
+    student_id: string;
+    plus: number;
+    minus: number;
+    auto_plus: number;
+    auto_minus: number;
+    converted: number;
+  }[],
+): Promise<string[]> {
+  const points = { ...DEFAULT_POINTS, ...(book.bonus_rule?.points ?? {}) };
+  const up = points.phat_bieu;
+  const down = -points.khong_lam_bai;
+  const changed: string[] = [];
+  for (const b of rows) {
+    if (!((up > 0 && b.plus >= up - 1e-9) || (down > 0 && b.minus >= down - 1e-9))) continue;
+    const plus = Math.max(0, b.plus + b.auto_plus - b.converted);
+    const minus = b.minus + b.auto_minus;
+    await syncBonus(book, ownerId, b.student_id, term, r2(plus), r2(minus));
+    changed.push(b.student_id);
+  }
+  return changed;
+}

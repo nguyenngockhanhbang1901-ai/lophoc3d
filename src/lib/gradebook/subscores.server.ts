@@ -12,7 +12,12 @@ import {
   addGreens,
   autoBonus,
   greensDue,
+  isOnlineSlot,
+  labelIndex,
+  labelsNeeded,
   netBonus,
+  onlineLabels,
+  ONLINE_BASE,
   placeSub,
   subLabels,
   subValue,
@@ -107,7 +112,10 @@ export async function writeSubs(
   }
 }
 
-/** Columns grow to hold their highest slot (named 1.4, 1.5… by default), at most 30. */
+/**
+ * Columns grow to the number of named columns their marks need (named 1.4, 1.5… by default, O3,
+ * O4… for a split column's online table), at most 30.
+ */
 export function grownColumns(
   columns: BookColumn[],
   need: Map<string, number>,
@@ -118,7 +126,7 @@ export function grownColumns(
     if (!c.subs || !n || n <= c.subs.labels.length) return c;
     if (n > MAX_SUBS) throw new Error(`Cột ${c.label} đã đủ ${MAX_SUBS} điểm phụ`);
     changed = true;
-    const names = subLabels(columns, c.key, n);
+    const names = c.subs.split ? onlineLabels(n) : subLabels(columns, c.key, n);
     return {
       ...c,
       subs: { ...c.subs, labels: [...c.subs.labels, ...names.slice(c.subs.labels.length)] },
@@ -135,7 +143,10 @@ export async function enableSubs(book: BookRef, key: string): Promise<BookColumn
   const db = examDb();
   const columns = book.columns.map((c) =>
     c.key === key
-      ? { ...c, subs: { labels: subLabels(book.columns, key, 1), mode: "avg" as const } }
+      ? {
+          ...c,
+          subs: { labels: subLabels(book.columns, key, 1), mode: "avg" as const, split: false },
+        }
       : c,
   );
   const { data } = await db
@@ -253,7 +264,8 @@ export async function refreshBook(
       const byCol = subs.get(id) ?? new Map<string, SubCell[]>();
       byCol.set(target, after);
       subs.set(id, byCol);
-      need.set(target, Math.max(need.get(target) ?? 0, after[after.length - 1]!.slot + 1));
+      const tcol = book.columns.find((c) => c.key === target)!;
+      need.set(target, Math.max(need.get(target) ?? 0, labelsNeeded(tcol, after)));
       totals.converted += 10 * greens;
     }
     if (
@@ -360,10 +372,14 @@ export async function setSub(
 ): Promise<void> {
   const col = book.columns.find((c) => c.key === key);
   if (!col?.subs) throw new Error("Cột này chưa có điểm phụ");
+  if (!col.subs.split && isOnlineSlot(slot)) throw new Error("Không có ô điểm phụ này");
   const before = (await loadSubs(book.id, [studentId])).get(studentId)?.get(key) ?? [];
   const after = num === null ? before.filter((c) => c.slot !== slot) : placeSub(before, slot, num);
-  const top = after.length ? after[after.length - 1]!.slot + 1 : 0;
-  const grown = grownColumns(book.columns, new Map([[key, top]]));
+  // a green 10 pushed on must stay in its own table (30 marks each)
+  const limit = col.subs.split && isOnlineSlot(slot) ? ONLINE_BASE * 2 : ONLINE_BASE;
+  if (after.some((c) => c.slot >= limit && !before.some((b) => b.slot === c.slot)))
+    throw new Error("Đã đủ 30 điểm phụ");
+  const grown = grownColumns(book.columns, new Map([[key, labelsNeeded(col, after)]]));
   if (grown) {
     const { error } = await examDb().from("gb_books").update({ columns: grown }).eq("id", book.id);
     if (error) throw new Error("Không thêm được cột điểm phụ");
@@ -415,8 +431,11 @@ export async function removeSubColumn(
   const db = examDb();
   const col = book.columns.find((c) => c.key === key);
   if (!col?.subs) throw new Error("Cột này chưa có điểm phụ");
-  if (slot >= col.subs.labels.length) throw new Error("Không có cột điểm phụ này");
-  if (col.subs.labels.length <= 1)
+  const index = labelIndex(col, slot);
+  if (index === null)
+    throw new Error("Điểm ở lớp là riêng từng học sinh: xóa trong cửa sổ của học sinh đó");
+  if (index >= col.subs.labels.length) throw new Error("Không có cột điểm phụ này");
+  if (!col.subs.split && col.subs.labels.length <= 1)
     throw new Error("Cột phải còn ít nhất một cột điểm phụ (muốn bỏ hẳn thì tắt ở Cài đặt sổ)");
   const all = await loadSubs(book.id);
   let removed = 0;
@@ -431,7 +450,7 @@ export async function removeSubColumn(
   }
   const columns = book.columns.map((c) =>
     c.key === key && c.subs
-      ? { ...c, subs: { ...c.subs, labels: c.subs.labels.filter((_, i) => i !== slot) } }
+      ? { ...c, subs: { ...c.subs, labels: c.subs.labels.filter((_, i) => i !== index) } }
       : c,
   );
   const { error } = await db
@@ -459,4 +478,158 @@ export async function removeSubColumn(
       .eq("id", a.id);
   }
   return removed;
+}
+
+/**
+ * Save one student's "Điểm ở lớp" of a split column: the marks in the order shown (an empty
+ * column the teacher added and left blank is simply not sent). A green 10 stays green only where
+ * it is still the same 10 from the same place.
+ */
+export async function setClassSubs(
+  book: BookRef,
+  studentId: string,
+  key: string,
+  items: { num: number; from: number | null }[],
+): Promise<void> {
+  const col = book.columns.find((c) => c.key === key);
+  if (!col?.subs?.split) throw new Error("Cột này không chia 2 bảng");
+  if (items.length > ONLINE_BASE) throw new Error(`Tối đa ${ONLINE_BASE} điểm ở lớp`);
+  const before = (await loadSubs(book.id, [studentId])).get(studentId)?.get(key) ?? [];
+  const after: SubCell[] = [
+    ...items.map((it, slot) => {
+      const was = it.from === null ? undefined : before.find((b) => b.slot === it.from);
+      return { slot, num: it.num, green: !!was?.green && was.num === it.num };
+    }),
+    ...before.filter((b) => isOnlineSlot(b.slot)),
+  ];
+  await writeSubs(book.id, studentId, key, before, after);
+}
+
+type Link = { id: string; settings: Record<string, unknown>; g: { slot: number } & object };
+
+async function columnLinks(ownerId: string, bookId: string, key: string): Promise<Link[]> {
+  const { data } = await examDb()
+    .from("exam_assignments")
+    .select("id,settings")
+    .eq("owner_id", ownerId);
+  const out: Link[] = [];
+  for (const a of (data ?? []) as { id: string; settings: Record<string, unknown> | null }[]) {
+    const g = a.settings?.["gradebook"] as
+      { bookId?: string; column?: string; slot?: number | null } | null | undefined;
+    if (!g || g.bookId !== bookId || g.column !== key || typeof g.slot !== "number") continue;
+    out.push({ id: a.id, settings: a.settings ?? {}, g: g as Link["g"] });
+  }
+  return out;
+}
+
+async function moveLinks(links: Link[], to: (slot: number) => number | null) {
+  for (const l of links) {
+    const slot = to(l.g.slot);
+    if (slot === l.g.slot) continue;
+    const gradebook = slot === null ? null : { ...l.g, slot };
+    await examDb()
+      .from("exam_assignments")
+      .update({ settings: { ...l.settings, gradebook } })
+      .eq("id", l.id);
+  }
+}
+
+async function saveColumns(book: BookRef, columns: BookColumn[]) {
+  const { error } = await examDb()
+    .from("gb_books")
+    .update({ columns, updated_at: new Date().toISOString() })
+    .eq("id", book.id);
+  if (error) throw new Error("Không lưu được sổ điểm");
+  book.columns = columns;
+}
+
+/**
+ * One table → two: the columns online exams write into become the "Điểm kiểm tra online" table
+ * (O1, O2… in the order they had), every other mark (typed, green 10s) goes to the student's own
+ * "Điểm ở lớp", packed from the first column. Each student's column value is unchanged.
+ */
+export async function splitColumn(book: BookRef, ownerId: string, key: string): Promise<void> {
+  const col = book.columns.find((c) => c.key === key);
+  if (!col?.subs || col.subs.split) return;
+  const links = await columnLinks(ownerId, book.id, key);
+  const online = [...new Set(links.map((l) => l.g.slot))]
+    .filter((s) => s < col.subs!.labels.length)
+    .sort((a, b) => a - b);
+  const all = await loadSubs(book.id);
+  for (const [studentId, byCol] of all) {
+    const before = byCol.get(key) ?? [];
+    if (!before.length) continue;
+    const mine = before.filter((c) => !online.includes(c.slot));
+    const after: SubCell[] = [
+      ...mine.map((c, i) => ({ ...c, slot: i })),
+      ...before
+        .filter((c) => online.includes(c.slot))
+        .map((c) => ({ ...c, slot: ONLINE_BASE + online.indexOf(c.slot), green: false })),
+    ];
+    await writeSubs(book.id, studentId, key, before, after);
+  }
+  await saveColumns(
+    book,
+    book.columns.map((c) =>
+      c.key === key && c.subs
+        ? { ...c, subs: { ...c.subs, labels: onlineLabels(online.length), split: true } }
+        : c,
+    ),
+  );
+  await moveLinks(links, (slot) =>
+    online.includes(slot) ? ONLINE_BASE + online.indexOf(slot) : null,
+  );
+}
+
+/**
+ * Two tables → one: every student's class marks keep the first columns (as many as the student
+ * with the most), the online columns follow them for the whole class.
+ */
+export async function mergeColumn(book: BookRef, ownerId: string, key: string): Promise<void> {
+  const col = book.columns.find((c) => c.key === key);
+  if (!col?.subs?.split) return;
+  const all = await loadSubs(book.id);
+  let k = 0;
+  for (const byCol of all.values())
+    k = Math.max(
+      k,
+      ...(byCol.get(key) ?? []).filter((c) => !isOnlineSlot(c.slot)).map((c) => c.slot + 1),
+    );
+  const o = col.subs.labels.length;
+  if (k + o > ONLINE_BASE)
+    throw new Error(
+      `Gộp lại thành một bảng cần ${k + o} cột (tối đa ${ONLINE_BASE}). Hãy bớt điểm trước.`,
+    );
+  for (const [studentId, byCol] of all) {
+    const before = byCol.get(key) ?? [];
+    if (!before.some((c) => isOnlineSlot(c.slot))) continue;
+    const after = before.map((c) =>
+      isOnlineSlot(c.slot) ? { ...c, slot: k + c.slot - ONLINE_BASE } : c,
+    );
+    await writeSubs(book.id, studentId, key, before, after);
+  }
+  const links = await columnLinks(ownerId, book.id, key);
+  await saveColumns(
+    book,
+    book.columns.map((c) =>
+      c.key === key && c.subs
+        ? {
+            ...c,
+            subs: {
+              ...c.subs,
+              labels: subLabels(book.columns, key, Math.max(1, k + o)),
+              split: false,
+            },
+          }
+        : c,
+    ),
+  );
+  await moveLinks(links, (slot) => (isOnlineSlot(slot) ? k + slot - ONLINE_BASE : slot));
+}
+
+/** Columns saved before the two tables existed: change them to two tables once (decided 2026-12). */
+export async function splitOldColumns(book: BookRef, ownerId: string): Promise<boolean> {
+  const old = book.columns.filter((c) => c.subs && c.subs.split === undefined);
+  for (const c of old) await splitColumn(book, ownerId, c.key);
+  return old.length > 0;
 }

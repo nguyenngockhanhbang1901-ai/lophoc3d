@@ -1474,7 +1474,7 @@ function PaperSummaryView({
 type Target = {
   id: string;
   label: string;
-  columns: { key: string; label: string; subs: string[] | null }[];
+  columns: { key: string; label: string; subs: string[] | null; subBase: number }[];
 };
 
 /** Which gradebook and column an assignment's scores go to, e.g. "→ Toán · HKI · TX2". */
@@ -1490,7 +1490,10 @@ function GradebookTargetLabel({ assignment }: { assignment: AssignmentSummary })
         const c = b?.columns.find((x) => x.key === g.column);
         const how =
           g.mode === "max" ? " (lấy điểm cao hơn)" : g.mode === "avg" ? " (trung bình)" : "";
-        const sub = c?.subs && g.slot !== null ? ` · ô ${c.subs[g.slot] ?? g.slot + 1}` : "";
+        const sub =
+          c?.subs && g.slot !== null
+            ? ` · ô ${c.subs[g.slot - c.subBase] ?? g.slot - c.subBase + 1}`
+            : "";
         setText(b && c ? `→ ${b.label} · ${c.label}${sub}${how}` : "→ (sổ hoặc cột không còn)");
       })
       .catch(() => setText(""));
@@ -1534,6 +1537,7 @@ function GradebookLinkForm({
   }, [load, assignment.classId]);
   const book = books?.find((b) => b.id === bookId);
   const subNames = book?.columns.find((c) => c.key === column)?.subs ?? null;
+  const online = book?.columns.find((c) => c.key === column)?.subBase === 30;
   return (
     <form
       className="grid gap-3 text-sm"
@@ -1603,15 +1607,20 @@ function GradebookLinkForm({
           </label>
           {subNames && (
             <label className="grid gap-1">
-              Ô điểm phụ
+              {online ? "Cột trong bảng Điểm kiểm tra online" : "Ô điểm phụ"}
               <select
                 className="entry-select"
                 value={String(slot)}
                 onChange={(e) => setSlot(e.target.value === "new" ? "new" : Number(e.target.value))}
               >
                 <option value="new">
-                  Ô phụ mới (
-                  {subNames.length < 30 ? `thêm cột mới sau ${subNames.at(-1)}` : "đã đủ 30"})
+                  {online ? "Cột online mới" : "Ô phụ mới"} (
+                  {subNames.length >= 30
+                    ? "đã đủ 30"
+                    : subNames.length
+                      ? `thêm cột mới sau ${subNames.at(-1)}`
+                      : "cột đầu tiên"}
+                  )
                 </option>
                 {subNames.map((n, i) => (
                   <option key={i} value={i}>

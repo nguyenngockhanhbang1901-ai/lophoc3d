@@ -1,8 +1,10 @@
 // The sub-scores (điểm phụ) of one student's TX column, laid out as a small score sheet: how the
-// column's mark is worked out, the student's manual bonus (when this column takes the bonus), a
-// row of sub-score columns (rename by clicking a name, one more with "Thêm cột"), and the mark
-// with its level (Tốt / Khá / Đạt / Chưa đạt). Changes stay a draft until Lưu; Hoàn tác drops
-// them. Green 10s came from the bonus: removing one asks first.
+// column's mark is worked out, the student's bonus/penalty (when this column takes the bonus; the
+// boxes and "Ghi nhận trong tiết" are kept in step on the server), the sub-score table(s) and the
+// mark with its level (Tốt / Khá / Đạt / Chưa đạt). One table is shared by the class; a split
+// column has "Điểm ở lớp" (this student only: adding/removing columns touches no one else) and
+// "Điểm kiểm tra online" (the class's columns, where exams write). Changes stay a draft until
+// Lưu; Hoàn tác drops them. Green 10s came from the bonus: removing one asks first.
 import { useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { BarChart3, CalendarCheck, Info, Minus, Plus, RotateCcw, Save, Trash2 } from "lucide-react";
@@ -12,18 +14,22 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import {
   deleteSubColumn,
   saveBonus,
+  saveClassSubs,
   saveSub,
   updateBook,
   type BookData,
 } from "@/lib/gradebook/gradebook.functions";
 import {
   MAX_SUBS,
+  ONLINE_BASE,
   RANK_LABEL,
+  classCells,
   formatScore,
   markRank,
-  netBonus,
   parseScore,
+  shownBonus,
   subLabels,
+  subSlot,
   subValue,
   type Rank,
   type SubCell,
@@ -45,10 +51,13 @@ const MARK_STYLE: Record<Rank, string> = {
 };
 
 interface Draft {
+  /** names of the class-wide columns (the online table of a split column) */
   labels: string[];
   mode: "avg" | "sum";
-  /** typed text per slot ("" = no mark) */
+  /** typed text per class-wide column ("" = no mark) */
   texts: string[];
+  /** split column: this student's "Điểm ở lớp", with the slot each one was saved in */
+  mine: { text: string; from: number | null }[];
   plus: string;
   minus: string;
 }
@@ -68,25 +77,33 @@ export function SubScoresDialog({
   onChanged: () => Promise<void>;
 }) {
   const save = useServerFn(saveSub);
+  const saveMine = useServerFn(saveClassSubs);
   const update = useServerFn(updateBook);
   const bonusFn = useServerFn(saveBonus);
   const removeFn = useServerFn(deleteSubColumn);
   const col = data.book.columns.find((c) => c.key === columnKey)!;
   const subs = col.subs!;
+  const split = !!subs.split;
   const cells: SubCell[] = data.subs
     .filter((s) => s.studentId === student.id && s.key === columnKey)
     .map((s) => ({ slot: s.slot, num: s.num, green: s.green }));
   const target = data.book.bonusTarget ?? data.book.columns.find((c) => c.kind === "tx")?.key;
   const takesBonus = columnKey === target;
   const bonus = data.bonus.find((b) => b.studentId === student.id);
+  const shown = shownBonus(bonus);
+  const txNo =
+    data.book.columns.filter((c) => c.kind === "tx").findIndex((c) => c.key === columnKey) + 1;
 
   const initial = useMemo<Draft>(
     () => ({
       labels: subs.labels,
       mode: subs.mode,
-      texts: subs.labels.map((_, i) => formatScore(cells.find((c) => c.slot === i)?.num ?? null)),
-      plus: formatScore(bonus?.plus || null),
-      minus: formatScore(bonus?.minus || null),
+      texts: subs.labels.map((_, i) =>
+        formatScore(cells.find((c) => c.slot === subSlot(col, i))?.num ?? null),
+      ),
+      mine: split ? classCells(cells).map((c) => ({ text: formatScore(c.num), from: c.slot })) : [],
+      plus: formatScore(shown.plus || null),
+      minus: formatScore(shown.minus || null),
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [data],
@@ -99,25 +116,24 @@ export function SubScoresDialog({
   const [error, setError] = useState("");
 
   const parsed = draft.texts.map((t) => parseScore(t));
-  const bad = parsed.some((p) => p === "invalid");
+  const parsedMine = draft.mine.map((m) => parseScore(m.text));
+  const bad = [...parsed, ...parsedMine].some((p) => p === "invalid");
   const plus = parseBonus(draft.plus);
   const minus = parseBonus(draft.minus);
+  const greenAt = (slot: number | null, p: number | null | "invalid") =>
+    slot !== null && p === 10 && cells.some((c) => c.slot === slot && c.green);
   const preview = useMemo(() => {
     if (bad || plus === "invalid" || minus === "invalid") return null;
-    const draftCells: SubCell[] = parsed.flatMap((p, slot) =>
-      typeof p === "number"
-        ? [{ slot, num: p, green: !!cells.find((c) => c.slot === slot && c.green && c.num === p) }]
-        : [],
-    );
-    const net = takesBonus
-      ? netBonus({
-          plus: plus ?? 0,
-          minus: minus ?? 0,
-          autoPlus: bonus?.autoPlus ?? 0,
-          autoMinus: bonus?.autoMinus ?? 0,
-          converted: bonus?.converted ?? 0,
-        })
-      : 0;
+    const draftCells: SubCell[] = [
+      ...parsed.flatMap((p, i) => {
+        const slot = subSlot(col, i);
+        return typeof p === "number" ? [{ slot, num: p, green: greenAt(slot, p) }] : [];
+      }),
+      ...parsedMine.flatMap((p, i) =>
+        typeof p === "number" ? [{ slot: i, num: p, green: greenAt(draft.mine[i]!.from, p) }] : [],
+      ),
+    ];
+    const net = takesBonus ? (plus ?? 0) - (minus ?? 0) : 0;
     return subValue(draftCells, draft.mode, net);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [draft]);
@@ -128,11 +144,14 @@ export function SubScoresDialog({
       setError("Điểm là số từ 0 đến 10; điểm cộng/trừ từ 0 đến 99, tối đa 2 chữ số thập phân");
       return;
     }
-    const removedGreen = cells.some((c) => c.green && parsed[c.slot] === null);
+    const keptGreen = new Set<number>();
+    parsed.forEach((p, i) => greenAt(subSlot(col, i), p) && keptGreen.add(subSlot(col, i)));
+    draft.mine.forEach((m, i) => greenAt(m.from, parsedMine[i]!) && keptGreen.add(m.from!));
+    const removedGreen = cells.some((c) => c.green && !keptGreen.has(c.slot));
     if (
       removedGreen &&
       !confirm(
-        "Bạn đang xóa điểm 10 xanh (đổi từ điểm cộng của học sinh). Xóa thì mất luôn 10 điểm này, không trả lại thành điểm cộng. Vẫn lưu?",
+        "Bạn đang xóa (hoặc sửa) điểm 10 xanh đổi từ điểm cộng của học sinh. Xóa thì mất luôn 10 điểm này, không trả lại thành điểm cộng. Vẫn lưu?",
       )
     )
       return;
@@ -148,29 +167,43 @@ export function SubScoresDialog({
           data: {
             bookId: data.book.id,
             columns: data.book.columns.map((c) =>
-              c.key === columnKey ? { ...c, subs: { labels: draft.labels, mode: draft.mode } } : c,
+              c.key === columnKey
+                ? { ...c, subs: { ...subs, labels: draft.labels, mode: draft.mode } }
+                : c,
             ),
           },
         });
-      for (let slot = 0; slot < parsed.length; slot++) {
-        const p = parsed[slot] as number | null;
+      if (split) {
+        const before = classCells(cells);
+        const items = draft.mine.flatMap((m, i) => {
+          const p = parsedMine[i];
+          return typeof p === "number" ? [{ num: p, from: m.from }] : [];
+        });
+        const same =
+          items.length === before.length &&
+          items.every((it, i) => it.num === before[i]!.num && it.from === before[i]!.slot);
+        if (!same)
+          await saveMine({
+            data: { bookId: data.book.id, studentId: student.id, key: columnKey, items },
+          });
+      }
+      for (let i = 0; i < parsed.length; i++) {
+        const slot = subSlot(col, i);
+        const p = parsed[i] as number | null;
         const was = cells.find((c) => c.slot === slot)?.num ?? null;
         if (p === was) continue;
         await save({
           data: { bookId: data.book.id, studentId: student.id, key: columnKey, slot, num: p },
         });
       }
-      if (
-        takesBonus &&
-        ((plus ?? 0) !== (bonus?.plus ?? 0) || (minus ?? 0) !== (bonus?.minus ?? 0))
-      )
+      if (takesBonus && ((plus ?? 0) !== shown.plus || (minus ?? 0) !== shown.minus))
         await bonusFn({
           data: {
             bookId: data.book.id,
             studentId: student.id,
             plus: plus ?? 0,
             minus: minus ?? 0,
-            note: "",
+            note: bonus?.note ?? "",
           },
         });
       await onChanged();
@@ -182,7 +215,7 @@ export function SubScoresDialog({
     }
   }
 
-  /** Remove a sub-score column: a new one not saved yet just goes; a saved one for the whole class. */
+  /** A class-wide column: a new one not saved yet just goes; a saved one for the whole class. */
   async function removeColumn(i: number) {
     if (i >= subs.labels.length) {
       set({
@@ -191,11 +224,12 @@ export function SubScoresDialog({
       });
       return;
     }
-    if (draft.labels.length <= 1) {
+    if (!split && draft.labels.length <= 1) {
       setError("Phải còn ít nhất một cột điểm phụ (muốn bỏ hẳn thì tắt trong Cài đặt sổ).");
       return;
     }
-    const marks = data.subs.filter((s) => s.key === columnKey && s.slot === i).length;
+    const slot = subSlot(col, i);
+    const marks = data.subs.filter((s) => s.key === columnKey && s.slot === slot).length;
     const ok = confirm(
       `Xóa cột ${subs.labels[i]} của cả lớp?` +
         (marks ? ` ${marks} điểm trong cột này sẽ bị xóa.` : "") +
@@ -206,7 +240,7 @@ export function SubScoresDialog({
     setBusy(true);
     setError("");
     try {
-      await removeFn({ data: { bookId: data.book.id, key: columnKey, slot: i } });
+      await removeFn({ data: { bookId: data.book.id, key: columnKey, slot } });
       await onChanged();
     } catch (e) {
       setError(errorText(e));
@@ -217,6 +251,31 @@ export function SubScoresDialog({
 
   const rank = preview === null ? null : markRank(preview);
   const set = (patch: Partial<Draft>) => setDraft((d) => ({ ...d, ...patch }));
+  const addShared = () => {
+    const next = split
+      ? `O${draft.labels.length + 1}`
+      : subLabels(data.book.columns, columnKey, draft.labels.length + 1).pop()!;
+    set({ labels: [...draft.labels, next], texts: [...draft.texts, ""] });
+  };
+
+  const sharedTable = (
+    <SheetTable
+      labels={draft.labels}
+      texts={draft.texts}
+      parsed={parsed}
+      green={(i) => greenAt(subSlot(col, i), parsed[i]!)}
+      busy={busy}
+      editing={editing}
+      onEdit={setEditing}
+      onRename={(i, n) => set({ labels: draft.labels.map((l, j) => (j === i ? n : l)) })}
+      onText={(i, t) => set({ texts: draft.texts.map((x, j) => (j === i ? t : x)) })}
+      onRemove={(i) => void removeColumn(i)}
+      removeTitle={(name) => `Xóa cột ${name} của cả lớp`}
+      onAdd={addShared}
+      canAdd={draft.labels.length < MAX_SUBS}
+      empty={split ? "Chưa có cột online. Bài thi “Lấy điểm” vào đây sẽ tự thêm cột." : undefined}
+    />
+  );
 
   return (
     <Dialog open onOpenChange={(o) => !o && !busy && onClose()}>
@@ -241,16 +300,27 @@ export function SubScoresDialog({
             <PopoverContent align="end" className="w-80 text-sm leading-relaxed">
               <p>
                 Điểm {col.label} = {draft.mode === "sum" ? "tổng" : "trung bình"} các điểm phụ đã có
+                {split ? " (cả Điểm ở lớp và Điểm kiểm tra online)" : ""}
                 {takesBonus ? ", cộng thêm (điểm cộng − điểm trừ) trước khi chia" : ""}; làm tròn 1
                 chữ số, trong khoảng 0–10.
               </p>
+              {takesBonus ? (
+                <p className="mt-2">
+                  Điểm cộng/trừ lấy từ Ghi nhận trong tiết. Sửa số ở đây rồi Lưu thì Ghi nhận trong
+                  tiết được sửa theo: tăng thì thêm Phát biểu / Không làm BT hôm nay, giảm thì bỏ
+                  các lượt mới nhất.
+                </p>
+              ) : null}
               <p className="mt-2">
                 Xếp loại theo ngưỡng của Thông tư 22/2021: Tốt từ 8,0 · Khá từ 6,5 · Đạt từ 5,0 ·
                 dưới 5,0 là Chưa đạt.
               </p>
               <p className="mt-2">
                 Ô xanh là điểm 10 đổi từ điểm cộng (khi điểm cộng trừ đi điểm trừ vượt quá 10); nhập
-                điểm vào ô đó thì điểm xanh tự chuyển sang ô kế tiếp. Bấm tên cột để đổi tên.
+                điểm vào ô đó thì điểm xanh tự chuyển sang ô kế tiếp.
+                {split
+                  ? " Bảng Điểm ở lớp là riêng của em này: thêm, xóa cột không ảnh hưởng bạn khác. Bảng online là chung cả lớp."
+                  : " Bấm tên cột để đổi tên."}
               </p>
             </PopoverContent>
           </Popover>
@@ -280,7 +350,6 @@ export function SubScoresDialog({
                   tone="plus"
                   label="Điểm cộng"
                   value={draft.plus}
-                  auto={bonus?.autoPlus ?? 0}
                   disabled={busy}
                   onChange={(v) => set({ plus: v })}
                 />
@@ -288,7 +357,6 @@ export function SubScoresDialog({
                   tone="minus"
                   label="Điểm trừ"
                   value={draft.minus}
-                  auto={bonus?.autoMinus ?? 0}
                   disabled={busy}
                   onChange={(v) => set({ minus: v })}
                 />
@@ -301,113 +369,34 @@ export function SubScoresDialog({
             )}
           </div>
 
-          <div className="overflow-x-auto rounded-xl border">
-            <table className="w-full border-collapse text-sm">
-              <thead>
-                <tr className="bg-sky-100">
-                  <th className="sticky left-0 w-24 border-r border-sky-200 bg-sky-100 px-3 py-3 text-left font-bold">
-                    Tên cột
-                  </th>
-                  {draft.labels.map((name, i) => (
-                    <th
-                      key={i}
-                      className="group relative min-w-[92px] border-r border-sky-200 px-2 py-2 pr-6 font-bold text-sky-900"
-                    >
-                      {editing === i ? (
-                        <input
-                          autoFocus
-                          aria-label={`Tên cột ${name}`}
-                          maxLength={12}
-                          defaultValue={name}
-                          className="w-20 rounded border px-1 py-0.5 text-center"
-                          onBlur={(e) => {
-                            const n = e.target.value.trim();
-                            if (n) set({ labels: draft.labels.map((l, j) => (j === i ? n : l)) });
-                            setEditing(null);
-                          }}
-                          onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
-                        />
-                      ) : (
-                        <button
-                          type="button"
-                          className="rounded px-1 hover:bg-blue-100"
-                          title="Bấm để đổi tên cột"
-                          onClick={() => setEditing(i)}
-                        >
-                          {name}
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        aria-label={`Xóa cột ${name}`}
-                        title={`Xóa cột ${name}`}
-                        disabled={busy}
-                        onClick={() => void removeColumn(i)}
-                        className="absolute right-1 top-1/2 -translate-y-1/2 rounded p-1 text-red-500 opacity-60 hover:bg-red-50 hover:opacity-100 focus:opacity-100 disabled:opacity-30"
-                      >
-                        <Trash2 size={14} />
-                      </button>
-                    </th>
-                  ))}
-                  <th className="min-w-[120px] bg-white px-2 py-2">
-                    <button
-                      type="button"
-                      disabled={busy || draft.labels.length >= MAX_SUBS}
-                      onClick={() => {
-                        const next = subLabels(
-                          data.book.columns,
-                          columnKey,
-                          draft.labels.length + 1,
-                        ).pop()!;
-                        set({ labels: [...draft.labels, next], texts: [...draft.texts, ""] });
-                      }}
-                      className="inline-flex w-full items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-dashed border-blue-300 px-2 py-2 font-medium text-blue-700 hover:bg-blue-50 disabled:opacity-40"
-                    >
-                      <span className="grid size-6 place-items-center rounded-full bg-blue-600 text-white">
-                        <Plus size={15} />
-                      </span>
-                      Thêm cột
-                    </button>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr>
-                  <th className="sticky left-0 border-r bg-white px-3 py-3 text-left font-bold">
-                    Điểm
-                  </th>
-                  {draft.texts.map((t, i) => {
-                    const green = cells.some((c) => c.slot === i && c.green) && parsed[i] === 10;
-                    const p = parsed[i];
-                    return (
-                      <td key={i} className="border-r px-2 py-2">
-                        <input
-                          aria-label={`Điểm ${draft.labels[i]}`}
-                          inputMode="decimal"
-                          value={t}
-                          disabled={busy}
-                          title={green ? "Điểm 10 đổi từ điểm cộng" : undefined}
-                          onChange={(e) =>
-                            set({
-                              texts: draft.texts.map((x, j) => (j === i ? e.target.value : x)),
-                            })
-                          }
-                          className={`h-10 w-full rounded-lg border px-2 text-center text-base shadow-sm outline-none focus:border-blue-500 ${
-                            p === "invalid"
-                              ? "border-red-500"
-                              : green
-                                ? "border-emerald-500 bg-emerald-50 font-semibold text-emerald-700"
-                                : "bg-white"
-                          }`}
-                        />
-                      </td>
-                    );
-                  })}
-                  <td />
-                </tr>
-              </tbody>
-            </table>
-          </div>
+          {split ? (
+            <>
+              <section className="grid gap-1.5">
+                <h3 className="font-bold text-slate-800">Điểm ở lớp</h3>
+                <SheetTable
+                  labels={draft.mine.map((_, i) => `${txNo || 1}.${i + 1}`)}
+                  texts={draft.mine.map((m) => m.text)}
+                  parsed={parsedMine}
+                  green={(i) => greenAt(draft.mine[i]!.from, parsedMine[i]!)}
+                  busy={busy}
+                  onText={(i, t) =>
+                    set({ mine: draft.mine.map((m, j) => (j === i ? { ...m, text: t } : m)) })
+                  }
+                  onRemove={(i) => set({ mine: draft.mine.filter((_, j) => j !== i) })}
+                  removeTitle={(name) => `Xóa cột ${name} của ${student.fullName}`}
+                  onAdd={() => set({ mine: [...draft.mine, { text: "", from: null }] })}
+                  canAdd={draft.mine.length < ONLINE_BASE}
+                  empty="Chưa có điểm ở lớp. Bấm Thêm cột để nhập."
+                />
+              </section>
+              <section className="grid gap-1.5">
+                <h3 className="font-bold text-slate-800">Điểm kiểm tra online</h3>
+                {sharedTable}
+              </section>
+            </>
+          ) : (
+            sharedTable
+          )}
 
           {error ? <p className="text-sm text-destructive">{error}</p> : null}
 
@@ -452,18 +441,155 @@ export function SubScoresDialog({
   );
 }
 
+/** One row of named columns with a mark under each, a delete icon per column and "Thêm cột". */
+function SheetTable({
+  labels,
+  texts,
+  parsed,
+  green,
+  busy,
+  editing,
+  onEdit,
+  onRename,
+  onText,
+  onRemove,
+  removeTitle,
+  onAdd,
+  canAdd,
+  empty,
+}: {
+  labels: string[];
+  texts: string[];
+  parsed: (number | null | "invalid")[];
+  green: (i: number) => boolean;
+  busy: boolean;
+  /** renaming (class-wide columns only) */
+  editing?: number | null;
+  onEdit?: (i: number | null) => void;
+  onRename?: (i: number, name: string) => void;
+  onText: (i: number, text: string) => void;
+  onRemove: (i: number) => void;
+  removeTitle: (name: string) => string;
+  onAdd: () => void;
+  canAdd: boolean;
+  empty?: string | undefined;
+}) {
+  return (
+    <div className="overflow-x-auto rounded-xl border">
+      <table className="w-full border-collapse text-sm">
+        <thead>
+          <tr className="bg-sky-100">
+            <th className="sticky left-0 w-24 border-r border-sky-200 bg-sky-100 px-3 py-3 text-left font-bold">
+              Tên cột
+            </th>
+            {labels.map((name, i) => (
+              <th
+                key={i}
+                className="group relative min-w-[92px] border-r border-sky-200 px-2 py-2 pr-6 font-bold text-sky-900"
+              >
+                {onRename && editing === i ? (
+                  <input
+                    autoFocus
+                    aria-label={`Tên cột ${name}`}
+                    maxLength={12}
+                    defaultValue={name}
+                    className="w-20 rounded border px-1 py-0.5 text-center"
+                    onBlur={(e) => {
+                      const n = e.target.value.trim();
+                      if (n) onRename(i, n);
+                      onEdit?.(null);
+                    }}
+                    onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+                  />
+                ) : onRename ? (
+                  <button
+                    type="button"
+                    className="rounded px-1 hover:bg-blue-100"
+                    title="Bấm để đổi tên cột"
+                    onClick={() => onEdit?.(i)}
+                  >
+                    {name}
+                  </button>
+                ) : (
+                  <span className="px-1">{name}</span>
+                )}
+                <button
+                  type="button"
+                  aria-label={removeTitle(name)}
+                  title={removeTitle(name)}
+                  disabled={busy}
+                  onClick={() => onRemove(i)}
+                  className="absolute right-1 top-1/2 -translate-y-1/2 rounded p-1 text-red-500 opacity-60 hover:bg-red-50 hover:opacity-100 focus:opacity-100 disabled:opacity-30"
+                >
+                  <Trash2 size={14} />
+                </button>
+              </th>
+            ))}
+            {!labels.length && empty ? (
+              <th className="px-3 py-2 text-left text-xs font-normal text-muted-foreground">
+                {empty}
+              </th>
+            ) : null}
+            <th className="min-w-[120px] bg-white px-2 py-2">
+              <button
+                type="button"
+                disabled={busy || !canAdd}
+                onClick={onAdd}
+                className="inline-flex w-full items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-dashed border-blue-300 px-2 py-2 font-medium text-blue-700 hover:bg-blue-50 disabled:opacity-40"
+              >
+                <span className="grid size-6 place-items-center rounded-full bg-blue-600 text-white">
+                  <Plus size={15} />
+                </span>
+                Thêm cột
+              </button>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th className="sticky left-0 border-r bg-white px-3 py-3 text-left font-bold">Điểm</th>
+            {texts.map((t, i) => {
+              const g = green(i);
+              const p = parsed[i];
+              return (
+                <td key={i} className="border-r px-2 py-2">
+                  <input
+                    aria-label={`Điểm ${labels[i]}`}
+                    inputMode="decimal"
+                    value={t}
+                    disabled={busy}
+                    title={g ? "Điểm 10 đổi từ điểm cộng" : undefined}
+                    onChange={(e) => onText(i, e.target.value)}
+                    className={`h-10 w-full rounded-lg border px-2 text-center text-base shadow-sm outline-none focus:border-blue-500 ${
+                      p === "invalid"
+                        ? "border-red-500"
+                        : g
+                          ? "border-emerald-500 bg-emerald-50 font-semibold text-emerald-700"
+                          : "bg-white"
+                    }`}
+                  />
+                </td>
+              );
+            })}
+            {!labels.length && empty ? <td /> : null}
+            <td />
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 function BonusBox({
   tone,
   label,
   value,
-  auto,
   disabled,
   onChange,
 }: {
   tone: "plus" | "minus";
   label: string;
   value: string;
-  auto: number;
   disabled: boolean;
   onChange: (v: string) => void;
 }) {
@@ -471,21 +597,14 @@ function BonusBox({
   return (
     <label
       className={`flex items-center gap-2 rounded-xl border px-3 py-2 ${plus ? "border-emerald-200 bg-emerald-50/70" : "border-red-200 bg-red-50/70"}`}
-      title={`Nhập tay; tự động theo ghi nhận: ${plus ? "+" : "−"}${formatScore(auto) || 0}`}
+      title="Tổng hiện có theo Ghi nhận trong tiết; sửa số rồi Lưu thì ghi nhận được sửa theo"
     >
       <span
         className={`grid size-7 shrink-0 place-items-center rounded-full text-white ${plus ? "bg-emerald-600" : "bg-red-500"}`}
       >
         {plus ? <Plus size={16} /> : <Minus size={16} />}
       </span>
-      <span className={`text-sm ${plus ? "text-emerald-800" : "text-red-800"}`}>
-        {label}
-        {auto ? (
-          <span className="block text-[11px] leading-tight opacity-80">
-            + tự động {formatScore(auto)}
-          </span>
-        ) : null}
-      </span>
+      <span className={`text-sm ${plus ? "text-emerald-800" : "text-red-800"}`}>{label}</span>
       <input
         aria-label={label}
         inputMode="decimal"

@@ -17,8 +17,15 @@ export const columnSchema = z.object({
    */
   subs: z
     .object({
-      labels: z.array(z.string().trim().min(1).max(12)).min(1).max(30),
+      /**
+       * one table: the class-wide sub-score columns (slots 0…); two tables (split): the class-wide
+       * "Điểm kiểm tra online" columns O1, O2… (slots 30…), the per-student "Điểm ở lớp" marks
+       * sit in slots 0–29 and have no names of their own
+       */
+      labels: z.array(z.string().trim().min(1).max(12)).max(30),
       mode: z.enum(["avg", "sum"]).default("avg"),
+      /** two tables: "Điểm ở lớp" (per student) + "Điểm kiểm tra online" (whole class) */
+      split: z.boolean().optional(),
     })
     .optional(),
 });
@@ -248,6 +255,33 @@ export interface SubCell {
 }
 
 export const MAX_SUBS = 30;
+/** First slot of the "Điểm kiểm tra online" table of a split column. */
+export const ONLINE_BASE = 30;
+export const isOnlineSlot = (slot: number) => slot >= ONLINE_BASE;
+
+/** Slot of a sub-score column index: the online table starts at ONLINE_BASE. */
+export const subSlot = (col: BookColumn, index: number) =>
+  col.subs?.split ? ONLINE_BASE + index : index;
+/** Index in the column's labels of a class-wide slot (null for a split column's class marks). */
+export function labelIndex(col: BookColumn, slot: number): number | null {
+  if (!col.subs?.split) return slot;
+  return isOnlineSlot(slot) ? slot - ONLINE_BASE : null;
+}
+/** Names of the online columns of a split column. */
+export const onlineLabels = (count: number) => Array.from({ length: count }, (_, i) => `O${i + 1}`);
+
+/** How many named columns the cells of a column need (the highest class-wide slot + 1). */
+export function labelsNeeded(col: BookColumn, cells: SubCell[]): number {
+  let n = 0;
+  for (const c of cells) {
+    const i = labelIndex(col, c.slot);
+    if (i !== null) n = Math.max(n, i + 1);
+  }
+  return n;
+}
+
+/** A split column's per-student "Điểm ở lớp" marks, in order. */
+export const classCells = (cells: SubCell[]) => cells.filter((c) => !isOnlineSlot(c.slot));
 
 /** Default names of a TX column's sub-scores: the 2nd TX column gives 2.1, 2.2, … */
 export function subLabels(columns: BookColumn[], key: string, count: number): string[] {
@@ -305,9 +339,21 @@ export interface BonusTotals {
  */
 export function netBonus(b: BonusTotals | undefined): number {
   if (!b) return 0;
-  const raw = b.plus + b.autoPlus - b.minus - b.autoMinus;
-  const left = raw >= b.converted ? raw - b.converted : Math.min(raw, 0);
-  return Math.round(left * 100) / 100;
+  const s = shownBonus(b);
+  return Math.round((s.plus - s.minus) * 100) / 100;
+}
+
+/**
+ * The two numbers the teacher sees and types: the bonus not yet turned into green 10s, and every
+ * penalty. Both come from the records (plus a manual rest the records cannot express).
+ */
+export function shownBonus(b: BonusTotals | undefined): Bonus {
+  if (!b) return { plus: 0, minus: 0 };
+  const r = (n: number) => Math.round(n * 100) / 100;
+  return {
+    plus: r(Math.max(0, b.plus + b.autoPlus - b.converted)),
+    minus: r(b.minus + b.autoMinus),
+  };
 }
 
 /** How many new green 10s the bonus becomes: while more than 10 is left, 10 of it turns green. */
@@ -372,7 +418,9 @@ export function withExtraSub(columns: BookColumn[], key: string): BookColumn[] {
     if (c.key !== key || !c.subs) return c;
     if (c.subs.labels.length >= MAX_SUBS)
       throw new Error(`Cột ${c.label} đã đủ ${MAX_SUBS} điểm phụ`);
-    const next = subLabels(columns, key, c.subs.labels.length + 1).pop()!;
+    const next = c.subs.split
+      ? onlineLabels(c.subs.labels.length + 1).pop()!
+      : subLabels(columns, key, c.subs.labels.length + 1).pop()!;
     return { ...c, subs: { ...c.subs, labels: [...c.subs.labels, next] } };
   });
 }

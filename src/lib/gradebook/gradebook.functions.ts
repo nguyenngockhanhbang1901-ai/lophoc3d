@@ -8,6 +8,7 @@ import { requireOwner } from "@/lib/owner-middleware";
 import {
   BEHAVIOR_KINDS,
   bonusRuleSchema,
+  shownBonus,
   columnsSchema,
   type BehaviorKind,
   type BonusRule,
@@ -231,12 +232,32 @@ export const updateBook = createServerFn({ method: "POST" })
       throw new Error("Chỉ cột ĐĐG thường xuyên có điểm phụ");
     // sub-scores turned on: the mark already there becomes the first one; turned off: the
     // sub-scores go and the column keeps the value it showed
-    const { enableSubs } = await import("./subscores.server");
+    const { enableSubs, splitColumn, mergeColumn } = await import("./subscores.server");
+    // two tables on/off: the columns are saved as they are now, then changed over (marks moved)
+    const turn: { key: string; split: boolean }[] = [];
+    for (const [i, c] of columns.entries()) {
+      if (!c.subs) continue;
+      const prev = book.columns.find((o) => o.key === c.key)?.subs;
+      const now = prev ? (prev.split ?? false) : false;
+      const want = c.subs.split ?? now;
+      if (want !== now) turn.push({ key: c.key, split: want });
+      columns[i] = {
+        ...c,
+        subs: {
+          ...c.subs,
+          // switching over rebuilds the names; otherwise keep what the teacher sent
+          labels: want !== now && prev ? prev.labels : c.subs.labels,
+          split: now,
+        },
+      };
+      if (!now && !columns[i]!.subs!.labels.length)
+        throw new Error("Cột có điểm phụ một bảng phải có ít nhất một cột");
+    }
     for (const c of columns)
       if (c.subs && !book.columns.find((o) => o.key === c.key)?.subs) {
         const at = columns.indexOf(c);
         await enableSubs(book, c.key);
-        columns[at] = { ...c, subs: { ...c.subs, labels: c.subs.labels } };
+        columns[at] = { ...c, subs: { ...c.subs, labels: c.subs.labels, split: false } };
       }
     for (const o of book.columns)
       if (o.subs && !columns.find((c) => c.key === o.key)?.subs)
@@ -259,12 +280,14 @@ export const updateBook = createServerFn({ method: "POST" })
       })
       .eq("id", book.id);
     if (error) throw new Error("Không lưu được sổ điểm");
-    await settle({
+    const next = {
       ...book,
       columns,
       bonus_target: target,
       bonus_rule: data.bonusRule === undefined ? book.bonus_rule : data.bonusRule,
-    });
+    };
+    for (const t of turn) await (t.split ? splitColumn : mergeColumn)(next, context.userId, t.key);
+    await settle(next);
     return { ok: true };
   });
 
@@ -287,8 +310,33 @@ export const bookData = createServerFn({ method: "POST" })
     const d = await db();
     const range = await termRange(book.class_id, book.school_year, book.semester);
     // records made elsewhere (class officers, other screens) count at once: settle first
-    const { refreshBook, loadSubs, bonusColumn } = await import("./subscores.server");
+    const { refreshBook, loadSubs, bonusColumn, splitOldColumns } =
+      await import("./subscores.server");
+    // columns saved before the two tables existed become two tables once
+    await splitOldColumns(book, context.userId);
     await refreshBook(book, range);
+    // a manual bonus typed before the boxes were tied to the records becomes records once
+    {
+      const { data: manual } = await d
+        .from("gb_bonus")
+        .select("student_id,plus,minus,auto_plus,auto_minus,converted")
+        .eq("book_id", book.id);
+      const rows = ((manual ?? []) as Record<string, number | string>[])
+        .filter((r) => Number(r["plus"]) > 0 || Number(r["minus"]) > 0)
+        .map((r) => ({
+          student_id: String(r["student_id"]),
+          plus: Number(r["plus"]),
+          minus: Number(r["minus"]),
+          auto_plus: Number(r["auto_plus"]),
+          auto_minus: Number(r["auto_minus"]),
+          converted: Number(r["converted"]),
+        }));
+      if (rows.length) {
+        const { recordsFromManual } = await import("./bonus-sync.server");
+        const changed = await recordsFromManual(book, context.userId, range, rows);
+        if (changed.length) await refreshBook(book, range, changed);
+      }
+    }
     const subMap = await loadSubs(book.id);
     const [students, scores, bonus, events] = await Promise.all([
       d.from("exam_students").select("id,full_name,student_code").eq("class_id", book.class_id),
@@ -474,29 +522,36 @@ export const saveBonus = createServerFn({ method: "POST" })
     const { studentsInClass } = await import("@/lib/exam/db.server");
     if (!(await studentsInClass(book.class_id, [data.studentId])).length)
       throw new Error("Học sinh không thuộc lớp này");
+    // plus/minus are the numbers shown in the boxes (shownBonus): the records follow them
     const d = await db();
     const { data: old } = await d
       .from("gb_bonus")
-      .select("plus,minus")
+      .select("plus,minus,auto_plus,auto_minus,converted,note")
       .eq("book_id", book.id)
       .eq("student_id", data.studentId)
       .maybeSingle();
-    const prev = {
-      plus: Number((old as { plus?: number } | null)?.plus ?? 0),
-      minus: Number((old as { minus?: number } | null)?.minus ?? 0),
-    };
+    const o = (old ?? {}) as Record<string, number | string | undefined>;
+    const prev = shownBonus({
+      plus: Number(o["plus"] ?? 0),
+      minus: Number(o["minus"] ?? 0),
+      autoPlus: Number(o["auto_plus"] ?? 0),
+      autoMinus: Number(o["auto_minus"] ?? 0),
+      converted: Number(o["converted"] ?? 0),
+    });
     const round = (n: number) => Math.round(n * 100) / 100;
     const plus = round(data.plus);
     const minus = round(data.minus);
-    const { error } = await d.from("gb_bonus").upsert({
-      book_id: book.id,
-      student_id: data.studentId,
-      plus,
-      minus,
-      note: data.note,
-      updated_at: new Date().toISOString(),
-    });
-    if (error) throw new Error("Không lưu được điểm cộng/trừ");
+    if (prev.plus !== plus || prev.minus !== minus) {
+      const { syncBonus } = await import("./bonus-sync.server");
+      const range = await termRange(book.class_id, book.school_year, book.semester);
+      await syncBonus(book, context.userId, data.studentId, range, plus, minus);
+    }
+    if (data.note !== String(o["note"] ?? ""))
+      await d
+        .from("gb_bonus")
+        .update({ note: data.note })
+        .eq("book_id", book.id)
+        .eq("student_id", data.studentId);
     await settle(book, [data.studentId]);
     if (prev.plus !== plus || prev.minus !== minus)
       await d.from("gb_bonus_log").insert({
@@ -783,7 +838,7 @@ export const saveSub = createServerFn({ method: "POST" })
       bookId: uuid,
       studentId: uuid,
       key: z.string().regex(/^[a-z0-9_]{1,20}$/),
-      slot: z.number().int().min(0).max(29),
+      slot: z.number().int().min(0).max(59),
       num: z.number().min(0).max(10).nullable(),
     }),
   )
@@ -798,6 +853,35 @@ export const saveSub = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+/** One student's "Điểm ở lớp" of a split column, in the order shown (blanks left out). */
+export const saveClassSubs = createServerFn({ method: "POST" })
+  .middleware([requireOwner])
+  .inputValidator(
+    z.object({
+      bookId: uuid,
+      studentId: uuid,
+      key: z.string().regex(/^[a-z0-9_]{1,20}$/),
+      items: z
+        .array(
+          z.object({
+            num: z.number().min(0).max(10),
+            from: z.number().int().min(0).max(29).nullable(),
+          }),
+        )
+        .max(30),
+    }),
+  )
+  .handler(async ({ data, context }) => {
+    const book = await ownedBook(context.userId, data.bookId);
+    const { studentsInClass } = await import("@/lib/exam/db.server");
+    if (!(await studentsInClass(book.class_id, [data.studentId])).length)
+      throw new Error("Học sinh không thuộc lớp này");
+    const { setClassSubs } = await import("./subscores.server");
+    await setClassSubs(book, data.studentId, data.key, data.items);
+    await settle(book, [data.studentId]);
+    return { ok: true };
+  });
+
 /** Remove one sub-score column (and its marks) for the whole class. */
 export const deleteSubColumn = createServerFn({ method: "POST" })
   .middleware([requireOwner])
@@ -805,7 +889,7 @@ export const deleteSubColumn = createServerFn({ method: "POST" })
     z.object({
       bookId: uuid,
       key: z.string().regex(/^[a-z0-9_]{1,20}$/),
-      slot: z.number().int().min(0).max(29),
+      slot: z.number().int().min(0).max(59),
     }),
   )
   .handler(async ({ data, context }) => {

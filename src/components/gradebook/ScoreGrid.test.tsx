@@ -50,15 +50,7 @@ describe("ScoreGrid", () => {
   });
 
   it("shows the average with the bonus applied to its column", () => {
-    render(
-      <ScoreGrid
-        data={data}
-        onChanged={() => {}}
-        onBonus={() => {}}
-        onSubs={() => {}}
-        onAddSub={() => {}}
-      />,
-    );
+    render(<ScoreGrid data={data} onChanged={() => {}} onBonus={() => {}} onSubs={() => {}} />);
     // An: tx2 7 + 1 = 8 → (8 + 8 + 12 + 27) / 7 = 7.857 → 7,9
     expect(screen.getByText("7,9")).toBeTruthy();
     expect(screen.getByText("+1")).toBeTruthy();
@@ -66,15 +58,7 @@ describe("ScoreGrid", () => {
 
   it("saves a typed score with a comma and rejects an invalid one", async () => {
     const changed = vi.fn();
-    render(
-      <ScoreGrid
-        data={data}
-        onChanged={changed}
-        onBonus={() => {}}
-        onSubs={() => {}}
-        onAddSub={() => {}}
-      />,
-    );
+    render(<ScoreGrid data={data} onChanged={changed} onBonus={() => {}} onSubs={() => {}} />);
     const cell = screen.getByLabelText("TX1 – Trần Văn Bình") as HTMLInputElement;
     fireEvent.change(cell, { target: { value: "8,5" } });
     fireEvent.keyDown(cell, { key: "Enter" });
@@ -108,15 +92,7 @@ describe("ScoreGrid", () => {
         green: false,
       })),
     };
-    render(
-      <ScoreGrid
-        data={withSubs}
-        onChanged={() => {}}
-        onBonus={() => {}}
-        onSubs={onSubs}
-        onAddSub={() => {}}
-      />,
-    );
+    render(<ScoreGrid data={withSubs} onChanged={() => {}} onBonus={() => {}} onSubs={onSubs} />);
     const cell = screen.getByLabelText("TX1 – Trần Văn Bình: 3 điểm phụ");
     expect(cell.textContent).toContain("6");
     fireEvent.click(cell);

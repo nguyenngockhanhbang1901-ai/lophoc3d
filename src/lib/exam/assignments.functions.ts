@@ -570,11 +570,13 @@ export const gradebookTargets = createServerFn({ method: "POST" })
       label: `${b.subject} · HK${b.semester === 1 ? "I" : "II"} · ${b.school_year}`,
       columns: (Array.isArray(b.columns) ? b.columns : [])
         .filter((c: { kind?: string }) => ["tx", "gk", "ck"].includes(c?.kind ?? ""))
-        .map((c: { key: string; label: string; subs?: { labels: string[] } }) => ({
+        .map((c: { key: string; label: string; subs?: { labels: string[]; split?: boolean } }) => ({
           key: c.key,
           label: c.label,
-          /** names of the sub-score slots when the column is made of them */
+          /** names of the sub-score slots when the column is made of them (the online table of a split column) */
           subs: c.subs?.labels ?? null,
+          /** slot of the first name (30 for the online table of a split column) */
+          subBase: c.subs?.split ? 30 : 0,
         })),
     }));
   });
@@ -654,7 +656,8 @@ export const setGradebookLink = createServerFn({ method: "POST" })
       }
       const col = (Array.isArray(b.columns) ? b.columns : []).find(
         (c: { key?: string }) => c?.key === column,
-      ) as { kind?: string; label?: string; subs?: { labels: string[] } } | undefined;
+      ) as
+        { kind?: string; label?: string; subs?: { labels: string[]; split?: boolean } } | undefined;
       if (!col || !["tx", "gk", "ck"].includes(col.kind ?? ""))
         throw new Error("Hãy chọn một cột điểm số (TX, GK hoặc CK)");
       target = { bookId: data.target.bookId, column };
@@ -677,7 +680,8 @@ export const setGradebookLink = createServerFn({ method: "POST" })
           if (at >= col.subs.labels.length) throw new Error("Không có ô điểm phụ này");
           columnLabel = col.subs.labels[at]!;
         }
-        slot = at;
+        // the online table of a split column starts at slot 30
+        slot = (col.subs.split ? 30 : 0) + at;
       }
     }
     let gradebook = null;

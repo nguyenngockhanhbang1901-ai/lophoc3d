@@ -13,6 +13,7 @@ import {
   parseScore,
   scoreClass,
   termAverage,
+  shownBonus,
   totalBonus,
   type BehaviorKind,
   type SubCell,
@@ -68,7 +69,6 @@ export function ScoreGrid({
   onChanged,
   onBonus,
   onSubs,
-  onAddSub,
 }: {
   data: BookData;
   onChanged: (
@@ -77,8 +77,6 @@ export function ScoreGrid({
   onBonus: (student: Student) => void;
   /** open the sub-scores of one student's column */
   onSubs: (student: Student, column: BookColumn) => void;
-  /** add one more sub-score column to a column that has them */
-  onAddSub: (column: BookColumn) => void;
 }) {
   const save = useServerFn(saveScores);
   const cols = data.book.columns;
@@ -138,20 +136,7 @@ export function ScoreGrid({
                   className={`px-1 py-2 ${c.kind === "nx" ? "min-w-[200px] text-left" : "w-16 text-center"} ${c.key === target && hasBonus ? "bg-amber-100" : ""}`}
                   title={c.key === target && hasBonus ? "Cột nhận điểm cộng/trừ" : undefined}
                 >
-                  <span className="inline-flex items-center gap-0.5">
-                    {c.label}
-                    {c.subs ? (
-                      <button
-                        type="button"
-                        className="rounded px-0.5 text-primary hover:bg-primary/10"
-                        aria-label={`Thêm cột điểm phụ cho ${c.label}`}
-                        title={`Thêm cột điểm phụ (${c.subs.labels.length}/30)`}
-                        onClick={() => onAddSub(c)}
-                      >
-                        <Plus size={13} />
-                      </button>
-                    ) : null}
-                  </span>
+                  {c.label}
                 </th>
               ))}
               <th className="w-14 px-1 py-2 text-center text-emerald-700">Cộng</th>
@@ -228,8 +213,8 @@ export function ScoreGrid({
                       onClick={() => onBonus(s)}
                       aria-label={`Điểm cộng – ${s.fullName}`}
                     >
-                      {t && t.plus + t.autoPlus ? (
-                        `+${formatScore(t.plus + t.autoPlus)}`
+                      {t && shownBonus(t).plus ? (
+                        `+${formatScore(shownBonus(t).plus)}`
                       ) : (
                         <span className="text-muted-foreground">·</span>
                       )}
@@ -242,8 +227,8 @@ export function ScoreGrid({
                       onClick={() => onBonus(s)}
                       aria-label={`Điểm trừ – ${s.fullName}`}
                     >
-                      {t && t.minus + t.autoMinus ? (
-                        `−${formatScore(t.minus + t.autoMinus)}`
+                      {t && shownBonus(t).minus ? (
+                        `−${formatScore(shownBonus(t).minus)}`
                       ) : (
                         <span className="text-muted-foreground">·</span>
                       )}
@@ -276,7 +261,7 @@ export function ScoreGrid({
       </div>
       <p className="text-xs text-muted-foreground">
         Gõ điểm rồi Enter để xuống dòng, Tab để sang cột. Điểm lưu ngay từng ô. ĐTB có dấu * là tạm
-        tính (chưa đủ cột). Ô có dấu ▾ gồm nhiều điểm phụ: bấm vào để xem, sửa.
+        tính (chưa đủ cột). Ô viền chấm có điểm phụ: bấm vào để xem, sửa.
         {hasBonus
           ? " Cột tô vàng nhận điểm cộng/trừ (số nhỏ bên dưới là điểm sau khi cộng/trừ)."
           : ""}
@@ -394,19 +379,17 @@ function SubsCell({
   label: string;
   onOpen: () => void;
 }) {
-  const greens = cells.filter((c) => c.green).length;
+  // only the column's mark; the sub-scores open on click
   return (
     <button
       type="button"
       data-cell={id}
       aria-label={`${label}: ${cells.length} điểm phụ`}
-      title={`${cells.length} điểm phụ (${mode === "sum" ? "tính tổng" : "tính trung bình"})${greens ? ` · ${greens} điểm 10 từ điểm cộng` : ""} – bấm để xem chi tiết`}
+      title={`Điểm chính (${mode === "sum" ? "tính tổng" : "tính trung bình"} ${cells.length} điểm phụ) – bấm để xem chi tiết`}
       onClick={onOpen}
-      className={`flex h-8 w-full items-center justify-center gap-0.5 rounded border border-dashed border-primary/30 px-1 hover:border-primary hover:bg-primary/5 ${scoreClass(value)}`}
+      className={`flex h-8 w-full items-center justify-center rounded border border-dashed border-primary/30 px-1 font-medium hover:border-primary hover:bg-primary/5 ${scoreClass(value)}`}
     >
-      <span className="font-medium">{value === null ? "" : formatScore(value)}</span>
-      <ChevronDown size={11} className="shrink-0 text-primary/70" aria-hidden />
-      {greens ? <span className="size-1.5 rounded-full bg-emerald-500" aria-hidden /> : null}
+      {value === null ? "" : formatScore(value)}
     </button>
   );
 }
