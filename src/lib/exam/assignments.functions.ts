@@ -585,6 +585,7 @@ export const setGradebookLink = createServerFn({ method: "POST" })
         .object({
           bookId: uuid,
           column: z.union([z.literal("auto"), z.string().regex(/^[a-z0-9_]{1,20}$/)]),
+          mode: z.enum(["replace", "max", "avg"]).default("replace"),
         })
         .nullable(),
     }),
@@ -648,7 +649,39 @@ export const setGradebookLink = createServerFn({ method: "POST" })
       target = { bookId: data.target.bookId, column };
       columnLabel = col.label ?? column;
     }
-    const settings = { ...readSettings(a.settings), gradebook: target };
+    let gradebook = null;
+    if (target) {
+      // remember the column's marks now, so "higher"/"average" always compare with them
+      let base: Record<string, number> = {};
+      const before = readSettings(a.settings).gradebook;
+      if (
+        before &&
+        before.bookId === target.bookId &&
+        before.column === target.column &&
+        Object.keys(before.base).length
+      )
+        // linked to this column already: the cells now hold this exam's marks, keep the old ones
+        base = before.base;
+      else if (data.target!.mode !== "replace") {
+        const { data: students } = await db
+          .from("exam_students")
+          .select("id")
+          .eq("class_id", a.class_id);
+        const inClass = new Set(((students ?? []) as { id: string }[]).map((s) => s.id));
+        const { data: cells } = await db
+          .from("gb_scores")
+          .select("student_id,num")
+          .eq("book_id", target.bookId)
+          .eq("column_key", target.column);
+        base = Object.fromEntries(
+          ((cells ?? []) as { student_id: string; num: number | string | null }[])
+            .filter((c) => c.num !== null && inClass.has(c.student_id))
+            .map((c) => [c.student_id, Number(c.num)]),
+        );
+      }
+      gradebook = { ...target, mode: data.target!.mode, base };
+    }
+    const settings = { ...readSettings(a.settings), gradebook };
     const { error } = await db
       .from("exam_assignments")
       .update({ settings, updated_at: new Date().toISOString() })

@@ -533,17 +533,36 @@ describe("changing points after papers are in, and Lấy điểm", () => {
     expect(row().items[2]!.statementPoints).toEqual([0.25, 0.25, 0.25, 0.25]);
     expect(cell()?.["num"]).toBe(8);
 
+    // a cell that had 9 before linking: "higher" keeps 9, "average" gives 8,5, and syncing
+    // again never compounds (always compared with the mark from before linking)
+    const link = (mode: string) => ({
+      scale: 10,
+      gradebook: { bookId: BOOK, column: "tx1", mode, base: { [STUDENT]: 9 } },
+    });
+    assignmentRow["settings"] = link("max");
+    await syncGradebook(a.id);
+    expect(cell()?.["num"]).toBe(9);
+    assignmentRow["settings"] = link("avg");
+    await syncGradebook(a.id);
+    await syncGradebook(a.id);
+    expect(cell()?.["num"]).toBe(8.5);
+
     // a gradebook of another class or a comment column is never written
     assignmentRow["settings"] = { scale: 10, gradebook: { bookId: BOOK, column: "nx" } };
     expect(await syncGradebook(a.id)).toBe(0);
     // off: nothing written, the cell keeps its value
     assignmentRow["settings"] = { scale: 20 };
     expect(await syncGradebook(a.id)).toBe(0);
-    expect(cell()?.["num"]).toBe(8);
+    expect(cell()?.["num"]).toBe(8.5);
   });
 
   it("puts a score out of 10 into the gradebook", async () => {
-    const { gradebookValue, withSlotPoints } = await import("./assignment");
+    const { gradebookValue, mergeGradebook, withSlotPoints } = await import("./assignment");
+    expect(mergeGradebook("replace", 8, 9)).toBe(9);
+    expect(mergeGradebook("max", 8, 7)).toBe(8);
+    expect(mergeGradebook("avg", 8, 9)).toBe(8.5);
+    expect(mergeGradebook("avg", 7.3, 8)).toBe(7.65);
+    expect(mergeGradebook("avg", undefined, 6)).toBe(6);
     expect(gradebookValue(15, 20)).toBe(7.5);
     expect(gradebookValue(6.25, 10)).toBe(6.25);
     expect(gradebookValue(2, 3)).toBe(6.67);

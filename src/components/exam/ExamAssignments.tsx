@@ -64,6 +64,7 @@ import {
   DEFAULT_SETTINGS,
   WINDOW_LABEL,
   type AssignmentSettings,
+  type GradebookMode,
 } from "@/lib/exam/assignment";
 import { formatPoints, suggestedScale } from "@/lib/exam/matrix";
 
@@ -1483,7 +1484,9 @@ function GradebookTargetLabel({ assignment }: { assignment: AssignmentSummary })
       .then((books) => {
         const b = books.find((x) => x.id === g.bookId);
         const c = b?.columns.find((x) => x.key === g.column);
-        setText(b && c ? `→ ${b.label} · ${c.label}` : "→ (sổ hoặc cột không còn)");
+        const how =
+          g.mode === "max" ? " (lấy điểm cao hơn)" : g.mode === "avg" ? " (trung bình)" : "";
+        setText(b && c ? `→ ${b.label} · ${c.label}${how}` : "→ (sổ hoặc cột không còn)");
       })
       .catch(() => setText(""));
   }, [load, assignment.classId, g]);
@@ -1501,12 +1504,13 @@ function GradebookLinkForm({
   busy: boolean;
   outerError: string;
   onCancel: () => void;
-  onLink: (target: { bookId: string; column: string }) => void;
+  onLink: (target: { bookId: string; column: string; mode: GradebookMode }) => void;
 }) {
   const load = useServerFn(gradebookTargets);
   const [books, setBooks] = useState<Target[] | null>(null);
   const [bookId, setBookId] = useState("");
   const [column, setColumn] = useState("");
+  const [mode, setMode] = useState<GradebookMode>("replace");
   const [error, setError] = useState("");
   useEffect(() => {
     load({ data: { classId: assignment.classId } })
@@ -1523,7 +1527,8 @@ function GradebookLinkForm({
       className="grid gap-3 text-sm"
       onSubmit={(e) => {
         e.preventDefault();
-        if (bookId && column) onLink({ bookId, column });
+        if (bookId && column)
+          onLink({ bookId, column, mode: column === "auto" ? "replace" : mode });
       }}
     >
       <DialogTitle>Lấy điểm vào sổ điểm</DialogTitle>
@@ -1575,16 +1580,39 @@ function GradebookLinkForm({
               ))}
             </select>
           </label>
+          {column !== "auto" && (
+            <fieldset className="grid gap-1.5 rounded-md border p-2">
+              <legend className="px-1 font-medium">Nếu ô đã có điểm</legend>
+              {(
+                [
+                  ["replace", "Thay thế hoàn toàn bằng điểm bài thi"],
+                  ["max", "Chỉ lấy điểm cao hơn (ví dụ có sẵn 8, bài thi 9 → 9)"],
+                  ["avg", "Lấy trung bình hai điểm (8 và 9 → 8,5)"],
+                ] as [GradebookMode, string][]
+              ).map(([v, label]) => (
+                <label key={v} className="flex items-center gap-2">
+                  <input
+                    type="radio"
+                    name="gb-mode"
+                    checked={mode === v}
+                    onChange={() => setMode(v)}
+                  />
+                  {label}
+                </label>
+              ))}
+              <span className="text-xs text-muted-foreground">
+                Luôn so với điểm có trong ô lúc bấm “Lấy điểm”; em chưa có điểm thì ghi điểm bài
+                thi.
+              </span>
+            </fieldset>
+          )}
           {column === "auto" ? (
             <p className="text-xs text-muted-foreground">
               Ví dụ sổ có TX1, TX2: TX1 chưa em nào có điểm thì ghi vào TX1; TX1 đã có điểm thì ghi
               vào TX2; cả hai đã có điểm thì tự thêm cột TX3.
             </p>
           ) : (
-            <p className="text-xs text-amber-800">
-              Điểm cũ trong cột này của các em đã làm bài sẽ được thay bằng điểm bài thi; em chưa
-              làm bài giữ nguyên ô.
-            </p>
+            <p className="text-xs text-muted-foreground">Em chưa làm bài giữ nguyên ô.</p>
           )}
         </>
       )}

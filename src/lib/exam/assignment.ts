@@ -34,7 +34,14 @@ export const assignmentSettingsSchema = z.object({
     .default({}),
   /** "Lấy điểm": counted scores are copied to this column of the teacher's own gradebook */
   gradebook: z
-    .object({ bookId: z.string().uuid(), column: z.string().regex(/^[a-z0-9_]{1,20}$/) })
+    .object({
+      bookId: z.string().uuid(),
+      column: z.string().regex(/^[a-z0-9_]{1,20}$/),
+      /** a cell that already had a mark: replace it, keep the higher, or average the two */
+      mode: z.enum(["replace", "max", "avg"]).default("replace"),
+      /** the column's marks when "Lấy điểm" was turned on (student id → mark), for max/avg */
+      base: z.record(z.string(), z.number().min(0).max(10)).default({}),
+    })
     .nullable()
     .default(null),
 });
@@ -235,4 +242,21 @@ export function withSlotPoints<T extends Pick<DrawnItem, "slot" | "points" | "st
 export function gradebookValue(score: number, scale: number): number {
   const ten = scale > 0 ? (score / scale) * 10 : 0;
   return Math.min(10, Math.max(0, Math.round((ten + 1e-9) * 100) / 100));
+}
+
+export type GradebookMode = "replace" | "max" | "avg";
+
+/**
+ * The mark written to the gradebook: the exam's mark, or combined with the mark the cell held
+ * when "Lấy điểm" was turned on (never with a mark this assignment wrote itself, so repeated
+ * hand-ins and regrades don't compound).
+ */
+export function mergeGradebook(
+  mode: GradebookMode,
+  before: number | undefined,
+  exam: number,
+): number {
+  if (before === undefined || mode === "replace") return exam;
+  if (mode === "max") return Math.max(before, exam);
+  return Math.round(((before + exam) / 2 + 1e-9) * 100) / 100;
 }

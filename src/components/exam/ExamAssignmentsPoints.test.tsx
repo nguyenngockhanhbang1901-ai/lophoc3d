@@ -28,21 +28,19 @@ vi.mock("@/lib/exam/classes.functions", () => ({
     .mockResolvedValue([{ id: "c1", name: "11A1", studentCount: 40, archived: false }]),
 }));
 vi.mock("@/lib/exam/matrix-store", () => ({
-  listMatrices: vi
-    .fn()
-    .mockResolvedValue([
-      { id: "m1", title: "Đề Word", slots: [], purpose: "word_exam" },
-      {
-        id: "m2",
-        title: "Ma trận 15 phút",
-        purpose: "bank",
-        slots: [
-          { bankId: "b", kind: "mcq", level: null, points: 0.25 },
-          { bankId: "b", kind: "mcq", level: null, points: 0.25 },
-          { bankId: "b", kind: "tf", level: null, points: 1 },
-        ],
-      },
-    ]),
+  listMatrices: vi.fn().mockResolvedValue([
+    { id: "m1", title: "Đề Word", slots: [], purpose: "word_exam" },
+    {
+      id: "m2",
+      title: "Ma trận 15 phút",
+      purpose: "bank",
+      slots: [
+        { bankId: "b", kind: "mcq", level: null, points: 0.25 },
+        { bankId: "b", kind: "mcq", level: null, points: 0.25 },
+        { bankId: "b", kind: "tf", level: null, points: 1 },
+      ],
+    },
+  ]),
 }));
 vi.mock("./WordExams", () => ({ WordExams: () => null }));
 
@@ -113,9 +111,10 @@ describe("assignment points and Lấy điểm", () => {
     fireEvent.click(await screen.findByLabelText(/Lấy điểm vào sổ điểm/));
     await waitFor(() => expect(screen.getByText("Toán · HKI · 2026-2027")).toBeTruthy());
     fireEvent.change(screen.getByLabelText("Cột điểm"), { target: { value: "gk" } });
+    fireEvent.click(screen.getByLabelText(/Chỉ lấy điểm cao hơn/));
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Lấy điểm" })));
     expect(fns.setGradebookLink).toHaveBeenCalledWith({
-      data: { id: "a1", target: { bookId: "b1", column: "gk" } },
+      data: { id: "a1", target: { bookId: "b1", column: "gk", mode: "max" } },
     });
     expect(await screen.findByText(/ghi 38 điểm/)).toBeTruthy();
   });
@@ -127,7 +126,7 @@ describe("assignment points and Lấy điểm", () => {
     expect((screen.getByLabelText("Cột điểm") as HTMLSelectElement).value).toBe("auto");
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Lấy điểm" })));
     expect(fns.setGradebookLink).toHaveBeenCalledWith({
-      data: { id: "a1", target: { bookId: "b1", column: "auto" } },
+      data: { id: "a1", target: { bookId: "b1", column: "auto", mode: "replace" } },
     });
     expect(await screen.findByText(/vào cột TX3 \(cột mới vừa thêm vào sổ\)/)).toBeTruthy();
   });
