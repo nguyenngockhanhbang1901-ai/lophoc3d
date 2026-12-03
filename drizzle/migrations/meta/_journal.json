@@ -134,6 +134,13 @@
       "when": 1796289563403,
       "tag": "0018_add_gradebook_subscores_and_automatic_bonus",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796315025416,
+      "tag": "0019_widen_gradebook_subscore_slot_range",
+      "breakpoints": true
     }
   ]
 }
