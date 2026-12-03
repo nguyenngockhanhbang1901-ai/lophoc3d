@@ -6,6 +6,7 @@ const fns = vi.hoisted(() => ({
   saveSub: vi.fn().mockResolvedValue({ ok: true }),
   updateBook: vi.fn().mockResolvedValue({ ok: true }),
   saveBonus: vi.fn().mockResolvedValue({ ok: true }),
+  deleteSubColumn: vi.fn().mockResolvedValue({ removed: 1 }),
 }));
 vi.mock("@/lib/gradebook/gradebook.functions", () => fns);
 
@@ -87,5 +88,30 @@ describe("SubScoresDialog", () => {
     });
     expect(fns.updateBook).not.toHaveBeenCalled();
     expect(onChanged).toHaveBeenCalled();
+  });
+
+  it("removes a sub-score column: a new one at once, a saved one for the class after asking", async () => {
+    const onChanged = vi.fn().mockResolvedValue(undefined);
+    const ask = vi.spyOn(window, "confirm").mockReturnValue(true);
+    render(
+      <SubScoresDialog
+        data={data}
+        student={data.students[0]!}
+        columnKey="tx1"
+        onClose={() => {}}
+        onChanged={onChanged}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Thêm cột/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Xóa cột 1.3" }));
+    expect(screen.queryByLabelText("Điểm 1.3")).toBeNull();
+    expect(ask).not.toHaveBeenCalled();
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Xóa cột 1.1" })));
+    expect(ask.mock.calls[0]![0]).toMatch(/Xóa cột 1.1 của cả lớp\? 1 điểm/);
+    expect(fns.deleteSubColumn).toHaveBeenCalledWith({
+      data: { bookId: "b1", key: "tx1", slot: 0 },
+    });
+    expect(onChanged).toHaveBeenCalled();
+    ask.mockRestore();
   });
 });

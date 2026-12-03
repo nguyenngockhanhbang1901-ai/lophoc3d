@@ -400,3 +400,63 @@ export async function refreshBookById(bookId: string, studentIds?: string[]): Pr
   const b = data as BookRef & { school_year: string; semester: 1 | 2 };
   await refreshBook(b, await termRange(b.class_id, b.school_year, b.semester), studentIds);
 }
+
+/**
+ * Remove one sub-score column of a TX column for the whole class: its marks go, the columns after
+ * it move one place left (marks and names), and online exams writing into that column are
+ * unlinked (into the removed slot) or moved along (slots after it).
+ */
+export async function removeSubColumn(
+  book: BookRef,
+  ownerId: string,
+  key: string,
+  slot: number,
+): Promise<number> {
+  const db = examDb();
+  const col = book.columns.find((c) => c.key === key);
+  if (!col?.subs) throw new Error("Cột này chưa có điểm phụ");
+  if (slot >= col.subs.labels.length) throw new Error("Không có cột điểm phụ này");
+  if (col.subs.labels.length <= 1)
+    throw new Error("Cột phải còn ít nhất một cột điểm phụ (muốn bỏ hẳn thì tắt ở Cài đặt sổ)");
+  const all = await loadSubs(book.id);
+  let removed = 0;
+  for (const [studentId, byCol] of all) {
+    const before = byCol.get(key) ?? [];
+    if (!before.some((c) => c.slot >= slot)) continue;
+    removed += before.filter((c) => c.slot === slot).length;
+    const after = before
+      .filter((c) => c.slot !== slot)
+      .map((c) => (c.slot > slot ? { ...c, slot: c.slot - 1 } : c));
+    await writeSubs(book.id, studentId, key, before, after);
+  }
+  const columns = book.columns.map((c) =>
+    c.key === key && c.subs
+      ? { ...c, subs: { ...c.subs, labels: c.subs.labels.filter((_, i) => i !== slot) } }
+      : c,
+  );
+  const { error } = await db
+    .from("gb_books")
+    .update({ columns, updated_at: new Date().toISOString() })
+    .eq("id", book.id);
+  if (error) throw new Error("Không xóa được cột điểm phụ");
+  book.columns = columns;
+
+  // online exams taking their marks into this column
+  const { data: links } = await db
+    .from("exam_assignments")
+    .select("id,settings")
+    .eq("owner_id", ownerId);
+  for (const a of (links ?? []) as { id: string; settings: Record<string, unknown> | null }[]) {
+    const g = a.settings?.["gradebook"] as
+      { bookId?: string; column?: string; slot?: number | null } | null | undefined;
+    if (!g || g.bookId !== book.id || g.column !== key || g.slot === null || g.slot === undefined)
+      continue;
+    if (g.slot < slot) continue;
+    const gradebook = g.slot === slot ? null : { ...g, slot: g.slot - 1 };
+    await db
+      .from("exam_assignments")
+      .update({ settings: { ...a.settings, gradebook } })
+      .eq("id", a.id);
+  }
+  return removed;
+}

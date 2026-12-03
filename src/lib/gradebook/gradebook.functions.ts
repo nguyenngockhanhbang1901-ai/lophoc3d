@@ -768,3 +768,21 @@ export const saveSub = createServerFn({ method: "POST" })
     await settle(book, [data.studentId]);
     return { ok: true };
   });
+
+/** Remove one sub-score column (and its marks) for the whole class. */
+export const deleteSubColumn = createServerFn({ method: "POST" })
+  .middleware([requireOwner])
+  .inputValidator(
+    z.object({
+      bookId: uuid,
+      key: z.string().regex(/^[a-z0-9_]{1,20}$/),
+      slot: z.number().int().min(0).max(29),
+    }),
+  )
+  .handler(async ({ data, context }) => {
+    const book = await ownedBook(context.userId, data.bookId);
+    const { removeSubColumn } = await import("./subscores.server");
+    const removed = await removeSubColumn(book, context.userId, data.key, data.slot);
+    await settle(book);
+    return { removed };
+  });
