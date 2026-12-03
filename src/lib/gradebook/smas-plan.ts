@@ -142,3 +142,17 @@ export function exportFills(
   }
   return fills;
 }
+
+/**
+ * Columns of a book after importing a SMAS sheet into it again: SMAS's columns as they are now
+ * (same key = same column), each keeping the sub-scores (one or two tables) the web gave it, then
+ * the teacher's own columns that SMAS does not have.
+ */
+export function mergeImportedColumns(before: BookColumn[], imported: BookColumn[]): BookColumn[] {
+  const own = before.filter((c) => !c.smasCode && !imported.some((x) => x.key === c.key));
+  const merged = imported.map((c) => {
+    const was = before.find((x) => x.key === c.key && x.kind === c.kind);
+    return was?.subs ? { ...c, subs: was.subs } : c;
+  });
+  return [...merged, ...own];
+}

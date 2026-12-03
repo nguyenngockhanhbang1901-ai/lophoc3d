@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { unzipSync } from "fflate";
 import { bookColumnsFrom, fillSmasSheet, readSmasSheet } from "./smas";
-import { exportFills, planImport } from "./smas-plan";
+import { exportFills, mergeImportedColumns, planImport } from "./smas-plan";
 import {
   DEFAULT_RULE,
   adjusted,
@@ -165,6 +165,29 @@ describe("SMAS import/export plan", () => {
       { row: 14, col: "F", value: 7.5 },
       { row: 14, col: "I", value: null },
       { row: 14, col: "L", value: "Tốt" },
+    ]);
+  });
+});
+
+describe("importing SMAS into a book again", () => {
+  it("keeps the web's sub-scores and own columns, takes SMAS's columns by key", () => {
+    const subs = { labels: ["O1"], mode: "avg" as const, split: true };
+    const before = [
+      { key: "tx1", kind: "tx" as const, label: "TX1", subs },
+      { key: "tx2", kind: "tx" as const, label: "TX2" },
+      { key: "gk", kind: "gk" as const, label: "GK" },
+      { key: "tx9", kind: "tx" as const, label: "Miệng" },
+    ];
+    const imported = [
+      { key: "tx1", kind: "tx" as const, label: "TX1", smasCode: "TX1" },
+      { key: "tx2", kind: "tx" as const, label: "TX2", smasCode: "TX2" },
+      { key: "gk", kind: "gk" as const, label: "GK", smasCode: "DDGgk" },
+    ];
+    expect(mergeImportedColumns(before, imported)).toEqual([
+      { key: "tx1", kind: "tx", label: "TX1", smasCode: "TX1", subs },
+      { key: "tx2", kind: "tx", label: "TX2", smasCode: "TX2" },
+      { key: "gk", kind: "gk", label: "GK", smasCode: "DDGgk" },
+      { key: "tx9", kind: "tx", label: "Miệng" },
     ]);
   });
 });

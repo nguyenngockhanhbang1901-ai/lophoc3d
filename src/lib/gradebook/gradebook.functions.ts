@@ -654,13 +654,16 @@ export const importSmas = createServerFn({ method: "POST" })
       updated_at: new Date().toISOString(),
     };
     if (bookId) {
-      // keep the teacher's own extra columns, take SMAS's columns as they are now
-      const own = ((existing as { columns: BookColumn[] }).columns ?? []).filter(
-        (c) => !c.smasCode && !data.columns.some((x) => x.key === c.key),
+      // keep the teacher's own extra columns, take SMAS's columns as they are now, but a column
+      // the web already has keeps its sub-scores (one or two tables) and their marks
+      const { mergeImportedColumns } = await import("./smas-plan");
+      const columns = mergeImportedColumns(
+        (existing as { columns: BookColumn[] }).columns ?? [],
+        data.columns,
       );
       const { error } = await d
         .from("gb_books")
-        .update({ ...values, columns: [...data.columns, ...own] })
+        .update({ ...values, columns })
         .eq("id", bookId);
       if (error) throw new Error("Không cập nhật được sổ điểm");
     } else {
@@ -692,8 +695,15 @@ export const importSmas = createServerFn({ method: "POST" })
         .update({ student_code: c.code })
         .eq("id", c.studentId)
         .is("student_code", null);
-    const saved = await writeCells(bookId, data.classId, data.cells, !data.overwrite);
-    return { bookId, saved };
+    // a column with sub-scores keeps the mark the web works out from them (SMAS's value is not
+    // written there)
+    const { data: cols } = await d.from("gb_books").select("*").eq("id", bookId).maybeSingle();
+    const book = cols as BookRow | null;
+    const subKeys = new Set((book?.columns ?? []).filter((c) => c.subs).map((c) => c.key));
+    const cells = data.cells.filter((c) => !subKeys.has(c.key));
+    const saved = await writeCells(bookId, data.classId, cells, !data.overwrite);
+    if (book && subKeys.size) await settle(book);
+    return { bookId, saved, skipped: data.cells.length - cells.length };
   });
 
 /** The stored SMAS file and where each student's row is, for exporting back into SMAS. */
