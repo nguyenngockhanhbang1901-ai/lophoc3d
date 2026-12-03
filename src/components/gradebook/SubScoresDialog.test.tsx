@@ -1,0 +1,91 @@
+import { describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen } from "@testing-library/react";
+
+vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
+const fns = vi.hoisted(() => ({
+  saveSub: vi.fn().mockResolvedValue({ ok: true }),
+  updateBook: vi.fn().mockResolvedValue({ ok: true }),
+  saveBonus: vi.fn().mockResolvedValue({ ok: true }),
+}));
+vi.mock("@/lib/gradebook/gradebook.functions", () => fns);
+
+import { SubScoresDialog } from "./SubScoresDialog";
+import { defaultColumns, markRank } from "@/lib/gradebook/scores";
+import type { BookData } from "@/lib/gradebook/gradebook.functions";
+
+const data: BookData = {
+  book: {
+    id: "b1",
+    classId: "c1",
+    className: "11A1",
+    subject: "Toán",
+    semester: 1,
+    schoolYear: "2026-2027",
+    studentCount: 1,
+    hasSmas: false,
+    updatedAt: "",
+    columns: defaultColumns(2).map((c) =>
+      c.key === "tx1" ? { ...c, subs: { labels: ["1.1", "1.2"], mode: "avg" as const } } : c,
+    ),
+    bonusTarget: "tx1",
+    bonusRule: null,
+    termFrom: "",
+    termTo: "",
+  },
+  students: [{ id: "s1", fullName: "Dương Hoàng An", studentCode: null, status: "dang_hoc" }],
+  scores: [{ studentId: "s1", key: "tx1", num: 8.5, txt: null }],
+  bonus: [],
+  subs: [
+    { studentId: "s1", key: "tx1", slot: 0, num: 8, green: false },
+    { studentId: "s1", key: "tx1", slot: 1, num: 9, green: false },
+  ],
+  counts: {},
+};
+
+describe("SubScoresDialog", () => {
+  it("rates a mark with the Thông tư 22 thresholds", () => {
+    expect([8, 7.9, 6.5, 6.4, 5, 4.9].map(markRank)).toEqual([
+      "tot",
+      "kha",
+      "kha",
+      "dat",
+      "dat",
+      "chua_dat",
+    ]);
+  });
+
+  it("keeps changes as a draft until Lưu, with the average and level shown live", async () => {
+    const onChanged = vi.fn().mockResolvedValue(undefined);
+    render(
+      <SubScoresDialog
+        data={data}
+        student={data.students[0]!}
+        columnKey="tx1"
+        onClose={() => {}}
+        onChanged={onChanged}
+      />,
+    );
+    expect(screen.getByText("8,5")).toBeTruthy();
+    expect(screen.getByText("Tốt")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Thêm cột/ }));
+    fireEvent.change(screen.getByLabelText("Điểm 1.3"), { target: { value: "4" } });
+    // (8 + 9 + 4) / 3 = 7
+    expect(screen.getByText("7")).toBeTruthy();
+    expect(screen.getByText("Khá")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Điểm cộng"), { target: { value: "2" } });
+    // (8 + 9 + 4 + 2) / 3 = 7,7
+    expect(screen.getByText("7,7")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Hoàn tác/ }));
+    expect(screen.getByText("8,5")).toBeTruthy();
+    expect(screen.queryByLabelText("Điểm 1.3")).toBeNull();
+
+    fireEvent.change(screen.getByLabelText("Điểm 1.2"), { target: { value: "3" } });
+    expect(screen.getByText("Đạt")).toBeTruthy();
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: /Lưu/ })));
+    expect(fns.saveSub).toHaveBeenCalledWith({
+      data: { bookId: "b1", studentId: "s1", key: "tx1", slot: 1, num: 3 },
+    });
+    expect(fns.updateBook).not.toHaveBeenCalled();
+    expect(onChanged).toHaveBeenCalled();
+  });
+});
