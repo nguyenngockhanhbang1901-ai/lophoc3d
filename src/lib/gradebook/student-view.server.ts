@@ -1,0 +1,92 @@
+import { examDb } from "@/lib/exam/db.server";
+import type { BonusTotals, SubCell } from "./scores";
+import { studentBook, type StudentBook, type StudentBookSource } from "./student-view";
+
+const n = (v: number | string | null) => (v === null ? null : Number(v));
+
+/** Every gradebook of the student's class (any subject, any term), this student's row only. */
+export async function studentGrades(student: {
+  id: string;
+  class_id: string;
+  owner_id: string;
+}): Promise<StudentBook[]> {
+  const db = examDb();
+  const { data: books, error } = await db
+    .from("gb_books")
+    .select("id,subject,semester,school_year,columns,bonus_target")
+    .eq("class_id", student.class_id)
+    .eq("owner_id", student.owner_id);
+  if (error) throw new Error("Chưa tải được sổ điểm, hãy thử lại");
+  const list = (books ?? []) as StudentBookSource[];
+  if (!list.length) return [];
+  const ids = list.map((b) => b.id);
+  const [scores, bonus, subs] = await Promise.all([
+    db
+      .from("gb_scores")
+      .select("book_id,column_key,num,txt")
+      .eq("student_id", student.id)
+      .in("book_id", ids),
+    db
+      .from("gb_bonus")
+      .select("book_id,plus,minus,auto_plus,auto_minus,converted")
+      .eq("student_id", student.id)
+      .in("book_id", ids),
+    db
+      .from("gb_subscores")
+      .select("book_id,column_key,slot,num,green")
+      .eq("student_id", student.id)
+      .in("book_id", ids),
+  ]);
+  if (scores.error || bonus.error || subs.error)
+    throw new Error("Chưa tải được sổ điểm, hãy thử lại");
+  const out = list.map((b) => {
+    const mine = (
+      (scores.data ?? []) as {
+        book_id: string;
+        column_key: string;
+        num: number | string | null;
+        txt: string | null;
+      }[]
+    )
+      .filter((s) => s.book_id === b.id)
+      .map((s) => ({ column_key: s.column_key, num: n(s.num), txt: s.txt }));
+    const br = (
+      (bonus.data ?? []) as {
+        book_id: string;
+        plus: number | string;
+        minus: number | string;
+        auto_plus: number | string;
+        auto_minus: number | string;
+        converted: number | string;
+      }[]
+    ).find((x) => x.book_id === b.id);
+    const totals: BonusTotals | undefined = br && {
+      plus: Number(br.plus),
+      minus: Number(br.minus),
+      autoPlus: Number(br.auto_plus),
+      autoMinus: Number(br.auto_minus),
+      converted: Number(br.converted),
+    };
+    const cells = new Map<string, SubCell[]>();
+    for (const s of (subs.data ?? []) as {
+      book_id: string;
+      column_key: string;
+      slot: number;
+      num: number | string;
+      green: boolean;
+    }[]) {
+      if (s.book_id !== b.id) continue;
+      cells.set(s.column_key, [
+        ...(cells.get(s.column_key) ?? []),
+        { slot: s.slot, num: Number(s.num), green: s.green },
+      ]);
+    }
+    return studentBook(b, mine, totals, cells);
+  });
+  return out.sort(
+    (a, b) =>
+      b.schoolYear.localeCompare(a.schoolYear) ||
+      b.semester - a.semester ||
+      a.subject.localeCompare(b.subject, "vi"),
+  );
+}

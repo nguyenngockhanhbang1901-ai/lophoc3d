@@ -1,0 +1,122 @@
+// "Kết quả học tập" → Sổ điểm: the student's own marks from the teacher's gradebooks, read only.
+import { useEffect, useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { BookOpenCheck } from "lucide-react";
+import { myGrades } from "@/lib/gradebook/student.functions";
+import { yearAverages, type StudentBook } from "@/lib/gradebook/student-view";
+import { formatScore, RANK_LABEL, scoreClass, type Rank } from "@/lib/gradebook/scores";
+
+const RANK_CLASS: Record<Rank, string> = {
+  tot: "border-emerald-300 bg-emerald-50 text-emerald-700",
+  kha: "border-sky-300 bg-sky-50 text-sky-700",
+  dat: "border-amber-300 bg-amber-50 text-amber-700",
+  chua_dat: "border-red-300 bg-red-50 text-red-700",
+};
+const TERM = { 1: "Học kỳ I", 2: "Học kỳ II" } as const;
+
+export function GradesList({ token }: { token: string }) {
+  const load = useServerFn(myGrades);
+  const [books, setBooks] = useState<StudentBook[] | null>(null);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    load({ data: { token } })
+      .then((r) => setBooks(r.books))
+      .catch((e) => setError(e instanceof Error ? e.message : "Có lỗi, hãy thử lại"));
+  }, [load, token]);
+  if (error) return <p className="error-note">{error}</p>;
+  if (!books) return <p className="text-sm text-muted-foreground">Đang tải…</p>;
+  if (!books.length)
+    return (
+      <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
+        Giáo viên chưa nhập điểm cho lớp em.
+      </p>
+    );
+  const years = yearAverages(books);
+  return (
+    <div className="space-y-4">
+      {books.map((b) => (
+        <BookCard key={b.id} book={b} />
+      ))}
+      {years.length > 0 && (
+        <div className="rounded-xl border bg-card p-4">
+          <p className="mb-2 text-sm font-semibold">Điểm trung bình cả năm</p>
+          <ul className="space-y-1 text-sm">
+            {years.map((y) => (
+              <li key={`${y.subject}-${y.schoolYear}`} className="flex justify-between">
+                <span>
+                  {y.subject} · {y.schoolYear}
+                </span>
+                <b className={scoreClass(y.value)}>{formatScore(y.value)}</b>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      <p className="text-xs text-muted-foreground">
+        Điểm do giáo viên nhập, em chỉ xem được. Dấu * là điểm trung bình tạm tính khi chưa đủ các
+        cột điểm. Ô điểm phụ màu xanh là điểm 10 được đổi từ điểm cộng.
+      </p>
+    </div>
+  );
+}
+
+function BookCard({ book }: { book: StudentBook }) {
+  return (
+    <section className="overflow-hidden rounded-xl border bg-card shadow-sm">
+      <header className="flex flex-wrap items-center gap-2 border-b bg-sky-50 px-4 py-3">
+        <BookOpenCheck className="h-5 w-5 text-sky-600" />
+        <h3 className="font-semibold text-sky-900">{book.subject}</h3>
+        <span className="text-sm text-muted-foreground">
+          {TERM[book.semester]} · {book.schoolYear}
+        </span>
+      </header>
+      <div className="grid grid-cols-3 gap-2 p-4 sm:grid-cols-4 md:grid-cols-6">
+        {book.marks.map((m) => (
+          <div key={m.key} className="rounded-lg border bg-background p-2 text-center">
+            <p className="text-xs font-medium text-muted-foreground">{m.label}</p>
+            <p className={`text-lg font-bold ${scoreClass(m.value)}`}>
+              {m.kind === "dg" ? (m.text ?? "—") : m.value === null ? "—" : formatScore(m.value)}
+            </p>
+            {m.subs && m.subs.some((s) => s.num !== null) && (
+              <div className="mt-1 flex flex-wrap justify-center gap-1">
+                {m.subs.map((s, i) => (
+                  <span
+                    key={i}
+                    title={s.label}
+                    className={`rounded px-1 text-[11px] ${
+                      s.green
+                        ? "bg-emerald-500 text-white"
+                        : s.num === null
+                          ? "bg-muted text-muted-foreground"
+                          : "bg-sky-100 text-sky-900"
+                    }`}
+                  >
+                    {s.num === null ? "·" : formatScore(s.num)}
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
+      <footer className="flex flex-wrap items-center gap-3 border-t bg-emerald-50/40 px-4 py-3">
+        <span className="text-sm font-semibold">Điểm TB môn</span>
+        <span
+          className={`rounded-md px-3 py-1 text-lg font-bold ${
+            book.average === null ? "bg-muted text-muted-foreground" : "bg-emerald-600 text-white"
+          }`}
+        >
+          {book.average === null ? "—" : formatScore(book.average)}
+          {book.provisional && "*"}
+        </span>
+        {book.rank && (
+          <span
+            className={`rounded-md border px-2 py-0.5 text-sm font-semibold ${RANK_CLASS[book.rank]}`}
+          >
+            {RANK_LABEL[book.rank]}
+          </span>
+        )}
+      </footer>
+    </section>
+  );
+}
