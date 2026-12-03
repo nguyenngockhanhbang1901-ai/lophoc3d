@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import {
   behaviorOfDay,
   recordBehavior,
+  setBehaviorCount,
   undoBehavior,
   type BehaviorEvent,
 } from "@/lib/gradebook/gradebook.functions";
@@ -46,6 +47,7 @@ export function BehaviorPanel({
   const load = useServerFn(behaviorOfDay);
   const record = useServerFn(recordBehavior);
   const undo = useServerFn(undoBehavior);
+  const setCount = useServerFn(setBehaviorCount);
   const [day, setDay] = useState(vnToday());
   const [events, setEvents] = useState<BehaviorEvent[]>([]);
   const [last, setLast] = useState<(BehaviorEvent & { name: string }) | null>(null);
@@ -88,6 +90,21 @@ export function BehaviorPanel({
     }
   }
 
+  async function typeCount(studentId: string, kind: BehaviorKind, count: number) {
+    try {
+      const rows = await setCount({ data: { classId, studentId, kind, subject, day, count } });
+      setEvents((x) => [
+        ...x.filter((e) => !(e.studentId === studentId && e.kind === kind)),
+        ...rows,
+      ]);
+      setLast((l) => (l && rows.some((r) => r.id === l.id) ? l : null));
+      onRecorded?.();
+    } catch (e) {
+      setError(errorText(e));
+      void fetchDay();
+    }
+  }
+
   return (
     <div className="grid gap-3 pb-20">
       <div className="flex flex-wrap items-center gap-2">
@@ -103,8 +120,9 @@ export function BehaviorPanel({
         </span>
       </div>
       <p className="text-xs text-muted-foreground">
-        Chạm một lần = một lần ghi nhận. Ban cán sự báo lại các tiết khác thì giáo viên chủ nhiệm
-        ghi ở trang của lớp chủ nhiệm (đợt sau).
+        Chạm vào tên mục = thêm một lần; gõ số vào ô bên cạnh (rồi Enter) để sửa số lần cho đúng, gõ
+        0 để xóa. Ban cán sự báo lại các tiết khác thì giáo viên chủ nhiệm ghi ở trang của lớp chủ
+        nhiệm (đợt sau).
       </p>
       {error ? <p className="text-sm text-destructive">{error}</p> : null}
       <ol className="site-card divide-y">
@@ -116,16 +134,25 @@ export function BehaviorPanel({
               <span className="min-w-[150px] flex-1 font-medium">{s.fullName}</span>
               <div className="flex flex-wrap gap-1">
                 {BEHAVIOR_KINDS.map((k) => (
-                  <button
+                  <div
                     key={k}
-                    type="button"
-                    aria-label={`${BEHAVIOR_LABEL[k]} – ${s.fullName}`}
-                    className={`relative rounded-lg border px-2 py-1 text-xs ${BEHAVIOR_POSITIVE[k] ? "border-emerald-300 text-emerald-800 hover:bg-emerald-50" : "border-red-200 text-red-700 hover:bg-red-50"} ${c[k] ? (BEHAVIOR_POSITIVE[k] ? "bg-emerald-100" : "bg-red-100") : ""}`}
-                    onClick={() => void tap(s.id, s.fullName, k)}
+                    className={`flex items-stretch overflow-hidden rounded-lg border text-xs ${BEHAVIOR_POSITIVE[k] ? "border-emerald-300 text-emerald-800" : "border-red-200 text-red-700"} ${c[k] ? (BEHAVIOR_POSITIVE[k] ? "bg-emerald-100" : "bg-red-100") : ""}`}
                   >
-                    {SHORT[k]}
-                    {c[k] ? <b className="ml-1">{c[k]}</b> : null}
-                  </button>
+                    <button
+                      type="button"
+                      aria-label={`${BEHAVIOR_LABEL[k]} – ${s.fullName}`}
+                      className={`px-2 py-1 ${BEHAVIOR_POSITIVE[k] ? "hover:bg-emerald-50" : "hover:bg-red-50"}`}
+                      onClick={() => void tap(s.id, s.fullName, k)}
+                    >
+                      {SHORT[k]}
+                    </button>
+                    <CountBox
+                      value={c[k] ?? 0}
+                      label={`Số lần ${BEHAVIOR_LABEL[k]} – ${s.fullName}`}
+                      positive={BEHAVIOR_POSITIVE[k]}
+                      onSet={(n) => void typeCount(s.id, k, n)}
+                    />
+                  </div>
                 ))}
               </div>
             </li>
@@ -158,5 +185,50 @@ export function BehaviorPanel({
         </div>
       ) : null}
     </div>
+  );
+}
+
+/** The number of times, typed: saved on Enter or when leaving the box, Esc puts it back. */
+function CountBox({
+  value,
+  label,
+  positive,
+  onSet,
+}: {
+  value: number;
+  label: string;
+  positive: boolean;
+  onSet: (n: number) => void;
+}) {
+  const [text, setText] = useState(value ? String(value) : "");
+  useEffect(() => setText(value ? String(value) : ""), [value]);
+  function commit() {
+    const n = text.trim() === "" ? 0 : Number(text);
+    if (!Number.isInteger(n) || n < 0 || n > 50) {
+      setText(value ? String(value) : "");
+      return;
+    }
+    if (n !== value) onSet(n);
+  }
+  return (
+    <input
+      aria-label={label}
+      inputMode="numeric"
+      maxLength={2}
+      placeholder="0"
+      className={`w-8 border-l bg-white/70 text-center font-bold outline-none placeholder:font-normal placeholder:text-muted-foreground/50 focus:bg-white ${positive ? "border-emerald-300 focus:ring-1 focus:ring-emerald-400" : "border-red-200 focus:ring-1 focus:ring-red-300"}`}
+      value={text}
+      onChange={(e) => setText(e.target.value.replace(/\D/g, ""))}
+      onFocus={(e) => e.target.select()}
+      onBlur={commit}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") e.currentTarget.blur();
+        if (e.key === "Escape") {
+          const el = e.currentTarget;
+          setText(value ? String(value) : "");
+          setTimeout(() => el.blur());
+        }
+      }}
+    />
   );
 }

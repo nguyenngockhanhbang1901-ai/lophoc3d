@@ -746,6 +746,35 @@ export const behaviorOfDay = createServerFn({ method: "POST" })
     }));
   });
 
+/** Set how many records of one kind a student has on a day (typed number instead of taps). */
+export const setBehaviorCount = createServerFn({ method: "POST" })
+  .middleware([requireOwner])
+  .inputValidator(
+    z.object({
+      classId: uuid,
+      studentId: uuid,
+      kind: z.enum(BEHAVIOR_KINDS),
+      subject: z.string().trim().max(60),
+      day,
+      count: z.number().int().min(0).max(50),
+    }),
+  )
+  .handler(async ({ data, context }): Promise<BehaviorEvent[]> => {
+    await owned(context.userId, data.classId);
+    const { studentsInClass } = await import("@/lib/exam/db.server");
+    if (!(await studentsInClass(data.classId, [data.studentId])).length)
+      throw new Error("Học sinh không thuộc lớp này");
+    const { setBehaviorCount: set } = await import("./behavior.server");
+    const rows = await set(context.userId, data);
+    await settleSubject(context.userId, data.classId, data.subject, data.studentId);
+    return rows.map((r) => ({
+      id: r.id,
+      studentId: data.studentId,
+      kind: data.kind,
+      createdAt: r.createdAt,
+    }));
+  });
+
 /** Put (or remove, num = null) a sub-score; a green 10 in that slot moves on to the next one. */
 export const saveSub = createServerFn({ method: "POST" })
   .middleware([requireOwner])
