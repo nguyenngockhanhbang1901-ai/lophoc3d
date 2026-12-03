@@ -26,6 +26,7 @@ vi.mock("@/lib/gradebook/gradebook.functions", () => ({
   behaviorOfDay: vi.fn().mockResolvedValue([]),
   recordBehavior: vi.fn(),
   undoBehavior: vi.fn(),
+  setBehaviorCount: vi.fn(),
 }));
 
 import { GradesPage } from "./GradesPage";
