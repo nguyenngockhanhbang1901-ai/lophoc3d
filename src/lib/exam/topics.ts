@@ -119,3 +119,56 @@ export function flatten(
 export function isEmptyTopic(topics: Topic[], banks: BankRef[], id: string): boolean {
   return !topics.some((t) => t.parent_id === id) && !banks.some((b) => b.topic_id === id);
 }
+
+/**
+ * Everything under a node, for deleting a whole branch: its topics deepest first (so a child
+ * always goes before its parent) and every dạng toán inside.
+ */
+export function branchOf(
+  topics: Topic[],
+  banks: BankRef[],
+  id: string,
+): { topicIds: string[]; bankIds: string[] } {
+  const topicIds: string[] = [];
+  const walk = (t: string) => {
+    for (const c of topics.filter((x) => x.parent_id === t)) walk(c.id);
+    topicIds.push(t);
+  };
+  walk(id);
+  const inside = new Set(topicIds);
+  return {
+    topicIds,
+    bankIds: banks.filter((b) => b.topic_id !== null && inside.has(b.topic_id)).map((b) => b.id),
+  };
+}
+
+/** Topic and dạng ids whose own title (or a question inside, for dạng) matches, with their ancestors. */
+export function matchingIds(
+  topics: Topic[],
+  banks: BankRef[],
+  text: string,
+  banksWithMatchingQuestions: ReadonlySet<string> = new Set(),
+): Set<string> {
+  const q = text.trim().toLocaleLowerCase("vi");
+  const out = new Set<string>();
+  if (!q) return out;
+  const hit = (s: string) => s.toLocaleLowerCase("vi").includes(q);
+  const keep = (topicId: string | null) => {
+    for (const a of ancestors(topics, topicId)) out.add(a);
+  };
+  for (const t of topics)
+    if (hit(t.title)) {
+      out.add(t.id);
+      keep(t.parent_id);
+      // a matching bài shows what is inside it too
+      const { topicIds, bankIds } = branchOf(topics, banks, t.id);
+      topicIds.forEach((x) => out.add(x));
+      bankIds.forEach((x) => out.add(x));
+    }
+  for (const b of banks)
+    if (hit(b.title) || banksWithMatchingQuestions.has(b.id)) {
+      out.add(b.id);
+      keep(b.topic_id);
+    }
+  return out;
+}

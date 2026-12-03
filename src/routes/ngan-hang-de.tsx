@@ -27,7 +27,7 @@ export const Route = createFileRoute("/ngan-hang-de")({
 function QuestionBankPage() {
   const user = useTeacher();
   return (
-    <TeacherShell current="bank" title="Ngân hàng đề">
+    <TeacherShell current="bank">
       {user === undefined ? (
         <p className="text-muted-foreground">Đang tải…</p>
       ) : user === null ? (

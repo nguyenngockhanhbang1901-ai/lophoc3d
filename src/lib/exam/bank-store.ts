@@ -242,3 +242,16 @@ export async function copyQuestion(
 ): Promise<string> {
   return saveQuestion({ bankId: toBankId, level: q.level, topic: q.topic, body: q.body }, position);
 }
+
+/** Dạng toán holding a question whose text contains the words (for the tree's search box). */
+export async function banksWithQuestionText(text: string): Promise<Set<string>> {
+  const t = text.trim().replace(/[%_,()]/g, " ");
+  if (t.length < 2) return new Set();
+  const { data, error } = await db()
+    .from("exam_questions")
+    .select("bank_id")
+    .ilike("body->>stem", `%${t}%`)
+    .limit(500);
+  if (error) return new Set();
+  return new Set(((data ?? []) as { bank_id: string }[]).map((r) => r.bank_id));
+}

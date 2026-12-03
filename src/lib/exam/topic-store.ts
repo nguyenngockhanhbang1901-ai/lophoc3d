@@ -71,3 +71,42 @@ export async function deleteTopic(id: string): Promise<void> {
       error,
     );
 }
+
+/** Assignments and matrices whose slots draw from any of these topics or dạng toán. */
+export async function branchUsage(
+  topicIds: string[],
+  bankIds: string[],
+): Promise<{ assignments: string[]; matrices: string[] }> {
+  const ids = new Set([...topicIds, ...bankIds]);
+  const uses = (slots: unknown) =>
+    Array.isArray(slots) &&
+    slots.some((s: { bankId?: string; topicId?: string }) =>
+      [s?.bankId, s?.topicId].some((x) => x && ids.has(x)),
+    );
+  const [a, m] = await Promise.all([
+    db().from("exam_assignments").select("title,slots"),
+    db().from("exam_matrices").select("title,slots").eq("purpose", "bank"),
+  ]);
+  if (a.error || m.error)
+    fail("Không kiểm tra được nhánh đang được dùng ở đâu", a.error ?? m.error);
+  const titles = (rows: unknown) =>
+    ((rows ?? []) as { title: string; slots: unknown }[])
+      .filter((r) => uses(r.slots))
+      .map((r) => r.title);
+  return { assignments: titles(a.data), matrices: titles(m.data) };
+}
+
+/**
+ * Delete a whole branch: its dạng toán (their questions go with them) and then its topics,
+ * deepest first so no topic is removed while something still sits under it.
+ */
+export async function deleteBranch(topicIds: string[], bankIds: string[]): Promise<void> {
+  if (bankIds.length) {
+    const { error } = await db().from("exam_banks").delete().in("id", bankIds);
+    if (error) fail("Không xóa được dạng toán trong nhánh", error);
+  }
+  for (const id of topicIds) {
+    const { error } = await db().from("exam_topics").delete().eq("id", id);
+    if (error) fail("Không xóa được nhánh", error);
+  }
+}
