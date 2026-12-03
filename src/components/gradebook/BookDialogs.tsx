@@ -270,7 +270,10 @@ export function SmasImportDialog({
       });
       onDone(
         r.bookId,
-        `Đã nhập sổ điểm ${sheet.subject} lớp ${sheet.className}: ${r.saved} ô điểm.`,
+        `Đã nhập sổ điểm ${sheet.subject} lớp ${sheet.className}: ${r.saved} ô điểm.` +
+          (r.skipped
+            ? ` Bỏ qua ${r.skipped} ô ở cột có điểm phụ (điểm cột đó do web tính từ điểm phụ).`
+            : ""),
       );
     } catch (e) {
       setError(errorText(e));
