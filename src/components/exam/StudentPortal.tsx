@@ -36,6 +36,7 @@ import { readStudentToken, writeStudentToken } from "@/lib/exam/student-token";
 import { LoginScreen } from "@/components/site/LoginScreen";
 import { AuthorCredit, SiteLogo } from "@/components/site/brand";
 import { HistoryList } from "./StudentHistory";
+import { GradesList } from "./StudentGrades";
 import { LessonList } from "./StudentLessons";
 import type { Notice } from "@/lib/exam/retakes.server";
 import { passwordProblem } from "@/lib/exam/accounts";
@@ -262,7 +263,18 @@ export function StudentPortal() {
             />
           )}
           {tab === "assigned" && <AssignedList token={token} onOpen={setOpenAssignment} />}
-          {tab === "history" && <HistoryList token={token} />}
+          {tab === "history" && (
+            <div className="space-y-6">
+              <section>
+                <h2 className="mb-3 text-lg font-semibold">Sổ điểm môn học</h2>
+                <GradesList token={token} />
+              </section>
+              <section>
+                <h2 className="mb-3 text-lg font-semibold">Bài thi trực tuyến</h2>
+                <HistoryList token={token} />
+              </section>
+            </div>
+          )}
           {tab === "notices" && (
             <NoticeList
               notices={notices}
