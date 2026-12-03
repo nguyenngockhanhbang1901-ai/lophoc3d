@@ -56,16 +56,31 @@ export function defaultColumns(txCount = 4, comment = true): BookColumn[] {
 
 export const isNumeric = (c: BookColumn) => c.kind === "tx" || c.kind === "gk" || c.kind === "ck";
 
-/** A score cell typed by the teacher: 0–10, comma or dot, at most two decimals. */
+/**
+ * A score cell typed by the teacher: 0–10, comma or dot, at most two decimals. Digits alone are
+ * read with the comma put in: "6" = 6,0, "72" = 7,2, "10" or "100" = 10,0, "725" = 7,25.
+ */
 export function parseScore(text: string): number | null | "invalid" {
   const t = text.trim().replace(",", ".");
   if (!t) return null;
+  if (/^\d{2,3}$/.test(t)) {
+    if (t === "10" || t === "100") return 10;
+    return Number(`${t[0]}.${t.slice(1)}`);
+  }
   if (!/^\d{1,2}(\.\d{1,2})?$/.test(t)) return "invalid";
   const n = Number(t);
   return n >= 0 && n <= 10 ? n : "invalid";
 }
 
+/** A mark as shown: always with at least one decimal (6 → "6,0", 7,25 stays "7,25"). */
 export function formatScore(n: number | null | undefined): string {
+  if (n === null || n === undefined) return "";
+  const r = Math.round(n * 100) / 100;
+  return (Number.isInteger(r * 10) ? r.toFixed(1) : String(r)).replace(".", ",");
+}
+
+/** A plain number (bonus points, counts): no decimals added ("1", "2,5"). */
+export function formatNumber(n: number | null | undefined): string {
   if (n === null || n === undefined) return "";
   return String(Math.round(n * 100) / 100).replace(".", ",");
 }

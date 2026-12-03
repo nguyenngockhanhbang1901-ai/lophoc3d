@@ -67,7 +67,7 @@ describe("ScoreGrid", () => {
       data: { bookId: "b1", cells: [{ studentId: "s1", key: "tx1", num: 8.5, txt: null }] },
     });
     const gk = screen.getByLabelText("GK – Trần Văn Bình") as HTMLInputElement;
-    fireEvent.change(gk, { target: { value: "11" } });
+    fireEvent.change(gk, { target: { value: "10,5" } });
     fireEvent.blur(gk);
     expect(gk.className).toContain("border-red-500");
     expect(fns.saveScores).toHaveBeenCalledTimes(1);
@@ -98,6 +98,20 @@ describe("ScoreGrid", () => {
     fireEvent.click(cell);
     expect(onSubs).toHaveBeenCalled();
     // TX1 1 + TX2 0 → provisional ĐTB marked *
-    expect(screen.getByText("6*")).toBeTruthy();
+    expect(screen.getByText("6,0*")).toBeTruthy();
+  });
+
+  it("puts the comma in and goes to the next student after two digits", async () => {
+    const changed = vi.fn();
+    render(<ScoreGrid data={data} onChanged={changed} onBonus={() => {}} onSubs={() => {}} />);
+    const cell = screen.getByLabelText("GK – Trần Văn Bình") as HTMLInputElement;
+    cell.focus();
+    fireEvent.change(cell, { target: { value: "72" } });
+    await waitFor(() =>
+      expect(fns.saveScores).toHaveBeenLastCalledWith({
+        data: { bookId: "b1", cells: [{ studentId: "s1", key: "gk", num: 7.2, txt: null }] },
+      }),
+    );
+    await waitFor(() => expect(cell.value).toBe("7,2"));
   });
 });

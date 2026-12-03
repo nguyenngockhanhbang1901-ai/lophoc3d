@@ -24,6 +24,7 @@ import {
   ONLINE_BASE,
   RANK_LABEL,
   classCells,
+  formatNumber,
   formatScore,
   markRank,
   parseScore,
@@ -102,8 +103,8 @@ export function SubScoresDialog({
         formatScore(cells.find((c) => c.slot === subSlot(col, i))?.num ?? null),
       ),
       mine: split ? classCells(cells).map((c) => ({ text: formatScore(c.num), from: c.slot })) : [],
-      plus: formatScore(shown.plus || null),
-      minus: formatScore(shown.minus || null),
+      plus: formatNumber(shown.plus || null),
+      minus: formatNumber(shown.minus || null),
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [data],

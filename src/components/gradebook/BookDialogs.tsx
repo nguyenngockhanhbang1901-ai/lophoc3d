@@ -25,6 +25,7 @@ import {
   DEFAULT_POINTS,
   DEFAULT_RULE,
   defaultColumns,
+  formatNumber,
   formatScore,
   shownBonus,
   parseScore,
@@ -660,8 +661,8 @@ export function BonusDialog({
   const history = useServerFn(bonusHistory);
   const current = data.bonus.find((b) => b.studentId === student.id);
   const shown = shownBonus(current);
-  const [plus, setPlus] = useState(formatScore(shown.plus || null));
-  const [minus, setMinus] = useState(formatScore(shown.minus || null));
+  const [plus, setPlus] = useState(formatNumber(shown.plus || null));
+  const [minus, setMinus] = useState(formatNumber(shown.minus || null));
   const [note, setNote] = useState(current?.note ?? "");
   const [log, setLog] = useState<Awaited<ReturnType<typeof history>> | null>(null);
   const [busy, setBusy] = useState(false);
@@ -744,7 +745,7 @@ export function BonusDialog({
             </p>
             {current?.converted ? (
               <p className="mt-1">
-                Đã đổi {formatScore(current.converted)} điểm cộng thành{" "}
+                Đã đổi {formatNumber(current.converted)} điểm cộng thành{" "}
                 {Math.round(current.converted / 10)} điểm 10 xanh (không tính lại vào ô Điểm cộng).
               </p>
             ) : null}
@@ -755,8 +756,8 @@ export function BonusDialog({
                 log.map((h, i) => (
                   <li key={i} className="border-b py-1">
                     {new Date(h.at).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}: cộng{" "}
-                    {formatScore(h.plusOld) || 0} → {formatScore(h.plusNew) || 0}, trừ{" "}
-                    {formatScore(h.minusOld) || 0} → {formatScore(h.minusNew) || 0}
+                    {formatNumber(h.plusOld) || 0} → {formatNumber(h.plusNew) || 0}, trừ{" "}
+                    {formatNumber(h.minusOld) || 0} → {formatNumber(h.minusNew) || 0}
                     {h.note ? ` · ${h.note}` : ""}
                   </li>
                 ))

@@ -219,21 +219,28 @@ export function AssignedList({
                 )}
               </div>
             </div>
-            <Button
-              onClick={() => onOpen(a.id)}
-              variant={
-                a.inProgressId || (state !== "scheduled" && a.canStart) ? "default" : "outline"
-              }
-            >
-              {a.inProgressId
-                ? "Làm tiếp"
-                : state !== "scheduled" && a.canStart
-                  ? a.attemptsUsed > 0 || a.lastStatus
-                    ? "Làm đề mới"
-                    : "Vào làm bài"
-                  : "Xem"}
-              <ArrowRight />
-            </Button>
+            {state === "closed" && !a.inProgressId && !a.canStart ? (
+              // nothing left to do here: the paper is looked back at in Kết quả học tập
+              <span className="text-xs text-muted-foreground">
+                Đã đóng · xem lại bài ở mục Kết quả học tập
+              </span>
+            ) : (
+              <Button
+                onClick={() => onOpen(a.id)}
+                variant={
+                  a.inProgressId || (state !== "scheduled" && a.canStart) ? "default" : "outline"
+                }
+              >
+                {a.inProgressId
+                  ? "Làm tiếp"
+                  : state !== "scheduled" && a.canStart
+                    ? a.attemptsUsed > 0 || a.lastStatus
+                      ? "Làm đề mới"
+                      : "Vào làm bài"
+                    : "Xem"}
+                <ArrowRight />
+              </Button>
+            )}
           </li>
         );
       })}
