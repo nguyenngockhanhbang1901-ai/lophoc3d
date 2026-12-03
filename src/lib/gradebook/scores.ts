@@ -11,6 +11,16 @@ export const columnSchema = z.object({
   label: z.string().trim().min(1).max(30),
   /** SMAS PointCode when the column came from a SMAS file */
   smasCode: z.string().max(40).optional(),
+  /**
+   * TX only, "điểm phụ": the cell shows the average (or the sum) of up to 30 sub-scores, named
+   * 1.1, 1.2… by default; their values live in gb_subscores
+   */
+  subs: z
+    .object({
+      labels: z.array(z.string().trim().min(1).max(12)).min(1).max(30),
+      mode: z.enum(["avg", "sum"]).default("avg"),
+    })
+    .optional(),
 });
 export type BookColumn = z.infer<typeof columnSchema>;
 export const columnsSchema = z.array(columnSchema).min(1).max(20);
@@ -73,7 +83,10 @@ export function adjusted(raw: number | null, bonus: Bonus | undefined): number |
 
 export type Values = Record<string, number | null>;
 
-/** Numeric values of a student as they count: the bonus target column carries the bonus. */
+/**
+ * Numeric values of a student as they count: the bonus target column carries the bonus. A column
+ * with sub-scores is stored already worked out (bonus included, see subValue), so it is used as is.
+ */
 export function effectiveValues(
   columns: BookColumn[],
   raw: Values,
@@ -84,7 +97,7 @@ export function effectiveValues(
   for (const c of columns) {
     if (!isNumeric(c)) continue;
     const v = raw[c.key] ?? null;
-    out[c.key] = target === c.key ? adjusted(v, bonus) : v;
+    out[c.key] = target === c.key && !c.subs ? adjusted(v, bonus) : v;
   }
   return out;
 }
@@ -97,7 +110,7 @@ export function effectiveValues(
 export function termAverage(
   columns: BookColumn[],
   values: Values,
-): { average: number | null; complete: boolean } {
+): { average: number | null; complete: boolean; provisional: number | null } {
   const tx = columns.filter((c) => c.kind === "tx").map((c) => values[c.key] ?? null);
   const gk = columns.find((c) => c.kind === "gk");
   const ck = columns.find((c) => c.kind === "ck");
@@ -105,9 +118,13 @@ export function termAverage(
   const k = ck ? (values[ck.key] ?? null) : null;
   const filled = tx.filter((v): v is number => v !== null);
   const complete = !!gk && !!ck && g !== null && k !== null && filled.length === tx.length;
-  if (g === null || k === null || !filled.length) return { average: null, complete };
+  // "tạm tính": the same weights over whatever is filled so far (TX ×1, GK ×2, CK ×3)
+  const parts = filled.reduce((a, b) => a + b, 0) + 2 * (g ?? 0) + 3 * (k ?? 0);
+  const weight = filled.length + (g === null ? 0 : 2) + (k === null ? 0 : 3);
+  const provisional = weight ? round1(parts / weight) : null;
+  if (g === null || k === null || !filled.length) return { average: null, complete, provisional };
   const sum = filled.reduce((a, b) => a + b, 0) + 2 * g + 3 * k;
-  return { average: round1(sum / (filled.length + 5)), complete };
+  return { average: round1(sum / (filled.length + 5)), complete, provisional };
 }
 
 /** ĐTB cả năm = (ĐTB HK I + 2·ĐTB HK II) / 3. */
@@ -152,6 +169,8 @@ export const bonusRuleSchema = z.object({
   minusKinds: z.array(z.enum(BEHAVIOR_KINDS)),
   minusEvery: z.number().int().min(1).max(50),
   minusStep: z.number().min(0.05).max(5),
+  /** points each record adds (or takes off) at once; missing kinds use DEFAULT_POINTS */
+  points: z.record(z.enum(BEHAVIOR_KINDS), z.number().min(-10).max(10)).optional(),
 });
 export type BonusRule = z.infer<typeof bonusRuleSchema>;
 
@@ -217,4 +236,143 @@ export function nextTxColumn(
     label: added.label,
     columns: [...columns.slice(0, at), added, ...columns.slice(at)],
   };
+}
+
+// ---------- điểm phụ (sub-scores of a TX column) and the automatic bonus ----------
+
+export interface SubCell {
+  slot: number;
+  num: number;
+  /** a 10 converted from the bonus: kept until the teacher deletes it */
+  green: boolean;
+}
+
+export const MAX_SUBS = 30;
+
+/** Default names of a TX column's sub-scores: the 2nd TX column gives 2.1, 2.2, … */
+export function subLabels(columns: BookColumn[], key: string, count: number): string[] {
+  const n = columns.filter((c) => c.kind === "tx").findIndex((c) => c.key === key) + 1;
+  return Array.from({ length: count }, (_, i) => `${n || 1}.${i + 1}`);
+}
+
+/**
+ * The value a column with sub-scores shows: average (or sum) of the filled sub-scores, the
+ * bonus left over (plus − minus − what became green 10s) added to their total, within 0–10,
+ * rounded to one decimal. Null while no sub-score is filled.
+ */
+export function subValue(cells: SubCell[], mode: "avg" | "sum", net = 0): number | null {
+  if (!cells.length) return null;
+  const total = cells.reduce((s, c) => s + c.num, 0) + net;
+  const v = mode === "sum" ? total : total / cells.length;
+  return round1(Math.min(10, Math.max(0, v)));
+}
+
+export type BonusPoints = Partial<Record<BehaviorKind, number>>;
+export const DEFAULT_POINTS: Record<BehaviorKind, number> = {
+  phat_bieu: 1,
+  len_bang: 1,
+  lam_tot: 2,
+  khong_lam_bai: -1,
+  khong_chuan_bi: -1,
+  mat_trat_tu: -1,
+};
+
+/** Every record counts at once: plus = sum of positive points, minus = sum of negative ones. */
+export function autoBonus(counts: Counts, points: BonusPoints): Bonus {
+  let plus = 0;
+  let minus = 0;
+  for (const k of BEHAVIOR_KINDS) {
+    const p = (points[k] ?? DEFAULT_POINTS[k]) * (counts[k] ?? 0);
+    if (p > 0) plus += p;
+    else minus -= p;
+  }
+  const r = (n: number) => Math.round(n * 100) / 100;
+  return { plus: r(plus), minus: r(minus) };
+}
+
+export interface BonusTotals {
+  plus: number;
+  minus: number;
+  autoPlus: number;
+  autoMinus: number;
+  converted: number;
+}
+
+/**
+ * What is left of the bonus after the green 10s it already became. Green 10s are never taken
+ * back: when records are undone and the bonus falls below what was converted, nothing is left
+ * (only real penalties below zero still count).
+ */
+export function netBonus(b: BonusTotals | undefined): number {
+  if (!b) return 0;
+  const raw = b.plus + b.autoPlus - b.minus - b.autoMinus;
+  const left = raw >= b.converted ? raw - b.converted : Math.min(raw, 0);
+  return Math.round(left * 100) / 100;
+}
+
+/** How many new green 10s the bonus becomes: while more than 10 is left, 10 of it turns green. */
+export function greensDue(net: number): number {
+  let n = 0;
+  let left = net;
+  while (left > 10 + 1e-9) {
+    left -= 10;
+    n += 1;
+  }
+  return n;
+}
+
+/**
+ * Put a mark into a slot. A green 10 sitting there moves on to the next free slot after it
+ * (several greens keep their order); a non-green mark there is replaced. Returns the new cells,
+ * sorted by slot; slots may run past the column's current sub-columns (the caller adds them).
+ */
+export function placeSub(cells: SubCell[], slot: number, num: number): SubCell[] {
+  const at = cells.find((c) => c.slot === slot);
+  const rest = cells.filter((c) => c.slot !== slot);
+  const out: SubCell[] = [...rest, { slot, num, green: false }];
+  if (at?.green) {
+    let s = slot + 1;
+    while (out.some((c) => c.slot === s)) s += 1;
+    out.push({ slot: s, num: at.num, green: true });
+  }
+  return out.sort((a, b) => a.slot - b.slot);
+}
+
+/** Add green 10s in the first free slots. */
+export function addGreens(cells: SubCell[], count: number): SubCell[] {
+  const out = [...cells];
+  for (let i = 0; i < count; i++) {
+    let s = 0;
+    while (out.some((c) => c.slot === s)) s += 1;
+    out.push({ slot: s, num: 10, green: true });
+  }
+  return out.sort((a, b) => a.slot - b.slot);
+}
+
+/** The first slot with no mark (the next sub-column when every one is used). */
+export function firstFreeSlot(cells: SubCell[]): number {
+  let s = 0;
+  while (cells.some((c) => c.slot === s)) s += 1;
+  return s;
+}
+
+/**
+ * The bonus as one plus/minus pair, for effectiveValues on a column without sub-scores: manual
+ * and automatic parts together, the green 10s already given counted as spent.
+ */
+export function totalBonus(b: BonusTotals | undefined): Bonus | undefined {
+  if (!b) return undefined;
+  const n = netBonus(b);
+  return n >= 0 ? { plus: n, minus: 0 } : { plus: 0, minus: -n };
+}
+
+/** One more sub-score column (named like its neighbours: 1.4 after 1.3), at most 30. */
+export function withExtraSub(columns: BookColumn[], key: string): BookColumn[] {
+  return columns.map((c) => {
+    if (c.key !== key || !c.subs) return c;
+    if (c.subs.labels.length >= MAX_SUBS)
+      throw new Error(`Cột ${c.label} đã đủ ${MAX_SUBS} điểm phụ`);
+    const next = subLabels(columns, key, c.subs.labels.length + 1).pop()!;
+    return { ...c, subs: { ...c.subs, labels: [...c.subs.labels, next] } };
+  });
 }

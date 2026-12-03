@@ -1,6 +1,7 @@
 // The score table of one book: type a score and press Enter (moves down) or Tab; each cell is
 // saved on its own. Bonus/penalty columns open a dialog; the average follows Thông tư 22.
 import { useEffect, useMemo, useRef, useState } from "react";
+import { ChevronDown, Plus } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import { saveScores, type BookData } from "@/lib/gradebook/gradebook.functions";
 import {
@@ -12,7 +13,9 @@ import {
   parseScore,
   scoreClass,
   termAverage,
+  totalBonus,
   type BehaviorKind,
+  type SubCell,
   type BookColumn,
   type Values,
 } from "@/lib/gradebook/scores";
@@ -33,8 +36,15 @@ export function studentValues(data: BookData) {
     raw.set(s.studentId, { ...(raw.get(s.studentId) ?? {}), [s.key]: s.num });
     txt.set(s.studentId, { ...(txt.get(s.studentId) ?? {}), [s.key]: s.txt });
   }
-  const bonus = new Map(data.bonus.map((b) => [b.studentId, b]));
-  return { raw, txt, bonus };
+  // manual + automatic bonus as one pair (columns with sub-scores already include it)
+  const bonus = new Map(data.bonus.map((b) => [b.studentId, totalBonus(b)!]));
+  const totals = new Map(data.bonus.map((b) => [b.studentId, b]));
+  const subs = new Map<string, SubCell[]>();
+  for (const x of data.subs) {
+    const k = `${x.studentId}|${x.key}`;
+    subs.set(k, [...(subs.get(k) ?? []), { slot: x.slot, num: x.num, green: x.green }]);
+  }
+  return { raw, txt, bonus, totals, subs };
 }
 
 function countsText(c: Partial<Record<BehaviorKind, number>> | undefined): {
@@ -57,17 +67,23 @@ export function ScoreGrid({
   data,
   onChanged,
   onBonus,
+  onSubs,
+  onAddSub,
 }: {
   data: BookData;
   onChanged: (
     cells: { studentId: string; key: string; num: number | null; txt: string | null }[],
   ) => void;
   onBonus: (student: Student) => void;
+  /** open the sub-scores of one student's column */
+  onSubs: (student: Student, column: BookColumn) => void;
+  /** add one more sub-score column to a column that has them */
+  onAddSub: (column: BookColumn) => void;
 }) {
   const save = useServerFn(saveScores);
   const cols = data.book.columns;
   const students = useMemo(() => sortedStudents(data), [data]);
-  const { raw, txt, bonus } = useMemo(() => studentValues(data), [data]);
+  const { raw, txt, bonus, totals, subs } = useMemo(() => studentValues(data), [data]);
   const [error, setError] = useState("");
   const tableRef = useRef<HTMLTableElement>(null);
 
@@ -102,7 +118,10 @@ export function ScoreGrid({
     if (el instanceof HTMLInputElement) el.select();
   }
 
-  const hasBonus = !!data.book.bonusTarget || data.bonus.some((b) => b.plus || b.minus);
+  const hasBonus =
+    !!data.book.bonusTarget ||
+    data.bonus.some((b) => b.plus || b.minus || b.autoPlus || b.autoMinus);
+  const target = data.book.bonusTarget ?? cols.find((c) => c.kind === "tx")?.key ?? null;
 
   return (
     <div className="grid gap-2">
@@ -116,10 +135,23 @@ export function ScoreGrid({
               {cols.map((c) => (
                 <th
                   key={c.key}
-                  className={`px-1 py-2 ${c.kind === "nx" ? "min-w-[200px] text-left" : "w-16 text-center"} ${c.key === data.book.bonusTarget ? "bg-amber-100" : ""}`}
-                  title={c.key === data.book.bonusTarget ? "Cột nhận điểm cộng/trừ" : undefined}
+                  className={`px-1 py-2 ${c.kind === "nx" ? "min-w-[200px] text-left" : "w-16 text-center"} ${c.key === target && hasBonus ? "bg-amber-100" : ""}`}
+                  title={c.key === target && hasBonus ? "Cột nhận điểm cộng/trừ" : undefined}
                 >
-                  {c.label}
+                  <span className="inline-flex items-center gap-0.5">
+                    {c.label}
+                    {c.subs ? (
+                      <button
+                        type="button"
+                        className="rounded px-0.5 text-primary hover:bg-primary/10"
+                        aria-label={`Thêm cột điểm phụ cho ${c.label}`}
+                        title={`Thêm cột điểm phụ (${c.subs.labels.length}/30)`}
+                        onClick={() => onAddSub(c)}
+                      >
+                        <Plus size={13} />
+                      </button>
+                    ) : null}
+                  </span>
                 </th>
               ))}
               <th className="w-14 px-1 py-2 text-center text-emerald-700">Cộng</th>
@@ -137,8 +169,10 @@ export function ScoreGrid({
             {students.map((s, ri) => {
               const values = raw.get(s.id) ?? {};
               const b = bonus.get(s.id);
-              const eff = effectiveValues(cols, values, b, data.book.bonusTarget);
+              const eff = effectiveValues(cols, values, b, target);
+              const t = totals.get(s.id);
               const avg = termAverage(cols, eff);
+              const shown = avg.average ?? avg.provisional;
               const ct = countsText(data.counts[s.id]);
               return (
                 <tr
@@ -155,23 +189,36 @@ export function ScoreGrid({
                   {cols.map((c, ci) => (
                     <td
                       key={c.key}
-                      className={`px-0.5 py-0.5 ${c.key === data.book.bonusTarget ? "bg-amber-50" : ""}`}
+                      className={`px-0.5 py-0.5 ${c.key === target && hasBonus ? "bg-amber-50" : ""}`}
                     >
-                      <Cell
-                        col={c}
-                        id={`${ri}:${ci}`}
-                        initial={
-                          isNumeric(c) ? formatScore(values[c.key]) : (txt.get(s.id)?.[c.key] ?? "")
-                        }
-                        effective={
-                          c.key === data.book.bonusTarget && eff[c.key] !== (values[c.key] ?? null)
-                            ? eff[c.key]
-                            : undefined
-                        }
-                        label={`${c.label} – ${s.fullName}`}
-                        onCommit={(t) => commit(s.id, c, t)}
-                        onMove={(dr, dc) => focusCell(ri + dr, ci + dc)}
-                      />
+                      {c.subs ? (
+                        <SubsCell
+                          id={`${ri}:${ci}`}
+                          value={values[c.key] ?? null}
+                          cells={subs.get(`${s.id}|${c.key}`) ?? []}
+                          mode={c.subs.mode}
+                          label={`${c.label} – ${s.fullName}`}
+                          onOpen={() => onSubs(s, c)}
+                        />
+                      ) : (
+                        <Cell
+                          col={c}
+                          id={`${ri}:${ci}`}
+                          initial={
+                            isNumeric(c)
+                              ? formatScore(values[c.key])
+                              : (txt.get(s.id)?.[c.key] ?? "")
+                          }
+                          effective={
+                            c.key === target && eff[c.key] !== (values[c.key] ?? null)
+                              ? eff[c.key]
+                              : undefined
+                          }
+                          label={`${c.label} – ${s.fullName}`}
+                          onCommit={(t) => commit(s.id, c, t)}
+                          onMove={(dr, dc) => focusCell(ri + dr, ci + dc)}
+                        />
+                      )}
                     </td>
                   ))}
                   <td className="px-0.5 text-center">
@@ -181,8 +228,8 @@ export function ScoreGrid({
                       onClick={() => onBonus(s)}
                       aria-label={`Điểm cộng – ${s.fullName}`}
                     >
-                      {b?.plus ? (
-                        `+${formatScore(b.plus)}`
+                      {t && t.plus + t.autoPlus ? (
+                        `+${formatScore(t.plus + t.autoPlus)}`
                       ) : (
                         <span className="text-muted-foreground">·</span>
                       )}
@@ -195,24 +242,22 @@ export function ScoreGrid({
                       onClick={() => onBonus(s)}
                       aria-label={`Điểm trừ – ${s.fullName}`}
                     >
-                      {b?.minus ? (
-                        `−${formatScore(b.minus)}`
+                      {t && t.minus + t.autoMinus ? (
+                        `−${formatScore(t.minus + t.autoMinus)}`
                       ) : (
                         <span className="text-muted-foreground">·</span>
                       )}
                     </button>
                   </td>
                   <td
-                    className={`px-1 text-center font-semibold ${avg.average !== null && avg.average < 5 ? scoreClass(avg.average) : avg.complete ? "" : "text-muted-foreground"}`}
+                    className={`px-1 text-center font-semibold ${shown !== null && shown < 5 ? scoreClass(shown) : avg.complete ? "" : "text-muted-foreground"}`}
                     title={
-                      avg.average !== null && !avg.complete
-                        ? "Chưa đủ cột điểm – SMAS chỉ tính khi đủ các cột"
+                      shown !== null && !avg.complete
+                        ? "Tạm tính theo các ô đã có điểm (TX hệ số 1, GK hệ số 2, CK hệ số 3) – SMAS chỉ tính khi đủ các cột"
                         : undefined
                     }
                   >
-                    {avg.average === null
-                      ? ""
-                      : `${formatScore(avg.average)}${avg.complete ? "" : "*"}`}
+                    {shown === null ? "" : `${formatScore(shown)}${avg.complete ? "" : "*"}`}
                   </td>
                   <td className="px-1 text-center text-xs" title={ct.title}>
                     {ct.good || ct.bad ? (
@@ -230,8 +275,8 @@ export function ScoreGrid({
         </table>
       </div>
       <p className="text-xs text-muted-foreground">
-        Gõ điểm rồi Enter để xuống dòng, Tab để sang cột. Điểm lưu ngay từng ô. ĐTB có dấu * là chưa
-        đủ cột.
+        Gõ điểm rồi Enter để xuống dòng, Tab để sang cột. Điểm lưu ngay từng ô. ĐTB có dấu * là tạm
+        tính (chưa đủ cột). Ô có dấu ▾ gồm nhiều điểm phụ: bấm vào để xem, sửa.
         {hasBonus
           ? " Cột tô vàng nhận điểm cộng/trừ (số nhỏ bên dưới là điểm sau khi cộng/trừ)."
           : ""}
@@ -330,5 +375,38 @@ function Cell({
         </span>
       ) : null}
     </div>
+  );
+}
+
+/** A column made of sub-scores: shows its worked-out value; clicking opens the details. */
+function SubsCell({
+  id,
+  value,
+  cells,
+  mode,
+  label,
+  onOpen,
+}: {
+  id: string;
+  value: number | null;
+  cells: SubCell[];
+  mode: "avg" | "sum";
+  label: string;
+  onOpen: () => void;
+}) {
+  const greens = cells.filter((c) => c.green).length;
+  return (
+    <button
+      type="button"
+      data-cell={id}
+      aria-label={`${label}: ${cells.length} điểm phụ`}
+      title={`${cells.length} điểm phụ (${mode === "sum" ? "tính tổng" : "tính trung bình"})${greens ? ` · ${greens} điểm 10 từ điểm cộng` : ""} – bấm để xem chi tiết`}
+      onClick={onOpen}
+      className={`flex h-8 w-full items-center justify-center gap-0.5 rounded border border-dashed border-primary/30 px-1 hover:border-primary hover:bg-primary/5 ${scoreClass(value)}`}
+    >
+      <span className="font-medium">{value === null ? "" : formatScore(value)}</span>
+      <ChevronDown size={11} className="shrink-0 text-primary/70" aria-hidden />
+      {greens ? <span className="size-1.5 rounded-full bg-emerald-500" aria-hidden /> : null}
+    </button>
   );
 }

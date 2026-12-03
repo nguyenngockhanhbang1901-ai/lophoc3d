@@ -82,7 +82,7 @@ class Query implements PromiseLike<{
     return this;
   }
   private conflict: string[] | null = null;
-  upsert(row: Row, options?: { onConflict?: string }) {
+  upsert(row: Row | Row[], options?: { onConflict?: string }) {
     this.mode = "upsert";
     this.payload = row;
     this.conflict = options?.onConflict ? options.onConflict.split(",") : null;
@@ -114,6 +114,10 @@ class Query implements PromiseLike<{
   }
   lt(c: string, v: string) {
     this.filters.push((r) => String(r[c]) < v);
+    return this;
+  }
+  lte(c: string, v: string) {
+    this.filters.push((r) => String(r[c]) <= v);
     return this;
   }
   gte(c: string, v: string) {
@@ -189,13 +193,15 @@ class Query implements PromiseLike<{
       out = match();
       for (const r of out) Object.assign(r, this.payload);
     } else if (this.mode === "upsert") {
-      const p = this.payload as Row;
-      const key =
-        this.conflict ?? Object.keys(p).filter((k) => k === "attempt_id" || k === "item_index");
-      const existing = all.find((r) => key.every((k) => r[k] === p[k]));
-      if (existing) Object.assign(existing, p);
-      else all.push({ ...p });
-      out = [p];
+      const list = (Array.isArray(this.payload) ? this.payload : [this.payload]) as Row[];
+      for (const p of list) {
+        const key =
+          this.conflict ?? Object.keys(p).filter((k) => k === "attempt_id" || k === "item_index");
+        const existing = all.find((r) => key.every((k) => r[k] === p[k]));
+        if (existing) Object.assign(existing, p);
+        else all.push({ ...p });
+      }
+      out = list;
     } else if (this.mode === "delete") {
       out = match();
       this.db.tables.set(

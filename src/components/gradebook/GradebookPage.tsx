@@ -9,16 +9,24 @@ import { listExamClasses, type ExamClassSummary } from "@/lib/exam/classes.funct
 import {
   bookData,
   listBooks,
+  updateBook,
   smasTemplate,
   type BookData,
   type BookSummary,
 } from "@/lib/gradebook/gradebook.functions";
 import { readSmasSheet, fillSmasSheet, type SmasSheet } from "@/lib/gradebook/smas";
 import { exportFills } from "@/lib/gradebook/smas-plan";
-import { effectiveValues, isNumeric, termAverage } from "@/lib/gradebook/scores";
+import {
+  effectiveValues,
+  isNumeric,
+  termAverage,
+  totalBonus,
+  withExtraSub,
+} from "@/lib/gradebook/scores";
 import { downloadTable, fileSafe } from "@/components/homeroom/sheets";
 import { BonusDialog, BookSettingsDialog, NewBookDialog, SmasImportDialog } from "./BookDialogs";
 import { BehaviorPanel } from "./BehaviorPanel";
+import { SubScoresDialog } from "./SubScoresDialog";
 import { ScoreGrid, sortedStudents, studentValues, type Student } from "./ScoreGrid";
 import { downloadBytes, errorText, fromBase64 } from "./files";
 
@@ -29,6 +37,7 @@ type Dialog =
   | { kind: "import"; sheet: SmasSheet; bytes: Uint8Array }
   | { kind: "settings" }
   | { kind: "bonus"; student: Student }
+  | { kind: "subs"; student: Student; key: string }
   | null;
 
 const term = (n: 1 | 2) => (n === 1 ? "HK I" : "HK II");
@@ -38,6 +47,7 @@ export function GradebookPage() {
   const classesFn = useServerFn(listExamClasses);
   const loadBook = useServerFn(bookData);
   const template = useServerFn(smasTemplate);
+  const update = useServerFn(updateBook);
   const [list, setList] = useState<BookSummary[] | null>(null);
   const [classes, setClasses] = useState<ExamClassSummary[]>([]);
   const [bookId, setBookId] = useState("");
@@ -118,7 +128,7 @@ export function GradebookPage() {
             columns: data.book.columns,
             bonusTarget: data.book.bonusTarget,
             scores: data.scores,
-            bonus: data.bonus,
+            bonus: data.bonus.map((b) => ({ studentId: b.studentId, ...totalBonus(b)! })),
           },
           t.map,
         ),
@@ -139,7 +149,7 @@ export function GradebookPage() {
   async function exportPlain() {
     if (!data) return;
     const cols = data.book.columns;
-    const { raw, txt, bonus } = studentValues(data);
+    const { raw, txt, bonus, totals } = studentValues(data);
     const head = [
       "STT",
       "Họ và tên",
@@ -152,14 +162,16 @@ export function GradebookPage() {
     const rows = sortedStudents(data).map((s, i) => {
       const b = bonus.get(s.id);
       const eff = effectiveValues(cols, raw.get(s.id) ?? {}, b, data.book.bonusTarget);
-      const avg = termAverage(cols, eff).average;
+      const t = termAverage(cols, eff);
+      const avg = t.average ?? t.provisional;
+      const tb = totals.get(s.id);
       return [
         i + 1,
         s.fullName,
         s.studentCode ?? "",
         ...cols.map((c) => (isNumeric(c) ? (eff[c.key] ?? "") : (txt.get(s.id)?.[c.key] ?? ""))),
-        b?.plus || "",
-        b?.minus || "",
+        tb ? tb.plus + tb.autoPlus || "" : "",
+        tb ? tb.minus + tb.autoMinus || "" : "",
         avg ?? "",
       ];
     });
@@ -284,6 +296,14 @@ export function GradebookPage() {
                 })
               }
               onBonus={(student) => setDialog({ kind: "bonus", student })}
+              onSubs={(student, c) => setDialog({ kind: "subs", student, key: c.key })}
+              onAddSub={(c) =>
+                void update({
+                  data: { bookId: data.book.id, columns: withExtraSub(data.book.columns, c.key) },
+                })
+                  .then(refreshBook)
+                  .catch((e) => setError(errorText(e)))
+              }
             />
           </TabsContent>
           <TabsContent value="ghi-nhan">
@@ -341,20 +361,19 @@ export function GradebookPage() {
           data={data}
           student={dialog.student}
           onClose={() => setDialog(null)}
-          onSaved={(b) => {
+          onSaved={() => {
             setDialog(null);
-            setData((d) =>
-              d
-                ? {
-                    ...d,
-                    bonus: [
-                      ...d.bonus.filter((x) => x.studentId !== dialog.student.id),
-                      { studentId: dialog.student.id, ...b },
-                    ],
-                  }
-                : d,
-            );
+            void refreshBook();
           }}
+        />
+      ) : null}
+      {dialog?.kind === "subs" && data ? (
+        <SubScoresDialog
+          data={data}
+          student={dialog.student}
+          columnKey={dialog.key}
+          onClose={() => setDialog(null)}
+          onChanged={refreshBook}
         />
       ) : null}
     </div>

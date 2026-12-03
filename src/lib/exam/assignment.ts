@@ -39,6 +39,8 @@ export const assignmentSettingsSchema = z.object({
       column: z.string().regex(/^[a-z0-9_]{1,20}$/),
       /** a cell that already had a mark: replace it, keep the higher, or average the two */
       mode: z.enum(["replace", "max", "avg"]).default("replace"),
+      /** a TX column with sub-scores: the sub-score slot (1.1 = 0) this exam writes to */
+      slot: z.number().int().min(0).max(29).nullable().default(null),
       /** the column's marks when "Lấy điểm" was turned on (student id → mark), for max/avg */
       base: z.record(z.string(), z.number().min(0).max(10)).default({}),
     })

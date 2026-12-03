@@ -91,8 +91,11 @@ describe("scores", () => {
   it("computes the term average like SMAS (half away from zero)", () => {
     const v = { tx1: 8, tx2: 7, tx3: 9, tx4: 6, gk: 7, ck: 8 };
     // (8+7+9+6 + 14 + 24)/9 = 68/9 = 7.555… → 7.6
-    expect(termAverage(cols, v)).toEqual({ average: 7.6, complete: true });
-    expect(termAverage(cols, { tx1: 8, gk: 7, ck: 8 })).toEqual({ average: 7.7, complete: false });
+    expect(termAverage(cols, v)).toMatchObject({ average: 7.6, complete: true });
+    expect(termAverage(cols, { tx1: 8, gk: 7, ck: 8 })).toMatchObject({
+      average: 7.7,
+      complete: false,
+    });
     expect(termAverage(cols, { tx1: 8, gk: 7 }).average).toBe(null);
     expect(round1(7.25)).toBe(7.3);
     expect(round1(8.05)).toBe(8.1);
@@ -193,5 +196,54 @@ describe("nextTxColumn (Lấy điểm tự động)", () => {
     }));
     const used = new Set(full.map((c) => c.key));
     expect(nextTxColumn(full, used)).toHaveProperty("error");
+  });
+});
+
+describe("điểm phụ và cộng/trừ tự động", () => {
+  it("shows the average of the sub-scores, rounded to one decimal", async () => {
+    const { subValue } = await import("./scores");
+    const cells = (...n: number[]) => n.map((num, slot) => ({ slot, num, green: false }));
+    expect(subValue(cells(5, 5, 8), "avg")).toBe(6);
+    expect(subValue(cells(7, 8, 8), "avg")).toBe(7.7);
+    expect(subValue(cells(2, 3), "sum")).toBe(5);
+    expect(subValue(cells(6, 7), "sum")).toBe(10);
+    expect(subValue([], "avg", 3)).toBeNull();
+    // the leftover bonus is added to the total before dividing: (4+4+10+4−1)/3
+    expect(subValue(cells(4, 4, 10), "avg", 3)).toBe(7);
+    expect(subValue(cells(1), "avg", -5)).toBe(0);
+  });
+
+  it("counts every record at once with its own points", async () => {
+    const { autoBonus, netBonus, greensDue } = await import("./scores");
+    expect(autoBonus({ phat_bieu: 3, lam_tot: 1, khong_lam_bai: 2 }, {})).toEqual({
+      plus: 5,
+      minus: 2,
+    });
+    expect(autoBonus({ phat_bieu: 2 }, { phat_bieu: 0.5 })).toEqual({ plus: 1, minus: 0 });
+    expect(netBonus({ plus: 1, minus: 0, autoPlus: 17, autoMinus: 1, converted: 0 })).toBe(17);
+    expect(greensDue(17)).toBe(1);
+    expect(greensDue(10)).toBe(0);
+    expect(greensDue(25)).toBe(2);
+    expect(greensDue(20)).toBe(1);
+  });
+
+  it("moves green 10s on when a mark is put in their slot", async () => {
+    const { placeSub, addGreens, firstFreeSlot } = await import("./scores");
+    const g = (slot: number) => ({ slot, num: 10, green: true });
+    const n = (slot: number, num: number) => ({ slot, num, green: false });
+    expect(addGreens([n(0, 5), n(1, 6)], 2)).toEqual([n(0, 5), n(1, 6), g(2), g(3)]);
+    expect(placeSub([n(0, 5), g(2), g(3)], 2, 8)).toEqual([n(0, 5), n(2, 8), g(3), g(4)]);
+    expect(placeSub([n(0, 5)], 0, 7)).toEqual([n(0, 7)]);
+    expect(firstFreeSlot([n(0, 5), g(1), n(3, 4)])).toBe(2);
+  });
+
+  it("averages whatever is filled so far (tạm tính)", async () => {
+    const { termAverage, defaultColumns } = await import("./scores");
+    const cols = defaultColumns(2, false);
+    expect(termAverage(cols, { tx1: 7, tx2: 8 })).toMatchObject({
+      average: null,
+      provisional: 7.5,
+    });
+    expect(termAverage(cols, { tx1: 7, gk: 8 }).provisional).toBe(7.7);
   });
 });
