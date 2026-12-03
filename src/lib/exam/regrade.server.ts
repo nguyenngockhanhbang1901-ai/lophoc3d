@@ -4,6 +4,7 @@
 import {
   chosenScore,
   gradebookValue,
+  mergeGradebook,
   readSettings,
   scoreAttempt,
   withSlotPoints,
@@ -133,7 +134,11 @@ export async function syncGradebook(assignmentId: string, studentId?: string): P
         book_id: target.bookId,
         student_id: id,
         column_key: target.column,
-        num: gradebookValue(pick.score, settings.scale),
+        num: mergeGradebook(
+          target.mode,
+          target.base[id],
+          gradebookValue(pick.score, settings.scale),
+        ),
         txt: null,
         updated_at: now,
       },
