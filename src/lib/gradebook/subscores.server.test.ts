@@ -4,7 +4,7 @@ import { FakeDb } from "@/test/fake-supabase";
 let db: FakeDb;
 vi.mock("@/lib/exam/db.server", () => ({ examDb: () => db }));
 
-const { refreshBook, setSub, bonusColumn } = await import("./subscores.server");
+const { refreshBook, setSub, bonusColumn, removeSubColumn } = await import("./subscores.server");
 
 const BOOK = "b0000000-0000-4000-8000-000000000000";
 const CLASS = "c0000000-0000-4000-8000-000000000000";
@@ -122,5 +122,44 @@ describe("điểm phụ on the server", () => {
     expect(subs()).toHaveLength(3);
     // green 10s are never taken back: (6 + 5 + 10) / 3 = 7
     expect(mark()).toBe(7);
+  });
+
+  it("removes a sub-score column for the class and moves later columns and exam links along", async () => {
+    const b = book([tx("tx1", "TX1", { labels: ["1.1", "1.2", "1.3"], mode: "avg" })]);
+    for (const [slot, n] of [
+      [0, 4],
+      [1, 6],
+      [2, 9],
+    ])
+      await setSub(b, AN, "tx1", slot!, n!);
+    db.rows("exam_assignments").push(
+      {
+        id: "x1",
+        owner_id: "t",
+        settings: { gradebook: { bookId: BOOK, column: "tx1", slot: 1 } },
+      },
+      {
+        id: "x2",
+        owner_id: "t",
+        settings: { gradebook: { bookId: BOOK, column: "tx1", slot: 2 } },
+      },
+    );
+    expect(await removeSubColumn(b, "t", "tx1", 1)).toBe(1);
+    expect(subs()).toEqual([
+      [0, 4, false],
+      [1, 9, false],
+    ]);
+    const cols = db.rows("gb_books")[0]!["columns"] as { subs?: { labels: string[] } }[];
+    expect(cols[0]!.subs!.labels).toEqual(["1.1", "1.3"]);
+    const g = (id: string) =>
+      (
+        db.rows("exam_assignments").find((r) => r["id"] === id)!["settings"] as {
+          gradebook: unknown;
+        }
+      ).gradebook;
+    expect(g("x1")).toBeNull();
+    expect(g("x2")).toMatchObject({ slot: 1 });
+    await expect(removeSubColumn(b, "t", "tx1", 0)).resolves.toBe(1);
+    await expect(removeSubColumn(b, "t", "tx1", 0)).rejects.toThrow("ít nhất một");
   });
 });

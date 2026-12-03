@@ -3,13 +3,19 @@
 // row of sub-score columns (rename by clicking a name, one more with "Thêm cột"), and the mark
 // with its level (Tốt / Khá / Đạt / Chưa đạt). Changes stay a draft until Lưu; Hoàn tác drops
 // them. Green 10s came from the bonus: removing one asks first.
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { BarChart3, CalendarCheck, Info, Minus, Plus, RotateCcw, Save } from "lucide-react";
+import { BarChart3, CalendarCheck, Info, Minus, Plus, RotateCcw, Save, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { saveBonus, saveSub, updateBook, type BookData } from "@/lib/gradebook/gradebook.functions";
+import {
+  deleteSubColumn,
+  saveBonus,
+  saveSub,
+  updateBook,
+  type BookData,
+} from "@/lib/gradebook/gradebook.functions";
 import {
   MAX_SUBS,
   RANK_LABEL,
@@ -64,6 +70,7 @@ export function SubScoresDialog({
   const save = useServerFn(saveSub);
   const update = useServerFn(updateBook);
   const bonusFn = useServerFn(saveBonus);
+  const removeFn = useServerFn(deleteSubColumn);
   const col = data.book.columns.find((c) => c.key === columnKey)!;
   const subs = col.subs!;
   const cells: SubCell[] = data.subs
@@ -85,6 +92,8 @@ export function SubScoresDialog({
     [data],
   );
   const [draft, setDraft] = useState<Draft>(initial);
+  // the book was reloaded (a column removed, …): start again from what is saved
+  useEffect(() => setDraft(initial), [initial]);
   const [editing, setEditing] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -166,6 +175,39 @@ export function SubScoresDialog({
         });
       await onChanged();
       onClose();
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  /** Remove a sub-score column: a new one not saved yet just goes; a saved one for the whole class. */
+  async function removeColumn(i: number) {
+    if (i >= subs.labels.length) {
+      set({
+        labels: draft.labels.filter((_, j) => j !== i),
+        texts: draft.texts.filter((_, j) => j !== i),
+      });
+      return;
+    }
+    if (draft.labels.length <= 1) {
+      setError("Phải còn ít nhất một cột điểm phụ (muốn bỏ hẳn thì tắt trong Cài đặt sổ).");
+      return;
+    }
+    const marks = data.subs.filter((s) => s.key === columnKey && s.slot === i).length;
+    const ok = confirm(
+      `Xóa cột ${subs.labels[i]} của cả lớp?` +
+        (marks ? ` ${marks} điểm trong cột này sẽ bị xóa.` : "") +
+        " Các cột sau nó lùi lên một chỗ." +
+        (dirty ? " Các thay đổi chưa lưu trong cửa sổ này sẽ bị bỏ." : ""),
+    );
+    if (!ok) return;
+    setBusy(true);
+    setError("");
+    try {
+      await removeFn({ data: { bookId: data.book.id, key: columnKey, slot: i } });
+      await onChanged();
     } catch (e) {
       setError(errorText(e));
     } finally {
@@ -262,12 +304,15 @@ export function SubScoresDialog({
           <div className="overflow-x-auto rounded-xl border">
             <table className="w-full border-collapse text-sm">
               <thead>
-                <tr className="bg-blue-50/70">
-                  <th className="sticky left-0 w-24 border-r bg-blue-50 px-3 py-3 text-left font-bold">
+                <tr className="bg-sky-100">
+                  <th className="sticky left-0 w-24 border-r border-sky-200 bg-sky-100 px-3 py-3 text-left font-bold">
                     Tên cột
                   </th>
                   {draft.labels.map((name, i) => (
-                    <th key={i} className="min-w-[92px] border-r px-2 py-2 font-bold">
+                    <th
+                      key={i}
+                      className="group relative min-w-[92px] border-r border-sky-200 px-2 py-2 pr-6 font-bold text-sky-900"
+                    >
                       {editing === i ? (
                         <input
                           autoFocus
@@ -292,9 +337,19 @@ export function SubScoresDialog({
                           {name}
                         </button>
                       )}
+                      <button
+                        type="button"
+                        aria-label={`Xóa cột ${name}`}
+                        title={`Xóa cột ${name}`}
+                        disabled={busy}
+                        onClick={() => void removeColumn(i)}
+                        className="absolute right-1 top-1/2 -translate-y-1/2 rounded p-1 text-red-500 opacity-60 hover:bg-red-50 hover:opacity-100 focus:opacity-100 disabled:opacity-30"
+                      >
+                        <Trash2 size={14} />
+                      </button>
                     </th>
                   ))}
-                  <th className="min-w-[120px] px-2 py-2">
+                  <th className="min-w-[120px] bg-white px-2 py-2">
                     <button
                       type="button"
                       disabled={busy || draft.labels.length >= MAX_SUBS}
