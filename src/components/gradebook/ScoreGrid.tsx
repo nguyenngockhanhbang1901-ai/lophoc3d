@@ -8,6 +8,7 @@ import {
   BEHAVIOR_LABEL,
   BEHAVIOR_POSITIVE,
   effectiveValues,
+  formatNumber,
   formatScore,
   isNumeric,
   parseScore,
@@ -214,7 +215,7 @@ export function ScoreGrid({
                       aria-label={`Điểm cộng – ${s.fullName}`}
                     >
                       {t && shownBonus(t).plus ? (
-                        `+${formatScore(shownBonus(t).plus)}`
+                        `+${formatNumber(shownBonus(t).plus)}`
                       ) : (
                         <span className="text-muted-foreground">·</span>
                       )}
@@ -228,7 +229,7 @@ export function ScoreGrid({
                       aria-label={`Điểm trừ – ${s.fullName}`}
                     >
                       {t && shownBonus(t).minus ? (
-                        `−${formatScore(shownBonus(t).minus)}`
+                        `−${formatNumber(shownBonus(t).minus)}`
                       ) : (
                         <span className="text-muted-foreground">·</span>
                       )}
@@ -270,6 +271,8 @@ export function ScoreGrid({
   );
 }
 
+const AUTO_NEXT = /^(\d\d|\d{1,2}[.,]\d\d)$/;
+
 function Cell({
   col,
   id,
@@ -292,16 +295,19 @@ function Cell({
   const [saving, setSaving] = useState(false);
   useEffect(() => setText(initial), [initial]);
 
-  async function done() {
-    if (text === initial) return;
-    if (isNumeric(col) && parseScore(text) === "invalid") {
+  async function done(value = text) {
+    if (value === initial) return;
+    const v = isNumeric(col) ? parseScore(value) : null;
+    if (v === "invalid") {
       setBad(true);
       return;
     }
     setSaving(true);
-    const ok = await onCommit(text);
+    const ok = await onCommit(value);
     setSaving(false);
     setBad(!ok);
+    // "72" is shown as 7,2 and "6" as 6,0 once saved
+    if (ok && isNumeric(col)) setText(formatScore(v));
   }
 
   const typed = isNumeric(col) ? parseScore(text) : null;
@@ -335,8 +341,15 @@ function Cell({
         className={`h-8 w-full rounded border px-1 ${isNumeric(col) ? "text-center" : ""} ${bad ? "border-red-500 bg-red-50" : "border-transparent hover:border-border focus:border-primary"} ${bad ? "" : tone} ${saving ? "opacity-60" : ""}`}
         value={text}
         onChange={(e) => {
-          setText(e.target.value);
+          const t = e.target.value;
+          setText(t);
           setBad(false);
+          // two digits ("72" = 7,2, "10" = 10,0) or two decimals ("7,25") are a whole mark:
+          // save it and go on to the next student
+          if (isNumeric(col) && AUTO_NEXT.test(t.trim()) && parseScore(t) !== "invalid") {
+            void done(t);
+            onMove(1, 0);
+          }
         }}
         onBlur={() => void done()}
         onKeyDown={(e) => {

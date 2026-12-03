@@ -162,6 +162,15 @@ export const listBooks = createServerFn({ method: "POST" })
     const counts = new Map<string, number>();
     for (const s of (students ?? []) as { class_id: string }[])
       counts.set(s.class_id, (counts.get(s.class_id) ?? 0) + 1);
+    // by class name in alphabetical order (11A1, 11A2, 11A3, 11C1), then subject, newest term first
+    const abc = (a: string, b: string) => a.localeCompare(b, "vi", { numeric: true });
+    rows.sort(
+      (a, b) =>
+        abc(names.get(a.class_id) ?? "", names.get(b.class_id) ?? "") ||
+        abc(a.subject, b.subject) ||
+        b.school_year.localeCompare(a.school_year) ||
+        b.semester - a.semester,
+    );
     return rows.map((r) => ({
       id: r.id,
       classId: r.class_id,
@@ -306,57 +315,83 @@ export const bookData = createServerFn({ method: "POST" })
   .inputValidator(z.object({ bookId: uuid }))
   .handler(async ({ data, context }): Promise<BookData> => {
     const book = await ownedBook(context.userId, data.bookId);
-    const cls = await owned(context.userId, book.class_id);
     const d = await db();
-    const range = await termRange(book.class_id, book.school_year, book.semester);
+    const [cls, range] = await Promise.all([
+      owned(context.userId, book.class_id),
+      termRange(book.class_id, book.school_year, book.semester),
+    ]);
     // records made elsewhere (class officers, other screens) count at once: settle first
     const { refreshBook, loadSubs, bonusColumn, splitOldColumns } =
       await import("./subscores.server");
     // columns saved before the two tables existed become two tables once
     await splitOldColumns(book, context.userId);
     await refreshBook(book, range);
+    // everything the page shows, in one round trip (status comes with the students when the
+    // database lets the profile be read along, else in a second query)
+    const read = () =>
+      Promise.all([
+        loadSubs(book.id),
+        d
+          .from("exam_students")
+          .select("id,full_name,student_code,hr_student_profiles(status)")
+          .eq("class_id", book.class_id),
+        d.from("gb_scores").select("student_id,column_key,num,txt").eq("book_id", book.id),
+        d
+          .from("gb_bonus")
+          .select("student_id,plus,minus,auto_plus,auto_minus,converted,note")
+          .eq("book_id", book.id),
+        d
+          .from("hr_behavior_events")
+          .select("student_id,kind")
+          .eq("class_id", book.class_id)
+          .eq("subject", book.subject)
+          .gte("day", range.from)
+          .lte("day", range.to),
+      ]);
+    let [subMap, students, scores, bonus, events] = await read();
     // a manual bonus typed before the boxes were tied to the records becomes records once
-    {
-      const { data: manual } = await d
-        .from("gb_bonus")
-        .select("student_id,plus,minus,auto_plus,auto_minus,converted")
-        .eq("book_id", book.id);
-      const rows = ((manual ?? []) as Record<string, number | string>[])
-        .filter((r) => Number(r["plus"]) > 0 || Number(r["minus"]) > 0)
-        .map((r) => ({
-          student_id: String(r["student_id"]),
-          plus: Number(r["plus"]),
-          minus: Number(r["minus"]),
-          auto_plus: Number(r["auto_plus"]),
-          auto_minus: Number(r["auto_minus"]),
-          converted: Number(r["converted"]),
-        }));
-      if (rows.length) {
-        const { recordsFromManual } = await import("./bonus-sync.server");
-        const changed = await recordsFromManual(book, context.userId, range, rows);
-        if (changed.length) await refreshBook(book, range, changed);
+    const manual = ((bonus.data ?? []) as Record<string, number | string>[])
+      .filter((r) => Number(r["plus"]) > 0 || Number(r["minus"]) > 0)
+      .map((r) => ({
+        student_id: String(r["student_id"]),
+        plus: Number(r["plus"]),
+        minus: Number(r["minus"]),
+        auto_plus: Number(r["auto_plus"]),
+        auto_minus: Number(r["auto_minus"]),
+        converted: Number(r["converted"]),
+      }));
+    if (manual.length) {
+      const { recordsFromManual } = await import("./bonus-sync.server");
+      const changed = await recordsFromManual(book, context.userId, range, manual);
+      if (changed.length) {
+        await refreshBook(book, range, changed);
+        [subMap, students, scores, bonus, events] = await read();
       }
     }
-    const subMap = await loadSubs(book.id);
-    const [students, scores, bonus, events] = await Promise.all([
-      d.from("exam_students").select("id,full_name,student_code").eq("class_id", book.class_id),
-      d.from("gb_scores").select("student_id,column_key,num,txt").eq("book_id", book.id),
-      d
-        .from("gb_bonus")
-        .select("student_id,plus,minus,auto_plus,auto_minus,converted,note")
-        .eq("book_id", book.id),
-      d
-        .from("hr_behavior_events")
-        .select("student_id,kind")
-        .eq("class_id", book.class_id)
-        .eq("subject", book.subject)
-        .gte("day", range.from)
-        .lte("day", range.to),
-    ]);
+    if (students.error) {
+      // no profile relation to read along: students alone
+      const plain = await d
+        .from("exam_students")
+        .select("id,full_name,student_code")
+        .eq("class_id", book.class_id);
+      students = plain as typeof students;
+    }
     if (students.error || scores.error || bonus.error || events.error) throw new Error(NOT_READY);
-    const ids = ((students.data ?? []) as { id: string }[]).map((s) => s.id);
+    type StudentRow = {
+      id: string;
+      hr_student_profiles?: { status: StudentStatus } | { status: StudentStatus }[] | null;
+    };
+    const rows = (students.data ?? []) as unknown as StudentRow[];
+    const ids = rows.map((s) => s.id);
     const status = new Map<string, StudentStatus>();
-    if (ids.length) {
+    const embedded = rows.some((r) => "hr_student_profiles" in r);
+    for (const r of rows) {
+      const p = Array.isArray(r.hr_student_profiles)
+        ? r.hr_student_profiles[0]
+        : r.hr_student_profiles;
+      if (p?.status) status.set(r.id, p.status);
+    }
+    if (!embedded && ids.length) {
       const { data: prof } = await d
         .from("hr_student_profiles")
         .select("student_id,status")

@@ -72,7 +72,7 @@ describe("SubScoresDialog", () => {
     fireEvent.click(screen.getByRole("button", { name: /Thêm cột/ }));
     fireEvent.change(screen.getByLabelText("Điểm 1.3"), { target: { value: "4" } });
     // (8 + 9 + 4) / 3 = 7
-    expect(screen.getByText("7")).toBeTruthy();
+    expect(screen.getByText("7,0")).toBeTruthy();
     expect(screen.getByText("Khá")).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Điểm cộng"), { target: { value: "2" } });
     // (8 + 9 + 4 + 2) / 3 = 7,7

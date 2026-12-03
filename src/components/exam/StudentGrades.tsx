@@ -4,7 +4,13 @@ import { useServerFn } from "@tanstack/react-start";
 import { BookOpenCheck } from "lucide-react";
 import { myGrades } from "@/lib/gradebook/student.functions";
 import { yearAverages, type StudentBook } from "@/lib/gradebook/student-view";
-import { formatScore, RANK_LABEL, scoreClass, type Rank } from "@/lib/gradebook/scores";
+import {
+  formatNumber,
+  formatScore,
+  RANK_LABEL,
+  scoreClass,
+  type Rank,
+} from "@/lib/gradebook/scores";
 
 const RANK_CLASS: Record<Rank, string> = {
   tot: "border-emerald-300 bg-emerald-50 text-emerald-700",
@@ -117,6 +123,20 @@ function BookCard({ book }: { book: StudentBook }) {
             )}
           </div>
         ))}
+        <div
+          className="rounded-lg border border-emerald-200 bg-emerald-50 p-2 text-center"
+          title={book.bonus.column ? `Tính vào cột ${book.bonus.column}` : undefined}
+        >
+          <p className="text-xs font-medium text-emerald-800">Điểm cộng</p>
+          <p className="text-lg font-bold text-emerald-700">+{formatNumber(book.bonus.plus)}</p>
+        </div>
+        <div
+          className="rounded-lg border border-red-200 bg-red-50 p-2 text-center"
+          title={book.bonus.column ? `Tính vào cột ${book.bonus.column}` : undefined}
+        >
+          <p className="text-xs font-medium text-red-800">Điểm trừ</p>
+          <p className="text-lg font-bold text-red-700">−{formatNumber(book.bonus.minus)}</p>
+        </div>
       </div>
       <footer className="flex flex-wrap items-center gap-3 border-t bg-emerald-50/40 px-4 py-3">
         <span className="text-sm font-semibold">Điểm TB môn</span>

@@ -73,24 +73,48 @@ export function GradebookPage() {
     [books, classesFn],
   );
 
+  // books already opened in this visit: switching back shows them at once, then refreshes
+  const cache = useRef(new Map<string, BookData>());
+  const shownId = useRef(bookId);
+  shownId.current = bookId;
   const refreshBook = useCallback(async () => {
     if (!bookId) {
       setData(null);
       return;
     }
     try {
-      setData(await loadBook({ data: { bookId } }));
+      const fresh = await loadBook({ data: { bookId } });
+      cache.current.set(bookId, fresh);
+      // a slower answer for a book the teacher already left must not replace the one shown
+      if (shownId.current === bookId) setData(fresh);
       setError("");
     } catch (e) {
       setError(errorText(e));
     }
   }, [bookId, loadBook]);
 
+  // after the first book shows, the other books are fetched quietly one by one
+  const warmed = useRef(false);
+  useEffect(() => {
+    if (warmed.current || !data || !list?.length) return;
+    warmed.current = true;
+    void (async () => {
+      for (const b of list) {
+        if (cache.current.has(b.id)) continue;
+        try {
+          cache.current.set(b.id, await loadBook({ data: { bookId: b.id } }));
+        } catch {
+          /* fetched again when opened */
+        }
+      }
+    })();
+  }, [data, list, loadBook]);
+
   useEffect(() => {
     void refreshList();
   }, [refreshList]);
   useEffect(() => {
-    setData(null);
+    setData(cache.current.get(bookId) ?? null);
     void refreshBook();
     try {
       if (bookId) localStorage.setItem(PICK_KEY, bookId);

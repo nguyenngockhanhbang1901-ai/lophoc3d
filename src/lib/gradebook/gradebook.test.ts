@@ -81,12 +81,20 @@ describe("SMAS sheet", () => {
 
 describe("scores", () => {
   const cols = defaultColumns(4);
-  it("parses typed scores", () => {
+  it("parses typed scores", async () => {
     expect(parseScore("8,5")).toBe(8.5);
     expect(parseScore(" 10 ")).toBe(10);
     expect(parseScore("")).toBe(null);
     expect(parseScore("10.5")).toBe("invalid");
     expect(parseScore("7.255")).toBe("invalid");
+    // digits alone get their comma: 6 = 6,0, 72 = 7,2, 10 = 10,0, 725 = 7,25
+    expect(["6", "72", "10", "100", "725", "05", "1,0"].map(parseScore)).toEqual([
+      6, 7.2, 10, 10, 7.25, 0.5, 1,
+    ]);
+    expect(parseScore("1000")).toBe("invalid");
+    const { formatScore, formatNumber } = await import("./scores");
+    expect([6, 10, 7.25, 7.2, 0].map(formatScore)).toEqual(["6,0", "10,0", "7,25", "7,2", "0,0"]);
+    expect(formatNumber(3)).toBe("3");
   });
   it("computes the term average like SMAS (half away from zero)", () => {
     const v = { tx1: 8, tx2: 7, tx3: 9, tx4: 6, gk: 7, ck: 8 };

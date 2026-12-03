@@ -6,6 +6,7 @@ import {
   effectiveValues,
   isNumeric,
   markRank,
+  shownBonus,
   termAverage,
   totalBonus,
   yearAverage,
@@ -40,6 +41,8 @@ export interface StudentBook {
   average: number | null;
   provisional: boolean;
   rank: Rank | null;
+  /** Điểm cộng / Điểm trừ as the teacher's boxes show them, and the column they count in */
+  bonus: { plus: number; minus: number; column: string | null };
 }
 
 export interface StudentBookSource {
@@ -130,6 +133,10 @@ export function studentBook(
     average,
     provisional: t.average === null && t.provisional !== null,
     rank: average === null ? null : markRank(average),
+    bonus: {
+      ...shownBonus(bonus),
+      column: book.columns.find((c) => c.key === bonusTarget(book))?.label ?? null,
+    },
   };
 }
 

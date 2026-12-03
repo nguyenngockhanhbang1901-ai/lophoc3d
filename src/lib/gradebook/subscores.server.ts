@@ -206,28 +206,52 @@ export async function refreshBook(
   studentIds?: string[],
 ): Promise<void> {
   const db = examDb();
-  let students = studentIds;
-  if (!students) {
-    const { data } = await db.from("exam_students").select("id").eq("class_id", book.class_id);
-    students = ((data ?? []) as { id: string }[]).map((s) => s.id);
-  }
+  // one round trip for everything the work-out reads (the whole class when no students given)
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- any query builder
+  const only = (q: any) => (studentIds ? q.in("student_id", studentIds) : q);
+  const subCols0 = book.columns.filter((c) => c.subs).map((c) => c.key);
+  const [list, events, bonusRows, subs0, stored0] = (await Promise.all([
+    studentIds
+      ? Promise.resolve(studentIds)
+      : db
+          .from("exam_students")
+          .select("id")
+          .eq("class_id", book.class_id)
+          .then(({ data }) => ((data ?? []) as { id: string }[]).map((s) => s.id)),
+    only(
+      db
+        .from("hr_behavior_events")
+        .select("student_id,kind")
+        .eq("class_id", book.class_id)
+        .eq("subject", book.subject)
+        .gte("day", term.from)
+        .lte("day", term.to),
+    ),
+    only(
+      db
+        .from("gb_bonus")
+        .select("student_id,plus,minus,auto_plus,auto_minus,converted")
+        .eq("book_id", book.id),
+    ),
+    loadSubs(book.id, studentIds),
+    subCols0.length
+      ? only(
+          db
+            .from("gb_scores")
+            .select("student_id,column_key,num")
+            .eq("book_id", book.id)
+            .in("column_key", subCols0),
+        )
+      : Promise.resolve({ data: [] as unknown[] }),
+  ])) as [
+    string[],
+    { data: unknown[] | null },
+    { data: unknown[] | null },
+    SubMap,
+    { data: unknown[] | null },
+  ];
+  const students = list;
   if (!students.length) return;
-
-  const [events, bonusRows] = await Promise.all([
-    db
-      .from("hr_behavior_events")
-      .select("student_id,kind")
-      .eq("class_id", book.class_id)
-      .eq("subject", book.subject)
-      .gte("day", term.from)
-      .lte("day", term.to)
-      .in("student_id", students),
-    db
-      .from("gb_bonus")
-      .select("student_id,plus,minus,auto_plus,auto_minus,converted")
-      .eq("book_id", book.id)
-      .in("student_id", students),
-  ]);
   const counts = new Map<string, Counts>();
   for (const e of (events.data ?? []) as { student_id: string; kind: BehaviorKind }[]) {
     const c = counts.get(e.student_id) ?? {};
@@ -240,7 +264,7 @@ export async function refreshBook(
 
   // 1) automatic bonus and the green 10s it becomes
   const now = new Date().toISOString();
-  let subs = await loadSubs(book.id, students);
+  let subs = subs0;
   const need = new Map<string, number>();
   for (const id of students) {
     const auto = autoBonus(counts.get(id) ?? {}, points);
@@ -308,15 +332,20 @@ export async function refreshBook(
   // 2) the value each column with sub-scores shows
   const subCols = book.columns.filter((c) => c.subs);
   if (!subCols.length) return;
-  const { data: stored } = await db
-    .from("gb_scores")
-    .select("student_id,column_key,num")
-    .eq("book_id", book.id)
-    .in("student_id", students)
-    .in(
-      "column_key",
-      subCols.map((c) => c.key),
-    );
+  // the columns read at the start are the usual case; a column given sub-scores just now is read again
+  const stored = subCols.every((c) => subCols0.includes(c.key))
+    ? stored0.data
+    : (
+        await db
+          .from("gb_scores")
+          .select("student_id,column_key,num")
+          .eq("book_id", book.id)
+          .in("student_id", students)
+          .in(
+            "column_key",
+            subCols.map((c) => c.key),
+          )
+      ).data;
   const have = new Map(
     (
       (stored ?? []) as { student_id: string; column_key: string; num: number | string | null }[]
