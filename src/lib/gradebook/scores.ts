@@ -376,3 +376,22 @@ export function withExtraSub(columns: BookColumn[], key: string): BookColumn[] {
     return { ...c, subs: { ...c.subs, labels: [...c.subs.labels, next] } };
   });
 }
+
+export type Rank = "tot" | "kha" | "dat" | "chua_dat";
+export const RANK_LABEL: Record<Rank, string> = {
+  tot: "Tốt",
+  kha: "Khá",
+  dat: "Đạt",
+  chua_dat: "Chưa đạt",
+};
+/**
+ * The level a subject mark reaches, with the thresholds Thông tư 22/2021 uses for a subject's
+ * average: Tốt from 8,0, Khá from 6,5, Đạt from 5,0, below that Chưa đạt. (The term result of a
+ * student combines all subjects; this is the level of one mark.)
+ */
+export function markRank(v: number): Rank {
+  if (v >= 8) return "tot";
+  if (v >= 6.5) return "kha";
+  if (v >= 5) return "dat";
+  return "chua_dat";
+}
