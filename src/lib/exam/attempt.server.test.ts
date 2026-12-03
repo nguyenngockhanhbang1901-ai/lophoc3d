@@ -547,13 +547,47 @@ describe("changing points after papers are in, and Lấy điểm", () => {
     await syncGradebook(a.id);
     expect(cell()?.["num"]).toBe(8.5);
 
+    // a column made of sub-scores: the exam goes into its slot (1.2 here), the column's mark is
+    // their average, and a green 10 sitting in that slot moves on
+    const bookRow = db.rows("gb_books")[0]!;
+    bookRow["columns"] = [
+      { key: "tx1", kind: "tx", label: "TX1", subs: { labels: ["1.1", "1.2"], mode: "avg" } },
+    ];
+    Object.assign(bookRow, { subject: "Toán", school_year: "2026-2027", semester: 1 });
+    db.rows("gb_subscores").push(
+      { book_id: BOOK, student_id: STUDENT, column_key: "tx1", slot: 0, num: 6, green: false },
+      { book_id: BOOK, student_id: STUDENT, column_key: "tx1", slot: 1, num: 10, green: true },
+    );
+    assignmentRow["settings"] = {
+      scale: 10,
+      gradebook: { bookId: BOOK, column: "tx1", mode: "replace", base: {}, slot: 1 },
+    };
+    expect(await syncGradebook(a.id)).toBe(1);
+    const subRows = db
+      .rows("gb_subscores")
+      .filter((r) => r["student_id"] === STUDENT)
+      .map((r) => [r["slot"], r["num"], r["green"]])
+      .sort((x, y) => Number(x[0]) - Number(y[0]));
+    expect(subRows).toEqual([
+      [0, 6, false],
+      [1, 8, false],
+      [2, 10, true],
+    ]);
+    // (6 + 8 + 10) / 3
+    expect(cell()?.["num"]).toBe(8);
+    db.tables.set("gb_subscores", []);
+    bookRow["columns"] = [
+      { key: "tx1", kind: "tx", label: "TX1" },
+      { key: "nx", kind: "nx", label: "Nhận xét" },
+    ];
+
     // a gradebook of another class or a comment column is never written
     assignmentRow["settings"] = { scale: 10, gradebook: { bookId: BOOK, column: "nx" } };
     expect(await syncGradebook(a.id)).toBe(0);
     // off: nothing written, the cell keeps its value
     assignmentRow["settings"] = { scale: 20 };
     expect(await syncGradebook(a.id)).toBe(0);
-    expect(cell()?.["num"]).toBe(8.5);
+    expect(cell()?.["num"]).toBe(8);
   });
 
   it("puts a score out of 10 into the gradebook", async () => {

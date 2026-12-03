@@ -36,7 +36,10 @@ const data: BookData = {
     { studentId: "s2", key: "gk", num: 6, txt: null },
     { studentId: "s2", key: "ck", num: 9, txt: null },
   ],
-  bonus: [{ studentId: "s2", plus: 1, minus: 0, note: "" }],
+  bonus: [
+    { studentId: "s2", plus: 1, minus: 0, autoPlus: 0, autoMinus: 0, converted: 0, note: "" },
+  ],
+  subs: [],
   counts: { s2: { phat_bieu: 4, khong_lam_bai: 1 } },
 };
 
@@ -47,7 +50,15 @@ describe("ScoreGrid", () => {
   });
 
   it("shows the average with the bonus applied to its column", () => {
-    render(<ScoreGrid data={data} onChanged={() => {}} onBonus={() => {}} />);
+    render(
+      <ScoreGrid
+        data={data}
+        onChanged={() => {}}
+        onBonus={() => {}}
+        onSubs={() => {}}
+        onAddSub={() => {}}
+      />,
+    );
     // An: tx2 7 + 1 = 8 → (8 + 8 + 12 + 27) / 7 = 7.857 → 7,9
     expect(screen.getByText("7,9")).toBeTruthy();
     expect(screen.getByText("+1")).toBeTruthy();
@@ -55,7 +66,15 @@ describe("ScoreGrid", () => {
 
   it("saves a typed score with a comma and rejects an invalid one", async () => {
     const changed = vi.fn();
-    render(<ScoreGrid data={data} onChanged={changed} onBonus={() => {}} />);
+    render(
+      <ScoreGrid
+        data={data}
+        onChanged={changed}
+        onBonus={() => {}}
+        onSubs={() => {}}
+        onAddSub={() => {}}
+      />,
+    );
     const cell = screen.getByLabelText("TX1 – Trần Văn Bình") as HTMLInputElement;
     fireEvent.change(cell, { target: { value: "8,5" } });
     fireEvent.keyDown(cell, { key: "Enter" });
@@ -68,5 +87,41 @@ describe("ScoreGrid", () => {
     fireEvent.blur(gk);
     expect(gk.className).toContain("border-red-500");
     expect(fns.saveScores).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows a column made of sub-scores as one mark that opens its details", () => {
+    const onSubs = vi.fn();
+    const withSubs: BookData = {
+      ...data,
+      book: {
+        ...data.book,
+        columns: data.book.columns.map((c) =>
+          c.key === "tx1" ? { ...c, subs: { labels: ["1.1", "1.2", "1.3"], mode: "avg" } } : c,
+        ),
+      },
+      scores: [...data.scores, { studentId: "s1", key: "tx1", num: 6, txt: null }],
+      subs: [5, 5, 8].map((num, slot) => ({
+        studentId: "s1",
+        key: "tx1",
+        slot,
+        num,
+        green: false,
+      })),
+    };
+    render(
+      <ScoreGrid
+        data={withSubs}
+        onChanged={() => {}}
+        onBonus={() => {}}
+        onSubs={onSubs}
+        onAddSub={() => {}}
+      />,
+    );
+    const cell = screen.getByLabelText("TX1 – Trần Văn Bình: 3 điểm phụ");
+    expect(cell.textContent).toContain("6");
+    fireEvent.click(cell);
+    expect(onSubs).toHaveBeenCalled();
+    // TX1 1 + TX2 0 → provisional ĐTB marked *
+    expect(screen.getByText("6*")).toBeTruthy();
   });
 });

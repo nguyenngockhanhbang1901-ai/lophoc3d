@@ -125,6 +125,38 @@ export async function syncGradebook(assignmentId: string, studentId?: string): P
   const inClass = new Set(((students ?? []) as { id: string }[]).map((s) => s.id));
   const now = new Date().toISOString();
   let written = 0;
+  if (target.slot !== null) {
+    // a column made of sub-scores: this exam owns one slot (a green 10 there moves on)
+    const { loadSubs, writeSubs, refreshBookById } =
+      await import("@/lib/gradebook/subscores.server");
+    const { placeSub } = await import("@/lib/gradebook/scores");
+    const touched: string[] = [];
+    const subs = await loadSubs(target.bookId);
+    for (const [id, list] of byStudent) {
+      if (!inClass.has(id)) continue;
+      const pick = chosenScore(list, settings.scoreRule);
+      if (!pick || pick.score === null) continue;
+      const value = mergeGradebook(
+        target.mode,
+        target.base[id],
+        gradebookValue(pick.score, settings.scale),
+      );
+      const before = subs.get(id)?.get(target.column) ?? [];
+      const here = before.find((c) => c.slot === target.slot && !c.green);
+      if (here?.num === value) continue;
+      await writeSubs(
+        target.bookId,
+        id,
+        target.column,
+        before,
+        placeSub(before, target.slot, value),
+      );
+      touched.push(id);
+      written += 1;
+    }
+    if (touched.length) await refreshBookById(target.bookId, touched);
+    return written;
+  }
   for (const [id, list] of byStudent) {
     if (!inClass.has(id)) continue;
     const pick = chosenScore(list, settings.scoreRule);

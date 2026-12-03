@@ -570,7 +570,12 @@ export const gradebookTargets = createServerFn({ method: "POST" })
       label: `${b.subject} · HK${b.semester === 1 ? "I" : "II"} · ${b.school_year}`,
       columns: (Array.isArray(b.columns) ? b.columns : [])
         .filter((c: { kind?: string }) => ["tx", "gk", "ck"].includes(c?.kind ?? ""))
-        .map((c: { key: string; label: string }) => ({ key: c.key, label: c.label })),
+        .map((c: { key: string; label: string; subs?: { labels: string[] } }) => ({
+          key: c.key,
+          label: c.label,
+          /** names of the sub-score slots when the column is made of them */
+          subs: c.subs?.labels ?? null,
+        })),
     }));
   });
 
@@ -586,6 +591,11 @@ export const setGradebookLink = createServerFn({ method: "POST" })
           bookId: uuid,
           column: z.union([z.literal("auto"), z.string().regex(/^[a-z0-9_]{1,20}$/)]),
           mode: z.enum(["replace", "max", "avg"]).default("replace"),
+          /** column with sub-scores: the slot (0 = x.1) or "new" for one more sub-score column */
+          slot: z
+            .union([z.number().int().min(0).max(29), z.literal("new")])
+            .nullable()
+            .default(null),
         })
         .nullable(),
     }),
@@ -604,6 +614,7 @@ export const setGradebookLink = createServerFn({ method: "POST" })
     let target: { bookId: string; column: string } | null = null;
     let columnLabel: string | null = null;
     let addedColumn = false;
+    let slot: number | null = null;
     if (data.target) {
       const { data: book } = await db
         .from("gb_books")
@@ -643,11 +654,31 @@ export const setGradebookLink = createServerFn({ method: "POST" })
       }
       const col = (Array.isArray(b.columns) ? b.columns : []).find(
         (c: { key?: string }) => c?.key === column,
-      ) as { kind?: string; label?: string } | undefined;
+      ) as { kind?: string; label?: string; subs?: { labels: string[] } } | undefined;
       if (!col || !["tx", "gk", "ck"].includes(col.kind ?? ""))
         throw new Error("Hãy chọn một cột điểm số (TX, GK hoặc CK)");
       target = { bookId: data.target.bookId, column };
       columnLabel = col.label ?? column;
+      if (col.subs) {
+        // a column made of sub-scores: the exam goes into one of them (a new one by default)
+        let at = data.target.slot ?? "new";
+        if (at === "new") {
+          const { columnsSchema, withExtraSub } = await import("@/lib/gradebook/scores");
+          const columns = withExtraSub(columnsSchema.parse(b.columns), column);
+          const { error } = await db
+            .from("gb_books")
+            .update({ columns, updated_at: new Date().toISOString() })
+            .eq("id", data.target.bookId);
+          if (error) throw new Error("Không thêm được cột điểm phụ");
+          at = col.subs.labels.length;
+          columnLabel = columns.find((c) => c.key === column)!.subs!.labels[at]!;
+          addedColumn = true;
+        } else {
+          if (at >= col.subs.labels.length) throw new Error("Không có ô điểm phụ này");
+          columnLabel = col.subs.labels[at]!;
+        }
+        slot = at;
+      }
     }
     let gradebook = null;
     if (target) {
@@ -658,6 +689,7 @@ export const setGradebookLink = createServerFn({ method: "POST" })
         before &&
         before.bookId === target.bookId &&
         before.column === target.column &&
+        before.slot === slot &&
         Object.keys(before.base).length
       )
         // linked to this column already: the cells now hold this exam's marks, keep the old ones
@@ -668,18 +700,27 @@ export const setGradebookLink = createServerFn({ method: "POST" })
           .select("id")
           .eq("class_id", a.class_id);
         const inClass = new Set(((students ?? []) as { id: string }[]).map((s) => s.id));
-        const { data: cells } = await db
-          .from("gb_scores")
-          .select("student_id,num")
-          .eq("book_id", target.bookId)
-          .eq("column_key", target.column);
+        const { data: cells } =
+          slot === null
+            ? await db
+                .from("gb_scores")
+                .select("student_id,num")
+                .eq("book_id", target.bookId)
+                .eq("column_key", target.column)
+            : await db
+                .from("gb_subscores")
+                .select("student_id,num")
+                .eq("book_id", target.bookId)
+                .eq("column_key", target.column)
+                .eq("slot", slot)
+                .eq("green", false);
         base = Object.fromEntries(
           ((cells ?? []) as { student_id: string; num: number | string | null }[])
             .filter((c) => c.num !== null && inClass.has(c.student_id))
             .map((c) => [c.student_id, Number(c.num)]),
         );
       }
-      gradebook = { ...target, mode: data.target!.mode, base };
+      gradebook = { ...target, mode: data.target!.mode, base, slot };
     }
     const settings = { ...readSettings(a.settings), gradebook };
     const { error } = await db

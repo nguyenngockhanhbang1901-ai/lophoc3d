@@ -1471,7 +1471,11 @@ function PaperSummaryView({
   );
 }
 
-type Target = { id: string; label: string; columns: { key: string; label: string }[] };
+type Target = {
+  id: string;
+  label: string;
+  columns: { key: string; label: string; subs: string[] | null }[];
+};
 
 /** Which gradebook and column an assignment's scores go to, e.g. "→ Toán · HKI · TX2". */
 function GradebookTargetLabel({ assignment }: { assignment: AssignmentSummary }) {
@@ -1486,7 +1490,8 @@ function GradebookTargetLabel({ assignment }: { assignment: AssignmentSummary })
         const c = b?.columns.find((x) => x.key === g.column);
         const how =
           g.mode === "max" ? " (lấy điểm cao hơn)" : g.mode === "avg" ? " (trung bình)" : "";
-        setText(b && c ? `→ ${b.label} · ${c.label}${how}` : "→ (sổ hoặc cột không còn)");
+        const sub = c?.subs && g.slot !== null ? ` · ô ${c.subs[g.slot] ?? g.slot + 1}` : "";
+        setText(b && c ? `→ ${b.label} · ${c.label}${sub}${how}` : "→ (sổ hoặc cột không còn)");
       })
       .catch(() => setText(""));
   }, [load, assignment.classId, g]);
@@ -1504,13 +1509,19 @@ function GradebookLinkForm({
   busy: boolean;
   outerError: string;
   onCancel: () => void;
-  onLink: (target: { bookId: string; column: string; mode: GradebookMode }) => void;
+  onLink: (target: {
+    bookId: string;
+    column: string;
+    mode: GradebookMode;
+    slot: number | "new" | null;
+  }) => void;
 }) {
   const load = useServerFn(gradebookTargets);
   const [books, setBooks] = useState<Target[] | null>(null);
   const [bookId, setBookId] = useState("");
   const [column, setColumn] = useState("");
   const [mode, setMode] = useState<GradebookMode>("replace");
+  const [slot, setSlot] = useState<number | "new">("new");
   const [error, setError] = useState("");
   useEffect(() => {
     load({ data: { classId: assignment.classId } })
@@ -1522,13 +1533,19 @@ function GradebookLinkForm({
       .catch((e) => setError(message(e)));
   }, [load, assignment.classId]);
   const book = books?.find((b) => b.id === bookId);
+  const subNames = book?.columns.find((c) => c.key === column)?.subs ?? null;
   return (
     <form
       className="grid gap-3 text-sm"
       onSubmit={(e) => {
         e.preventDefault();
         if (bookId && column)
-          onLink({ bookId, column, mode: column === "auto" ? "replace" : mode });
+          onLink({
+            bookId,
+            column,
+            mode: column === "auto" || (subNames && slot === "new") ? "replace" : mode,
+            slot: subNames ? slot : null,
+          });
       }}
     >
       <DialogTitle>Lấy điểm vào sổ điểm</DialogTitle>
@@ -1568,7 +1585,10 @@ function GradebookLinkForm({
             <select
               className="entry-select"
               value={column}
-              onChange={(e) => setColumn(e.target.value)}
+              onChange={(e) => {
+                setColumn(e.target.value);
+                setSlot("new");
+              }}
             >
               <option value="auto">
                 Tự động: cột TX còn trống đầu tiên (hết thì thêm cột TX mới)
@@ -1576,11 +1596,32 @@ function GradebookLinkForm({
               {book?.columns.map((c) => (
                 <option key={c.key} value={c.key}>
                   {c.label}
+                  {c.subs ? ` (có ${c.subs.length} điểm phụ)` : ""}
                 </option>
               ))}
             </select>
           </label>
-          {column !== "auto" && (
+          {subNames && (
+            <label className="grid gap-1">
+              Ô điểm phụ
+              <select
+                className="entry-select"
+                value={String(slot)}
+                onChange={(e) => setSlot(e.target.value === "new" ? "new" : Number(e.target.value))}
+              >
+                <option value="new">
+                  Ô phụ mới (
+                  {subNames.length < 30 ? `thêm cột mới sau ${subNames.at(-1)}` : "đã đủ 30"})
+                </option>
+                {subNames.map((n, i) => (
+                  <option key={i} value={i}>
+                    {n}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          {column !== "auto" && !(subNames && slot === "new") && (
             <fieldset className="grid gap-1.5 rounded-md border p-2">
               <legend className="px-1 font-medium">Nếu ô đã có điểm</legend>
               {(

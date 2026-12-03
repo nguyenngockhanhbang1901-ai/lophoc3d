@@ -5,7 +5,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireOwner } from "@/lib/owner-middleware";
-import type { BehaviorKind, BookColumn } from "@/lib/gradebook/scores";
+import { totalBonus, type BehaviorKind, type BookColumn } from "@/lib/gradebook/scores";
 import type { Level } from "./evaluation";
 import { DEFAULT_WEEKLY_RULE, weeklyRuleSchema, type WeeklyRule } from "./weekly";
 
@@ -347,7 +347,10 @@ export const classBooks = createServerFn({ method: "POST" })
         .from("gb_scores")
         .select("book_id,student_id,column_key,num,txt,updated_at")
         .in("book_id", ids),
-      d.from("gb_bonus").select("book_id,student_id,plus,minus").in("book_id", ids),
+      d
+        .from("gb_bonus")
+        .select("book_id,student_id,plus,minus,auto_plus,auto_minus,converted")
+        .in("book_id", ids),
     ]);
     if (scores.error || bonus.error) throw new Error("Không đọc được điểm");
     return list.map((b) => ({
@@ -355,7 +358,8 @@ export const classBooks = createServerFn({ method: "POST" })
       subject: b.subject,
       semester: b.semester,
       columns: b.columns,
-      bonusTarget: b.bonus_target,
+      bonusTarget:
+        b.bonus_target ?? b.columns.find((c: { kind: string }) => c.kind === "tx")?.key ?? null,
       mine: true,
       scores: (
         (scores.data ?? []) as {
@@ -375,11 +379,29 @@ export const classBooks = createServerFn({ method: "POST" })
           txt: s.txt,
           updatedAt: s.updated_at,
         })),
+      // manual and automatic bonus together; green 10s already given count as spent
       bonus: (
-        (bonus.data ?? []) as { book_id: string; student_id: string; plus: number; minus: number }[]
+        (bonus.data ?? []) as {
+          book_id: string;
+          student_id: string;
+          plus: number;
+          minus: number;
+          auto_plus: number;
+          auto_minus: number;
+          converted: number;
+        }[]
       )
         .filter((x) => x.book_id === b.id)
-        .map((x) => ({ studentId: x.student_id, plus: Number(x.plus), minus: Number(x.minus) })),
+        .map((x) => ({
+          studentId: x.student_id,
+          ...totalBonus({
+            plus: Number(x.plus),
+            minus: Number(x.minus),
+            autoPlus: Number(x.auto_plus),
+            autoMinus: Number(x.auto_minus),
+            converted: Number(x.converted),
+          })!,
+        })),
     }));
   });
 

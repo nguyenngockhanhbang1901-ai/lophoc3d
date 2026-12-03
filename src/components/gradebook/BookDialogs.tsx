@@ -22,11 +22,12 @@ import {
   BEHAVIOR_KINDS,
   BEHAVIOR_LABEL,
   BEHAVIOR_POSITIVE,
+  DEFAULT_POINTS,
   DEFAULT_RULE,
   defaultColumns,
   formatScore,
   parseScore,
-  suggestBonus,
+  subLabels,
   type BonusRule,
   type BookColumn,
 } from "@/lib/gradebook/scores";
@@ -454,6 +455,55 @@ export function BookSettingsDialog({
           </section>
 
           <section className="grid gap-2 rounded-lg border p-3">
+            <span className="font-medium">Cột điểm phụ</span>
+            <p className="text-xs text-muted-foreground">
+              Cột TX có điểm phụ gồm nhiều điểm nhỏ (1.1, 1.2, …, tối đa 30); ô TX hiện trung bình
+              (hoặc tổng) của chúng. Bật xong, thêm cột phụ bằng nút ＋ ngay ở đầu cột trong bảng
+              điểm.
+            </p>
+            <div className="flex flex-wrap gap-x-4 gap-y-1">
+              {tx.map((c) => (
+                <label key={c.key} className="inline-flex items-center gap-1.5">
+                  <input
+                    type="checkbox"
+                    checked={!!c.subs}
+                    onChange={(e) => {
+                      if (
+                        !e.target.checked &&
+                        !confirm(
+                          `Bỏ điểm phụ của ${c.label}? Các điểm phụ sẽ bị xóa, ô ${c.label} giữ điểm đang hiện.`,
+                        )
+                      )
+                        return;
+                      setColumns(
+                        columns.map((x) =>
+                          x.key !== c.key
+                            ? x
+                            : e.target.checked
+                              ? {
+                                  ...x,
+                                  subs: {
+                                    labels: subLabels(columns, c.key, 1),
+                                    mode: "avg" as const,
+                                  },
+                                }
+                              : {
+                                  key: x.key,
+                                  kind: x.kind,
+                                  label: x.label,
+                                  ...(x.smasCode ? { smasCode: x.smasCode } : {}),
+                                },
+                        ),
+                      );
+                    }}
+                  />
+                  {c.label}
+                </label>
+              ))}
+            </div>
+          </section>
+
+          <section className="grid gap-2 rounded-lg border p-3">
             <Label htmlFor="bs-target">Điểm cộng/trừ áp vào</Label>
             <select
               id="bs-target"
@@ -461,7 +511,7 @@ export function BookSettingsDialog({
               value={target}
               onChange={(e) => setTarget(e.target.value)}
             >
-              <option value="">Chỉ theo dõi, không tính vào điểm</option>
+              <option value="">Cột TX đầu tiên (mặc định)</option>
               {tx.map((c) => (
                 <option key={c.key} value={c.key}>
                   Cột {c.label}
@@ -474,92 +524,35 @@ export function BookSettingsDialog({
           </section>
 
           <section className="grid gap-2 rounded-lg border p-3">
-            <label className="flex items-center justify-between gap-2">
-              <span className="font-medium">Gợi ý điểm cộng/trừ theo số lần ghi nhận</span>
-              <Switch
-                checked={rule.enabled}
-                onCheckedChange={(v) => setRule({ ...rule, enabled: v })}
-              />
-            </label>
-            {rule.enabled ? (
-              <>
-                <div className="flex flex-wrap items-center gap-1">
-                  Cứ
+            <span className="font-medium">Cộng/trừ tự động theo ghi nhận trong tiết</span>
+            <p className="text-xs text-muted-foreground">
+              Mỗi lần ghi nhận được cộng (hoặc trừ) ngay số điểm dưới đây vào ô Cộng/Trừ. Phần cộng
+              trừ đi phần trừ vượt quá 10 thì tự thành một điểm phụ 10 (tô xanh) ở cột nhận điểm
+              cộng.
+            </p>
+            <div className="grid grid-cols-2 gap-x-4 gap-y-1">
+              {BEHAVIOR_KINDS.map((k) => (
+                <label key={k} className="flex items-center justify-between gap-2">
+                  <span className={BEHAVIOR_POSITIVE[k] ? "text-emerald-700" : "text-red-700"}>
+                    {BEHAVIOR_LABEL[k]}
+                  </span>
                   <Input
-                    className="h-8 w-14"
-                    value={rule.plusEvery}
-                    onChange={(e) =>
-                      setRule({ ...rule, plusEvery: Math.round(num(e.target.value, 1, 50, 5)) })
-                    }
+                    aria-label={`Điểm mỗi lần ${BEHAVIOR_LABEL[k]}`}
+                    className="h-8 w-16 text-center"
+                    inputMode="decimal"
+                    defaultValue={formatPoints(rule.points?.[k] ?? DEFAULT_POINTS[k])}
+                    onBlur={(e) => {
+                      const n = Number(e.target.value.replace(",", ".").replace("−", "-"));
+                      if (!Number.isFinite(n) || n < -10 || n > 10) {
+                        e.target.value = formatPoints(rule.points?.[k] ?? DEFAULT_POINTS[k]);
+                        return;
+                      }
+                      setRule({ ...rule, points: { ...(rule.points ?? {}), [k]: n } });
+                    }}
                   />
-                  lần
-                  {BEHAVIOR_KINDS.filter((k) => BEHAVIOR_POSITIVE[k]).map((k) => (
-                    <label key={k} className="inline-flex items-center gap-1">
-                      <input
-                        type="checkbox"
-                        checked={rule.plusKinds.includes(k)}
-                        onChange={(e) =>
-                          setRule({
-                            ...rule,
-                            plusKinds: e.target.checked
-                              ? [...rule.plusKinds, k]
-                              : rule.plusKinds.filter((x) => x !== k),
-                          })
-                        }
-                      />
-                      {BEHAVIOR_LABEL[k].toLowerCase()}
-                    </label>
-                  ))}
-                  thì cộng
-                  <Input
-                    className="h-8 w-16"
-                    value={formatScore(rule.plusStep)}
-                    onChange={(e) =>
-                      setRule({ ...rule, plusStep: num(e.target.value, 0.05, 5, 0.5) })
-                    }
-                  />
-                </div>
-                <div className="flex flex-wrap items-center gap-1">
-                  Cứ
-                  <Input
-                    className="h-8 w-14"
-                    value={rule.minusEvery}
-                    onChange={(e) =>
-                      setRule({ ...rule, minusEvery: Math.round(num(e.target.value, 1, 50, 3)) })
-                    }
-                  />
-                  lần
-                  {BEHAVIOR_KINDS.filter((k) => !BEHAVIOR_POSITIVE[k]).map((k) => (
-                    <label key={k} className="inline-flex items-center gap-1">
-                      <input
-                        type="checkbox"
-                        checked={rule.minusKinds.includes(k)}
-                        onChange={(e) =>
-                          setRule({
-                            ...rule,
-                            minusKinds: e.target.checked
-                              ? [...rule.minusKinds, k]
-                              : rule.minusKinds.filter((x) => x !== k),
-                          })
-                        }
-                      />
-                      {BEHAVIOR_LABEL[k].toLowerCase()}
-                    </label>
-                  ))}
-                  thì trừ
-                  <Input
-                    className="h-8 w-16"
-                    value={formatScore(rule.minusStep)}
-                    onChange={(e) =>
-                      setRule({ ...rule, minusStep: num(e.target.value, 0.05, 5, 0.5) })
-                    }
-                  />
-                </div>
-                <p className="text-xs text-muted-foreground">
-                  Chỉ là gợi ý: giáo viên bấm “Áp dụng” thì mới ghi vào ô.
-                </p>
-              </>
-            ) : null}
+                </label>
+              ))}
+            </div>
           </section>
 
           {error ? <p className="text-destructive">{error}</p> : null}
@@ -615,6 +608,8 @@ export function BookSettingsDialog({
   );
 }
 
+const formatPoints = (n: number) => (n > 0 ? `+${n}` : String(n)).replace(".", ",");
+
 // ---------- bonus / penalty of one student ----------
 
 export function BonusDialog({
@@ -626,7 +621,7 @@ export function BonusDialog({
   data: BookData;
   student: Student;
   onClose: () => void;
-  onSaved: (b: { plus: number; minus: number; note: string }) => void;
+  onSaved: () => void;
 }) {
   const save = useServerFn(saveBonus);
   const history = useServerFn(bonusHistory);
@@ -638,21 +633,19 @@ export function BonusDialog({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const counts = data.counts[student.id] ?? {};
-  const rule = data.book.bonusRule;
-  const hint = rule?.enabled ? suggestBonus(counts, rule) : null;
   const targetLabel = data.book.columns.find((c) => c.key === data.book.bonusTarget)?.label;
 
   function submit() {
-    const p = parseScore(plus);
-    const m = parseScore(minus);
+    const p = parseBonus(plus);
+    const m = parseBonus(minus);
     if (p === "invalid" || m === "invalid") {
-      setError("Điểm cộng/trừ là số từ 0 đến 10, tối đa 2 chữ số thập phân");
+      setError("Điểm cộng/trừ nhập tay là số từ 0 đến 99, tối đa 2 chữ số thập phân");
       return;
     }
     setBusy(true);
     const b = { plus: p ?? 0, minus: m ?? 0, note: note.trim() };
     void save({ data: { bookId: data.book.id, studentId: student.id, ...b } })
-      .then(() => onSaved(b))
+      .then(() => onSaved())
       .catch((e) => {
         setError(errorText(e));
         setBusy(false);
@@ -664,9 +657,8 @@ export function BonusDialog({
       <DialogContent className="max-w-sm">
         <DialogTitle>Điểm cộng / trừ · {student.fullName}</DialogTitle>
         <DialogDescription>
-          {targetLabel
-            ? `Áp vào cột ${targetLabel}.`
-            : "Đang chỉ theo dõi (chưa chọn cột áp điểm trong Cài đặt sổ)."}
+          {targetLabel ? `Áp vào cột ${targetLabel}.` : "Sổ chưa có cột TX để nhận điểm cộng."} Ô
+          dưới đây là phần nhập tay, cộng thêm vào phần tự động theo ghi nhận.
         </DialogDescription>
         <div className="grid gap-3 text-sm">
           <div className="grid grid-cols-2 gap-2">
@@ -706,7 +698,7 @@ export function BonusDialog({
             />
           </div>
           <div className="rounded-lg bg-muted/50 p-2 text-xs">
-            <p className="font-medium">Ghi nhận học kỳ này:</p>
+            <p className="font-medium">Ghi nhận học kỳ này (tự cộng/trừ theo Cài đặt sổ):</p>
             <p>
               {Object.entries(counts).length
                 ? (Object.entries(counts) as [keyof typeof BEHAVIOR_LABEL, number][])
@@ -714,24 +706,14 @@ export function BonusDialog({
                     .join(" · ")
                 : "Chưa có"}
             </p>
-            {hint ? (
-              <div className="mt-1 flex items-center justify-between gap-2">
-                <span>
-                  Gợi ý: +{formatScore(hint.plus)} / −{formatScore(hint.minus)}
-                </span>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => {
-                    setPlus(formatScore(hint.plus || null));
-                    setMinus(formatScore(hint.minus || null));
-                    if (!note.trim()) setNote("Theo số lần ghi nhận trên lớp");
-                  }}
-                >
-                  <Sparkles /> Áp dụng
-                </Button>
-              </div>
-            ) : null}
+            <p className="mt-1">
+              Tự động:{" "}
+              <span className="text-emerald-700">+{formatScore(current?.autoPlus || 0)}</span> /{" "}
+              <span className="text-red-700">−{formatScore(current?.autoMinus || 0)}</span>
+              {current?.converted
+                ? ` · đã đổi ${formatScore(current.converted)} điểm thành ${Math.round(current.converted / 10)} điểm 10 xanh`
+                : ""}
+            </p>
           </div>
           {log ? (
             <ul className="max-h-40 overflow-y-auto text-xs">
@@ -776,4 +758,12 @@ export function BonusDialog({
       </DialogContent>
     </Dialog>
   );
+}
+
+/** A manual bonus: 0–99, comma or dot, at most two decimals (no cap of 10 any more). */
+function parseBonus(text: string): number | null | "invalid" {
+  const t = text.trim().replace(",", ".");
+  if (!t) return null;
+  if (!/^\d{1,2}(\.\d{1,2})?$/.test(t)) return "invalid";
+  return Number(t);
 }

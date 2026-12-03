@@ -14,7 +14,6 @@ import {
   type BookColumn,
   type Counts,
 } from "./scores";
-import { periodRange, vnToday } from "@/lib/homeroom/periods";
 import type { StudentStatus } from "@/lib/homeroom/profiles";
 
 const uuid = z.string().uuid();
@@ -52,7 +51,18 @@ export interface BookData {
   };
   students: { id: string; fullName: string; studentCode: string | null; status: StudentStatus }[];
   scores: { studentId: string; key: string; num: number | null; txt: string | null }[];
-  bonus: { studentId: string; plus: number; minus: number; note: string }[];
+  /** manual plus/minus, the automatic part from records, and what became green 10s */
+  bonus: {
+    studentId: string;
+    plus: number;
+    minus: number;
+    autoPlus: number;
+    autoMinus: number;
+    converted: number;
+    note: string;
+  }[];
+  /** sub-scores of the columns that have them */
+  subs: { studentId: string; key: string; slot: number; num: number; green: boolean }[];
   /** learning-process records of this subject in the term, per student */
   counts: Record<string, Counts>;
 }
@@ -96,27 +106,32 @@ async function ownedBook(userId: string, bookId: string): Promise<BookRow> {
   return data as BookRow;
 }
 
-/** Term dates: the homeroom settings of the class when it has them, else the usual dates. */
-async function termRange(classId: string, schoolYear: string, semester: 1 | 2) {
-  const start = Number(schoolYear.slice(0, 4)) || Number(vnToday().slice(0, 4));
+/** Work a book out again (automatic bonus, green 10s, columns with sub-scores). */
+async function settle(book: BookRow, studentIds?: string[]) {
+  const { refreshBook } = await import("./subscores.server");
+  await refreshBook(
+    book,
+    await termRange(book.class_id, book.school_year, book.semester),
+    studentIds,
+  );
+}
+
+/** Every book of a class and subject (a record counts in the books of its term). */
+async function settleSubject(userId: string, classId: string, subject: string, studentId: string) {
   const { data } = await (
     await db()
   )
-    .from("hr_class_settings")
-    .select("year_start,term2_start,year_end")
+    .from("gb_books")
+    .select("*")
+    .eq("owner_id", userId)
     .eq("class_id", classId)
-    .maybeSingle();
-  const s = (data ?? {}) as { year_start?: string; term2_start?: string; year_end?: string };
-  const terms = {
-    yearStart: s.year_start ?? null,
-    term2Start: s.term2_start ?? null,
-    yearEnd: s.year_end ?? null,
-  };
-  return periodRange(
-    semester === 1 ? "term1" : "term2",
-    semester === 1 ? `${start}-10-01` : `${start + 1}-03-01`,
-    terms,
-  );
+    .eq("subject", subject);
+  for (const b of (data ?? []) as BookRow[]) await settle(b, [studentId]);
+}
+
+async function termRange(classId: string, schoolYear: string, semester: 1 | 2) {
+  const { termRange: range } = await import("./subscores.server");
+  return range(classId, schoolYear, semester);
 }
 
 export const listBooks = createServerFn({ method: "POST" })
@@ -212,6 +227,26 @@ export const updateBook = createServerFn({ method: "POST" })
     const target = data.bonusTarget === undefined ? book.bonus_target : data.bonusTarget;
     if (target && !columns.some((c) => c.key === target && c.kind === "tx"))
       throw new Error("Điểm cộng/trừ chỉ áp vào một cột ĐĐG thường xuyên");
+    if (columns.some((c) => c.subs && c.kind !== "tx"))
+      throw new Error("Chỉ cột ĐĐG thường xuyên có điểm phụ");
+    // sub-scores turned on: the mark already there becomes the first one; turned off: the
+    // sub-scores go and the column keeps the value it showed
+    const { enableSubs } = await import("./subscores.server");
+    for (const c of columns)
+      if (c.subs && !book.columns.find((o) => o.key === c.key)?.subs) {
+        const at = columns.indexOf(c);
+        await enableSubs(book, c.key);
+        columns[at] = { ...c, subs: { ...c.subs, labels: c.subs.labels } };
+      }
+    for (const o of book.columns)
+      if (o.subs && !columns.find((c) => c.key === o.key)?.subs)
+        await (
+          await db()
+        )
+          .from("gb_subscores")
+          .delete()
+          .eq("book_id", book.id)
+          .eq("column_key", o.key);
     const { error } = await (
       await db()
     )
@@ -224,6 +259,12 @@ export const updateBook = createServerFn({ method: "POST" })
       })
       .eq("id", book.id);
     if (error) throw new Error("Không lưu được sổ điểm");
+    await settle({
+      ...book,
+      columns,
+      bonus_target: target,
+      bonus_rule: data.bonusRule === undefined ? book.bonus_rule : data.bonusRule,
+    });
     return { ok: true };
   });
 
@@ -245,10 +286,17 @@ export const bookData = createServerFn({ method: "POST" })
     const cls = await owned(context.userId, book.class_id);
     const d = await db();
     const range = await termRange(book.class_id, book.school_year, book.semester);
+    // records made elsewhere (class officers, other screens) count at once: settle first
+    const { refreshBook, loadSubs, bonusColumn } = await import("./subscores.server");
+    await refreshBook(book, range);
+    const subMap = await loadSubs(book.id);
     const [students, scores, bonus, events] = await Promise.all([
       d.from("exam_students").select("id,full_name,student_code").eq("class_id", book.class_id),
       d.from("gb_scores").select("student_id,column_key,num,txt").eq("book_id", book.id),
-      d.from("gb_bonus").select("student_id,plus,minus,note").eq("book_id", book.id),
+      d
+        .from("gb_bonus")
+        .select("student_id,plus,minus,auto_plus,auto_minus,converted,note")
+        .eq("book_id", book.id),
       d
         .from("hr_behavior_events")
         .select("student_id,kind")
@@ -286,7 +334,8 @@ export const bookData = createServerFn({ method: "POST" })
         hasSmas: !!book.smas_map,
         updatedAt: book.updated_at,
         columns: book.columns,
-        bonusTarget: book.bonus_target,
+        // the bonus goes to the chosen TX column, else the first one
+        bonusTarget: bonusColumn(book),
         bonusRule: book.bonus_rule,
         termFrom: range.from,
         termTo: range.to,
@@ -317,14 +366,23 @@ export const bookData = createServerFn({ method: "POST" })
           student_id: string;
           plus: number | string;
           minus: number | string;
+          auto_plus: number | string;
+          auto_minus: number | string;
+          converted: number | string;
           note: string;
         }[]
       ).map((b) => ({
         studentId: b.student_id,
         plus: Number(b.plus),
         minus: Number(b.minus),
+        autoPlus: Number(b.auto_plus),
+        autoMinus: Number(b.auto_minus),
+        converted: Number(b.converted),
         note: b.note,
       })),
+      subs: [...subMap].flatMap(([studentId, byCol]) =>
+        [...byCol].flatMap(([key, cells]) => cells.map((c) => ({ studentId, key, ...c }))),
+      ),
       counts,
     };
   });
@@ -406,8 +464,8 @@ export const saveBonus = createServerFn({ method: "POST" })
     z.object({
       bookId: uuid,
       studentId: uuid,
-      plus: z.number().min(0).max(10),
-      minus: z.number().min(0).max(10),
+      plus: z.number().min(0).max(99),
+      minus: z.number().min(0).max(99),
       note: z.string().trim().max(300).default(""),
     }),
   )
@@ -439,6 +497,7 @@ export const saveBonus = createServerFn({ method: "POST" })
       updated_at: new Date().toISOString(),
     });
     if (error) throw new Error("Không lưu được điểm cộng/trừ");
+    await settle(book, [data.studentId]);
     if (prev.plus !== plus || prev.minus !== minus)
       await d.from("gb_bonus_log").insert({
         book_id: book.id,
@@ -635,6 +694,7 @@ export const recordBehavior = createServerFn({ method: "POST" })
       .single();
     if (error || !row) throw new Error(NOT_READY);
     const r = row as { id: string; created_at: string };
+    await settleSubject(context.userId, data.classId, data.subject, data.studentId);
     return { id: r.id, studentId: data.studentId, kind: data.kind, createdAt: r.created_at };
   });
 
@@ -642,14 +702,22 @@ export const undoBehavior = createServerFn({ method: "POST" })
   .middleware([requireOwner])
   .inputValidator(z.object({ id: uuid }))
   .handler(async ({ data, context }) => {
-    const { error } = await (
-      await db()
-    )
+    const d = await db();
+    const { data: ev } = await d
+      .from("hr_behavior_events")
+      .select("class_id,student_id,subject")
+      .eq("id", data.id)
+      .eq("owner_id", context.userId)
+      .maybeSingle();
+    const { error } = await d
       .from("hr_behavior_events")
       .delete()
       .eq("id", data.id)
       .eq("owner_id", context.userId);
     if (error) throw new Error("Không xóa được ghi nhận");
+    const e = ev as { class_id: string; student_id: string; subject: string } | null;
+    // the bonus goes down again; green 10s already given stay
+    if (e) await settleSubject(context.userId, e.class_id, e.subject, e.student_id);
     return { ok: true };
   });
 
@@ -676,4 +744,27 @@ export const behaviorOfDay = createServerFn({ method: "POST" })
       kind: r.kind,
       createdAt: r.created_at,
     }));
+  });
+
+/** Put (or remove, num = null) a sub-score; a green 10 in that slot moves on to the next one. */
+export const saveSub = createServerFn({ method: "POST" })
+  .middleware([requireOwner])
+  .inputValidator(
+    z.object({
+      bookId: uuid,
+      studentId: uuid,
+      key: z.string().regex(/^[a-z0-9_]{1,20}$/),
+      slot: z.number().int().min(0).max(29),
+      num: z.number().min(0).max(10).nullable(),
+    }),
+  )
+  .handler(async ({ data, context }) => {
+    const book = await ownedBook(context.userId, data.bookId);
+    const { studentsInClass } = await import("@/lib/exam/db.server");
+    if (!(await studentsInClass(book.class_id, [data.studentId])).length)
+      throw new Error("Học sinh không thuộc lớp này");
+    const { setSub } = await import("./subscores.server");
+    await setSub(book, data.studentId, data.key, data.slot, data.num);
+    await settle(book, [data.studentId]);
+    return { ok: true };
   });

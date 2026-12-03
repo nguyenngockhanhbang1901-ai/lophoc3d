@@ -80,6 +80,7 @@ beforeEach(() => {
       columns: [
         { key: "tx1", label: "TX1" },
         { key: "gk", label: "GK" },
+        { key: "tx2", label: "TX2", subs: ["2.1", "2.2"] },
       ],
     },
   ]);
@@ -114,7 +115,7 @@ describe("assignment points and Lấy điểm", () => {
     fireEvent.click(screen.getByLabelText(/Chỉ lấy điểm cao hơn/));
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Lấy điểm" })));
     expect(fns.setGradebookLink).toHaveBeenCalledWith({
-      data: { id: "a1", target: { bookId: "b1", column: "gk", mode: "max" } },
+      data: { id: "a1", target: { bookId: "b1", column: "gk", mode: "max", slot: null } },
     });
     expect(await screen.findByText(/ghi 38 điểm/)).toBeTruthy();
   });
@@ -126,7 +127,7 @@ describe("assignment points and Lấy điểm", () => {
     expect((screen.getByLabelText("Cột điểm") as HTMLSelectElement).value).toBe("auto");
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Lấy điểm" })));
     expect(fns.setGradebookLink).toHaveBeenCalledWith({
-      data: { id: "a1", target: { bookId: "b1", column: "auto", mode: "replace" } },
+      data: { id: "a1", target: { bookId: "b1", column: "auto", mode: "replace", slot: null } },
     });
     expect(await screen.findByText(/vào cột TX3 \(cột mới vừa thêm vào sổ\)/)).toBeTruthy();
   });
@@ -148,5 +149,20 @@ describe("assignment points and Lấy điểm", () => {
       { points: 4, statementPoints: [1, 1, 1, 1] },
     ]);
     expect(sent.settings.scale).toBe(10);
+  });
+
+  it("puts the exam into a sub-score of a column made of them", async () => {
+    render(<ExamAssignments userId="t" />);
+    fireEvent.click(await screen.findByLabelText(/Lấy điểm vào sổ điểm/));
+    await waitFor(() => expect(screen.getByText("Toán · HKI · 2026-2027")).toBeTruthy());
+    fireEvent.change(screen.getByLabelText("Cột điểm"), { target: { value: "tx2" } });
+    // a new sub-score column by default: nothing to merge with
+    expect(screen.queryByText("Nếu ô đã có điểm")).toBeNull();
+    fireEvent.change(screen.getByLabelText("Ô điểm phụ"), { target: { value: "1" } });
+    fireEvent.click(screen.getByLabelText(/Lấy trung bình hai điểm/));
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Lấy điểm" })));
+    expect(fns.setGradebookLink).toHaveBeenLastCalledWith({
+      data: { id: "a1", target: { bookId: "b1", column: "tx2", mode: "avg", slot: 1 } },
+    });
   });
 });
