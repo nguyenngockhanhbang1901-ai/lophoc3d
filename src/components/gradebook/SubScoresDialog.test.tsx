@@ -243,6 +243,16 @@ describe("SubScoresDialog", () => {
       data: { bookId: "b1", studentId: "s1", key: "tx1", slot: 1, num: 10 },
     });
     expect(onNext).toHaveBeenCalledTimes(2);
+    // ← → on the keyboard: from the dialog, and from the end of a score box
+    await act(async () => fireEvent.keyDown(screen.getByRole("dialog"), { key: "ArrowRight" }));
+    expect(onNext).toHaveBeenCalledTimes(3);
+    const box = screen.getByLabelText("Điểm 1.1") as HTMLInputElement;
+    box.setSelectionRange(0, 0);
+    await act(async () => fireEvent.keyDown(box, { key: "ArrowRight" })); // caret at the start: no move
+    expect(onNext).toHaveBeenCalledTimes(3);
+    box.setSelectionRange(box.value.length, box.value.length);
+    await act(async () => fireEvent.keyDown(box, { key: "ArrowRight" }));
+    expect(onNext).toHaveBeenCalledTimes(4);
     // the next student's own marks are shown
     rerender(
       <SubScoresDialog
