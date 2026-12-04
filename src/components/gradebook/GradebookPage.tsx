@@ -2,8 +2,9 @@
 // the score table and the in-class records.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { Download, FileUp, NotebookPen, Plus, Settings2, Upload } from "lucide-react";
+import { Download, FileUp, NotebookPen, Plus, Search, Settings2, Upload, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { listExamClasses, type ExamClassSummary } from "@/lib/exam/classes.functions";
 import {
@@ -21,7 +22,7 @@ import { downloadTable, fileSafe } from "@/components/homeroom/sheets";
 import { BonusDialog, BookSettingsDialog, NewBookDialog, SmasImportDialog } from "./BookDialogs";
 import { BehaviorPanel } from "./BehaviorPanel";
 import { SubScoresDialog } from "./SubScoresDialog";
-import { ScoreGrid, sortedStudents, studentValues, type Student } from "./ScoreGrid";
+import { ScoreGrid, matchesName, sortedStudents, studentValues, type Student } from "./ScoreGrid";
 import { downloadBytes, errorText, fromBase64 } from "./files";
 
 const PICK_KEY = "lhs-so-diem";
@@ -47,6 +48,8 @@ export function GradebookPage() {
   const [bookId, setBookId] = useState("");
   const [data, setData] = useState<BookData | null>(null);
   const [dialog, setDialog] = useState<Dialog>(null);
+  /** the search box above the book: shows only matching students */
+  const [query, setQuery] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
@@ -294,13 +297,42 @@ export function GradebookPage() {
         <p className="text-muted-foreground">Đang mở sổ…</p>
       ) : (
         <Tabs defaultValue="diem">
-          <TabsList>
-            <TabsTrigger value="diem">Bảng điểm</TabsTrigger>
-            <TabsTrigger value="ghi-nhan">Ghi nhận trong tiết</TabsTrigger>
-          </TabsList>
+          <div className="flex flex-wrap items-center gap-2">
+            <TabsList>
+              <TabsTrigger value="diem">Bảng điểm</TabsTrigger>
+              <TabsTrigger value="ghi-nhan">Ghi nhận trong tiết</TabsTrigger>
+            </TabsList>
+            <div className="relative w-full max-w-xs">
+              <Search
+                size={16}
+                aria-hidden
+                className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground"
+              />
+              <Input
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                onKeyDown={(e) => e.key === "Escape" && setQuery("")}
+                placeholder="Tìm tên học sinh…"
+                aria-label="Tìm tên học sinh"
+                className="h-9 pl-8 pr-8"
+              />
+              {query ? (
+                <button
+                  type="button"
+                  aria-label="Xóa tìm kiếm"
+                  onClick={() => setQuery("")}
+                  className="absolute right-2 top-1/2 grid size-5 -translate-y-1/2 place-items-center rounded-full text-muted-foreground hover:bg-muted"
+                >
+                  <X size={14} />
+                </button>
+              ) : null}
+            </div>
+          </div>
           <TabsContent value="diem">
             <ScoreGrid
               data={data}
+              query={query}
               onChanged={(cells) =>
                 setData((d) => {
                   if (!d) return d;
@@ -322,6 +354,7 @@ export function GradebookPage() {
               classId={data.book.classId}
               subject={data.book.subject}
               roster={data.students}
+              query={query}
               note="Chạm một lần = một lần ghi nhận. Ghi nhận cũng hiện ở trang thi đua của giáo viên chủ nhiệm."
               onRecorded={() => void refreshBook()}
             />
@@ -378,15 +411,27 @@ export function GradebookPage() {
           }}
         />
       ) : null}
-      {dialog?.kind === "subs" && data ? (
-        <SubScoresDialog
-          data={data}
-          student={dialog.student}
-          columnKey={dialog.key}
-          onClose={() => setDialog(null)}
-          onChanged={refreshBook}
-        />
-      ) : null}
+      {dialog?.kind === "subs" && data
+        ? (() => {
+            // ‹ › move through the students in the order of the table (search included)
+            const order = sortedStudents(data).filter((s) => matchesName(s.fullName, query));
+            const at = order.findIndex((s) => s.id === dialog.student.id);
+            const goTo = (s: Student | undefined) =>
+              s ? () => setDialog({ kind: "subs", student: s, key: dialog.key }) : undefined;
+            return (
+              <SubScoresDialog
+                data={data}
+                student={dialog.student}
+                columnKey={dialog.key}
+                onClose={() => setDialog(null)}
+                onChanged={refreshBook}
+                onPrev={at > 0 ? goTo(order[at - 1]) : undefined}
+                onNext={at >= 0 ? goTo(order[at + 1]) : undefined}
+                position={at >= 0 ? `${at + 1}/${order.length}` : undefined}
+              />
+            );
+          })()
+        : null}
     </div>
   );
 }

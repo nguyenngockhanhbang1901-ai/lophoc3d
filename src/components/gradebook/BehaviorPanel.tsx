@@ -21,6 +21,7 @@ import {
 import { displayDay, vnToday, weekdayName } from "@/lib/homeroom/periods";
 import { byGivenName, isActive, type StudentStatus } from "@/lib/homeroom/profiles";
 import { errorText } from "./files";
+import { matchesName } from "./ScoreGrid";
 
 const SHORT: Record<BehaviorKind, string> = {
   phat_bieu: "Phát biểu",
@@ -37,12 +38,15 @@ export function BehaviorPanel({
   roster,
   note,
   onRecorded,
+  query = "",
 }: {
   classId: string;
   subject: string;
   roster: { id: string; fullName: string; status: StudentStatus }[];
   note?: string;
   onRecorded?: () => void;
+  /** only students whose name matches */
+  query?: string;
 }) {
   const load = useServerFn(behaviorOfDay);
   const record = useServerFn(recordBehavior);
@@ -53,8 +57,9 @@ export function BehaviorPanel({
   const [last, setLast] = useState<(BehaviorEvent & { name: string }) | null>(null);
   const [error, setError] = useState("");
   const students = useMemo(
-    () => roster.filter((s) => isActive(s.status)).sort(byGivenName),
-    [roster],
+    () =>
+      roster.filter((s) => isActive(s.status) && matchesName(s.fullName, query)).sort(byGivenName),
+    [roster, query],
   );
 
   const fetchDay = useCallback(async () => {

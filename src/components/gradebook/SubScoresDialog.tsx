@@ -7,7 +7,18 @@
 // Lưu; Hoàn tác drops them. Green 10s came from the bonus: removing one asks first.
 import { useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { BarChart3, CalendarCheck, Info, Minus, Plus, RotateCcw, Save, Trash2 } from "lucide-react";
+import {
+  BarChart3,
+  CalendarCheck,
+  ChevronLeft,
+  ChevronRight,
+  Info,
+  Minus,
+  Plus,
+  RotateCcw,
+  Save,
+  Trash2,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -69,11 +80,19 @@ export function SubScoresDialog({
   columnKey,
   onClose,
   onChanged,
+  onPrev,
+  onNext,
+  position,
 }: {
   data: BookData;
   student: Student;
   columnKey: string;
   onClose: () => void;
+  /** open the same column of the student before / after in the table (saves changes first) */
+  onPrev?: (() => void) | undefined;
+  onNext?: (() => void) | undefined;
+  /** "3/40": where this student is in the table */
+  position?: string | undefined;
   /** reload the book (marks and the bonus are worked out on the server) */
   onChanged: () => Promise<void>;
 }) {
@@ -107,7 +126,7 @@ export function SubScoresDialog({
       minus: formatNumber(shown.minus || null),
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [data],
+    [data, student.id],
   );
   const [draft, setDraft] = useState<Draft>(initial);
   // the book was reloaded (a column removed, …): start again from what is saved
@@ -115,6 +134,11 @@ export function SubScoresDialog({
   const [editing, setEditing] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  // another student opened with ‹ ›: nothing half-typed carries over
+  useEffect(() => {
+    setEditing(null);
+    setError("");
+  }, [student.id]);
 
   const parsed = draft.texts.map((t) => parseScore(t));
   const parsedMine = draft.mine.map((m) => parseScore(m.text));
@@ -140,7 +164,14 @@ export function SubScoresDialog({
   }, [draft]);
   const dirty = JSON.stringify(draft) !== JSON.stringify(initial);
 
-  async function commit() {
+  /** to another student: changes are saved first, and an error keeps the dialog here */
+  function go(to: (() => void) | undefined) {
+    if (!to || busy) return;
+    if (dirty) void commit(to);
+    else to();
+  }
+
+  async function commit(after: () => void = onClose) {
     if (bad || plus === "invalid" || minus === "invalid") {
       setError("Điểm là số từ 0 đến 10; điểm cộng/trừ từ 0 đến 99, tối đa 2 chữ số thập phân");
       return;
@@ -208,7 +239,7 @@ export function SubScoresDialog({
           },
         });
       await onChanged();
-      onClose();
+      after();
     } catch (e) {
       setError(errorText(e));
     } finally {
@@ -288,6 +319,35 @@ export function SubScoresDialog({
           <DialogTitle className="flex-1 text-xl font-bold text-slate-900 sm:text-2xl">
             {col.label} - {student.fullName}
           </DialogTitle>
+          {onPrev || onNext ? (
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                aria-label="Học sinh trước"
+                title="Học sinh trước (lưu thay đổi trước khi chuyển)"
+                disabled={!onPrev || busy}
+                onClick={() => go(onPrev)}
+                className="grid size-9 place-items-center rounded-full text-blue-600 hover:bg-blue-100 disabled:opacity-30"
+              >
+                <ChevronLeft size={24} />
+              </button>
+              {position ? (
+                <span className="min-w-10 text-center text-sm tabular-nums text-slate-600">
+                  {position}
+                </span>
+              ) : null}
+              <button
+                type="button"
+                aria-label="Học sinh kế tiếp"
+                title="Học sinh kế tiếp (lưu thay đổi trước khi chuyển)"
+                disabled={!onNext || busy}
+                onClick={() => go(onNext)}
+                className="grid size-9 place-items-center rounded-full text-blue-600 hover:bg-blue-100 disabled:opacity-30"
+              >
+                <ChevronRight size={24} />
+              </button>
+            </div>
+          ) : null}
           <Popover>
             <PopoverTrigger asChild>
               <button

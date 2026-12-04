@@ -23,12 +23,19 @@ import {
 } from "@/lib/gradebook/scores";
 import { byGivenName, isActive, STATUS_LABEL } from "@/lib/homeroom/profiles";
 import { errorText } from "./files";
+import { stripMarks } from "@/lib/exam/accounts";
 
 export type Student = BookData["students"][number];
 
 export function sortedStudents(data: BookData): Student[] {
   const list = data.students.slice().sort(byGivenName);
   return [...list.filter((s) => isActive(s.status)), ...list.filter((s) => !isActive(s.status))];
+}
+
+/** A name matches a search box: any part of it, without marks or capitals ("ngoc" finds Ngọc). */
+export function matchesName(name: string, query: string): boolean {
+  const q = stripMarks(query).toLowerCase().replace(/\s+/g, " ").trim();
+  return !q || stripMarks(name).toLowerCase().replace(/\s+/g, " ").includes(q);
 }
 
 export function studentValues(data: BookData) {
@@ -70,8 +77,11 @@ export function ScoreGrid({
   onChanged,
   onBonus,
   onSubs,
+  query = "",
 }: {
   data: BookData;
+  /** only students whose name matches (the search box above the book) */
+  query?: string;
   onChanged: (
     cells: { studentId: string; key: string; num: number | null; txt: string | null }[],
   ) => void;
@@ -81,7 +91,10 @@ export function ScoreGrid({
 }) {
   const save = useServerFn(saveScores);
   const cols = data.book.columns;
-  const students = useMemo(() => sortedStudents(data), [data]);
+  const students = useMemo(
+    () => sortedStudents(data).filter((s) => matchesName(s.fullName, query)),
+    [data, query],
+  );
   const { raw, txt, bonus, totals, subs } = useMemo(() => studentValues(data), [data]);
   const [error, setError] = useState("");
   const tableRef = useRef<HTMLTableElement>(null);

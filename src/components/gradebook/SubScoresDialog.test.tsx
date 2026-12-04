@@ -203,4 +203,59 @@ describe("SubScoresDialog", () => {
     });
     ask.mockRestore();
   });
+  it("‹ › go to the next student, saving this one's changes first", async () => {
+    fns.saveSub.mockClear();
+    const two: BookData = {
+      ...data,
+      students: [
+        data.students[0]!,
+        { id: "s2", fullName: "Lê Văn Bình", studentCode: null, status: "dang_hoc" },
+      ],
+      subs: [...data.subs, { studentId: "s2", key: "tx1", slot: 0, num: 5, green: false }],
+    };
+    const onChanged = vi.fn().mockResolvedValue(undefined);
+    const onNext = vi.fn();
+    const { rerender } = render(
+      <SubScoresDialog
+        data={two}
+        student={two.students[0]!}
+        columnKey="tx1"
+        onClose={() => {}}
+        onChanged={onChanged}
+        onNext={onNext}
+        position="1/2"
+      />,
+    );
+    expect(screen.getByText("1/2")).toBeTruthy();
+    expect(
+      (screen.getByRole("button", { name: "Học sinh trước" }) as HTMLButtonElement).disabled,
+    ).toBe(true);
+    // nothing changed: moves at once
+    fireEvent.click(screen.getByRole("button", { name: "Học sinh kế tiếp" }));
+    expect(onNext).toHaveBeenCalledTimes(1);
+    expect(fns.saveSub).not.toHaveBeenCalled();
+    // a change is saved, then the dialog moves on
+    fireEvent.change(screen.getByLabelText("Điểm 1.2"), { target: { value: "10" } });
+    await act(async () =>
+      fireEvent.click(screen.getByRole("button", { name: "Học sinh kế tiếp" })),
+    );
+    expect(fns.saveSub).toHaveBeenCalledWith({
+      data: { bookId: "b1", studentId: "s1", key: "tx1", slot: 1, num: 10 },
+    });
+    expect(onNext).toHaveBeenCalledTimes(2);
+    // the next student's own marks are shown
+    rerender(
+      <SubScoresDialog
+        data={two}
+        student={two.students[1]!}
+        columnKey="tx1"
+        onClose={() => {}}
+        onChanged={onChanged}
+        position="2/2"
+      />,
+    );
+    expect(screen.getByRole("heading", { name: /Lê Văn Bình/ })).toBeTruthy();
+    expect((screen.getByLabelText("Điểm 1.1") as HTMLInputElement).value).toBe("5,0");
+    expect((screen.getByLabelText("Điểm 1.2") as HTMLInputElement).value).toBe("");
+  });
 });
