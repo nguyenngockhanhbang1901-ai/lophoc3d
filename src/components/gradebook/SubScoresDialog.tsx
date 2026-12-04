@@ -171,6 +171,28 @@ export function SubScoresDialog({
     else to();
   }
 
+  /**
+   * ← → on the keyboard do what ‹ › do. Inside a score box they still move the caret, and
+   * only go to the next / previous student from the end / start of what is typed.
+   */
+  function onArrow(e: React.KeyboardEvent) {
+    if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+    if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    const to = e.key === "ArrowRight" ? onNext : onPrev;
+    if (!to) return;
+    const t = e.target as HTMLElement;
+    if (t instanceof HTMLTextAreaElement || t instanceof HTMLSelectElement || t.isContentEditable)
+      return;
+    if (t instanceof HTMLInputElement) {
+      if (t.getAttribute("aria-label")?.startsWith("Tên cột")) return;
+      const { selectionStart: from, selectionEnd: end, value } = t;
+      if (from === null || from !== end) return;
+      if (e.key === "ArrowRight" ? from !== value.length : from !== 0) return;
+    }
+    e.preventDefault();
+    go(to);
+  }
+
   async function commit(after: () => void = onClose) {
     if (bad || plus === "invalid" || minus === "invalid") {
       setError("Điểm là số từ 0 đến 10; điểm cộng/trừ từ 0 đến 99, tối đa 2 chữ số thập phân");
@@ -311,7 +333,15 @@ export function SubScoresDialog({
 
   return (
     <Dialog open onOpenChange={(o) => !o && !busy && onClose()}>
-      <DialogContent className="max-h-[92vh] gap-0 overflow-y-auto p-0 sm:max-w-2xl [&>button]:hidden">
+      <DialogContent
+        className="max-h-[92vh] gap-0 overflow-y-auto p-0 sm:max-w-2xl [&>button]:hidden"
+        onKeyDown={onArrow}
+        // open with the dialog itself focused, so ← → work at once
+        onOpenAutoFocus={(e) => {
+          e.preventDefault();
+          (e.currentTarget as HTMLElement | null)?.focus();
+        }}
+      >
         <header className="flex items-center gap-3 rounded-t-lg bg-blue-50/70 px-5 py-4">
           <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-blue-600 text-white shadow">
             <CalendarCheck size={26} aria-hidden />
