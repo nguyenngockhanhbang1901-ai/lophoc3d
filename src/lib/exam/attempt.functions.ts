@@ -5,6 +5,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import {
+  questionFetchable,
   readSettings,
   studentAnswerSchema,
   studentQuestion,
@@ -109,7 +110,7 @@ async function studentAndAssignment(tokenValue: string, assignmentId: string) {
 
 async function ownAttempt(tokenValue: string, attemptId: string, deviceKey?: string) {
   const { sessionStudent, examDb } = await import("./db.server");
-  const { finishIfExpired, touchAttempt } = await import("./attempt.server");
+  const { finishIfExpired, touchAttempt, GRACE_MS } = await import("./attempt.server");
   const { student } = await sessionStudent(tokenValue);
   const { data } = await examDb()
     .from("exam_attempts")
@@ -119,7 +120,12 @@ async function ownAttempt(tokenValue: string, attemptId: string, deviceKey?: str
     .maybeSingle();
   if (!data) throw new Error("Không tìm thấy bài làm");
   let attempt = data as import("./attempt.server").AttemptRow;
-  if (attempt.status === "in_progress") attempt = (await finishIfExpired(attempt.id)) ?? attempt;
+  // past the deadline only: re-read and close the paper (saves a query on every other request)
+  if (
+    attempt.status === "in_progress" &&
+    Date.now() > new Date(attempt.deadline_at).getTime() + GRACE_MS
+  )
+    attempt = (await finishIfExpired(attempt.id)) ?? attempt;
   let drop: DropInfo | null = null;
   if (deviceKey && attempt.status === "in_progress") {
     const { hashToken } = await import("./secrets");
@@ -408,7 +414,10 @@ export const attemptView = createServerFn({ method: "POST" })
     };
   });
 
-/** One question, and only one the student has reached. No answer key is ever included. */
+/**
+ * One question the student has reached, or the single next one (fetched ahead so it appears
+ * at once; the screen keeps it locked). No answer key is ever included.
+ */
 export const attemptQuestion = createServerFn({ method: "POST" })
   .inputValidator(
     z.object({ token, attemptId: uuid, index: z.number().int().min(0).max(199), device }),
@@ -417,7 +426,7 @@ export const attemptQuestion = createServerFn({ method: "POST" })
     const { loadBodies } = await import("./attempt.server");
     const { attempt } = await ownAttempt(data.token, data.attemptId, data.device);
     if (attempt.status !== "in_progress") throw new Error("Bài làm đã kết thúc");
-    if (data.index > attempt.reached_index || data.index >= attempt.items.length)
+    if (!questionFetchable(data.index, attempt.reached_index, attempt.items.length))
       throw new Error("Câu này chưa mở");
     const item = attempt.items[data.index]!;
     const body = (await loadBodies([item.questionId])).get(item.questionId);

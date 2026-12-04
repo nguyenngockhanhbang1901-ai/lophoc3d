@@ -97,6 +97,13 @@ describe("student exam screens", () => {
     fireEvent.click(start);
 
     await screen.findByText("Câu hỏi một");
+    // the next question is fetched ahead, before the first is answered
+    await waitFor(() =>
+      expect(fns.attemptQuestion).toHaveBeenCalledWith({
+        data: expect.objectContaining({ index: 1 }),
+      }),
+    );
+    expect(screen.queryByText("Câu hỏi hai")).toBeNull();
     expect(fns.startAttempt).toHaveBeenCalledWith({
       data: {
         token: "a".repeat(64),
@@ -419,5 +426,101 @@ describe("student exam screens", () => {
     );
     expect(sent).toEqual([0, 2]);
     expect(most).toBe(1);
+  });
+  it("shows the next question at once, before the server has stored the answer", async () => {
+    fns.attemptView.mockResolvedValue({
+      id: "t9",
+      title: "Kiểm tra",
+      status: "in_progress",
+      serverNow: now,
+      deadlineAt: later,
+      kinds: ["mcq", "mcq", "mcq"],
+      points: [1, 1, 1],
+      reachedIndex: 0,
+      answers: [null, null, null],
+      settings: DEFAULT_SETTINGS,
+      score: null,
+      correctCount: null,
+      assignmentId: "a1",
+      violationCount: 0,
+      disconnectCount: 0,
+      editWarned: false,
+      drop: null,
+      retake: null,
+    });
+    fns.attemptQuestion.mockReset();
+    fns.attemptQuestion.mockImplementation(({ data }: { data: { index: number } }) =>
+      Promise.resolve({
+        kind: "mcq",
+        stem: `Đề số ${data.index + 1}`,
+        media: null,
+        options: ["P1", "P2", "P3", "P4"],
+      }),
+    );
+    const saves: ((v: unknown) => void)[] = [];
+    fns.saveAnswer.mockReset();
+    fns.saveAnswer.mockImplementation(
+      ({ data }: { data: { index: number } }) =>
+        new Promise((res) =>
+          saves.push(() =>
+            res({
+              reachedIndex: data.index + 1,
+              completedAll: false,
+              editWarning: false,
+              status: "in_progress",
+              drop: null,
+            }),
+          ),
+        ),
+    );
+    fns.attemptPulse.mockResolvedValue({ status: "in_progress", serverNow: now, drop: null });
+    fns.startAttempt.mockResolvedValueOnce({ attemptId: "t9" });
+    fns.assignmentRules.mockResolvedValue({
+      id: "a1",
+      title: "Kiểm tra",
+      className: "",
+      opensAt: now,
+      closesAt: later,
+      durationMinutes: 15,
+      questionCount: 3,
+      partCounts: { mcq: 3, tf: 0, short: 0 },
+      state: "open",
+      serverNow: now,
+      maxAttempts: 1,
+      attemptsUsed: 0,
+      inProgressId: "t9",
+      settings: DEFAULT_SETTINGS,
+      canStart: true,
+      blocked: null,
+    });
+    render(
+      <ExamFlow
+        token={"a".repeat(64)}
+        assignmentId="a1"
+        studentName="An"
+        studentUsername="an"
+        onExit={() => undefined}
+      />,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: /Làm tiếp|Bắt đầu làm bài/ }));
+    await screen.findByText("Đề số 1");
+    await waitFor(() => expect(fns.attemptQuestion).toHaveBeenCalledTimes(2));
+    // only one question ahead is ever asked for
+    expect(fns.attemptQuestion.mock.calls.map((c) => c[0].data.index)).toEqual([0, 1]);
+    await act(async () => fireEvent.click(screen.getByRole("radio", { name: /P2/ })));
+    const next = screen.getByRole("button", { name: /Câu tiếp/ }) as HTMLButtonElement;
+    expect(next.disabled).toBe(false); // the save has not come back yet
+    fireEvent.click(next);
+    expect(screen.getByText("Đề số 2")).toBeTruthy();
+    // answering question 2 waits for question 1's save, so the server sees them in order
+    await act(async () => fireEvent.click(screen.getByRole("radio", { name: /P3/ })));
+    expect(fns.saveAnswer).toHaveBeenCalledTimes(1);
+    await act(async () => saves.shift()!(undefined));
+    await waitFor(() => expect(fns.saveAnswer).toHaveBeenCalledTimes(2));
+    expect(fns.saveAnswer.mock.calls[1]![0].data.index).toBe(1);
+    // the server has opened question 2, so question 3 is fetched ahead
+    await waitFor(() =>
+      expect(fns.attemptQuestion.mock.calls.map((c) => c[0].data.index)).toContain(2),
+    );
   });
 });

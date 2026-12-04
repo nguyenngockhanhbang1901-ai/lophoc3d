@@ -45,6 +45,7 @@ import {
   ATTEMPT_LABEL,
   WINDOW_LABEL,
   answerComplete,
+  questionFetchable,
   kindNumbering,
   type StudentQuestion,
 } from "@/lib/exam/assignment";
@@ -539,7 +540,10 @@ function ExamRunner({
   const [tfStep, setTfStep] = useState(0);
   const answersNow = useRef(answers);
   answersNow.current = answers;
+  /** questions open on screen: the server's count, or one more while that answer is on its way */
   const [reached, setReached] = useState(0);
+  /** questions the server has opened (it also serves the single next one ahead) */
+  const [opened, setOpened] = useState(0);
   const [saving, setSaving] = useState(0);
   const [offline, setOffline] = useState(false);
   const [confirmSubmit, setConfirmSubmit] = useState(false);
@@ -561,6 +565,7 @@ function ExamRunner({
           if (v.drop) setDropNotice(v.drop);
           if (first) {
             setReached(v.reachedIndex);
+            setOpened(v.reachedIndex);
             setAnswers(v.answers.length ? v.answers : v.kinds.map(() => null));
             setIndex(Math.min(v.reachedIndex, v.kinds.length - 1));
           }
@@ -585,12 +590,13 @@ function ExamRunner({
   const numbers = useMemo(() => kindNumbering(view?.kinds ?? []), [view?.kinds]);
   const highCopy = view?.settings.antiCopy === "high";
 
-  // the question on screen, and the next one as soon as it opens, each fetched once
+  // the question on screen and the next one ahead (locked until reached), each fetched once,
+  // so moving on shows the next question at once instead of waiting for the server
   const requested = useRef(new Set<number>());
   useEffect(() => {
     if (!view || result) return;
-    for (const i of [index, reached]) {
-      if (i > reached || i >= view.kinds.length || requested.current.has(i)) continue;
+    for (const i of [index, opened, opened + 1]) {
+      if (!questionFetchable(i, opened, view.kinds.length) || requested.current.has(i)) continue;
       requested.current.add(i);
       questionFn({ data: { token, attemptId, index: i, device } })
         .then((q) => setQuestions((m) => new Map(m).set(i, q)))
@@ -599,7 +605,7 @@ function ExamRunner({
           if (i === index) setError(message(e));
         });
     }
-  }, [view, index, reached, questionFn, token, attemptId, result, device]);
+  }, [view, index, opened, questionFn, token, attemptId, result, device]);
 
   useEffect(() => {
     const a = answers[index];
@@ -648,9 +654,12 @@ function ExamRunner({
     (i: number, a: StudentAnswer) => {
       pending.current.set(i, a);
       if (inflight.current.has(i)) return inflight.current.get(i)!;
+      // the answer that opens this question goes first, or the server would refuse this one
+      const before = inflight.current.get(i - 1);
       const run = (async () => {
         setSaving((n) => n + 1);
         try {
+          if (before) await before;
           for (;;) {
             const latest = pending.current.get(i);
             if (!latest) return;
@@ -667,6 +676,7 @@ function ExamRunner({
                 closedByServer();
                 return;
               }
+              setOpened((x) => Math.max(x, r.reachedIndex));
               setReached((x) => Math.max(x, r.reachedIndex));
               if (r.editWarning) setEditWarning(true);
             } catch (e) {
@@ -819,6 +829,10 @@ function ExamRunner({
       next[index] = a;
       return next;
     });
+    // answering the newest question opens the next one on screen right away; the server
+    // follows when the save arrives (and refuses anything out of order)
+    if (index === reached && answerComplete(a))
+      setReached((x) => Math.max(x, Math.min(index + 1, total)));
     void send(index, a);
   }
 

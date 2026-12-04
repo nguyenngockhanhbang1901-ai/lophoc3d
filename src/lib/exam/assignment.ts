@@ -121,6 +121,17 @@ export const studentAnswerSchema = z.discriminatedUnion("kind", [
 ]);
 
 /** "Done" for moving on: a choice, all four Đúng/Sai, or a confirmed short answer. */
+/**
+ * How many questions past the one the student has reached the exam screen may fetch ahead
+ * (shown locked until the student gets there), so the next question appears at once.
+ */
+export const PREFETCH_AHEAD = 1;
+
+/** May the exam screen fetch question index, with reachedIndex questions opened so far? */
+export function questionFetchable(index: number, reachedIndex: number, total: number): boolean {
+  return index >= 0 && index < total && index <= reachedIndex + PREFETCH_AHEAD;
+}
+
 export function answerComplete(a: StudentAnswer | null | undefined): boolean {
   if (!a) return false;
   if (a.kind === "mcq") return a.choice !== null;
