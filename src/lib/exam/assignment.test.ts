@@ -138,3 +138,15 @@ describe("assignment rules", () => {
     expect(kindNumbering(["mcq", "mcq", "tf", "short", "short"])).toEqual([1, 2, 1, 1, 2]);
   });
 });
+
+describe("questionFetchable", () => {
+  it("serves questions reached and exactly one ahead, never further", async () => {
+    const { questionFetchable } = await import("./assignment");
+    expect(questionFetchable(0, 0, 10)).toBe(true);
+    expect(questionFetchable(1, 0, 10)).toBe(true);
+    expect(questionFetchable(2, 0, 10)).toBe(false);
+    expect(questionFetchable(9, 9, 10)).toBe(true);
+    expect(questionFetchable(10, 9, 10)).toBe(false);
+    expect(questionFetchable(-1, 3, 10)).toBe(false);
+  });
+});
