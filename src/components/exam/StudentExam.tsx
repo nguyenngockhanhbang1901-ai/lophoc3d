@@ -613,15 +613,17 @@ function ExamRunner({
     setTfStep(first < 0 ? 0 : first);
   }, [index]);
 
+  const finishRef = useRef<() => Promise<void>>(async () => undefined);
   const finish = useCallback(async () => {
     if (submitting.current) return;
     submitting.current = true;
     try {
-      // last answers still waiting for the network go first
-      for (const [i, a] of pending.current)
-        await saveFn({ data: { token, attemptId, index: i, answer: a, device } }).catch(
-          () => undefined,
-        );
+      // answers still on their way go first, in order, so the paper graded is the one on screen
+      await Promise.all([...inflight.current.values()]);
+      for (const [i, a] of [...pending.current])
+        await saveFn({ data: { token, attemptId, index: i, answer: a, device } })
+          .then(() => pending.current.get(i) === a && pending.current.delete(i))
+          .catch(() => undefined);
       const r = await submitFn({ data: { token, attemptId, device } });
       if (r.status === "submitted" || r.status === "timeout") {
         setResult(r);
@@ -633,46 +635,65 @@ function ExamRunner({
     }
   }, [saveFn, submitFn, token, attemptId, device, closedByServer]);
 
+  finishRef.current = finish;
   // time up: hand in automatically
   useEffect(() => {
     if (view && !result && left <= 0) void finish();
   }, [left, view, result, finish]);
 
+  // one save at a time per question, always the newest answer: quick taps (A, then B, then C)
+  // can never reach the server out of order, and taps made while a save runs are folded into one
+  const inflight = useRef(new Map<number, Promise<void>>());
   const send = useCallback(
-    async (i: number, a: StudentAnswer) => {
+    (i: number, a: StudentAnswer) => {
       pending.current.set(i, a);
-      setSaving((n) => n + 1);
-      try {
-        const r = await saveFn({ data: { token, attemptId, index: i, answer: a, device } });
-        if (pending.current.get(i) === a) pending.current.delete(i);
-        setOffline(false);
-        setOfflineSince(null);
-        if (r.drop) setDropNotice(r.drop);
-        if (r.status !== "in_progress") {
-          pending.current.clear();
-          closedByServer();
-          return;
-        }
-        setReached((x) => Math.max(x, r.reachedIndex));
-        if (r.editWarning) setEditWarning(true);
-      } catch (e) {
-        const text = message(e);
-        if (/hết giờ|kết thúc/i.test(text)) void finish();
-        else if (/thiết bị khác/i.test(text)) setError(text);
-        else {
-          setOffline(true);
-          setOfflineSince((x) => x ?? Date.now());
-          // keep it and try again shortly
-          window.setTimeout(() => {
+      if (inflight.current.has(i)) return inflight.current.get(i)!;
+      const run = (async () => {
+        setSaving((n) => n + 1);
+        try {
+          for (;;) {
             const latest = pending.current.get(i);
-            if (latest) void send(i, latest);
-          }, 3000);
+            if (!latest) return;
+            try {
+              const r = await saveFn({
+                data: { token, attemptId, index: i, answer: latest, device },
+              });
+              if (pending.current.get(i) === latest) pending.current.delete(i);
+              setOffline(false);
+              setOfflineSince(null);
+              if (r.drop) setDropNotice(r.drop);
+              if (r.status !== "in_progress") {
+                pending.current.clear();
+                closedByServer();
+                return;
+              }
+              setReached((x) => Math.max(x, r.reachedIndex));
+              if (r.editWarning) setEditWarning(true);
+            } catch (e) {
+              const text = message(e);
+              if (/hết giờ|kết thúc/i.test(text)) {
+                void finishRef.current();
+                return;
+              }
+              if (/thiết bị khác/i.test(text)) {
+                setError(text);
+                return;
+              }
+              setOffline(true);
+              setOfflineSince((x) => x ?? Date.now());
+              // keep the newest answer and try again shortly
+              await new Promise((res) => window.setTimeout(res, 3000));
+            }
+          }
+        } finally {
+          inflight.current.delete(i);
+          setSaving((n) => n - 1);
         }
-      } finally {
-        setSaving((n) => n - 1);
-      }
+      })();
+      inflight.current.set(i, run);
+      return run;
     },
-    [saveFn, token, attemptId, finish, device, closedByServer],
+    [saveFn, token, attemptId, device, closedByServer],
   );
 
   // heartbeat: tells the server the screen is still here; a gap is a lost connection

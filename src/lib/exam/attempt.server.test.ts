@@ -186,6 +186,31 @@ describe("attempt engine", () => {
     await expect(recordAnswer(row(), 0, { kind: "mcq", choice: 0 }, t)).rejects.toThrow("kết thúc");
   });
 
+  it("keeps the answer that arrived last when quick taps finish out of order", async () => {
+    // the 01/12 case: choice 3, then 2 (request starts 36.893 s), then 1 (starts 37.051 s), but
+    // the request for 2 finished last and used to overwrite 1
+    const id = await beginAttempt(STUDENT, a, "", T0);
+    const row = () => attempt(id);
+    const t = T0 + 60_000;
+    const saved = () =>
+      db.rows("exam_answers").find((r) => r["item_index"] === 0)!["answer"] as { choice: number };
+    await recordAnswer(row(), 0, { kind: "mcq", choice: 3 }, t);
+    await recordAnswer(row(), 0, { kind: "mcq", choice: 1 }, t + 158);
+    await recordAnswer(row(), 0, { kind: "mcq", choice: 2 }, t + 1);
+    expect(saved().choice).toBe(1);
+    // every tap is still in the log
+    expect(
+      db.rows("exam_answer_events").map((r) => (r["answer"] as { choice: number }).choice),
+    ).toEqual([3, 1, 2]);
+    // a first answer that arrives after a later one does not replace it either
+    await recordAnswer(row(), 1, { kind: "mcq", choice: 0 }, t + 500);
+    await recordAnswer(row(), 1, { kind: "mcq", choice: 2 }, t + 400);
+    expect(
+      (db.rows("exam_answers").find((r) => r["item_index"] === 1)!["answer"] as { choice: number })
+        .choice,
+    ).toBe(0);
+  });
+
   it("collects the paper when time runs out", async () => {
     const id = await beginAttempt(STUDENT, a, "", T0);
     db.rows("exam_attempts")[0]!["deadline_at"] = new Date(

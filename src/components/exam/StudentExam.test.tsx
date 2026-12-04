@@ -325,4 +325,99 @@ describe("student exam screens", () => {
     fireEvent.click(letter("a"));
     expect(screen.getByText("Ý một")).toBeTruthy();
   });
+
+  it("sends one save at a time per question, the newest answer last", async () => {
+    vi.clearAllMocks();
+    fns.assignmentRules.mockResolvedValue({
+      id: "a1",
+      title: "Kiểm tra",
+      className: "11A1",
+      opensAt: now,
+      closesAt: later,
+      durationMinutes: 15,
+      questionCount: 1,
+      partCounts: { mcq: 1, tf: 0, short: 0 },
+      state: "open",
+      serverNow: now,
+      maxAttempts: 1,
+      attemptsUsed: 0,
+      inProgressId: "t1",
+      settings: DEFAULT_SETTINGS,
+      canStart: true,
+      blocked: null,
+    });
+    fns.startAttempt.mockResolvedValue({ attemptId: "t1" });
+    fns.attemptView.mockResolvedValue({
+      id: "t1",
+      title: "Kiểm tra",
+      status: "in_progress",
+      serverNow: now,
+      deadlineAt: later,
+      kinds: ["mcq"],
+      points: [10],
+      reachedIndex: 0,
+      answers: [null],
+      settings: DEFAULT_SETTINGS,
+      score: null,
+      correctCount: null,
+      assignmentId: "a1",
+      violationCount: 0,
+      disconnectCount: 0,
+      editWarned: false,
+      drop: null,
+      retake: null,
+    });
+    fns.attemptQuestion.mockResolvedValue({
+      kind: "mcq",
+      stem: "Câu một",
+      media: null,
+      options: ["P1", "P2", "P3", "P4"],
+    });
+    let running = 0;
+    let most = 0;
+    const release: (() => void)[] = [];
+    fns.saveAnswer.mockImplementation(() => {
+      running++;
+      most = Math.max(most, running);
+      return new Promise((res) =>
+        release.push(() => {
+          running--;
+          res({
+            reachedIndex: 1,
+            completedAll: true,
+            editWarning: false,
+            status: "in_progress",
+            drop: null,
+          });
+        }),
+      );
+    });
+    render(
+      <ExamFlow
+        token={"a".repeat(64)}
+        assignmentId="a1"
+        studentName="An"
+        studentUsername="an0001"
+        onExit={() => undefined}
+      />,
+    );
+    const go = await screen.findByRole("button", { name: /Làm tiếp|Bắt đầu làm bài/ });
+    const agree = screen.queryByLabelText(/đã đọc và đồng ý/);
+    if (agree) fireEvent.click(agree);
+    fireEvent.click(go);
+    await screen.findByText("Câu một");
+    // A, then B, then C while the first save is still on its way
+    await act(async () => fireEvent.click(screen.getByRole("radio", { name: /P1/ })));
+    await act(async () => fireEvent.click(screen.getByRole("radio", { name: /P2/ })));
+    await act(async () => fireEvent.click(screen.getByRole("radio", { name: /P3/ })));
+    expect(fns.saveAnswer).toHaveBeenCalledTimes(1);
+    await act(async () => release.shift()!());
+    await waitFor(() => expect(fns.saveAnswer).toHaveBeenCalledTimes(2));
+    await act(async () => release.shift()!());
+    const sent = fns.saveAnswer.mock.calls.map(
+      (c) => (c[0] as { data: { answer: { choice: number } } }).data.answer.choice,
+    );
+    expect(sent).toEqual([0, 2]);
+    expect(most).toBe(1);
+  });
 });
