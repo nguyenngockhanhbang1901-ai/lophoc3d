@@ -374,10 +374,8 @@ export async function recordAnswer(
   if (item.kind !== answer.kind) throw new Error("Câu trả lời không đúng dạng câu");
   const db = examDb();
   const at = new Date(now).toISOString();
-  const [{ error }] = await Promise.all([
-    db
-      .from("exam_answers")
-      .upsert({ attempt_id: attempt.id, item_index: index, answer, updated_at: at }),
+  const [error] = await Promise.all([
+    saveLatest(attempt.id, index, answer, at),
     db.from("exam_answer_events").insert({ attempt_id: attempt.id, item_index: index, answer, at }),
   ]);
   if (error) throw new Error("Không lưu được câu trả lời");
@@ -419,6 +417,41 @@ export async function recordAnswer(
     }
   }
   return { reachedIndex: reached, completedAll, editWarning: false, status: "in_progress" };
+}
+
+/**
+ * Keep the answer only when no later one is stored: a student who taps A, then B, then C quickly
+ * sends three requests that may finish in any order, and the one that arrived last (C) must
+ * stay. Update when the stored one is older; insert when there is none (a twin insert is
+ * ignored and the update is tried once more, so the later of two first answers still wins).
+ */
+async function saveLatest(
+  attemptId: string,
+  index: number,
+  answer: StudentAnswer,
+  at: string,
+): Promise<unknown> {
+  const db = examDb();
+  const update = () =>
+    db
+      .from("exam_answers")
+      .update({ answer, updated_at: at })
+      .eq("attempt_id", attemptId)
+      .eq("item_index", index)
+      .lte("updated_at", at)
+      .select("item_index");
+  const first = await update();
+  if (first.error) return first.error;
+  if (first.data?.length) return null;
+  const { error } = await db
+    .from("exam_answers")
+    .upsert(
+      { attempt_id: attemptId, item_index: index, answer, updated_at: at },
+      { onConflict: "attempt_id,item_index", ignoreDuplicates: true },
+    );
+  if (error) return error;
+  const again = await update();
+  return again.error ?? null;
 }
 
 export interface AnswerOutcome {

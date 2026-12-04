@@ -50,6 +50,7 @@ class Query implements PromiseLike<{
   private filters: ((r: Row) => boolean)[] = [];
   private columns = "*";
   private mode: "select" | "insert" | "update" | "upsert" | "delete" = "select";
+  private ignoreDup = false;
   private payload: Row | Row[] | null = null;
   private returning = false;
   private singleMode: "one" | "maybe" | null = null;
@@ -82,8 +83,9 @@ class Query implements PromiseLike<{
     return this;
   }
   private conflict: string[] | null = null;
-  upsert(row: Row | Row[], options?: { onConflict?: string }) {
+  upsert(row: Row | Row[], options?: { onConflict?: string; ignoreDuplicates?: boolean }) {
     this.mode = "upsert";
+    this.ignoreDup = !!options?.ignoreDuplicates;
     this.payload = row;
     this.conflict = options?.onConflict ? options.onConflict.split(",") : null;
     return this;
@@ -198,8 +200,9 @@ class Query implements PromiseLike<{
         const key =
           this.conflict ?? Object.keys(p).filter((k) => k === "attempt_id" || k === "item_index");
         const existing = all.find((r) => key.every((k) => r[k] === p[k]));
-        if (existing) Object.assign(existing, p);
-        else all.push({ ...p });
+        if (existing) {
+          if (!this.ignoreDup) Object.assign(existing, p);
+        } else all.push({ ...p });
       }
       out = list;
     } else if (this.mode === "delete") {
