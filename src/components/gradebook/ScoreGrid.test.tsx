@@ -115,3 +115,15 @@ describe("ScoreGrid", () => {
     await waitFor(() => expect(cell.value).toBe("7,2"));
   });
 });
+
+describe("matchesName", () => {
+  it("finds a student by any part of the name, without marks or capitals", async () => {
+    const { matchesName } = await import("./ScoreGrid");
+    expect(matchesName("Nguyễn Thị Ngọc Ánh", "ngoc")).toBe(true);
+    expect(matchesName("Nguyễn Thị Ngọc Ánh", "Ngọc  Ánh")).toBe(true);
+    expect(matchesName("Đặng Văn Đức", "duc")).toBe(true);
+    expect(matchesName("Đặng Văn Đức", "an")).toBe(true);
+    expect(matchesName("Đặng Văn Đức", "minh")).toBe(false);
+    expect(matchesName("Đặng Văn Đức", "  ")).toBe(true);
+  });
+});
