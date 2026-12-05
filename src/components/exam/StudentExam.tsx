@@ -52,7 +52,7 @@ import {
 import type { StudentAnswer } from "@/lib/exam/grading";
 import { OPTION_LETTERS, STATEMENT_LETTERS } from "@/lib/exam/questions";
 import { formatPoints } from "@/lib/exam/matrix";
-import { ProtectedMath, QuestionMediaView } from "./ExamMath";
+import { OptionMediaView, ProtectedMath, QuestionMediaView } from "./ExamMath";
 
 const TZ = "Asia/Ho_Chi_Minh";
 function formatTime(iso: string): string {
@@ -1081,7 +1081,10 @@ function ExamRunner({
                         >
                           {OPTION_LETTERS[i]}
                         </span>
-                        <ProtectedMath text={o} protect={highCopy} className="min-w-0 flex-1" />
+                        <div className="min-w-0 flex-1">
+                          <ProtectedMath text={o} protect={highCopy} />
+                          <OptionMediaView media={q.optionMedia?.[i]} />
+                        </div>
                       </button>
                     );
                   })}
@@ -1117,7 +1120,10 @@ function ExamRunner({
                         className="flex flex-wrap items-start gap-2 rounded-md border p-3"
                       >
                         <span className="font-semibold">{STATEMENT_LETTERS[step]})</span>
-                        <ProtectedMath text={st} protect={highCopy} className="min-w-0 flex-1" />
+                        <div className="min-w-0 flex-1">
+                          <ProtectedMath text={st} protect={highCopy} />
+                          <OptionMediaView media={q.optionMedia?.[step]} />
+                        </div>
                         <div className="flex gap-1">
                           {[true, false].map((v) => (
                             <button

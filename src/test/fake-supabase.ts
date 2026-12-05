@@ -15,10 +15,12 @@ function pick(row: Row, columns: string): Row {
   for (const part of columns.split(",").map((c) => c.trim())) {
     const alias = part.includes(":") ? part.split(":")[0]! : null;
     const expr = part.includes(":") ? part.split(":")[1]! : part;
-    const json = /^(\w+)->>?(\w+)$/.exec(expr);
-    if (json) {
-      const base = row[json[1]!] as Row | undefined;
-      out[alias ?? json[2]!] = base ? (base[json[2]!] ?? null) : null;
+    const path = expr.split(/->>?/);
+    if (path.length > 1) {
+      let value: unknown = row[path[0]!];
+      for (const key of path.slice(1))
+        value = value && typeof value === "object" ? ((value as Row)[key] ?? null) : null;
+      out[alias ?? path[path.length - 1]!] = value ?? null;
     } else out[alias ?? expr] = row[expr] ?? null;
   }
   return out;

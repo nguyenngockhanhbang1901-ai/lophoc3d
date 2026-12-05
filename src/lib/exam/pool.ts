@@ -3,12 +3,15 @@ import type { PoolQuestion } from "./matrix";
 import {
   questionDataSchema,
   questionGaps,
+  type OptionMedia,
   type QuestionKind,
   type QuestionLevel,
 } from "./questions";
 
 export const POOL_COLUMNS =
-  "id,bank_id,kind,level,position,hidden,stem:body->>stem,data:body->data";
+  "id,bank_id,kind,level,position,hidden,stem:body->>stem,data:body->data," +
+  // only the kinds of the option pictures (not the pictures), so image-only options count as filled
+  "om0:body->optionMedia->0->>kind,om1:body->optionMedia->1->>kind,om2:body->optionMedia->2->>kind,om3:body->optionMedia->3->>kind";
 
 export interface PoolRow {
   id: string;
@@ -19,6 +22,17 @@ export interface PoolRow {
   hidden: boolean;
   stem: string | null;
   data: unknown;
+  om0?: string | null;
+  om1?: string | null;
+  om2?: string | null;
+  om3?: string | null;
+}
+
+/** Placeholders standing for the option pictures a row has (enough for questionGaps). */
+function pictureFlags(q: PoolRow): OptionMedia | null {
+  const kinds = [q.om0, q.om1, q.om2, q.om3];
+  if (!kinds.some(Boolean)) return null;
+  return kinds.map((k) => (k ? { kind: "image" as const, src: "-" } : null)) as OptionMedia;
 }
 
 /** Questions that can go into an exam: not hidden and nothing missing. */
@@ -33,7 +47,13 @@ export function toPool(
     const parsed = questionDataSchema.safeParse(q.data);
     if (!parsed.success) continue;
     if (
-      questionGaps({ stem: q.stem ?? "", media: null, explanation: "", data: parsed.data }).length
+      questionGaps({
+        stem: q.stem ?? "",
+        media: null,
+        optionMedia: pictureFlags(q),
+        explanation: "",
+        data: parsed.data,
+      }).length
     )
       continue;
     out.push({

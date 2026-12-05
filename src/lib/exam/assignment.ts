@@ -4,6 +4,7 @@ import { z } from "zod";
 import { TF_SHARES_THPT, scoreShare, statementShare, type StudentAnswer } from "./grading";
 import type { DrawnItem } from "./matrix";
 import type { QuestionBody, QuestionKind, QuestionMedia } from "./questions";
+import { optionMediaOf } from "./questions";
 
 export const assignmentSettingsSchema = z.object({
   /** violations (leaving full screen, switching tab) before the paper is collected */
@@ -83,8 +84,21 @@ export const ATTEMPT_LABEL: Record<AttemptStatus, string> = {
 // ---------- what the student sees ----------
 
 export type StudentQuestion =
-  | { kind: "mcq"; stem: string; media: QuestionMedia | null; options: string[] }
-  | { kind: "tf"; stem: string; media: QuestionMedia | null; statements: string[] }
+  | {
+      kind: "mcq";
+      stem: string;
+      media: QuestionMedia | null;
+      options: string[];
+      /** picture of each option, in the student's order */
+      optionMedia?: (QuestionMedia | null)[];
+    }
+  | {
+      kind: "tf";
+      stem: string;
+      media: QuestionMedia | null;
+      statements: string[];
+      optionMedia?: (QuestionMedia | null)[];
+    }
   | { kind: "short"; stem: string; media: QuestionMedia | null };
 
 /** The question without anything that reveals the answer; options in this student's order. */
@@ -100,6 +114,7 @@ export function studentQuestion(
       stem: body.stem,
       media: body.media,
       options: order.map((i) => d.options[i] ?? ""),
+      ...(body.optionMedia ? { optionMedia: optionMediaOf(body, order) } : {}),
     };
   }
   if (d.kind === "tf") {
@@ -109,6 +124,7 @@ export function studentQuestion(
       stem: body.stem,
       media: body.media,
       statements: order.map((i) => d.statements[i] ?? ""),
+      ...(body.optionMedia ? { optionMedia: optionMediaOf(body, order) } : {}),
     };
   }
   return { kind: "short", stem: body.stem, media: body.media };

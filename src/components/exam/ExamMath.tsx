@@ -3,6 +3,7 @@ import "katex/dist/katex.min.css";
 import { Fragment, lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { mathLines, insertSnippet } from "@/lib/exam/math-text";
 import {
+  optionMediaOf,
   OPTION_LETTERS,
   STATEMENT_LETTERS,
   type QuestionBody,
@@ -71,6 +72,19 @@ export function QuestionMediaView({ media }: { media: QuestionMedia | null }) {
   );
 }
 
+/** The picture inside one option or statement (smaller than the question's figure). */
+export function OptionMediaView({ media }: { media: QuestionMedia | null | undefined }) {
+  if (!media || media.kind !== "image") return media ? <QuestionMediaView media={media} /> : null;
+  return (
+    <img
+      src={media.src}
+      alt={media.alt ?? "Hình của ý"}
+      className="mt-1 max-h-48 max-w-full rounded border bg-white object-contain"
+      draggable={false}
+    />
+  );
+}
+
 /**
  * A question as students see it. With `showAnswer` the right option / Đúng-Sai / accepted
  * answers are marked, for the teacher's library and the review after an exam.
@@ -83,6 +97,7 @@ export function QuestionView({
   showAnswer?: boolean;
 }) {
   const d = body.data;
+  const pictures = optionMediaOf(body);
   return (
     <div className="grid gap-2">
       <ExamMath text={body.stem} />
@@ -95,7 +110,10 @@ export function QuestionView({
               className={`flex gap-2 rounded px-2 py-1 ${showAnswer && d.correct === i ? "bg-green-100 font-medium text-green-900" : ""}`}
             >
               <span className="font-semibold">{OPTION_LETTERS[i]}.</span>
-              <ExamMath text={o} />
+              <div className="min-w-0 flex-1">
+                <ExamMath text={o} />
+                <OptionMediaView media={pictures[i]} />
+              </div>
             </li>
           ))}
         </ol>
@@ -105,7 +123,10 @@ export function QuestionView({
           {d.statements.map((s, i) => (
             <li key={i} className="flex items-start gap-2 rounded px-2 py-1">
               <span className="font-semibold">{STATEMENT_LETTERS[i]})</span>
-              <ExamMath text={s} className="flex-1" />
+              <div className="min-w-0 flex-1">
+                <ExamMath text={s} />
+                <OptionMediaView media={pictures[i]} />
+              </div>
               {showAnswer && d.correct[i] !== null && (
                 <span
                   className={`rounded px-1.5 text-xs font-semibold ${d.correct[i] ? "bg-green-100 text-green-900" : "bg-red-100 text-red-900"}`}

@@ -6,6 +6,7 @@ import type { AssignmentSettings, AttemptStatus, ItemResult } from "./assignment
 import type { StudentAnswer } from "./grading";
 import type { DrawnItem } from "./matrix";
 import {
+  optionMediaOf,
   OPTION_LETTERS,
   STATEMENT_LETTERS,
   type QuestionBody,
@@ -19,6 +20,8 @@ export interface ReviewQuestion {
   media: QuestionMedia | null;
   /** mcq options as the student saw them */
   options: string[];
+  /** picture of each option / statement, in the student's order */
+  optionMedia: (QuestionMedia | null)[];
   statements: string[];
   answer: StudentAnswer | null;
   /** mcq: index in the student's order; tf: truth of each statement; short: accepted answers */
@@ -49,6 +52,7 @@ export function reviewQuestion(
     media: body?.media ?? null,
     options: [] as string[],
     statements: [] as string[],
+    optionMedia: [null, null, null, null] as (QuestionMedia | null)[],
     answer,
     share: result?.share ?? 0,
     points: item.points,
@@ -62,6 +66,7 @@ export function reviewQuestion(
     return {
       ...base,
       options: order.map((i) => d.options[i] ?? ""),
+      optionMedia: optionMediaOf(body!, order),
       correct: { kind: "mcq", choice: shown >= 0 ? shown : null },
     };
   }
@@ -70,6 +75,7 @@ export function reviewQuestion(
     return {
       ...base,
       statements: order.map((i) => d.statements[i] ?? ""),
+      optionMedia: optionMediaOf(body!, order),
       correct: { kind: "tf", values: order.map((i) => d.correct[i] ?? null) },
     };
   }

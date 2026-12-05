@@ -1,7 +1,7 @@
 // Pieces shared by the teacher's screen (GameHost) and the students' (StudentGame).
 import { useEffect, useState, type ReactNode } from "react";
 import { ClipboardList, Timer } from "lucide-react";
-import { ExamMath, QuestionMediaView } from "@/components/exam/ExamMath";
+import { ExamMath, OptionMediaView, QuestionMediaView } from "@/components/exam/ExamMath";
 import { OPTION_LETTERS, STATEMENT_LETTERS } from "@/lib/exam/questions";
 import { stepCount } from "@/lib/slides/animation";
 import type { Slide } from "@/lib/slides/types";
@@ -101,7 +101,10 @@ export function PublicQuestionView({ q, number }: { q: PublicQuestion; number: n
           {q.options.map((o, i) => (
             <li key={i} className="flex gap-2 rounded border px-3 py-2">
               <b>{OPTION_LETTERS[i]}.</b>
-              <ExamMath text={o} />
+              <div className="min-w-0 flex-1">
+                <ExamMath text={o} />
+                <OptionMediaView media={q.optionMedia?.[i]} />
+              </div>
             </li>
           ))}
         </ol>
@@ -111,7 +114,10 @@ export function PublicQuestionView({ q, number }: { q: PublicQuestion; number: n
           {q.statements.map((s, i) => (
             <li key={i} className="flex gap-2 rounded border px-3 py-2">
               <b>{STATEMENT_LETTERS[i]})</b>
-              <ExamMath text={s} />
+              <div className="min-w-0 flex-1">
+                <ExamMath text={s} />
+                <OptionMediaView media={q.optionMedia?.[i]} />
+              </div>
             </li>
           ))}
         </ol>

@@ -4,6 +4,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import {
+  optionMediaSchema,
   questionBodySchema,
   type BankRow,
   type QuestionBody,
@@ -93,17 +94,27 @@ export async function deleteBank(id: string): Promise<void> {
 // Pictures are stored inside the question (data URLs) and can be large. Lists load the text
 // first and fetch each picture once, keyed by the question's updated_at, so hiding, moving or
 // saving one question never downloads every picture of the bank again.
-const mediaCache = new Map<string, { updatedAt: string; media: QuestionBody["media"] }>();
+const mediaCache = new Map<
+  string,
+  { updatedAt: string; media: QuestionBody["media"]; optionMedia: QuestionBody["optionMedia"] }
+>();
 
 const LIGHT_COLUMNS =
-  "id,bank_id,position,kind,level,topic,hidden,created_at,updated_at,stem:body->>stem,explanation:body->>explanation,data:body->data,media_kind:body->media->>kind";
+  "id,bank_id,position,kind,level,topic,hidden,created_at,updated_at,stem:body->>stem,explanation:body->>explanation,data:body->data,media_kind:body->media->>kind," +
+  "om0:body->optionMedia->0->>kind,om1:body->optionMedia->1->>kind,om2:body->optionMedia->2->>kind,om3:body->optionMedia->3->>kind";
 
 interface LightRow extends Omit<QuestionRow, "body"> {
   stem: string | null;
   explanation: string | null;
   data: unknown;
   media_kind: string | null;
+  om0: string | null;
+  om1: string | null;
+  om2: string | null;
+  om3: string | null;
 }
+
+const hasPictures = (r: LightRow) => Boolean(r.media_kind || r.om0 || r.om1 || r.om2 || r.om3);
 
 export async function listQuestions(bankId: string): Promise<QuestionRow[]> {
   const { data, error } = await db()
@@ -115,16 +126,26 @@ export async function listQuestions(bankId: string): Promise<QuestionRow[]> {
   if (error) fail("Không tải được câu hỏi", error);
   const rows = (data ?? []) as unknown as LightRow[];
   const missing = rows
-    .filter((r) => r.media_kind && mediaCache.get(r.id)?.updatedAt !== r.updated_at)
+    .filter((r) => hasPictures(r) && mediaCache.get(r.id)?.updatedAt !== r.updated_at)
     .map((r) => r.id);
   if (missing.length) {
     const { data: media } = await db()
       .from("exam_questions")
-      .select("id,updated_at,media:body->media")
+      .select("id,updated_at,media:body->media,optionMedia:body->optionMedia")
       .in("id", missing);
-    for (const m of (media ?? []) as { id: string; updated_at: string; media: unknown }[]) {
+    for (const m of (media ?? []) as {
+      id: string;
+      updated_at: string;
+      media: unknown;
+      optionMedia: unknown;
+    }[]) {
       const parsed = questionBodySchema.shape.media.safeParse(m.media ?? null);
-      mediaCache.set(m.id, { updatedAt: m.updated_at, media: parsed.success ? parsed.data : null });
+      const options = optionMediaSchema.nullable().safeParse(m.optionMedia ?? null);
+      mediaCache.set(m.id, {
+        updatedAt: m.updated_at,
+        media: parsed.success ? parsed.data : null,
+        optionMedia: options.success ? options.data : null,
+      });
     }
   }
   return rows.map((r) => {
@@ -133,9 +154,20 @@ export async function listQuestions(bankId: string): Promise<QuestionRow[]> {
       explanation: r.explanation ?? "",
       data: r.data,
       media: r.media_kind ? (mediaCache.get(r.id)?.media ?? null) : null,
+      optionMedia: hasPictures(r) ? (mediaCache.get(r.id)?.optionMedia ?? null) : null,
     };
     const parsed = questionBodySchema.safeParse(raw);
-    const { stem: _s, explanation: _e, data: _d, media_kind: _m, ...rest } = r;
+    const {
+      stem: _s,
+      explanation: _e,
+      data: _d,
+      media_kind: _m,
+      om0: _o0,
+      om1: _o1,
+      om2: _o2,
+      om3: _o3,
+      ...rest
+    } = r;
     return { ...rest, body: parsed.success ? parsed.data : (raw as QuestionBody) };
   });
 }

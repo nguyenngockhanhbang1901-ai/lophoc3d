@@ -23,10 +23,13 @@ import {
   OPTION_LETTERS,
   STATEMENT_LETTERS,
   changeKind,
+  compactOptionMedia,
+  optionMediaOf,
   questionGaps,
   type QuestionBody,
   type QuestionKind,
   type QuestionLevel,
+  type QuestionMedia,
 } from "@/lib/exam/questions";
 import { scoreShare } from "@/lib/exam/grading";
 import { MathField, QuestionView } from "./ExamMath";
@@ -68,6 +71,16 @@ export function QuestionEditor({
   );
 
   const [pasteNote, setPasteNote] = useState("");
+
+  /** Put (or remove) the picture of option / statement i. */
+  function setOptionPicture(i: number, picture: QuestionMedia | null) {
+    setDraft((x) => {
+      const list = [...optionMediaOf(x.body)];
+      list[i] = picture;
+      return { ...x, body: { ...x.body, optionMedia: compactOptionMedia(list) } };
+    });
+  }
+  const pictures = optionMediaOf(body);
 
   async function attachImageFile(file: File) {
     setPasteNote("Đang chèn ảnh…");
@@ -271,6 +284,11 @@ export function QuestionEditor({
                         setData({ ...d, options });
                       }}
                     />
+                    <OptionPicture
+                      label={`phương án ${OPTION_LETTERS[i]}`}
+                      media={pictures[i] ?? null}
+                      onChange={(m) => setOptionPicture(i, m)}
+                    />
                   </div>
                 </div>
               ))}
@@ -296,6 +314,11 @@ export function QuestionEditor({
                         statements[i] = v;
                         setData({ ...d, statements });
                       }}
+                    />
+                    <OptionPicture
+                      label={`ý ${STATEMENT_LETTERS[i]}`}
+                      media={pictures[i] ?? null}
+                      onChange={(m) => setOptionPicture(i, m)}
                     />
                   </div>
                   <div className="mt-6 flex flex-col gap-1 text-sm">
@@ -452,6 +475,59 @@ export function QuestionEditor({
         onPick={pickMedia}
         onClose={() => setMedia(null)}
       />
+    </div>
+  );
+}
+
+/** Picture of one option / statement: thumbnail with Xóa, or a button to choose an image file. */
+function OptionPicture({
+  label,
+  media,
+  onChange,
+}: {
+  label: string;
+  media: QuestionMedia | null;
+  onChange: (m: QuestionMedia | null) => void;
+}) {
+  const [note, setNote] = useState("");
+  async function choose(file: File | undefined) {
+    if (!file) return;
+    setNote("Đang chèn ảnh…");
+    try {
+      onChange({ kind: "image", src: await imageFileToDataUrl(file) });
+      setNote("");
+    } catch (e) {
+      setNote(e instanceof Error && e.message ? e.message : "Không chèn được ảnh này");
+    }
+  }
+  return (
+    <div className="mt-1 flex flex-wrap items-center gap-2 text-xs">
+      {media?.kind === "image" ? (
+        <>
+          <img
+            src={media.src}
+            alt={`Hình của ${label}`}
+            className="max-h-24 max-w-[12rem] rounded border bg-white object-contain"
+          />
+          <Button type="button" size="sm" variant="ghost" onClick={() => onChange(null)}>
+            <X /> Xóa hình
+          </Button>
+        </>
+      ) : null}
+      <label className="inline-flex cursor-pointer items-center gap-1 text-muted-foreground hover:text-foreground">
+        <ImagePlus className="size-3.5" />
+        {media ? "Đổi hình" : `Thêm hình cho ${label}`}
+        <input
+          type="file"
+          accept="image/*"
+          className="sr-only"
+          onChange={(e) => {
+            void choose(e.target.files?.[0]);
+            e.target.value = "";
+          }}
+        />
+      </label>
+      {note ? <span className="text-muted-foreground">{note}</span> : null}
     </div>
   );
 }

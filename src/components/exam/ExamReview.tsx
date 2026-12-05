@@ -4,7 +4,7 @@ import { Check, X } from "lucide-react";
 import { formatPoints } from "@/lib/exam/matrix";
 import { OPTION_LETTERS, STATEMENT_LETTERS } from "@/lib/exam/questions";
 import type { ReviewQuestion } from "@/lib/exam/review";
-import { ExamMath, QuestionMediaView } from "./ExamMath";
+import { ExamMath, OptionMediaView, QuestionMediaView } from "./ExamMath";
 
 export function ReviewQuestionCard({
   label,
@@ -70,7 +70,10 @@ export function ReviewQuestionCard({
                 }`}
               >
                 <span className="font-semibold">{OPTION_LETTERS[i]}.</span>
-                <ExamMath text={o} className="flex-1" />
+                <div className="min-w-0 flex-1">
+                  <ExamMath text={o} />
+                  <OptionMediaView media={q.optionMedia?.[i]} />
+                </div>
                 {chosen && <span className="text-xs font-semibold">Em chọn</span>}
                 {right && <Check size={16} aria-label="Đáp án đúng" />}
               </li>
@@ -98,6 +101,7 @@ export function ReviewQuestionCard({
                   <td className="p-1 font-semibold">{STATEMENT_LETTERS[i]})</td>
                   <td className="p-1">
                     <ExamMath text={st} />
+                    <OptionMediaView media={q.optionMedia?.[i]} />
                   </td>
                   <td
                     className={`rounded-md border-2 p-1 font-medium ${ok ? "border-green-600 bg-green-50 text-green-700" : "border-red-500 bg-red-50 text-destructive"}`}
@@ -161,7 +165,10 @@ function PaperQuestionCard({ label, q }: { label: string; q: ReviewQuestion }) {
                 }`}
               >
                 <span className="font-semibold">{OPTION_LETTERS[i]}.</span>
-                <ExamMath text={o} className="flex-1" />
+                <div className="min-w-0 flex-1">
+                  <ExamMath text={o} />
+                  <OptionMediaView media={q.optionMedia?.[i]} />
+                </div>
                 {chosen && <span className="text-xs font-semibold">Em chọn</span>}
               </li>
             );
@@ -185,6 +192,7 @@ function PaperQuestionCard({ label, q }: { label: string; q: ReviewQuestion }) {
                   <td className="p-1 font-semibold">{STATEMENT_LETTERS[i]})</td>
                   <td className="p-1">
                     <ExamMath text={st} />
+                    <OptionMediaView media={q.optionMedia?.[i]} />
                   </td>
                   <td className="p-1 font-medium">
                     {mine === null || mine === undefined ? "—" : mine ? "Đúng" : "Sai"}

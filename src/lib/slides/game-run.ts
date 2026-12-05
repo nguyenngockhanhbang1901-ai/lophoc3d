@@ -86,8 +86,20 @@ export function correctCount(
 
 /** What a student receives for a question before F2: no key, no worked solution. */
 export type PublicQuestion =
-  | { kind: "mcq"; stem: string; media: GameQuestion["media"]; options: readonly string[] }
-  | { kind: "tf"; stem: string; media: GameQuestion["media"]; statements: readonly string[] }
+  | {
+      kind: "mcq";
+      stem: string;
+      media: GameQuestion["media"];
+      options: readonly string[];
+      optionMedia?: GameQuestion["optionMedia"];
+    }
+  | {
+      kind: "tf";
+      stem: string;
+      media: GameQuestion["media"];
+      statements: readonly string[];
+      optionMedia?: GameQuestion["optionMedia"];
+    }
   | { kind: "short"; stem: string; media: GameQuestion["media"]; numeric: boolean }
   | { kind: "essay"; stem: string; media: GameQuestion["media"] };
 
@@ -95,9 +107,19 @@ export function publicQuestion(q: GameQuestion): PublicQuestion {
   const base = { stem: q.stem, media: q.media };
   switch (q.data.kind) {
     case "mcq":
-      return { kind: "mcq", ...base, options: [...q.data.options] };
+      return {
+        kind: "mcq",
+        ...base,
+        options: [...q.data.options],
+        ...(q.optionMedia ? { optionMedia: q.optionMedia } : {}),
+      };
     case "tf":
-      return { kind: "tf", ...base, statements: [...q.data.statements] };
+      return {
+        kind: "tf",
+        ...base,
+        statements: [...q.data.statements],
+        ...(q.optionMedia ? { optionMedia: q.optionMedia } : {}),
+      };
     case "short":
       return { kind: "short", ...base, numeric: q.data.mode === "number" };
     case "essay":

@@ -26,6 +26,8 @@ export interface ImportedQuestion {
   body: QuestionBody;
   /** picture to attach as the question's figure (path inside the .docx) */
   mediaPath: string | null;
+  /** picture of each option / statement (paths inside the .docx), null when none has one */
+  optionMediaPaths: (string | null)[] | null;
   /** problems the teacher should look at before saving */
   issues: string[];
   /** the question as read from the file, for side-by-side review */
@@ -239,20 +241,33 @@ function blockQuestion(
 
   const stemEnd = mcq?.[0]?.start ?? tf?.[0]?.start ?? toks.length;
   const imagesAt = toks.map((t, i) => (t.k === "img" ? i : -1)).filter((i) => i >= 0);
-  // The figure often sits after the statements or beside them in a table (read after the
-  // text), so a picture past the first option is still the question's figure — unless an
-  // option is nothing but a picture (picture answers cannot be shown as text options).
+  // Pictures inside the options/statements: each option keeps its own first picture.
+  // One exception: a single picture after the last option that also has text is the
+  // question's figure placed after the statements (or beside them in a table, read last).
   const markers = mcq ?? tf ?? [];
-  const pictureOption = markers.some((m, i) => {
-    const part = toks.slice(m.end, markers[i + 1]?.start ?? toks.length);
-    return part.some((t) => t.k === "img") && !render(part);
+  const ranges = markers.map((m, i) => [m.end, markers[i + 1]?.start ?? toks.length] as const);
+  const inOption = ranges.map(([a, b]) => imagesAt.filter((i) => i >= a && i < b));
+  const stemImages = imagesAt.filter((i) => i < stemEnd);
+  const optionImages = inOption.flat();
+  const last = ranges.length - 1;
+  const figureAfter =
+    !stemImages.length &&
+    optionImages.length === 1 &&
+    inOption[last]?.length === 1 &&
+    render(toks.slice(ranges[last]![0], ranges[last]![1])) !== "";
+  const figureAt = stemImages[0] ?? (figureAfter ? optionImages[0] : undefined);
+  const pathAt = (i: number | undefined) =>
+    i === undefined ? null : (toks[i] as { path: string }).path;
+  const optionMediaPaths = figureAfter ? null : inOption.map((list) => pathAt(list[0]));
+  if (stemImages.length > 1) issues.push("Đề có nhiều hình, chỉ lấy hình đầu tiên");
+  inOption.forEach((list, i) => {
+    if (!figureAfter && list.length > 1)
+      issues.push(
+        `${mcq ? `Phương án ${"ABCD"[i]}` : `Ý ${"abcd"[i]})`} có nhiều hình, chỉ lấy hình đầu tiên`,
+      );
   });
-  const figureAt = imagesAt.find((i) => i < stemEnd) ?? (pictureOption ? undefined : imagesAt[0]);
-  if (pictureOption) issues.push("Có hình nằm trong phương án, cần xem lại");
-  if (imagesAt.length > 1 && figureAt !== undefined)
-    issues.push("Đề có nhiều hình, chỉ lấy hình đầu tiên");
   const stem = render(toks.slice(0, stemEnd));
-  const mediaPath = figureAt === undefined ? null : (toks[figureAt] as { path: string }).path;
+  const mediaPath = pathAt(figureAt);
 
   let body: QuestionBody;
   if (mcq) {
@@ -325,7 +340,11 @@ function blockQuestion(
     };
   }
 
-  for (const gap of questionGaps(body))
+  // options holding only a picture are filled (the picture is attached by the importer)
+  const pictureFlags = optionMediaPaths?.map((p) =>
+    p ? { kind: "image" as const, src: p } : null,
+  ) as QuestionBody["optionMedia"];
+  for (const gap of questionGaps({ ...body, optionMedia: pictureFlags ?? null }))
     if (!issues.some((i) => i.includes(gap))) {
       if (
         gap === "Chưa chọn đáp án đúng" ||
@@ -335,7 +354,15 @@ function blockQuestion(
         continue;
       issues.push(gap);
     }
-  return { number, level: levelOf(tag), body, mediaPath, issues, source };
+  return {
+    number,
+    level: levelOf(tag),
+    body,
+    mediaPath,
+    optionMediaPaths: optionMediaPaths?.some(Boolean) ? optionMediaPaths : null,
+    issues,
+    source,
+  };
 }
 
 /** "I. Trắc nghiệm…", "II - Trắc nghiệm đúng sai", "TRẢ LỜI NGẮN": the kind a part heading names. */

@@ -7,11 +7,13 @@ import { imageFileToDataUrl } from "@/components/slides/media-files";
 import { readDocx, imageMime } from "@/lib/exam/docx-reader";
 import { splitQuestions } from "@/lib/exam/word-import";
 import {
+  compactOptionMedia,
   KIND_LABEL,
   LEVEL_LABEL,
   questionGaps,
   type QuestionBody,
   type QuestionLevel,
+  type QuestionMedia,
 } from "@/lib/exam/questions";
 import { QuestionView } from "./ExamMath";
 import { QuestionEditor, type Editing } from "./QuestionEditor";
@@ -85,18 +87,33 @@ export function ImportWord({
       for (const [i, q] of found.entries()) {
         const issues = [...q.issues];
         let body = q.body;
-        if (q.mediaPath) {
-          const bytes = doc.media.get(q.mediaPath);
-          const mime = imageMime(q.mediaPath);
+        const picture = async (path: string): Promise<string | null> => {
+          const bytes = doc.media.get(path);
+          const mime = imageMime(path);
           try {
             if (!bytes || !mime) throw new Error();
-            const src = await imageFileToDataUrl(
-              new File([bytes as BlobPart], q.mediaPath.split("/").pop() ?? "hinh", { type: mime }),
+            return await imageFileToDataUrl(
+              new File([bytes as BlobPart], path.split("/").pop() ?? "hinh", { type: mime }),
             );
-            body = { ...body, media: { kind: "image", src } };
           } catch {
-            issues.push("Không chèn được hình của câu này, hãy chèn lại bằng nút Sửa");
+            return null;
           }
+        };
+        if (q.mediaPath) {
+          const src = await picture(q.mediaPath);
+          if (src) body = { ...body, media: { kind: "image", src } };
+          else issues.push("Không chèn được hình của câu này, hãy chèn lại bằng nút Sửa");
+        }
+        if (q.optionMediaPaths) {
+          const letters = body.data.kind === "mcq" ? "ABCD" : "abcd";
+          const pictures: (QuestionMedia | null)[] = [];
+          for (const [i, path] of q.optionMediaPaths.entries()) {
+            const src = path ? await picture(path) : null;
+            if (path && !src)
+              issues.push(`Không chèn được hình của ý ${letters[i]}, hãy chèn lại bằng nút Sửa`);
+            pictures.push(src ? { kind: "image", src } : null);
+          }
+          body = { ...body, optionMedia: compactOptionMedia(pictures) };
         }
         next.push({
           key: i,

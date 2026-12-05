@@ -2,6 +2,7 @@ import { z } from "zod";
 import {
   questionDataSchema,
   questionGaps,
+  optionMediaSchema,
   questionMediaSchema,
   type QuestionBody,
 } from "@/lib/exam/questions";
@@ -44,6 +45,8 @@ export const gameQuestionSchema = z.object({
   id: z.string().min(1).max(60),
   stem: z.string().max(4000),
   media: questionMediaSchema.nullable(),
+  /** picture of each option / statement */
+  optionMedia: optionMediaSchema.nullable().optional(),
   /** model answer / worked solution shown when the teacher reveals answers */
   explanation: z.string().max(4000),
   data: gameDataSchema,
@@ -116,6 +119,7 @@ export function fromImported(bodies: QuestionBody[], id: () => string): GameQues
       id: id(),
       stem: b.stem,
       media: b.media,
+      optionMedia: essay ? null : (b.optionMedia ?? null),
       explanation: b.explanation,
       data: essay ? { kind: "essay" as const } : d,
     };
@@ -127,6 +131,7 @@ export function asExamBody(q: GameQuestion): QuestionBody {
   return {
     stem: q.stem,
     media: q.media,
+    optionMedia: q.optionMedia ?? null,
     explanation: q.explanation,
     data:
       q.data.kind === "essay"
@@ -140,6 +145,7 @@ export function fromExamBody(id: string, body: QuestionBody, essay: boolean): Ga
     id,
     stem: body.stem,
     media: body.media,
+    optionMedia: essay ? null : (body.optionMedia ?? null),
     explanation: body.explanation,
     data: essay ? { kind: "essay" } : body.data,
   };

@@ -292,15 +292,54 @@ describe("figures placed after the options", () => {
     expect(q!.issues).toEqual([]);
   });
 
-  it("still warns when an option is only a picture", () => {
+  it("keeps one picture per option when the options are pictures", () => {
     const [q] = splitQuestions([
       [t("Câu 3. Hình nào là hình chóp tứ giác?")],
       [t("A. "), img("word/media/a.png")],
       [t("B. "), img("word/media/b.png")],
       [t("C. "), img("word/media/c.png")],
       [t("D. "), img("word/media/d.png")],
+      [t("Đáp án: B")],
     ]);
     expect(q!.mediaPath).toBeNull();
-    expect(q!.issues).toContain("Có hình nằm trong phương án, cần xem lại");
+    expect(q!.optionMediaPaths).toEqual([
+      "word/media/a.png",
+      "word/media/b.png",
+      "word/media/c.png",
+      "word/media/d.png",
+    ]);
+    expect(q!.issues).toEqual([]);
+  });
+
+  it("keeps the picture of each đúng/sai statement, besides the question's figure", () => {
+    const [q] = splitQuestions([
+      [t("Câu 4. Cho hình chóp S.ABCD như hình."), img("word/media/fig.png")],
+      [t("a) "), t("Hình 1 là hình chóp", true), img("word/media/1.png")],
+      [t("b) Hình 2 là lăng trụ"), img("word/media/2.png")],
+      [t("c) "), t("Hình 3 là hộp", true), img("word/media/3.png")],
+      [t("d) Hình 4 là tứ diện đều"), img("word/media/4.png")],
+    ]);
+    expect(q!.body.data.kind).toBe("tf");
+    expect(q!.mediaPath).toBe("word/media/fig.png");
+    expect(q!.optionMediaPaths).toEqual([
+      "word/media/1.png",
+      "word/media/2.png",
+      "word/media/3.png",
+      "word/media/4.png",
+    ]);
+    expect(q!.issues).toEqual([]);
+  });
+
+  it("keeps pictures of only some statements", () => {
+    const [q] = splitQuestions([
+      [t("Câu 5. Xét các hình sau.")],
+      [t("a) "), t("Ý một", true), img("word/media/1.png")],
+      [t("b) Ý hai")],
+      [t("c) Ý ba"), img("word/media/3.png")],
+      [t("d) Ý bốn")],
+      [t("Đáp án: ĐSSS")],
+    ]);
+    expect(q!.mediaPath).toBeNull();
+    expect(q!.optionMediaPaths).toEqual(["word/media/1.png", null, "word/media/3.png", null]);
   });
 });

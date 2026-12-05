@@ -3,6 +3,7 @@
 // teacher's preview and the server's real draw (stage 5) follow exactly the same rules.
 import { z } from "zod";
 import type { QuestionBody, QuestionKind, QuestionLevel } from "./questions";
+import { compactOptionMedia, optionMediaOf } from "./questions";
 
 export const matrixSlotSchema = z.object({
   bankId: z.string().uuid(),
@@ -358,6 +359,7 @@ export function withOptionOrder(
     const d = body.data;
     return {
       ...body,
+      optionMedia: compactOptionMedia(optionMediaOf(body, statementOrder)),
       data: {
         ...d,
         statements: statementOrder.map((i) => d.statements[i] ?? "") as typeof d.statements,
@@ -369,7 +371,11 @@ export function withOptionOrder(
   const d = body.data;
   const options = order.map((i) => d.options[i] ?? "") as [string, string, string, string];
   const at = d.correct === null ? -1 : order.indexOf(d.correct);
-  return { ...body, data: { ...d, options, correct: at < 0 ? null : at } };
+  return {
+    ...body,
+    optionMedia: compactOptionMedia(optionMediaOf(body, order)),
+    data: { ...d, options, correct: at < 0 ? null : at },
+  };
 }
 
 export function randomSeed(): number {

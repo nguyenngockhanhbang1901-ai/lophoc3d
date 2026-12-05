@@ -71,13 +71,42 @@ export type McqData = z.infer<typeof mcqSchema>;
 export type TfData = z.infer<typeof tfSchema>;
 export type ShortData = z.infer<typeof shortSchema>;
 
+/** One picture per option (mcq A–D) or statement (tf a–d), in the question's own order. */
+export const optionMediaSchema = z.tuple([
+  questionMediaSchema.nullable(),
+  questionMediaSchema.nullable(),
+  questionMediaSchema.nullable(),
+  questionMediaSchema.nullable(),
+]);
+export type OptionMedia = z.infer<typeof optionMediaSchema>;
+
 export const questionBodySchema = z.object({
   stem: text,
   media: questionMediaSchema.nullable(),
+  /** pictures inside the options / statements (absent on questions saved before this existed) */
+  optionMedia: optionMediaSchema.nullable().optional(),
   explanation: text,
   data: questionDataSchema,
 });
 export type QuestionBody = z.infer<typeof questionBodySchema>;
+
+export const NO_OPTION_MEDIA: OptionMedia = [null, null, null, null];
+
+/** The option / statement pictures, optionally in a student's order (index = shown position). */
+export function optionMediaOf(
+  body: Pick<QuestionBody, "optionMedia" | "data">,
+  order?: readonly number[] | null,
+): OptionMedia {
+  const m = body.optionMedia;
+  if (!m || body.data.kind === "short") return [...NO_OPTION_MEDIA];
+  const o = order ?? [0, 1, 2, 3];
+  return o.map((i) => m[i] ?? null) as OptionMedia;
+}
+
+/** Keep only a real list of pictures (null when every option has none). */
+export function compactOptionMedia(m: readonly (QuestionMedia | null)[] | null | undefined) {
+  return m && m.some(Boolean) ? (m.slice(0, 4) as OptionMedia) : null;
+}
 
 export interface QuestionRow {
   id: string;
@@ -117,7 +146,7 @@ export function emptyBody(kind: QuestionKind): QuestionBody {
 
 /** Moving between kinds keeps the stem, picture and explanation. */
 export function changeKind(body: QuestionBody, kind: QuestionKind): QuestionBody {
-  return body.data.kind === kind ? body : { ...body, data: emptyData(kind) };
+  return body.data.kind === kind ? body : { ...body, optionMedia: null, data: emptyData(kind) };
 }
 
 /** What still has to be filled in before the question can go into an exam (empty = ready). */
@@ -125,14 +154,15 @@ export function questionGaps(body: QuestionBody): string[] {
   const gaps: string[] = [];
   if (!body.stem.trim()) gaps.push("Chưa có đề bài");
   const d = body.data;
+  const pictures = body.optionMedia ?? NO_OPTION_MEDIA;
   if (d.kind === "mcq") {
     d.options.forEach((o, i) => {
-      if (!o.trim()) gaps.push(`Phương án ${OPTION_LETTERS[i]} trống`);
+      if (!o.trim() && !pictures[i]) gaps.push(`Phương án ${OPTION_LETTERS[i]} trống`);
     });
     if (d.correct === null) gaps.push("Chưa chọn đáp án đúng");
   } else if (d.kind === "tf") {
     d.statements.forEach((s, i) => {
-      if (!s.trim()) gaps.push(`Ý ${STATEMENT_LETTERS[i]} trống`);
+      if (!s.trim() && !pictures[i]) gaps.push(`Ý ${STATEMENT_LETTERS[i]} trống`);
     });
     if (d.correct.some((c) => c === null)) gaps.push("Chưa chọn Đúng/Sai cho đủ 4 ý");
   } else {
