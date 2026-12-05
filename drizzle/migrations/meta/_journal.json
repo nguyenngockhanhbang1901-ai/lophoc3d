@@ -141,6 +141,13 @@
       "when": 1796315025416,
       "tag": "0019_widen_gradebook_subscore_slot_range",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1796442326160,
+      "tag": "0020_add_exam_device_login_control",
+      "breakpoints": true
     }
   ]
 }

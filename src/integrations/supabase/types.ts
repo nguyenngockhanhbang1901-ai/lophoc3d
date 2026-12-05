@@ -602,6 +602,189 @@ export type Database = {
           },
         ]
       }
+      exam_device_bindings: {
+        Row: {
+          bound_at: string
+          created_at: string
+          device_id: string
+          id: string
+          locked_until: string
+          owner_id: string
+          release_reason: string | null
+          released_at: string | null
+          session_id: string | null
+          status: string
+          student_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          bound_at?: string
+          created_at?: string
+          device_id: string
+          id?: string
+          locked_until?: string
+          owner_id: string
+          release_reason?: string | null
+          released_at?: string | null
+          session_id?: string | null
+          status: string
+          student_id: string
+        }
+        Update: {
+          bound_at?: string
+          created_at?: string
+          device_id?: string
+          id?: string
+          locked_until?: string
+          owner_id?: string
+          release_reason?: string | null
+          released_at?: string | null
+          session_id?: string | null
+          status?: string
+          student_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "exam_device_bindings_device_id_fkey"
+            columns: ["device_id"]
+            isOneToOne: false
+            referencedRelation: "exam_devices"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "exam_device_bindings_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "exam_students"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      exam_device_logs: {
+        Row: {
+          at: string
+          device_id: string | null
+          event: string
+          id: string
+          owner_id: string
+          reason: string
+          student_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          at?: string
+          device_id?: string | null
+          event: string
+          id?: string
+          owner_id: string
+          reason?: string
+          student_id?: string | null
+        }
+        Update: {
+          at?: string
+          device_id?: string | null
+          event?: string
+          id?: string
+          owner_id?: string
+          reason?: string
+          student_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "exam_device_logs_device_id_fkey"
+            columns: ["device_id"]
+            isOneToOne: false
+            referencedRelation: "exam_devices"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "exam_device_logs_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "exam_students"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      exam_device_settings: {
+        Row: {
+          class_id: string | null
+          enabled: boolean
+          id: string
+          lock_duration_hours: number
+          owner_id: string
+          require_approval: boolean
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          class_id?: string | null
+          enabled?: boolean
+          id?: string
+          lock_duration_hours?: number
+          owner_id: string
+          require_approval?: boolean
+          updated_at?: string
+        }
+        Update: {
+          class_id?: string | null
+          enabled?: boolean
+          id?: string
+          lock_duration_hours?: number
+          owner_id?: string
+          require_approval?: boolean
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "exam_device_settings_class_id_fkey"
+            columns: ["class_id"]
+            isOneToOne: false
+            referencedRelation: "exam_classes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      exam_devices: {
+        Row: {
+          browser: string
+          created_at: string
+          device_hash: string
+          device_type: string
+          id: string
+          label: string
+          last_seen_at: string
+          owner_id: string
+          status: string
+          user_agent: string
+        }
+        ComputedFields: never
+        Insert: {
+          browser?: string
+          created_at?: string
+          device_hash: string
+          device_type?: string
+          id?: string
+          label?: string
+          last_seen_at?: string
+          owner_id: string
+          status?: string
+          user_agent?: string
+        }
+        Update: {
+          browser?: string
+          created_at?: string
+          device_hash?: string
+          device_type?: string
+          id?: string
+          label?: string
+          last_seen_at?: string
+          owner_id?: string
+          status?: string
+          user_agent?: string
+        }
+        Relationships: []
+      }
       exam_lesson_assignments: {
         Row: {
           class_id: string
@@ -949,6 +1132,7 @@ export type Database = {
       exam_student_sessions: {
         Row: {
           created_at: string
+          device_id: string | null
           expires_at: string
           last_seen_at: string
           student_id: string
@@ -958,6 +1142,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           created_at?: string
+          device_id?: string | null
           expires_at: string
           last_seen_at?: string
           student_id: string
@@ -966,6 +1151,7 @@ export type Database = {
         }
         Update: {
           created_at?: string
+          device_id?: string | null
           expires_at?: string
           last_seen_at?: string
           student_id?: string
@@ -973,6 +1159,13 @@ export type Database = {
           user_agent?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "exam_student_sessions_device_id_fkey"
+            columns: ["device_id"]
+            isOneToOne: false
+            referencedRelation: "exam_devices"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "exam_student_sessions_student_id_fkey"
             columns: ["student_id"]
@@ -2185,6 +2378,31 @@ export type Database = {
         Returns: string
       }
       begin_classroom_assignment: { Args: { room_id: string }; Returns: string }
+      exam_device_approve: {
+        Args: { p_binding_id: string; p_lock_hours: number; p_owner: string }
+        Returns: boolean
+      }
+      exam_device_lock: { Args: { p_keys: string[] }; Returns: undefined }
+      exam_device_login: {
+        Args: {
+          p_browser: string
+          p_device_hash: string
+          p_device_type: string
+          p_label: string
+          p_lock_hours: number
+          p_owner: string
+          p_require_approval: boolean
+          p_session_expires: string
+          p_student: string
+          p_token_hash: string
+          p_user_agent: string
+        }
+        Returns: Json
+      }
+      exam_device_release: {
+        Args: { p_action: string; p_binding_ids: string[]; p_owner: string }
+        Returns: number
+      }
       exam_topic_is_mine: { Args: { _topic_id: string }; Returns: boolean }
       set_classroom_activity: {
         Args: { activity: number; room_id: string }
