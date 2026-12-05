@@ -42,15 +42,37 @@ export function tfScoring(slots: Pick<MatrixSlot, "kind" | "statementPoints">[])
   return slots.some((s) => s.kind === "tf" && s.statementPoints) ? "even" : "thpt";
 }
 
-/** The slots with their đúng/sai scoring set (statements follow the question's points). */
+const close = (a: number, b: number) => Math.abs(a - b) < 1e-6;
+const sum = (xs: readonly number[]) => xs.reduce((t, x) => t + x, 0);
+
+/** The points of a đúng/sai slot's statements a–d: its own, or the question's split equally. */
+export function statementPointsOf(slot: Pick<MatrixSlot, "points" | "statementPoints">): number[] {
+  const sp = slot.statementPoints;
+  return sp && sp.length === 4 && close(sum(sp), slot.points)
+    ? [...sp]
+    : [0, 1, 2, 3].map(() => slot.points / 4);
+}
+
+/**
+ * The slots with their đúng/sai scoring set: "even" keeps each slot's per-statement points
+ * (a, b, c, d; equal by default, adding up to the question), "thpt" drops them.
+ */
 export function withTfScoring(slots: MatrixSlot[], mode: TfScoring): MatrixSlot[] {
   return slots.map((s) => {
     if (s.kind !== "tf") return s;
     const { statementPoints: _old, ...rest } = s;
-    return mode === "even"
-      ? { ...rest, statementPoints: [0, 1, 2, 3].map(() => s.points / 4) }
-      : rest;
+    return mode === "even" ? { ...rest, statementPoints: statementPointsOf(s) } : rest;
   });
+}
+
+/** New points for a đúng/sai question scored by statement: the statements keep their proportions. */
+export function scaledStatementPoints(
+  slot: Pick<MatrixSlot, "points" | "statementPoints">,
+  points: number,
+): number[] {
+  const sp = statementPointsOf(slot);
+  const total = sum(sp);
+  return total > 0 ? sp.map((p) => (p * points) / total) : [0, 1, 2, 3].map(() => points / 4);
 }
 
 /** What the matrix needs to know about a usable question (not hidden, nothing missing). */

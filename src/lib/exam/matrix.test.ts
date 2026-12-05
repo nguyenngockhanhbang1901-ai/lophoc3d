@@ -326,3 +326,23 @@ describe("đúng/sai scoring of a matrix", () => {
     expect("statementPoints" in back[1]!).toBe(false);
   });
 });
+
+describe("đúng/sai points by statement", () => {
+  it("splits equally by default, keeps the teacher's split, and rescales it with the question", async () => {
+    const { statementPointsOf, scaledStatementPoints, withTfScoring } = await import("./matrix");
+    expect(statementPointsOf({ points: 1 })).toEqual([0.25, 0.25, 0.25, 0.25]);
+    const own = { points: 1, statementPoints: [0.1, 0.2, 0.3, 0.4] };
+    expect(statementPointsOf(own)).toEqual([0.1, 0.2, 0.3, 0.4]);
+    // a split that no longer adds up to the question is replaced by an equal one
+    expect(statementPointsOf({ points: 2, statementPoints: [0.1, 0.2, 0.3, 0.4] })).toEqual([
+      0.5, 0.5, 0.5, 0.5,
+    ]);
+    expect(scaledStatementPoints(own, 2).map((x) => Math.round(x * 100) / 100)).toEqual([
+      0.2, 0.4, 0.6, 0.8,
+    ]);
+    const slot = { bankId: "b", kind: "tf", level: null, ...own } as unknown as Parameters<
+      typeof withTfScoring
+    >[0][number];
+    expect(withTfScoring([slot], "even")[0]!.statementPoints).toEqual([0.1, 0.2, 0.3, 0.4]);
+  });
+});
