@@ -4,6 +4,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { normalizeLoginName, passwordProblem } from "./accounts";
+import { deviceIdSchema, refusalMessage } from "./device";
 
 const token = z.string().regex(/^[0-9a-f]{64}$/);
 const FAILED_LIMIT = 10;
@@ -56,7 +57,12 @@ async function profileOf(student: import("./db.server").ExamStudentRow): Promise
 
 export const studentLogin = createServerFn({ method: "POST" })
   .inputValidator(
-    z.object({ username: z.string().min(1).max(64), password: z.string().min(1).max(64) }),
+    z.object({
+      username: z.string().min(1).max(64),
+      password: z.string().min(1).max(64),
+      // browser's device id (IndexedDB); optional so pages loaded before this update still work
+      deviceId: deviceIdSchema.optional(),
+    }),
   )
   .handler(async ({ data }): Promise<{ token: string; profile: StudentProfile }> => {
     const { examDb, requestUserAgent } = await import("./db.server");
@@ -106,13 +112,32 @@ export const studentLogin = createServerFn({ method: "POST" })
       );
 
     const sessionToken = newSessionToken();
-    const { error } = await db.from("exam_student_sessions").insert({
-      token_hash: await hashToken(sessionToken),
-      student_id: student.id,
-      user_agent: userAgent,
-      expires_at: new Date(Date.now() + SESSION_DAYS * 86400_000).toISOString(),
-    });
-    if (error) throw new Error("Không đăng nhập được, hãy thử lại");
+    const tokenHash = await hashToken(sessionToken);
+    const expiresAt = new Date(Date.now() + SESSION_DAYS * 86400_000).toISOString();
+    const { classDeviceSettings, deviceLogin } = await import("./device.server");
+    const settings = await classDeviceSettings(student.owner_id, student.class_id);
+    if (settings.enabled) {
+      // binding check and session creation happen in one locked database transaction
+      if (!data.deviceId) throw new Error(refusalMessage("no_device"));
+      const result = await deviceLogin({
+        ownerId: student.owner_id,
+        studentId: student.id,
+        deviceId: data.deviceId,
+        userAgent,
+        tokenHash,
+        sessionExpires: expiresAt,
+        settings,
+      });
+      if (!result.ok) throw new Error(refusalMessage(result.reason, result.lockedUntil));
+    } else {
+      const { error } = await db.from("exam_student_sessions").insert({
+        token_hash: tokenHash,
+        student_id: student.id,
+        user_agent: userAgent,
+        expires_at: expiresAt,
+      });
+      if (error) throw new Error("Không đăng nhập được, hãy thử lại");
+    }
     // Drop expired sessions of this student while we are here.
     await db
       .from("exam_student_sessions")

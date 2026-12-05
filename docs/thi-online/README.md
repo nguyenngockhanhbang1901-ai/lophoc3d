@@ -71,3 +71,13 @@ server functions trong `src/lib/exam/` quản lý; chỉ service_role đọc đ�
 
 ## 12 · Sửa quyền cây phân loại (migration 0017)
 `12-sua-quyen-cay-phan-loai.sql`: quy tắc thêm/sửa khối, chương, bài của `exam_topics` tra lại chính bảng nên Postgres báo "infinite recursion". Kiểm tra mục cha chuyển vào hàm `exam_topic_is_mine` (SECURITY DEFINER).
+
+## 13 · Kiểm soát đăng nhập theo thiết bị
+Thiết kế, báo cáo kiểm thử và giới hạn: `kiem-soat-thiet-bi.md`. Gỡ bỏ: `13-kiem-soat-thiet-bi-rollback.sql`.
+
+> Hãy tạo migration mới với đúng nội dung SQL trong `docs/thi-online/13-kiem-soat-thiet-bi.sql`
+> (bảng exam_devices, exam_device_bindings, exam_device_settings, exam_device_logs, cột device_id cho
+> exam_student_sessions và các hàm exam_device_lock/login/release/approve), rồi cập nhật lại types.
+> Không sửa code khác.
+
+Code chạy được cả trước khi áp dụng SQL: khi chưa có bảng, kiểm soát được coi là tắt và đăng nhập như cũ.

@@ -33,6 +33,7 @@ import {
 import type { HistoryEntry } from "@/lib/exam/review.server";
 import { formatPoints } from "@/lib/exam/matrix";
 import { readStudentToken, writeStudentToken } from "@/lib/exam/student-token";
+import { getDeviceId } from "@/lib/exam/device-id";
 import { LoginScreen } from "@/components/site/LoginScreen";
 import { AuthorCredit, SiteLogo } from "@/components/site/brand";
 import { HistoryList } from "./StudentHistory";
@@ -46,7 +47,8 @@ const writeToken = writeStudentToken;
 
 function message(e: unknown): string {
   const text = e instanceof Error ? e.message : "";
-  if (text === "SESSION_EXPIRED") return "Phiên đăng nhập đã hết, hãy đăng nhập lại.";
+  if (text === "SESSION_EXPIRED")
+    return "Phiên đăng nhập đã hết hoặc đã bị giáo viên thu hồi, hãy đăng nhập lại.";
   if (text === "ACCOUNT_LOCKED") return "Tài khoản đang bị khóa. Hãy liên hệ giáo viên.";
   return text || "Có lỗi, hãy thử lại";
 }
@@ -120,7 +122,7 @@ export function StudentPortal() {
         initialRole="student"
         notice={notice}
         onStudentLogin={async (username, password) => {
-          const r = await login({ data: { username, password } });
+          const r = await login({ data: { username, password, deviceId: await getDeviceId() } });
           writeToken(r.token);
           setToken(r.token);
           setProfile(r.profile);

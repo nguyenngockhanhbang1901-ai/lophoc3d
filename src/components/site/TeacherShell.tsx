@@ -24,6 +24,7 @@ import {
   NotebookPen,
   PenLine,
   Search,
+  Smartphone,
   UserRound,
   Users,
 } from "lucide-react";
@@ -53,6 +54,7 @@ export type TeacherNavKey =
   | "matrix"
   | "word"
   | "accounts"
+  | "devices"
   | "stats"
   | "gradebook"
   | "hr-overview"
@@ -112,6 +114,7 @@ const GROUPS: { title?: string; items: Item[] }[] = [
     title: "Quản lý",
     items: [
       { key: "accounts", label: "Tài khoản học sinh", icon: BookOpenCheck, href: "/lop-thi" },
+      { key: "devices", label: "Quản lý thiết bị", icon: Smartphone, href: "/thiet-bi" },
       { key: "stats", label: "Thống kê", icon: BarChart3, href: "/giao-bai" },
     ],
   },

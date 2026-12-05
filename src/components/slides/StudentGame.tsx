@@ -11,6 +11,7 @@ import { ExamMath } from "@/components/exam/ExamMath";
 import { OPTION_LETTERS, STATEMENT_LETTERS } from "@/lib/exam/questions";
 import { studentLogin } from "@/lib/exam/student.functions";
 import { readStudentToken, writeStudentToken } from "@/lib/exam/student-token";
+import { getDeviceId } from "@/lib/exam/device-id";
 import { GAME_KIND_LABEL } from "@/lib/slides/game";
 import { UNTIMED_MS, TF_FALSE, TF_TRUE, type PublicQuestion } from "@/lib/slides/game-run";
 import {
@@ -480,7 +481,7 @@ function JoinForm({
         onSubmit={(e) => {
           e.preventDefault();
           void run(async () => {
-            const r = await login({ data: { username, password } });
+            const r = await login({ data: { username, password, deviceId: await getDeviceId() } });
             writeStudentToken(r.token);
             return join({ data: { access, examToken: r.token } });
           });

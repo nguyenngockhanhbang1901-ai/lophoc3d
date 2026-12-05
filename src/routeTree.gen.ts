@@ -20,6 +20,7 @@ import { Route as NganHangDeRouteImport } from './routes/ngan-hang-de'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as SoDiemRouteImport } from './routes/so-diem'
 import { Route as SoanBaiRouteImport } from './routes/soan-bai'
+import { Route as ThietBiRouteImport } from './routes/thiet-bi'
 import { Route as XemBaiRouteImport } from './routes/xem-bai'
 import { Route as ChuNhiemIndexRouteImport } from './routes/chu-nhiem.index'
 import { Route as ChuNhiemBaoCaoRouteImport } from './routes/chu-nhiem.bao-cao'
@@ -85,6 +86,11 @@ const SoanBaiRoute = SoanBaiRouteImport.update({
   path: '/soan-bai',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ThietBiRoute = ThietBiRouteImport.update({
+  id: '/thiet-bi',
+  path: '/thiet-bi',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const XemBaiRoute = XemBaiRouteImport.update({
   id: '/xem-bai',
   path: '/xem-bai',
@@ -143,6 +149,7 @@ export interface FileRoutesByFullPath {
   '/reset-password': typeof ResetPasswordRoute
   '/so-diem': typeof SoDiemRoute
   '/soan-bai': typeof SoanBaiRoute
+  '/thiet-bi': typeof ThietBiRoute
   '/xem-bai': typeof XemBaiRoute
   '/chu-nhiem/bao-cao': typeof ChuNhiemBaoCaoRoute
   '/chu-nhiem/chuyen-can': typeof ChuNhiemChuyenCanRoute
@@ -165,6 +172,7 @@ export interface FileRoutesByTo {
   '/reset-password': typeof ResetPasswordRoute
   '/so-diem': typeof SoDiemRoute
   '/soan-bai': typeof SoanBaiRoute
+  '/thiet-bi': typeof ThietBiRoute
   '/xem-bai': typeof XemBaiRoute
   '/chu-nhiem/bao-cao': typeof ChuNhiemBaoCaoRoute
   '/chu-nhiem/chuyen-can': typeof ChuNhiemChuyenCanRoute
@@ -188,6 +196,7 @@ export interface FileRoutesById {
   '/reset-password': typeof ResetPasswordRoute
   '/so-diem': typeof SoDiemRoute
   '/soan-bai': typeof SoanBaiRoute
+  '/thiet-bi': typeof ThietBiRoute
   '/xem-bai': typeof XemBaiRoute
   '/chu-nhiem/bao-cao': typeof ChuNhiemBaoCaoRoute
   '/chu-nhiem/chuyen-can': typeof ChuNhiemChuyenCanRoute
@@ -212,6 +221,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/so-diem'
     | '/soan-bai'
+    | '/thiet-bi'
     | '/xem-bai'
     | '/chu-nhiem/bao-cao'
     | '/chu-nhiem/chuyen-can'
@@ -234,6 +244,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/so-diem'
     | '/soan-bai'
+    | '/thiet-bi'
     | '/xem-bai'
     | '/chu-nhiem/bao-cao'
     | '/chu-nhiem/chuyen-can'
@@ -256,6 +267,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/so-diem'
     | '/soan-bai'
+    | '/thiet-bi'
     | '/xem-bai'
     | '/chu-nhiem/bao-cao'
     | '/chu-nhiem/chuyen-can'
@@ -279,6 +291,7 @@ export interface RootRouteChildren {
   ResetPasswordRoute: typeof ResetPasswordRoute
   SoDiemRoute: typeof SoDiemRoute
   SoanBaiRoute: typeof SoanBaiRoute
+  ThietBiRoute: typeof ThietBiRoute
   XemBaiRoute: typeof XemBaiRoute
   ChuNhiemBaoCaoRoute: typeof ChuNhiemBaoCaoRoute
   ChuNhiemChuyenCanRoute: typeof ChuNhiemChuyenCanRoute
@@ -369,6 +382,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SoanBaiRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/thiet-bi': {
+      id: '/thiet-bi'
+      path: '/thiet-bi'
+      fullPath: '/thiet-bi'
+      preLoaderRoute: typeof ThietBiRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/xem-bai': {
       id: '/xem-bai'
       path: '/xem-bai'
@@ -447,6 +467,7 @@ const rootRouteChildren: RootRouteChildren = {
   ResetPasswordRoute: ResetPasswordRoute,
   SoDiemRoute: SoDiemRoute,
   SoanBaiRoute: SoanBaiRoute,
+  ThietBiRoute: ThietBiRoute,
   XemBaiRoute: XemBaiRoute,
   ChuNhiemBaoCaoRoute: ChuNhiemBaoCaoRoute,
   ChuNhiemChuyenCanRoute: ChuNhiemChuyenCanRoute,

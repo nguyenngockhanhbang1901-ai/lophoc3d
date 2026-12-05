@@ -34,7 +34,8 @@ function friendly(e: unknown): string {
     return "Email chưa được xác nhận. Hãy mở hộp thư và bấm liên kết xác nhận.";
   if (/already registered/i.test(text)) return "Email này đã có tài khoản, hãy đăng nhập.";
   if (/password should be at least/i.test(text)) return "Mật khẩu cần ít nhất 8 ký tự.";
-  if (text === "SESSION_EXPIRED") return "Phiên đăng nhập đã hết, hãy đăng nhập lại.";
+  if (text === "SESSION_EXPIRED")
+    return "Phiên đăng nhập đã hết hoặc đã bị giáo viên thu hồi, hãy đăng nhập lại.";
   if (text === "ACCOUNT_LOCKED") return "Tài khoản đang bị khóa. Hãy liên hệ giáo viên.";
   return text || "Không đăng nhập được. Vui lòng thử lại.";
 }
