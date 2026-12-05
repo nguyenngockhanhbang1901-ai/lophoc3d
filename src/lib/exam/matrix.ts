@@ -31,6 +31,28 @@ export type MatrixSlot = z.infer<typeof matrixSlotSchema>;
 export const THPT_POINTS: Record<QuestionKind, number> = { mcq: 0.25, tf: 1, short: 0.5 };
 export const KIND_ORDER: QuestionKind[] = ["mcq", "tf", "short"];
 
+/**
+ * How a matrix's đúng/sai questions are scored: "thpt" = the national exam's shares (1 statement
+ * right 10%, 2 → 25%, 3 → 50%, 4 → 100%), "even" = each statement a quarter of the question.
+ * Stored in the slots themselves: even ⇔ the tf slots carry statementPoints.
+ */
+export type TfScoring = "thpt" | "even";
+
+export function tfScoring(slots: Pick<MatrixSlot, "kind" | "statementPoints">[]): TfScoring {
+  return slots.some((s) => s.kind === "tf" && s.statementPoints) ? "even" : "thpt";
+}
+
+/** The slots with their đúng/sai scoring set (statements follow the question's points). */
+export function withTfScoring(slots: MatrixSlot[], mode: TfScoring): MatrixSlot[] {
+  return slots.map((s) => {
+    if (s.kind !== "tf") return s;
+    const { statementPoints: _old, ...rest } = s;
+    return mode === "even"
+      ? { ...rest, statementPoints: [0, 1, 2, 3].map(() => s.points / 4) }
+      : rest;
+  });
+}
+
 /** What the matrix needs to know about a usable question (not hidden, nothing missing). */
 export interface PoolQuestion {
   id: string;
