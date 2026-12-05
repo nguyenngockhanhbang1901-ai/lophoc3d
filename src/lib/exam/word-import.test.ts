@@ -256,3 +256,51 @@ describe("solutions section and part headings", () => {
     expect(qs[0]!.body.explanation).toBe("Vì một.");
   });
 });
+
+describe("figures placed after the options", () => {
+  const t = (text: string, marked = false) => ({ kind: "text" as const, text, marked });
+  const img = (path: string) => ({ kind: "image" as const, path });
+
+  it("takes a picture after the đúng/sai statements as the figure", () => {
+    const [q] = splitQuestions([
+      [t("Câu 1. Cho hình chóp S.ABCD có đáy là hình bình hành.")],
+      [t("a) "), t("SA ⊥ (ABCD)", true)],
+      [t("b) AB // (SCD)")],
+      [t("c) "), t("SC cắt BD", true)],
+      [t("d) AC ⊥ BD")],
+      [img("word/media/image1.png")],
+      [t("Lời giải")],
+      [t("Vì AB // CD.")],
+    ]);
+    expect(q!.body.data.kind).toBe("tf");
+    expect(q!.mediaPath).toBe("word/media/image1.png");
+    expect(q!.issues).toEqual([]);
+    expect(q!.body.data.kind === "tf" && q!.body.data.statements[3]).toBe("AC ⊥ BD");
+  });
+
+  it("takes a picture from a table cell beside the statements (same paragraph)", () => {
+    const [q] = splitQuestions([
+      [t("Câu 2. Cho hình lập phương.")],
+      [
+        t("a) "),
+        t("Đúng một", true),
+        t(" b) Sai hai c) Sai ba d) Sai bốn "),
+        img("word/media/image2.png"),
+      ],
+    ]);
+    expect(q!.mediaPath).toBe("word/media/image2.png");
+    expect(q!.issues).toEqual([]);
+  });
+
+  it("still warns when an option is only a picture", () => {
+    const [q] = splitQuestions([
+      [t("Câu 3. Hình nào là hình chóp tứ giác?")],
+      [t("A. "), img("word/media/a.png")],
+      [t("B. "), img("word/media/b.png")],
+      [t("C. "), img("word/media/c.png")],
+      [t("D. "), img("word/media/d.png")],
+    ]);
+    expect(q!.mediaPath).toBeNull();
+    expect(q!.issues).toContain("Có hình nằm trong phương án, cần xem lại");
+  });
+});

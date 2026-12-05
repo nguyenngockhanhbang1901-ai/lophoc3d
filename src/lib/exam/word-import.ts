@@ -239,12 +239,20 @@ function blockQuestion(
 
   const stemEnd = mcq?.[0]?.start ?? tf?.[0]?.start ?? toks.length;
   const imagesAt = toks.map((t, i) => (t.k === "img" ? i : -1)).filter((i) => i >= 0);
-  const stemImage = imagesAt.find((i) => i < stemEnd);
-  if (imagesAt.some((i) => i >= stemEnd)) issues.push("Có hình nằm trong phương án, cần xem lại");
-  if (imagesAt.filter((i) => i < stemEnd).length > 1)
+  // The figure often sits after the statements or beside them in a table (read after the
+  // text), so a picture past the first option is still the question's figure — unless an
+  // option is nothing but a picture (picture answers cannot be shown as text options).
+  const markers = mcq ?? tf ?? [];
+  const pictureOption = markers.some((m, i) => {
+    const part = toks.slice(m.end, markers[i + 1]?.start ?? toks.length);
+    return part.some((t) => t.k === "img") && !render(part);
+  });
+  const figureAt = imagesAt.find((i) => i < stemEnd) ?? (pictureOption ? undefined : imagesAt[0]);
+  if (pictureOption) issues.push("Có hình nằm trong phương án, cần xem lại");
+  if (imagesAt.length > 1 && figureAt !== undefined)
     issues.push("Đề có nhiều hình, chỉ lấy hình đầu tiên");
   const stem = render(toks.slice(0, stemEnd));
-  const mediaPath = stemImage === undefined ? null : (toks[stemImage] as { path: string }).path;
+  const mediaPath = figureAt === undefined ? null : (toks[figureAt] as { path: string }).path;
 
   let body: QuestionBody;
   if (mcq) {
