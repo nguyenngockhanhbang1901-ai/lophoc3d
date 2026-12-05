@@ -127,4 +127,42 @@ describe("ExamMatrices", () => {
     expect(screen.queryByDisplayValue("Đề Word")).toBeNull();
     expect(screen.queryByRole("button", { name: /Xóa/ })).toBeNull();
   });
+  it("lists ý a–d under a đúng/sai position, with each ý's points when split by statement", async () => {
+    saveMatrix.mockClear();
+    listMatrices.mockResolvedValueOnce([
+      {
+        id: "m9",
+        title: "Có đúng/sai",
+        description: "",
+        slots: [{ bankId: B1, kind: "tf", level: null, points: 2 }],
+        shuffle_options: true,
+        shuffle_order: true,
+        shuffle_statements: true,
+        updated_at: "",
+        purpose: "bank",
+        source_file: null,
+      },
+    ]);
+    render(<ExamMatrices />);
+    fireEvent.click(await screen.findByRole("button", { name: /Có đúng\/sai/ }));
+    for (const l of ["a", "b", "c", "d"]) expect(screen.getByText(`Ý ${l})`)).toBeTruthy();
+    expect(screen.getByText("theo THPT")).toBeTruthy();
+    expect(screen.queryByLabelText("Điểm vị trí 1 ý a")).toBeNull();
+    fireEvent.change(screen.getByLabelText("Cách tính điểm câu đúng/sai"), {
+      target: { value: "even" },
+    });
+    expect((screen.getByLabelText("Điểm vị trí 1 ý a") as HTMLInputElement).value).toBe("0,5");
+    // one ý changed: the question's points become the sum
+    fireEvent.change(screen.getByLabelText("Điểm vị trí 1 ý d"), { target: { value: "1" } });
+    expect((screen.getByLabelText("Điểm vị trí 1") as HTMLInputElement).value).toBe("2,5");
+    fireEvent.click(screen.getByRole("button", { name: "Lưu" }));
+    await waitFor(() => expect(saveMatrix).toHaveBeenCalled());
+    const saved = (
+      saveMatrix.mock.calls[0] as unknown as [
+        { slots: { points: number; statementPoints: number[] }[] },
+      ]
+    )[0];
+    expect(saved.slots[0]!.points).toBe(2.5);
+    expect(saved.slots[0]!.statementPoints).toEqual([0.5, 0.5, 0.5, 1]);
+  });
 });

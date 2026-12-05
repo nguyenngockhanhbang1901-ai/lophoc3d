@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
   ArrowDown,
@@ -40,6 +40,8 @@ import {
 import {
   KIND_ORDER,
   THPT_POINTS,
+  scaledStatementPoints,
+  statementPointsOf,
   tfScoring,
   withTfScoring,
   type TfScoring,
@@ -58,6 +60,7 @@ import {
 import {
   KIND_LABEL,
   LEVEL_LABEL,
+  STATEMENT_LETTERS,
   type QuestionBody,
   type QuestionKind,
   type QuestionLevel,
@@ -151,7 +154,32 @@ export function ExamMatrices() {
   }
   function editSlot(i: number, patch: Partial<MatrixSlot>) {
     if (!draft) return;
-    edit({ slots: draft.slots.map((s, j) => (j === i ? { ...s, ...patch } : s)) });
+    edit({
+      slots: draft.slots.map((s, j) => {
+        if (j !== i) return s;
+        const next = { ...s, ...patch };
+        // by-statement scoring: a new question total is shared by a–d in the same proportions
+        if (
+          tfMode === "even" &&
+          next.kind === "tf" &&
+          patch.points !== undefined &&
+          patch.statementPoints === undefined
+        )
+          next.statementPoints = scaledStatementPoints(s, patch.points);
+        return next;
+      }),
+    });
+  }
+  /** one statement's points: the question's points become the sum of a–d */
+  function editStatement(i: number, at: number, value: number) {
+    const s = draft?.slots[i];
+    if (!s) return;
+    const sp = statementPointsOf(s);
+    sp[at] = value;
+    editSlot(i, {
+      statementPoints: sp,
+      points: Math.round(sp.reduce((t, x) => t + x, 0) * 1e6) / 1e6,
+    });
   }
   function open(next: Draft) {
     if (dirty && !window.confirm("Ma trận đang sửa chưa được lưu. Bỏ các thay đổi?")) return;
@@ -356,15 +384,15 @@ export function ExamMatrices() {
                     className="rounded-md border bg-background px-2 py-1"
                     value={tfMode}
                     onChange={(e) => {
-                      setTfMode(e.target.value as TfScoring);
-                      setDirty(true);
-                      setNotice("");
+                      const mode = e.target.value as TfScoring;
+                      setTfMode(mode);
+                      edit({ slots: withTfScoring(draft.slots, mode) });
                     }}
                   >
                     <option value="thpt">
                       Theo THPT (đúng 1 ý 10%, 2 ý 25%, 3 ý 50%, 4 ý 100%)
                     </option>
-                    <option value="even">Chia đều (mỗi ý đúng 1/4 điểm câu)</option>
+                    <option value="even">Chia đều theo ý (sửa được điểm từng ý)</option>
                   </select>
                 </label>
               )}
@@ -383,6 +411,8 @@ export function ExamMatrices() {
                 )
               }
               onChange={editSlot}
+              tfMode={tfMode}
+              onStatement={editStatement}
               onMove={(i, d) => {
                 const slots = [...draft.slots];
                 const j = i + d;
@@ -493,8 +523,13 @@ function SlotTable({
   onChange,
   onMove,
   onRemove,
+  tfMode,
+  onStatement,
 }: {
   slots: MatrixSlot[];
+  /** how đúng/sai questions are scored: by statement shows a box for each of a–d */
+  tfMode: TfScoring;
+  onStatement: (i: number, at: number, value: number) => void;
   sources: Sources;
   pool: PoolQuestion[];
   poolSizes: number[];
@@ -525,100 +560,126 @@ function SlotTable({
         </thead>
         <tbody>
           {slots.map((s, i) => (
-            <tr
-              key={i}
-              className={`border-b last:border-0 ${errorSlots.has(i) ? "bg-red-50" : ""}`}
-            >
-              <td className="p-2 font-semibold">{i + 1}</td>
-              <td className="p-2">
-                <SourceSelect
-                  label={`Nguồn vị trí ${i + 1}`}
-                  sources={sources}
-                  value={sourceValue(s)}
-                  onChange={(v) => onChange(i, fromSourceValue(v))}
-                />
-              </td>
-              <td className="p-2">
-                <select
-                  className="entry-select"
-                  aria-label={`Dạng câu vị trí ${i + 1}`}
-                  value={s.kind}
-                  onChange={(e) => {
-                    const kind = e.target.value as QuestionKind;
-                    onChange(i, {
-                      kind,
-                      points: s.points === THPT_POINTS[s.kind] ? THPT_POINTS[kind] : s.points,
-                    });
-                  }}
-                >
-                  {KIND_ORDER.map((k) => (
-                    <option key={k} value={k}>
-                      {KIND_LABEL[k]} ({pool.filter((q) => inSource(s, q) && q.kind === k).length})
-                    </option>
-                  ))}
-                </select>
-              </td>
-              <td className="p-2">
-                <select
-                  className="entry-select"
-                  aria-label={`Mức độ vị trí ${i + 1}`}
-                  value={s.level ?? ""}
-                  onChange={(e) =>
-                    onChange(i, { level: (e.target.value || null) as QuestionLevel | null })
-                  }
-                >
-                  <option value="">Bất kỳ</option>
-                  {(Object.keys(LEVEL_LABEL) as QuestionLevel[]).map((l) => (
-                    <option key={l} value={l}>
-                      {LEVEL_LABEL[l]}
-                    </option>
-                  ))}
-                </select>
-              </td>
-              <td className="p-2">
-                <PointsInput
-                  value={s.points}
-                  onChange={(points) => onChange(i, { points })}
-                  label={`Điểm vị trí ${i + 1}`}
-                />
-              </td>
-              <td
-                className={`p-2 ${(poolSizes[i] ?? 0) < 3 ? "font-semibold text-amber-800" : ""}`}
+            <Fragment key={i}>
+              <tr
+                className={`${s.kind === "tf" ? "" : "border-b"} ${errorSlots.has(i) ? "bg-red-50" : ""}`}
               >
-                {poolSizes[i] ?? 0}
-              </td>
-              <td className="whitespace-nowrap p-2 text-right">
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  className="h-7 w-7 p-0"
-                  title="Lên"
-                  disabled={i === 0}
-                  onClick={() => onMove(i, -1)}
+                <td className="p-2 font-semibold">{i + 1}</td>
+                <td className="p-2">
+                  <SourceSelect
+                    label={`Nguồn vị trí ${i + 1}`}
+                    sources={sources}
+                    value={sourceValue(s)}
+                    onChange={(v) => onChange(i, fromSourceValue(v))}
+                  />
+                </td>
+                <td className="p-2">
+                  <select
+                    className="entry-select"
+                    aria-label={`Dạng câu vị trí ${i + 1}`}
+                    value={s.kind}
+                    onChange={(e) => {
+                      const kind = e.target.value as QuestionKind;
+                      onChange(i, {
+                        kind,
+                        points: s.points === THPT_POINTS[s.kind] ? THPT_POINTS[kind] : s.points,
+                      });
+                    }}
+                  >
+                    {KIND_ORDER.map((k) => (
+                      <option key={k} value={k}>
+                        {KIND_LABEL[k]} ({pool.filter((q) => inSource(s, q) && q.kind === k).length}
+                        )
+                      </option>
+                    ))}
+                  </select>
+                </td>
+                <td className="p-2">
+                  <select
+                    className="entry-select"
+                    aria-label={`Mức độ vị trí ${i + 1}`}
+                    value={s.level ?? ""}
+                    onChange={(e) =>
+                      onChange(i, { level: (e.target.value || null) as QuestionLevel | null })
+                    }
+                  >
+                    <option value="">Bất kỳ</option>
+                    {(Object.keys(LEVEL_LABEL) as QuestionLevel[]).map((l) => (
+                      <option key={l} value={l}>
+                        {LEVEL_LABEL[l]}
+                      </option>
+                    ))}
+                  </select>
+                </td>
+                <td className="p-2">
+                  <PointsInput
+                    value={s.points}
+                    onChange={(points) => onChange(i, { points })}
+                    label={`Điểm vị trí ${i + 1}`}
+                  />
+                </td>
+                <td
+                  className={`p-2 ${(poolSizes[i] ?? 0) < 3 ? "font-semibold text-amber-800" : ""}`}
                 >
-                  <ArrowUp />
-                </Button>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  className="h-7 w-7 p-0"
-                  title="Xuống"
-                  disabled={i === slots.length - 1}
-                  onClick={() => onMove(i, 1)}
-                >
-                  <ArrowDown />
-                </Button>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  className="h-7 w-7 p-0"
-                  title="Bỏ vị trí"
-                  onClick={() => onRemove(i)}
-                >
-                  <X />
-                </Button>
-              </td>
-            </tr>
+                  {poolSizes[i] ?? 0}
+                </td>
+                <td className="whitespace-nowrap p-2 text-right">
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="h-7 w-7 p-0"
+                    title="Lên"
+                    disabled={i === 0}
+                    onClick={() => onMove(i, -1)}
+                  >
+                    <ArrowUp />
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="h-7 w-7 p-0"
+                    title="Xuống"
+                    disabled={i === slots.length - 1}
+                    onClick={() => onMove(i, 1)}
+                  >
+                    <ArrowDown />
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="h-7 w-7 p-0"
+                    title="Bỏ vị trí"
+                    onClick={() => onRemove(i)}
+                  >
+                    <X />
+                  </Button>
+                </td>
+              </tr>
+              {s.kind === "tf" &&
+                statementPointsOf(s).map((p, j) => (
+                  <tr
+                    key={j}
+                    className={`text-muted-foreground ${j === 3 ? "border-b" : ""} ${errorSlots.has(i) ? "bg-red-50" : ""}`}
+                  >
+                    <td />
+                    <td className="py-0.5 pl-8 pr-2" colSpan={3}>
+                      Ý {STATEMENT_LETTERS[j]})
+                    </td>
+                    <td className="py-0.5 px-2">
+                      {tfMode === "even" ? (
+                        <PointsInput
+                          value={p}
+                          onChange={(v) => onStatement(i, j, v)}
+                          label={`Điểm vị trí ${i + 1} ý ${STATEMENT_LETTERS[j]}`}
+                        />
+                      ) : j === 0 ? (
+                        <span className="whitespace-nowrap text-xs">theo THPT</span>
+                      ) : null}
+                    </td>
+                    <td colSpan={2} />
+                  </tr>
+                ))}
+            </Fragment>
           ))}
         </tbody>
       </table>
