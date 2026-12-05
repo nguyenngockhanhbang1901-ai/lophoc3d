@@ -47,3 +47,18 @@ describe("QuestionEditor pasting pictures", () => {
     expect(screen.queryByText("Ảnh")).toBeNull();
   });
 });
+
+describe("QuestionEditor symbol buttons", () => {
+  it("every text box has them: the stem, all four options and the solution", () => {
+    setup();
+    for (const label of [
+      "Đề bài",
+      "Phương án A",
+      "Phương án B",
+      "Phương án C",
+      "Phương án D",
+      "Lời giải (học sinh chỉ thấy khi giáo viên cho xem lại)",
+    ])
+      expect(screen.getByRole("toolbar", { name: `Công thức cho ${label}` })).toBeTruthy();
+  });
+});

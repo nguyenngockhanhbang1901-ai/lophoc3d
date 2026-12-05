@@ -276,7 +276,6 @@ export function QuestionEditor({
                     <MathField
                       label={`Phương án ${OPTION_LETTERS[i]}`}
                       rows={1}
-                      toolbar={i === 0}
                       value={o}
                       onChange={(v) => {
                         const options = [...d.options] as typeof d.options;
@@ -307,7 +306,6 @@ export function QuestionEditor({
                     <MathField
                       label={`Ý ${STATEMENT_LETTERS[i]}`}
                       rows={1}
-                      toolbar={i === 0}
                       value={s}
                       onChange={(v) => {
                         const statements = [...d.statements] as typeof d.statements;
