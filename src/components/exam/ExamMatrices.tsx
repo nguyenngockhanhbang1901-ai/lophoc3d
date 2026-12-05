@@ -40,6 +40,9 @@ import {
 import {
   KIND_ORDER,
   THPT_POINTS,
+  tfScoring,
+  withTfScoring,
+  type TfScoring,
   analyzeMatrix,
   inSource,
   drawExam,
@@ -136,6 +139,11 @@ export function ExamMatrices() {
     [draft, pool, titles],
   );
 
+  /** đúng/sai scoring of the open matrix (new matrices: THPT) */
+  const [tfMode, setTfMode] = useState<TfScoring>("thpt");
+  /** what is saved: the đúng/sai scoring written into the slots, statements following points */
+  const toSave = (d: Draft): Draft => ({ ...d, slots: withTfScoring(d.slots, tfMode) });
+
   function edit(patch: Partial<Draft>) {
     setDraft((d) => (d ? { ...d, ...patch } : d));
     setDirty(true);
@@ -148,6 +156,7 @@ export function ExamMatrices() {
   function open(next: Draft) {
     if (dirty && !window.confirm("Ma trận đang sửa chưa được lưu. Bỏ các thay đổi?")) return;
     setDraft(next);
+    setTfMode(tfScoring(next.slots));
     setDirty(false);
     setError("");
     setNotice("");
@@ -236,7 +245,7 @@ export function ExamMatrices() {
                   disabled={busy || !dirty}
                   onClick={() =>
                     run(async () => {
-                      const id = await saveMatrix(draft);
+                      const id = await saveMatrix(toSave(draft));
                       const list = await load();
                       const saved = list.find((m) => m.id === id);
                       if (saved) setDraft({ ...saved });
@@ -262,7 +271,7 @@ export function ExamMatrices() {
                   onClick={() =>
                     run(async () => {
                       // an unsaved matrix is saved first, so the exam is exactly what is on screen
-                      const id = dirty || !draft.id ? await saveMatrix(draft) : draft.id;
+                      const id = dirty || !draft.id ? await saveMatrix(toSave(draft)) : draft.id;
                       setDirty(false);
                       window.location.assign(`/giao-bai?taoDe=${encodeURIComponent(id)}`);
                     })
@@ -279,7 +288,7 @@ export function ExamMatrices() {
                         open({
                           title: `${draft.title} (bản sao)`,
                           description: draft.description,
-                          slots: draft.slots,
+                          slots: withTfScoring(draft.slots, tfMode),
                           shuffle_options: draft.shuffle_options,
                           shuffle_order: draft.shuffle_order,
                           shuffle_statements: draft.shuffle_statements,
@@ -339,6 +348,26 @@ export function ExamMatrices() {
               >
                 Đặt điểm theo đề THPT
               </Button>
+              {draft.slots.some((s) => s.kind === "tf") && (
+                <label className="flex flex-wrap items-center gap-2">
+                  <span>Điểm câu đúng/sai:</span>
+                  <select
+                    aria-label="Cách tính điểm câu đúng/sai"
+                    className="rounded-md border bg-background px-2 py-1"
+                    value={tfMode}
+                    onChange={(e) => {
+                      setTfMode(e.target.value as TfScoring);
+                      setDirty(true);
+                      setNotice("");
+                    }}
+                  >
+                    <option value="thpt">
+                      Theo THPT (đúng 1 ý 10%, 2 ý 25%, 3 ý 50%, 4 ý 100%)
+                    </option>
+                    <option value="even">Chia đều (mỗi ý đúng 1/4 điểm câu)</option>
+                  </select>
+                </label>
+              )}
             </div>
 
             <SlotTable

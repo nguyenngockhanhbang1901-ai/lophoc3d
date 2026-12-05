@@ -306,3 +306,23 @@ describe("points for a whole exam", () => {
     expect(p.tf / p.mcq).toBeCloseTo(4, 9);
   });
 });
+
+describe("đúng/sai scoring of a matrix", () => {
+  it("is THPT unless the tf slots carry statement points; even splits each question in four", async () => {
+    const { tfScoring, withTfScoring } = await import("./matrix");
+    const slots = [
+      { bankId: "b", topicId: null, kind: "mcq", level: null, points: 0.25 },
+      { bankId: "b", topicId: null, kind: "tf", level: null, points: 1 },
+      { bankId: "b", topicId: null, kind: "tf", level: null, points: 2 },
+    ] as unknown as Parameters<typeof withTfScoring>[0];
+    expect(tfScoring(slots)).toBe("thpt");
+    const even = withTfScoring(slots, "even");
+    expect(tfScoring(even)).toBe("even");
+    expect(even[0]).toEqual(slots[0]);
+    expect(even[1]!.statementPoints).toEqual([0.25, 0.25, 0.25, 0.25]);
+    expect(even[2]!.statementPoints).toEqual([0.5, 0.5, 0.5, 0.5]);
+    const back = withTfScoring(even, "thpt");
+    expect(tfScoring(back)).toBe("thpt");
+    expect("statementPoints" in back[1]!).toBe(false);
+  });
+});
