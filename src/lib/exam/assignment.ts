@@ -268,9 +268,15 @@ export function withSlotPoints<T extends Pick<DrawnItem, "slot" | "points" | "st
 }
 
 /** A score on the assignment's scale as a gradebook mark out of 10, to hundredths. */
+/**
+ * The mark an exam writes to the gradebook. An exam out of 10 or less keeps its own score (an
+ * exam out of 7 gives at most 7: the rest of the column comes from elsewhere, e.g. marks in
+ * class); only an exam out of more than 10 (out of 20, 100…) is brought to 10.
+ */
 export function gradebookValue(score: number, scale: number): number {
-  const ten = scale > 0 ? (score / scale) * 10 : 0;
-  return Math.min(10, Math.max(0, Math.round((ten + 1e-9) * 100) / 100));
+  if (!(scale > 0)) return 0;
+  const mark = scale > 10 ? (score / scale) * 10 : score;
+  return Math.min(10, Math.max(0, Math.round((mark + 1e-9) * 100) / 100));
 }
 
 export type GradebookMode = "replace" | "max" | "avg";

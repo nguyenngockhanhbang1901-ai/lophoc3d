@@ -624,7 +624,10 @@ describe("changing points after papers are in, and Lấy điểm", () => {
     expect(mergeGradebook("avg", undefined, 6)).toBe(6);
     expect(gradebookValue(15, 20)).toBe(7.5);
     expect(gradebookValue(6.25, 10)).toBe(6.25);
-    expect(gradebookValue(2, 3)).toBe(6.67);
+    expect(gradebookValue(2, 3)).toBe(2); // out of 3: kept as it is
+    expect(gradebookValue(7, 7)).toBe(7); // out of 7: at most 7, never raised to 10
+    expect(gradebookValue(6.25, 7)).toBe(6.25);
+    expect(gradebookValue(75, 100)).toBe(7.5); // out of more than 10: brought to 10
     const items = [{ slot: 0, points: 1, questionId: "q" }];
     expect(withSlotPoints(items as never, [{ points: 2 }])).toEqual([
       { slot: 0, points: 2, questionId: "q" },
