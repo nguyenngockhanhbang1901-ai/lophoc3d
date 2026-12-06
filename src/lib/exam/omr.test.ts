@@ -1,0 +1,170 @@
+import { describe, expect, it } from "vitest";
+import { apply, homography, readCard, type Gray, type Point } from "./omr";
+import { answersFromMarks, cardLayout, CARD } from "./paper";
+import type { QuestionKind } from "./questions";
+
+const kinds: QuestionKind[] = [
+  ...Array<QuestionKind>(12).fill("mcq"),
+  ...Array<QuestionKind>(4).fill("tf"),
+  ...Array<QuestionKind>(2).fill("short"),
+];
+const layout = cardLayout(kinds);
+
+/** A photo of the card: card mm → pixels by `toPx`, some bubbles filled, a little noise. */
+function photo(
+  toPx: number[],
+  filled: Set<number>,
+  width = 1400,
+  height = 1000,
+  faint = new Set<number>(),
+): Gray {
+  const fromPx = homography(
+    [
+      [0, 0],
+      [layout.width, 0],
+      [layout.width, layout.height],
+      [0, layout.height],
+    ].map((p) => apply(toPx, p as Point)),
+    [
+      [0, 0],
+      [layout.width, 0],
+      [layout.width, layout.height],
+      [0, layout.height],
+    ],
+  )!;
+  const data = new Uint8Array(width * height);
+  let seed = 7;
+  const noise = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) % 21) - 10;
+  for (let y = 0; y < height; y++)
+    for (let x = 0; x < width; x++) {
+      const [mx, my] = apply(fromPx, [x, y]);
+      let v = 235; // paper (a bit grey: a phone photo)
+      // the desk, beyond the sheet of paper the card is printed on
+      if (mx < -12 || my < -12 || mx > layout.width + 12 || my > layout.height + 40) v = 90;
+      for (const [fx, fy] of layout.fiducials)
+        if (Math.abs(mx - fx) <= CARD.fiducial / 2 && Math.abs(my - fy) <= CARD.fiducial / 2)
+          v = 25;
+      const q = layout.qr;
+      if (mx >= q.x && mx <= q.x + q.size && my >= q.y && my <= q.y + q.size) {
+        const m = q.size / 29;
+        v = (Math.floor((mx - q.x) / m) * 7 + Math.floor((my - q.y) / m) * 3) % 5 < 2 ? 30 : 235;
+      }
+      data[y * width + x] = Math.max(0, Math.min(255, v + noise()));
+    }
+  // bubbles: only the pixels near each one
+  layout.bubbles.forEach((b, i) => {
+    const corners = [
+      [b.x - b.r - 0.3, b.y - b.r - 0.3],
+      [b.x + b.r + 0.3, b.y + b.r + 0.3],
+      [b.x + b.r + 0.3, b.y - b.r - 0.3],
+      [b.x - b.r - 0.3, b.y + b.r + 0.3],
+    ].map((p) => apply(toPx, p as Point));
+    const xs = corners.map((c) => c[0]);
+    const ys = corners.map((c) => c[1]);
+    for (let y = Math.floor(Math.min(...ys)); y <= Math.ceil(Math.max(...ys)); y++)
+      for (let x = Math.floor(Math.min(...xs)); x <= Math.ceil(Math.max(...xs)); x++) {
+        if (x < 0 || y < 0 || x >= width || y >= height) continue;
+        const [mx, my] = apply(fromPx, [x, y]);
+        const d = Math.hypot(mx - b.x, my - b.y);
+        let v: number | null = null;
+        if (d <= b.r && filled.has(i)) v = 45;
+        else if (d <= b.r && faint.has(i)) v = 160;
+        else if (Math.abs(d - b.r) < 0.12)
+          v = 90; // printed ring
+        else if (d < b.r * 0.35) v = 175; // the grey letter inside
+        if (v !== null) data[y * width + x] = Math.max(0, Math.min(255, v + noise()));
+      }
+  });
+  return { width, height, data };
+}
+
+function qrCorners(toPx: number[]): Point[] {
+  const q = layout.qr;
+  return (
+    [
+      [q.x, q.y],
+      [q.x + q.size, q.y],
+      [q.x + q.size, q.y + q.size],
+      [q.x, q.y + q.size],
+    ] as Point[]
+  ).map((p) => apply(toPx, p));
+}
+
+/** card mm → pixels: tilted, a little in perspective, about 6 px per mm */
+const tilted = homography(
+  [
+    [0, 0],
+    [layout.width, 0],
+    [layout.width, layout.height],
+    [0, layout.height],
+  ],
+  [
+    [140, 120],
+    [1290, 160],
+    [1260, 840],
+    [110, 790],
+  ],
+)!;
+
+describe("readCard", { timeout: 30_000 }, () => {
+  it("reads the filled bubbles of a tilted photo, and their answers", () => {
+    const want = new Set<number>();
+    layout.bubbles.forEach((b, i) => {
+      const v = b.value;
+      if (v.kind === "mcq" && v.choice === b.item % 4) want.add(i);
+      if (v.kind === "tf" && v.value === (v.statement !== b.item % 4)) want.add(i);
+      if (v.kind === "short" && v.symbol === ["1", ",", "2", "5"][v.column]) want.add(i);
+    });
+    const reading = readCard(photo(tilted, want), layout, qrCorners(tilted));
+    expect(reading).not.toBeNull();
+    const got = new Set(reading!.filled.flatMap((f, i) => (f ? [i] : [])));
+    expect([...got].sort((a, b) => a - b)).toEqual([...want].sort((a, b) => a - b));
+    expect(reading!.unsure.some(Boolean)).toBe(false);
+    const { answers, issues } = answersFromMarks(kinds, layout.bubbles, reading!.filled);
+    expect(issues).toEqual([]);
+    expect(answers[0]).toEqual({ kind: "mcq", choice: 0 });
+    expect(answers[13]).toEqual({ kind: "tf", choices: [true, false, true, true] });
+    expect(answers[16]).toEqual({ kind: "short", text: "1,25" });
+  });
+
+  it("finds the card upside down: the QR code says which corner is which", () => {
+    // rotate 180°: the card's top-left is at the picture's bottom-right
+    const upside = homography(
+      [
+        [0, 0],
+        [layout.width, 0],
+        [layout.width, layout.height],
+        [0, layout.height],
+      ],
+      [
+        [1260, 840],
+        [110, 790],
+        [140, 120],
+        [1290, 160],
+      ],
+    )!;
+    const want = new Set([0, 5, 10]);
+    const reading = readCard(photo(upside, want), layout, qrCorners(upside));
+    expect(reading).not.toBeNull();
+    expect(reading!.filled.flatMap((f, i) => (f ? [i] : []))).toEqual([0, 5, 10]);
+  });
+
+  it("marks a faint, half-hearted mark as unsure", () => {
+    const reading = readCard(
+      photo(tilted, new Set([0]), 1400, 1000, new Set([5])),
+      layout,
+      qrCorners(tilted),
+    );
+    expect(reading!.filled[0]).toBe(true);
+    expect(reading!.unsure[5]).toBe(true);
+  });
+
+  it("gives up when a corner square is covered", () => {
+    const g = photo(tilted, new Set());
+    // a thumb over the bottom-right square
+    const [cx, cy] = apply(tilted, layout.fiducials[2]!);
+    for (let y = Math.round(cy - 40); y < cy + 40; y++)
+      for (let x = Math.round(cx - 40); x < cx + 40; x++) g.data[y * g.width + x] = 200;
+    expect(readCard(g, layout, qrCorners(tilted))).toBeNull();
+  });
+});

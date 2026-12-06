@@ -1,0 +1,117 @@
+import { describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { cardLayout } from "@/lib/exam/paper";
+
+vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
+const fns = vi.hoisted(() => ({
+  paperSheets: vi.fn(),
+  redrawPaperSheets: vi.fn(),
+  savePaperScan: vi.fn(),
+}));
+vi.mock("@/lib/exam/paper.functions", () => fns);
+import { AnswerCard, PaperPrint } from "./PaperExam";
+
+const Q1 = "11111111-1111-4111-8111-111111111111";
+const Q2 = "22222222-2222-4222-8222-222222222222";
+
+describe("PaperPrint", () => {
+  it("prints each student's own exam with the answer card on top", async () => {
+    fns.paperSheets.mockResolvedValue({
+      made: 2,
+      assignment: {
+        id: "a",
+        title: "Kiểm tra 15 phút",
+        className: "11A1",
+        durationMinutes: 15,
+        scale: 10,
+      },
+      bodies: {
+        [Q1]: {
+          stem: "Hai đường thẳng $a \\ss b$ thì",
+          media: null,
+          explanation: "",
+          data: {
+            kind: "mcq",
+            options: ["cắt nhau", "song song", "chéo nhau", "trùng nhau"],
+            correct: 1,
+          },
+        },
+        [Q2]: {
+          stem: "Xét tính đúng sai",
+          media: null,
+          explanation: "",
+          data: {
+            kind: "tf",
+            statements: ["s1", "s2", "s3", "s4"],
+            correct: [true, true, false, false],
+          },
+        },
+      },
+      sheets: [
+        {
+          id: "0f8fad5b-d9cb-469f-a165-70867728950e",
+          studentId: "s1",
+          fullName: "Nguyễn Văn An",
+          studentCode: null,
+          code: "123456",
+          qr: "LH1.0F8FAD5BD9CB469FA16570867728950E.0123456789",
+          items: [
+            {
+              slot: 0,
+              questionId: Q1,
+              kind: "mcq",
+              points: 4,
+              poolNumber: 1,
+              optionOrder: [3, 2, 1, 0],
+            },
+            {
+              slot: 1,
+              questionId: Q2,
+              kind: "tf",
+              points: 6,
+              poolNumber: 1,
+              optionOrder: null,
+              statementOrder: [1, 0, 2, 3],
+            },
+          ],
+          scannedAt: null,
+          score: null,
+        },
+      ],
+    });
+    render(<PaperPrint assignmentId="a" onClose={() => {}} />);
+    expect(await screen.findByText("Họ tên: Nguyễn Văn An")).toBeTruthy();
+    expect(screen.getByText(/Mã phiếu: 123456/)).toBeTruthy();
+    // options in this student's order
+    const options = screen
+      .getAllByText(/cắt nhau|song song|chéo nhau|trùng nhau/)
+      .map((e) => e.textContent);
+    expect(options).toEqual(["trùng nhau", "chéo nhau", "song song", "cắt nhau"]);
+    expect(screen.getByText("s2")).toBeTruthy();
+    expect(screen.getByText("PHẦN I. Trắc nghiệm nhiều lựa chọn", { selector: "h3" })).toBeTruthy();
+    // the card has only Phần I and II, 4 + 8 bubbles
+    expect(screen.queryByText("PHẦN III. Trả lời ngắn")).toBeNull();
+    expect(fns.paperSheets).toHaveBeenCalledWith({ data: { assignmentId: "a", prepare: true } });
+  });
+});
+
+describe("AnswerCard", () => {
+  it("lets the teacher tap a bubble to change what was read", () => {
+    const layout = cardLayout(["mcq", "mcq"]);
+    const toggle = vi.fn();
+    const { container } = render(
+      <AnswerCard
+        layout={layout}
+        qr="LH1.0F8FAD5BD9CB469FA16570867728950E.0123456789"
+        lines={["Họ tên: An"]}
+        marks={layout.bubbles.map((_, i) => i === 1)}
+        unsure={layout.bubbles.map(() => false)}
+        onToggle={toggle}
+      />,
+    );
+    const groups = container.querySelectorAll("g");
+    expect(groups).toHaveLength(8);
+    fireEvent.click(groups[5]!);
+    expect(toggle).toHaveBeenCalledWith(5);
+  });
+});

@@ -1,0 +1,287 @@
+// Reading a filled-in answer card from a camera picture (pure, no DOM): find the card's four
+// corner squares, map card millimetres to picture pixels with a homography, and measure how dark
+// each bubble is. The QR code (found by jsQR in the browser) tells where to expect the corners
+// and which corner is which, so a rotated or tilted card still reads right.
+import type { Bubble, CardLayout } from "./paper";
+import { CARD } from "./paper";
+
+export interface Gray {
+  width: number;
+  height: number;
+  /** one byte per pixel, 0 = black */
+  data: Uint8Array;
+}
+
+export type Point = [number, number];
+
+/** Luma of an RGBA picture. */
+export function toGray(rgba: Uint8ClampedArray | Uint8Array, width: number, height: number): Gray {
+  const data = new Uint8Array(width * height);
+  for (let i = 0, j = 0; i < data.length; i++, j += 4)
+    data[i] = (rgba[j]! * 77 + rgba[j + 1]! * 150 + rgba[j + 2]! * 29) >> 8;
+  return { width, height, data };
+}
+
+/** Halve (or more) a picture by averaging blocks, for the faster corner search. */
+export function shrink(g: Gray, factor: number): Gray {
+  const f = Math.max(1, Math.floor(factor));
+  const w = Math.floor(g.width / f);
+  const h = Math.floor(g.height / f);
+  const data = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      let s = 0;
+      for (let dy = 0; dy < f; dy++)
+        for (let dx = 0; dx < f; dx++) s += g.data[(y * f + dy) * g.width + x * f + dx]!;
+      data[y * w + x] = s / (f * f);
+    }
+  return { width: w, height: h, data };
+}
+
+// ---------- homography ----------
+
+/** 3×3 matrix (row-major, h[8] = 1) taking the four `from` points to the four `to` points. */
+export function homography(from: Point[], to: Point[]): number[] | null {
+  const A: number[][] = [];
+  const b: number[] = [];
+  for (let i = 0; i < 4; i++) {
+    const [x, y] = from[i]!;
+    const [u, v] = to[i]!;
+    A.push([x, y, 1, 0, 0, 0, -u * x, -u * y]);
+    b.push(u);
+    A.push([0, 0, 0, x, y, 1, -v * x, -v * y]);
+    b.push(v);
+  }
+  const h = solve(A, b);
+  return h ? [...h, 1] : null;
+}
+
+function solve(A: number[][], b: number[]): number[] | null {
+  const n = b.length;
+  const M = A.map((row, i) => [...row, b[i]!]);
+  for (let c = 0; c < n; c++) {
+    let p = c;
+    for (let r = c + 1; r < n; r++) if (Math.abs(M[r]![c]!) > Math.abs(M[p]![c]!)) p = r;
+    if (Math.abs(M[p]![c]!) < 1e-12) return null;
+    [M[c], M[p]] = [M[p]!, M[c]!];
+    for (let r = 0; r < n; r++) {
+      if (r === c) continue;
+      const f = M[r]![c]! / M[c]![c]!;
+      for (let k = c; k <= n; k++) M[r]![k]! -= f * M[c]![k]!;
+    }
+  }
+  return M.map((row, i) => row[n]! / row[i]!);
+}
+
+export function apply(h: number[], [x, y]: Point): Point {
+  const w = h[6]! * x + h[7]! * y + h[8]!;
+  return [(h[0]! * x + h[1]! * y + h[2]!) / w, (h[3]! * x + h[4]! * y + h[5]!) / w];
+}
+
+// ---------- corner squares ----------
+
+export interface Blob {
+  cx: number;
+  cy: number;
+  area: number;
+  w: number;
+  h: number;
+}
+
+/**
+ * Solid dark squares of about `side` pixels: connected dark regions whose bounding box is
+ * square-ish and mostly filled (a QR finder ring or a round bubble is not).
+ */
+export function findSquares(g: Gray, side: number): Blob[] {
+  const { width: W, height: H, data } = g;
+  // dark = clearly below the local brightness (a coarse 32-px grid of means)
+  const cell = 32;
+  const gw = Math.ceil(W / cell);
+  const gh = Math.ceil(H / cell);
+  const mean = new Float32Array(gw * gh);
+  for (let gy = 0; gy < gh; gy++)
+    for (let gx = 0; gx < gw; gx++) {
+      let s = 0;
+      let n = 0;
+      for (let y = gy * cell; y < Math.min(H, (gy + 1) * cell); y += 2)
+        for (let x = gx * cell; x < Math.min(W, (gx + 1) * cell); x += 2) {
+          s += data[y * W + x]!;
+          n++;
+        }
+      mean[gy * gw + gx] = n ? s / n : 255;
+    }
+  // brightness of the paper around: the brightest of the neighbouring cell means
+  const local = (x: number, y: number) => {
+    const gx = Math.min(gw - 1, Math.floor(x / cell));
+    const gy = Math.min(gh - 1, Math.floor(y / cell));
+    let m = 0;
+    for (let dy = -1; dy <= 1; dy++)
+      for (let dx = -1; dx <= 1; dx++) {
+        const v =
+          mean[
+            Math.min(gh - 1, Math.max(0, gy + dy)) * gw + Math.min(gw - 1, Math.max(0, gx + dx))
+          ]!;
+        if (v > m) m = v;
+      }
+    return m;
+  };
+  const dark = new Uint8Array(W * H);
+  for (let y = 0; y < H; y++)
+    for (let x = 0; x < W; x++) if (data[y * W + x]! < local(x, y) * 0.55) dark[y * W + x] = 1;
+
+  const seen = new Uint8Array(W * H);
+  const out: Blob[] = [];
+  const stack: number[] = [];
+  // the card may be seen at an angle: far corners look smaller, near ones larger
+  const minA = side * side * 0.25;
+  const maxA = side * side * 3;
+  for (let start = 0; start < W * H; start++) {
+    if (!dark[start] || seen[start]) continue;
+    let area = 0;
+    let sx = 0;
+    let sy = 0;
+    let x0 = W;
+    let x1 = 0;
+    let y0 = H;
+    let y1 = 0;
+    stack.push(start);
+    seen[start] = 1;
+    while (stack.length) {
+      const p = stack.pop()!;
+      const x = p % W;
+      const y = (p - x) / W;
+      area++;
+      sx += x;
+      sy += y;
+      if (x < x0) x0 = x;
+      if (x > x1) x1 = x;
+      if (y < y0) y0 = y;
+      if (y > y1) y1 = y;
+      if (area > maxA * 4) continue; // a big dark area (shadow, table): keep marking, never kept
+      for (const q of [p - 1, p + 1, p - W, p + W]) {
+        if (q < 0 || q >= W * H || seen[q] || !dark[q]) continue;
+        if ((q === p - 1 && x === 0) || (q === p + 1 && x === W - 1)) continue;
+        seen[q] = 1;
+        stack.push(q);
+      }
+    }
+    const w = x1 - x0 + 1;
+    const h = y1 - y0 + 1;
+    if (area < minA || area > maxA) continue;
+    if (w / h > 2 || h / w > 2) continue;
+    // a solid mark fills most of its box (a turned square still ~60 %); a ring far less
+    if (area / (w * h) < 0.55) continue;
+    out.push({ cx: sx / area, cy: sy / area, area, w, h });
+  }
+  return out;
+}
+
+// ---------- reading a card ----------
+
+export interface CardReading {
+  /** per bubble of the layout: filled in? */
+  filled: boolean[];
+  /** bubbles neither clearly filled nor clearly empty */
+  unsure: boolean[];
+  /** darkness of each bubble, 0 (paper) … 1 (black), for showing */
+  darkness: number[];
+  /** card millimetres → picture pixels */
+  toImage: number[];
+}
+
+/**
+ * Read a card from a picture, given where the QR code's four corners are in it (top-left,
+ * top-right, bottom-right, bottom-left of the code as printed). Returns null when the four
+ * corner squares cannot all be found.
+ */
+export function readCard(g: Gray, layout: CardLayout, qrCorners: Point[]): CardReading | null {
+  const q = layout.qr;
+  const qrMm: Point[] = [
+    [q.x, q.y],
+    [q.x + q.size, q.y],
+    [q.x + q.size, q.y + q.size],
+    [q.x, q.y + q.size],
+  ];
+  const rough = homography(qrMm, qrCorners);
+  if (!rough) return null;
+  // pixels per millimetre near the QR code, to size the corner squares
+  const ppm =
+    Math.hypot(qrCorners[1]![0] - qrCorners[0]![0], qrCorners[1]![1] - qrCorners[0]![1]) / q.size;
+  if (!(ppm > 1.5)) return null; // too far away to read the bubbles
+
+  // look for the corner squares on a smaller picture (faster), then refine on the full one
+  const factor = Math.max(1, Math.floor(ppm / 3));
+  const small = factor > 1 ? shrink(g, factor) : g;
+  const squares = findSquares(small, (CARD.fiducial * ppm) / factor).map((s) => ({
+    ...s,
+    cx: (s.cx + 0.5) * factor - 0.5,
+    cy: (s.cy + 0.5) * factor - 0.5,
+  }));
+  // The QR code alone places the far corners only roughly (a small code, extrapolated across
+  // the card), but well enough to say where each mark lies on the card: the corner squares are
+  // the marks furthest towards each corner, beyond every bubble and letter.
+  const back = homography(qrCorners, qrMm);
+  if (!back) return null;
+  const W = layout.width;
+  const Hh = layout.height;
+  const marks = squares
+    .map((s) => ({ s, mm: apply(back, [s.cx, s.cy]) }))
+    .filter(({ mm: [x, y] }) => x > -0.4 * W && x < 1.4 * W && y > -0.4 * Hh && y < 1.4 * Hh);
+  const score: ((p: Point) => number)[] = [
+    ([x, y]) => -x / W - y / Hh, // top-left
+    ([x, y]) => x / W - y / Hh, // top-right
+    ([x, y]) => x / W + y / Hh, // bottom-right
+    ([x, y]) => -x / W + y / Hh, // bottom-left
+  ];
+  const found: Point[] = [];
+  for (const sc of score) {
+    let best: (typeof marks)[number] | null = null;
+    for (const m of marks) if (!best || sc(m.mm) > sc(best.mm)) best = m;
+    if (!best) return null;
+    found.push([best.s.cx, best.s.cy]);
+  }
+  const H = homography(layout.fiducials as Point[], found);
+  if (!H) return null;
+  // check: the corners found must put the QR code where it was seen (else a corner is hidden
+  // and something else was taken for it)
+  const off = Math.max(
+    ...qrMm.map((p, i) =>
+      Math.hypot(apply(H, p)[0] - qrCorners[i]![0], apply(H, p)[1] - qrCorners[i]![1]),
+    ),
+  );
+  if (off > ppm * 3) return null;
+
+  const means = layout.bubbles.map((b) => sampleDisc(g, H, b));
+  // paper brightness: a bright ring just outside each bubble's label area is not reliable, so use
+  // the brightest bubbles (most are empty) as the reference
+  const sorted = [...means].sort((a, b) => a - b);
+  const paper = sorted[Math.floor(sorted.length * 0.85)] ?? 255;
+  const ink = Math.min(sorted[0] ?? 0, paper * 0.4);
+  const darkness = means.map((m) =>
+    Math.max(0, Math.min(1, (paper - m) / Math.max(1, paper - ink))),
+  );
+  const filled = darkness.map((d) => d >= 0.5);
+  const unsure = darkness.map((d) => d >= 0.3 && d < 0.6);
+  return { filled, unsure, darkness, toImage: H };
+}
+
+/** Mean brightness inside 60 % of a bubble's radius (the printed ring stays outside). */
+function sampleDisc(g: Gray, H: number[], b: Bubble): number {
+  const r = b.r * 0.6;
+  let s = 0;
+  let n = 0;
+  const steps = 5;
+  for (let i = -steps; i <= steps; i++)
+    for (let j = -steps; j <= steps; j++) {
+      const dx = (i / steps) * r;
+      const dy = (j / steps) * r;
+      if (dx * dx + dy * dy > r * r) continue;
+      const [x, y] = apply(H, [b.x + dx, b.y + dy]);
+      const xi = Math.round(x);
+      const yi = Math.round(y);
+      if (xi < 0 || yi < 0 || xi >= g.width || yi >= g.height) continue;
+      s += g.data[yi * g.width + xi]!;
+      n++;
+    }
+  return n ? s / n : 255;
+}

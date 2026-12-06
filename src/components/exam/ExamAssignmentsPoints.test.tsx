@@ -43,6 +43,7 @@ vi.mock("@/lib/exam/matrix-store", () => ({
   ]),
 }));
 vi.mock("./WordExams", () => ({ WordExams: () => null }));
+vi.mock("./PaperExam", () => ({ PaperPrint: () => null, PaperScanner: () => null }));
 
 const { ExamAssignments } = await import("./ExamAssignments");
 

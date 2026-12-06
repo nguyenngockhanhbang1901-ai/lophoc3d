@@ -1,0 +1,390 @@
+// Server side of paper exams (Thi trên giấy). A paper assignment never opens online: each
+// student of the class gets one exam drawn from the matrix and kept in exam_paper_sheets until
+// the teacher scans the filled-in answer card. Saving a scan writes an ordinary graded attempt
+// (same items, answers in exam_answers, finishAttempt), so the student's results, review,
+// statistics and "Lấy điểm" treat it exactly like an online paper — and the student sees nothing
+// of it before the scan.
+import { examDb, passwordKey } from "./db.server";
+import { compareByGivenName } from "./accounts";
+import { readSettings, studentAnswerSchema } from "./assignment";
+import type { StudentAnswer } from "./grading";
+import type { DrawnItem } from "./matrix";
+import { parseQrText, qrText } from "./paper";
+import { questionBodySchema, type QuestionBody } from "./questions";
+import { isActive, type StudentStatus } from "@/lib/homeroom/profiles";
+
+const encoder = new TextEncoder();
+let key: Promise<CryptoKey> | null = null;
+
+function sheetKey(): Promise<CryptoKey> {
+  if (!key) {
+    key = crypto.subtle.importKey(
+      "raw",
+      encoder.encode(`lophoc3d-paper-v1:${passwordKey()}`),
+      { name: "HMAC", hash: "SHA-256" },
+      false,
+      ["sign"],
+    );
+    key.catch(() => (key = null));
+  }
+  return key;
+}
+
+/** 10 hex characters signing a sheet id: a printed QR code cannot be made up or altered. */
+export async function sheetSignature(sheetId: string): Promise<string> {
+  const sig = await crypto.subtle.sign("HMAC", await sheetKey(), encoder.encode(sheetId));
+  return Array.from(new Uint8Array(sig).slice(0, 5), (b) => b.toString(16).padStart(2, "0")).join(
+    "",
+  );
+}
+
+interface PaperAssignment {
+  id: string;
+  owner_id: string;
+  class_id: string;
+  title: string;
+  settings: unknown;
+  slots: unknown;
+  shuffle_options: boolean;
+  shuffle_order: boolean;
+  shuffle_statements: boolean | null;
+  duration_minutes: number;
+  matrix_id: string | null;
+  opens_at: string;
+  closes_at: string;
+  max_attempts: number;
+}
+
+async function paperAssignment(ownerId: string, assignmentId: string): Promise<PaperAssignment> {
+  const { data } = await examDb()
+    .from("exam_assignments")
+    .select("*")
+    .eq("id", assignmentId)
+    .eq("owner_id", ownerId)
+    .maybeSingle();
+  if (!data) throw new Error("Không tìm thấy bài giao");
+  const a = data as PaperAssignment;
+  if (!readSettings(a.settings).paper) throw new Error("Bài này không phải bài thi trên giấy");
+  return a;
+}
+
+/** The class's students who are still in it (left or transferred students get no sheet). */
+async function classStudents(classId: string) {
+  const { data, error } = await examDb()
+    .from("exam_students")
+    .select("id,full_name,student_code,hr_student_profiles(status)")
+    .eq("class_id", classId);
+  if (error) throw new Error("Không đọc được danh sách học sinh");
+  type Row = {
+    id: string;
+    full_name: string;
+    student_code: string | null;
+    hr_student_profiles?: { status: StudentStatus } | { status: StudentStatus }[] | null;
+  };
+  return ((data ?? []) as unknown as Row[])
+    .filter((r) => {
+      const p = Array.isArray(r.hr_student_profiles)
+        ? r.hr_student_profiles[0]
+        : r.hr_student_profiles;
+      return !p?.status || isActive(p.status);
+    })
+    .sort((a, b) => compareByGivenName(a.full_name, b.full_name));
+}
+
+function randomCode(): string {
+  const n = crypto.getRandomValues(new Uint32Array(1))[0]! % 1_000_000;
+  return String(n).padStart(6, "0");
+}
+
+/** Draw an exam for every student of the class who has no sheet yet. Returns how many. */
+export async function preparePaperSheets(ownerId: string, assignmentId: string): Promise<number> {
+  const a = await paperAssignment(ownerId, assignmentId);
+  const db = examDb();
+  const students = await classStudents(a.class_id);
+  const { data: existing } = await db
+    .from("exam_paper_sheets")
+    .select("student_id,code")
+    .eq("assignment_id", a.id);
+  const have = new Set(((existing ?? []) as { student_id: string }[]).map((r) => r.student_id));
+  const codes = new Set(((existing ?? []) as { code: string }[]).map((r) => r.code));
+  const { drawForStudent } = await import("./attempt.server");
+  let made = 0;
+  for (const s of students) {
+    if (have.has(s.id)) continue;
+    // drawForStudent reads the assignment row the way beginAttempt does
+    const exam = await drawForStudent(a as never, s.id);
+    for (let tries = 0; tries < 20; tries++) {
+      let code = randomCode();
+      while (codes.has(code)) code = randomCode();
+      const { error } = await db.from("exam_paper_sheets").insert({
+        owner_id: ownerId,
+        assignment_id: a.id,
+        student_id: s.id,
+        code,
+        exam_code: exam.code.slice(0, 200),
+        items: exam.items as never,
+      });
+      if (!error) {
+        codes.add(code);
+        made++;
+        break;
+      }
+      // another sheet already has this student (made at the same moment): nothing to do
+      if (error.code === "23505" && /student/.test(error.message ?? "")) break;
+      if (error.code !== "23505") throw new Error("Không tạo được đề cho học sinh");
+      codes.add(code);
+    }
+  }
+  return made;
+}
+
+export interface PaperSheetView {
+  id: string;
+  studentId: string;
+  fullName: string;
+  studentCode: string | null;
+  code: string;
+  qr: string;
+  items: DrawnItem[];
+  scannedAt: string | null;
+  score: number | null;
+}
+
+export interface PaperBundle {
+  assignment: {
+    id: string;
+    title: string;
+    className: string;
+    durationMinutes: number;
+    scale: number;
+  };
+  sheets: PaperSheetView[];
+  /** every question used by the sheets, by id (the teacher's own questions) */
+  bodies: Record<string, QuestionBody>;
+}
+
+/** Everything needed to print the sheets (and to read them back). */
+export async function loadPaperSheets(ownerId: string, assignmentId: string): Promise<PaperBundle> {
+  const a = await paperAssignment(ownerId, assignmentId);
+  const db = examDb();
+  const [{ data: cls }, { data: rows, error }, students] = await Promise.all([
+    db.from("exam_classes").select("name").eq("id", a.class_id).maybeSingle(),
+    db
+      .from("exam_paper_sheets")
+      .select("id,student_id,code,items,scanned_at,attempt_id")
+      .eq("assignment_id", a.id),
+    classStudents(a.class_id),
+  ]);
+  if (error) throw new Error("Không đọc được đề giấy");
+  const list = (rows ?? []) as {
+    id: string;
+    student_id: string;
+    code: string;
+    items: DrawnItem[];
+    scanned_at: string | null;
+    attempt_id: string | null;
+  }[];
+  const attemptIds = list.flatMap((r) => (r.attempt_id ? [r.attempt_id] : []));
+  const scores = new Map<string, number | null>();
+  if (attemptIds.length) {
+    const { data } = await db.from("exam_attempts").select("id,score").in("id", attemptIds);
+    for (const r of (data ?? []) as { id: string; score: number | null }[])
+      scores.set(r.id, r.score);
+  }
+  const ids = [...new Set(list.flatMap((r) => r.items.map((i) => i.questionId)))];
+  const bodies: Record<string, QuestionBody> = {};
+  for (let i = 0; i < ids.length; i += 200) {
+    const { data } = await db
+      .from("exam_questions")
+      .select("id,body")
+      .in("id", ids.slice(i, i + 200));
+    for (const r of (data ?? []) as { id: string; body: unknown }[]) {
+      const p = questionBodySchema.safeParse(r.body);
+      if (p.success) bodies[r.id] = p.data;
+    }
+  }
+  const byStudent = new Map(list.map((r) => [r.student_id, r]));
+  const allStudents = new Map(students.map((s) => [s.id, s]));
+  // a sheet of a student who has since left the class is still listed (it may have been printed)
+  const order = [
+    ...students.map((s) => s.id),
+    ...list.map((r) => r.student_id).filter((id) => !allStudents.has(id)),
+  ];
+  let names = new Map(students.map((s) => [s.id, s]));
+  const missing = order.filter((id) => !names.has(id));
+  if (missing.length) {
+    const { data } = await db
+      .from("exam_students")
+      .select("id,full_name,student_code")
+      .in("id", missing);
+    names = new Map([
+      ...names,
+      ...((data ?? []) as { id: string; full_name: string; student_code: string | null }[]).map(
+        (s) => [s.id, s] as const,
+      ),
+    ]) as typeof names;
+  }
+  const sheets: PaperSheetView[] = [];
+  for (const sid of order) {
+    const r = byStudent.get(sid);
+    if (!r) continue;
+    const st = names.get(sid);
+    sheets.push({
+      id: r.id,
+      studentId: sid,
+      fullName: st?.full_name ?? "",
+      studentCode: st?.student_code ?? null,
+      code: r.code,
+      qr: qrText(r.id, await sheetSignature(r.id)),
+      items: r.items,
+      scannedAt: r.scanned_at,
+      score: r.attempt_id ? (scores.get(r.attempt_id) ?? null) : null,
+    });
+  }
+  return {
+    assignment: {
+      id: a.id,
+      title: a.title,
+      className: (cls as { name: string } | null)?.name ?? "",
+      durationMinutes: a.duration_minutes,
+      scale: readSettings(a.settings).scale,
+    },
+    sheets,
+    bodies,
+  };
+}
+
+/** The sheet a scanned QR code names, if it is genuine and the teacher's own. */
+export async function sheetFromQr(ownerId: string, text: string) {
+  const parsed = parseQrText(text);
+  if (!parsed) throw new Error("Mã QR không phải phiếu của Lớp Học Số");
+  if ((await sheetSignature(parsed.sheetId)) !== parsed.signature)
+    throw new Error("Mã QR không hợp lệ");
+  const { data } = await examDb()
+    .from("exam_paper_sheets")
+    .select("id,assignment_id,student_id,code,items,scanned_at,attempt_id,owner_id")
+    .eq("id", parsed.sheetId)
+    .maybeSingle();
+  const row = data as {
+    id: string;
+    assignment_id: string;
+    student_id: string;
+    code: string;
+    items: DrawnItem[];
+    scanned_at: string | null;
+    attempt_id: string | null;
+    owner_id: string;
+  } | null;
+  if (!row || row.owner_id !== ownerId) throw new Error("Không tìm thấy phiếu này");
+  return row;
+}
+
+export interface SavedScan {
+  sheetId: string;
+  fullName: string;
+  score: number | null;
+  correctCount: number | null;
+  total: number;
+  /** the sheet had been scanned before and this replaced it */
+  replaced: boolean;
+}
+
+/**
+ * Save a scanned card: the student's paper becomes a graded attempt (a rescan replaces the
+ * earlier one). Answers are in the printed order, which is the attempt's own order.
+ */
+export async function savePaperScan(
+  ownerId: string,
+  input: { assignmentId: string; qr: string; answers: (StudentAnswer | null)[] },
+): Promise<SavedScan> {
+  const sheet = await sheetFromQr(ownerId, input.qr);
+  if (sheet.assignment_id !== input.assignmentId) throw new Error("Phiếu này thuộc bài giao khác");
+  if (input.answers.length !== sheet.items.length)
+    throw new Error("Số câu trên phiếu không khớp với đề");
+  const answers = input.answers.map((a, i) => {
+    if (a === null) return null;
+    const p = studentAnswerSchema.safeParse(a);
+    if (!p.success || p.data.kind !== sheet.items[i]!.kind) throw new Error("Đáp án không hợp lệ");
+    return p.data;
+  });
+  const a = await paperAssignment(ownerId, sheet.assignment_id);
+  const db = examDb();
+  const { data: st } = await db
+    .from("exam_students")
+    .select("full_name")
+    .eq("id", sheet.student_id)
+    .maybeSingle();
+  const now = new Date().toISOString();
+
+  // a rescan replaces the earlier paper
+  const replaced = !!sheet.attempt_id;
+  if (sheet.attempt_id) await db.from("exam_attempts").delete().eq("id", sheet.attempt_id);
+
+  const { data: created, error } = await db
+    .from("exam_attempts")
+    .insert({
+      assignment_id: a.id,
+      student_id: sheet.student_id,
+      owner_id: ownerId,
+      attempt_no: 1,
+      code: sheet.code,
+      items: sheet.items as never,
+      rules_accepted_at: now,
+      started_at: now,
+      // in progress for an instant only: finishAttempt grades and closes it right away
+      deadline_at: new Date(Date.now() + 60_000).toISOString(),
+      last_heartbeat_at: now,
+      user_agent: "Phiếu giấy (quét)",
+      reached_index: sheet.items.length,
+      completed_all_at: now,
+    })
+    .select("*")
+    .single();
+  if (error || !created) {
+    if (error?.code === "23505")
+      throw new Error("Học sinh này đang có bài làm dở của bài giao này");
+    throw new Error("Không lưu được bài làm");
+  }
+  const attempt = created as import("./attempt.server").AttemptRow;
+  const rows = answers.flatMap((ans, i) =>
+    ans ? [{ attempt_id: attempt.id, item_index: i, answer: ans as never, updated_at: now }] : [],
+  );
+  if (rows.length) {
+    const { error: aErr } = await db.from("exam_answers").insert(rows);
+    if (aErr) {
+      await db.from("exam_attempts").delete().eq("id", attempt.id);
+      throw new Error("Không lưu được đáp án");
+    }
+  }
+  const { finishAttempt } = await import("./attempt.server");
+  const done = await finishAttempt(attempt, "submitted");
+  await db
+    .from("exam_paper_sheets")
+    .update({
+      scanned_at: now,
+      attempt_id: attempt.id,
+      marks: answers as never,
+    })
+    .eq("id", sheet.id);
+  return {
+    sheetId: sheet.id,
+    fullName: (st as { full_name: string } | null)?.full_name ?? "",
+    score: done?.score ?? null,
+    correctCount: done?.correct_count ?? null,
+    total: sheet.items.length,
+    replaced,
+  };
+}
+
+/** Delete every sheet not yet scanned (to draw new exams); scanned ones stay. */
+export async function clearUnscannedSheets(ownerId: string, assignmentId: string): Promise<number> {
+  const a = await paperAssignment(ownerId, assignmentId);
+  const { data, error } = await examDb()
+    .from("exam_paper_sheets")
+    .delete()
+    .eq("assignment_id", a.id)
+    .is("scanned_at", null)
+    .select("id");
+  if (error) throw new Error("Không xóa được đề");
+  return (data ?? []).length;
+}

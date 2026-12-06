@@ -105,6 +105,9 @@ async function studentAndAssignment(tokenValue: string, assignmentId: string) {
     .eq("class_id", student.class_id)
     .maybeSingle();
   if (!data) throw new Error("Không tìm thấy bài được giao");
+  // a paper exam is done on paper in class: it never opens here
+  if (readSettings((data as Assignment).settings).paper)
+    throw new Error("Bài này làm trên giấy tại lớp, không làm trên máy");
   return { student, assignment: data as Assignment };
 }
 
@@ -208,10 +211,13 @@ export const myAssignments = createServerFn({ method: "POST" })
       .eq("class_id", student.class_id)
       .order("opens_at", { ascending: false })
       .limit(100);
-    const list = (rows ?? []) as (Pick<
-      Assignment,
-      "id" | "title" | "opens_at" | "closes_at" | "duration_minutes" | "max_attempts" | "settings"
-    > & { slots: unknown[] })[];
+    // paper exams are not done here; their scanned papers show in the student's results
+    const list = (
+      (rows ?? []) as (Pick<
+        Assignment,
+        "id" | "title" | "opens_at" | "closes_at" | "duration_minutes" | "max_attempts" | "settings"
+      > & { slots: unknown[] })[]
+    ).filter((a) => !readSettings(a.settings).paper);
     const { data: attempts } = list.length
       ? await db
           .from("exam_attempts")

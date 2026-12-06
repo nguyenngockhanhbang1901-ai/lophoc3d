@@ -858,3 +858,21 @@ html.presenting .teacher-presentation .goal-results-layout.quiz-results .case-bu
   .exam-race .exam-lane.leader .quiz-car, .exam-podium-crown, .exam-podium-step { animation: none; }
 }
 @media (max-width: 640px) { .exam-race .quiz-lane { grid-template-columns: 24px 84px minmax(0, 1fr) 74px; gap: 6px; } }
+
+/* Thi trên giấy (PaperExam.tsx): the print view shows one A4 page per student */
+.paper-pages { width: 210mm; padding: 10mm 0; }
+.paper-sheet { box-sizing: border-box; width: 210mm; min-height: 297mm; margin: 0 auto 10mm; padding: 10mm 12mm; background: #fff; color: #000; font-family: "Times New Roman", Times, serif; font-size: 11.5pt; line-height: 1.35; box-shadow: 0 1px 4px rgb(0 0 0 / 0.15); }
+.paper-sheet .katex { font-size: 1.05em; }
+.paper-part { margin: 3mm 0 1.5mm; font-size: 11.5pt; font-weight: 700; }
+.paper-question { margin-bottom: 2mm; break-inside: avoid; }
+.paper-question img { max-height: 55mm; border: 0; }
+@page paper { size: A4; margin: 10mm 12mm; }
+@media print {
+  body:has(.paper-print-root) > *:not(.paper-print-root) { display: none !important; }
+  body:has(.paper-print-root) { background: #fff !important; }
+  .paper-print-root { position: static !important; overflow: visible !important; background: #fff !important; }
+  .paper-print-toolbar { display: none !important; }
+  .paper-pages { width: auto; padding: 0; }
+  .paper-sheet { page: paper; width: auto; margin: 0; padding: 0; box-shadow: none; min-height: 0; break-after: page; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .paper-sheet:last-child { break-after: auto; }
+}

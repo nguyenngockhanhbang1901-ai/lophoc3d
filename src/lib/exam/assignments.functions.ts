@@ -96,23 +96,31 @@ export const listAssignments = createServerFn({ method: "POST" })
       }[];
       const now = Date.now();
       const classIds = [...new Set(rows.map((r) => r.class_id))];
-      const [{ data: classes }, { data: students }, { data: attempts }] = await Promise.all([
-        classIds.length
-          ? db.from("exam_classes").select("id,name").in("id", classIds)
-          : Promise.resolve({ data: [] }),
-        classIds.length
-          ? db.from("exam_students").select("class_id").in("class_id", classIds)
-          : Promise.resolve({ data: [] }),
-        rows.length
-          ? db
-              .from("exam_attempts")
-              .select("assignment_id,student_id,status")
-              .in(
-                "assignment_id",
-                rows.map((r) => r.id),
-              )
-          : Promise.resolve({ data: [] }),
-      ]);
+      const paperIds = rows.filter((r) => readSettings(r.settings).paper).map((r) => r.id);
+      const [{ data: classes }, { data: students }, { data: attempts }, { data: sheets }] =
+        await Promise.all([
+          classIds.length
+            ? db.from("exam_classes").select("id,name").in("id", classIds)
+            : Promise.resolve({ data: [] }),
+          classIds.length
+            ? db.from("exam_students").select("class_id").in("class_id", classIds)
+            : Promise.resolve({ data: [] }),
+          rows.length
+            ? db
+                .from("exam_attempts")
+                .select("assignment_id,student_id,status")
+                .in(
+                  "assignment_id",
+                  rows.map((r) => r.id),
+                )
+            : Promise.resolve({ data: [] }),
+          paperIds.length
+            ? db.from("exam_paper_sheets").select("assignment_id").in("assignment_id", paperIds)
+            : Promise.resolve({ data: [] }),
+        ]);
+      const printed = new Set(
+        ((sheets ?? []) as { assignment_id: string }[]).map((r) => r.assignment_id),
+      );
       const className = new Map(
         ((classes ?? []) as { id: string; name: string }[]).map((c) => [c.id, c.name]),
       );
@@ -151,7 +159,7 @@ export const listAssignments = createServerFn({ method: "POST" })
           studentCount: perClass.get(r.class_id) ?? 0,
           startedCount: started.get(r.id)?.size ?? 0,
           finishedCount: finished.get(r.id)?.size ?? 0,
-          locked: (started.get(r.id)?.size ?? 0) > 0,
+          locked: (started.get(r.id)?.size ?? 0) > 0 || printed.has(r.id),
           slots: (Array.isArray(r.slots) ? r.slots : []).map((x) => {
             const s = x as {
               kind: "mcq" | "tf" | "short";
@@ -230,7 +238,7 @@ export const saveAssignment = createServerFn({ method: "POST" })
     if (data.id) {
       const { data: current } = await db
         .from("exam_assignments")
-        .select("id,class_id,matrix_id,duration_minutes,slots")
+        .select("id,class_id,matrix_id,duration_minutes,slots,settings")
         .eq("id", data.id)
         .eq("owner_id", context.userId)
         .maybeSingle();
@@ -239,8 +247,20 @@ export const saveAssignment = createServerFn({ method: "POST" })
         .from("exam_attempts")
         .select("id", { count: "exact", head: true })
         .eq("assignment_id", data.id);
-      const started = (count ?? 0) > 0;
-      const c = current as { class_id: string; matrix_id: string | null; duration_minutes: number };
+      // printed paper sheets fix the exam like handed-in papers do
+      const { count: sheets } = await db
+        .from("exam_paper_sheets")
+        .select("id", { count: "exact", head: true })
+        .eq("assignment_id", data.id);
+      const started = (count ?? 0) > 0 || (sheets ?? 0) > 0;
+      const c = current as {
+        class_id: string;
+        matrix_id: string | null;
+        duration_minutes: number;
+        settings: unknown;
+      };
+      if ((sheets ?? 0) > 0 && !data.settings.paper)
+        throw new Error("Đã bốc đề giấy cho học sinh: không đổi sang thi online được.");
       if (
         started &&
         (c.class_id !== data.classId ||
@@ -248,7 +268,7 @@ export const saveAssignment = createServerFn({ method: "POST" })
           c.duration_minutes !== data.durationMinutes)
       )
         throw new Error(
-          "Đã có học sinh làm bài: không đổi được lớp, ma trận hay thời lượng. Hãy giao một bài mới.",
+          "Đã có học sinh làm bài (hoặc đã bốc đề giấy): không đổi được lớp, ma trận hay thời lượng. Hãy giao một bài mới.",
         );
       // once papers exist the exam stays as given; only its points may change
       const givenSlots = matrixSlotsSchema.parse((current as { slots: unknown }).slots);
