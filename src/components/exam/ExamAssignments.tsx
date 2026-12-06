@@ -1554,9 +1554,10 @@ function GradebookLinkForm({
     >
       <DialogTitle>Lấy điểm vào sổ điểm</DialogTitle>
       <DialogDescription>
-        Điểm bài “{assignment.title}” của lớp {assignment.className} (quy về thang 10, theo cách
-        tính điểm lần làm của bài) được ghi vào sổ điểm cá nhân, đúng từng học sinh. Bài nộp sau và
-        mỗi lần chấm lại đều tự cập nhật.
+        Điểm bài “{assignment.title}” của lớp {assignment.className} (giữ nguyên điểm của bài, ví dụ
+        bài 7 điểm thì tối đa 7; bài thang điểm trên 10 mới được quy về thang 10; theo cách tính
+        điểm lần làm của bài) được ghi vào sổ điểm cá nhân, đúng từng học sinh. Bài nộp sau và mỗi
+        lần chấm lại đều tự cập nhật.
       </DialogDescription>
       {(error || outerError) && <p className="error-note">{error || outerError}</p>}
       {!books ? (
