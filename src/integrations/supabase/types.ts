@@ -1016,6 +1016,71 @@ export type Database = {
           },
         ]
       }
+      exam_paper_sheets: {
+        Row: {
+          assignment_id: string
+          attempt_id: string | null
+          code: string
+          created_at: string
+          exam_code: string
+          id: string
+          items: NonNullable<Json>
+          marks: Json | null
+          owner_id: string
+          scanned_at: string | null
+          student_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          assignment_id: string
+          attempt_id?: string | null
+          code: string
+          created_at?: string
+          exam_code?: string
+          id?: string
+          items: NonNullable<Json>
+          marks?: Json | null
+          owner_id: string
+          scanned_at?: string | null
+          student_id: string
+        }
+        Update: {
+          assignment_id?: string
+          attempt_id?: string | null
+          code?: string
+          created_at?: string
+          exam_code?: string
+          id?: string
+          items?: NonNullable<Json>
+          marks?: Json | null
+          owner_id?: string
+          scanned_at?: string | null
+          student_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "exam_paper_sheets_assignment_id_fkey"
+            columns: ["assignment_id"]
+            isOneToOne: false
+            referencedRelation: "exam_assignments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "exam_paper_sheets_attempt_id_fkey"
+            columns: ["attempt_id"]
+            isOneToOne: false
+            referencedRelation: "exam_attempts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "exam_paper_sheets_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "exam_students"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       exam_questions: {
         Row: {
           bank_id: string
