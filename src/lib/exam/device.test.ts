@@ -118,3 +118,23 @@ describe("bindingState", () => {
     expect(bindingState("released", "2026-12-05T01:00:00Z", true, now)).toBe("blocked");
   });
 });
+
+describe("logPeriodRange", () => {
+  it("turns a day, a month or a range of days into Vietnam-time instants", async () => {
+    const { logPeriodRange } = await import("./device");
+    expect(logPeriodRange({ kind: "day", day: "2026-12-06" })).toEqual({
+      from: "2026-12-05T17:00:00.000Z",
+      to: "2026-12-06T17:00:00.000Z",
+    });
+    expect(logPeriodRange({ kind: "month", month: "2026-12" })).toEqual({
+      from: "2026-11-30T17:00:00.000Z",
+      to: "2026-12-31T17:00:00.000Z",
+    });
+    expect(logPeriodRange({ kind: "range", from: "2026-12-01", to: "2026-12-03" })).toEqual({
+      from: "2026-11-30T17:00:00.000Z",
+      to: "2026-12-03T17:00:00.000Z",
+    });
+    expect(logPeriodRange({ kind: "range", from: "2026-12-05", to: "2026-12-01" })).toBeNull();
+    expect(logPeriodRange({ kind: "day", day: "" })).toBeNull();
+  });
+});

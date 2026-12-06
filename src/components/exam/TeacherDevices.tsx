@@ -14,6 +14,7 @@ import {
   Save,
   Smartphone,
   Tablet,
+  Trash2,
   Undo2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -23,6 +24,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import {
   approveDevice,
+  deleteDeviceLogs,
+  deviceClasses,
   deviceLogs,
   listDevices,
   readDeviceSettings,
@@ -42,7 +45,9 @@ import {
   MAX_LOCK_HOURS,
   MIN_LOCK_HOURS,
   bindingState,
+  logPeriodRange,
   type DeviceSettings,
+  type LogPeriod,
   type DeviceType,
 } from "@/lib/exam/device";
 import { stripMarks } from "@/lib/exam/accounts";
@@ -83,7 +88,70 @@ function TypeIcon({ type }: { type: DeviceType }) {
   return <Icon className="inline size-4 text-muted-foreground" aria-hidden />;
 }
 
+const CLASS_KEY = "thiet-bi.lop";
+
+/** The class chosen on the device page: shared by both lists and remembered on this browser. */
+function useChosenClass(): [string, (id: string) => void] {
+  const [classId, setClassId] = useState(() => {
+    try {
+      return window.localStorage.getItem(CLASS_KEY) ?? "";
+    } catch {
+      return "";
+    }
+  });
+  const choose = useCallback((id: string) => {
+    setClassId(id);
+    try {
+      window.localStorage.setItem(CLASS_KEY, id);
+    } catch {
+      // private browsing: the choice just isn't remembered
+    }
+  }, []);
+  return [classId, choose];
+}
+
+type ClassOption = { id: string; name: string };
+
+function ClassSelect({
+  classes,
+  value,
+  onChange,
+}: {
+  classes: ClassOption[];
+  value: string;
+  onChange: (id: string) => void;
+}) {
+  return (
+    <label className="grid gap-1 text-xs text-muted-foreground">
+      Lớp
+      <select
+        className="entry-select"
+        aria-label="Lớp"
+        value={classes.some((c) => c.id === value) ? value : ""}
+        onChange={(e) => onChange(e.target.value)}
+      >
+        <option value="">Tất cả lớp</option>
+        {classes.map((c) => (
+          <option key={c.id} value={c.id}>
+            {c.name}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
 export function TeacherDevices() {
+  const loadClasses = useServerFn(deviceClasses);
+  const [classes, setClasses] = useState<ClassOption[]>([]);
+  const [classId, setClassId] = useChosenClass();
+  useEffect(() => {
+    loadClasses()
+      .then(setClasses)
+      .catch(() => setClasses([]));
+  }, [loadClasses]);
+  // a remembered class that is gone (deleted, archived) falls back to every class
+  const chosen = classes.some((c) => c.id === classId) ? classId : "";
   return (
     <Tabs defaultValue="list" className="space-y-4">
       <TabsList>
@@ -92,25 +160,32 @@ export function TeacherDevices() {
         <TabsTrigger value="log">Lịch sử đăng nhập</TabsTrigger>
       </TabsList>
       <TabsContent value="list">
-        <DeviceList />
+        <DeviceList classes={classes} classId={chosen} onClass={setClassId} />
       </TabsContent>
       <TabsContent value="settings">
         <SettingsPanel />
       </TabsContent>
       <TabsContent value="log">
-        <LogPanel studentId={null} />
+        <LogPanel studentId={null} classes={classes} classId={chosen} onClass={setClassId} />
       </TabsContent>
     </Tabs>
   );
 }
 
-function DeviceList() {
+function DeviceList({
+  classes,
+  classId,
+  onClass,
+}: {
+  classes: ClassOption[];
+  classId: string;
+  onClass: (id: string) => void;
+}) {
   const load = useServerFn(listDevices);
   const release = useServerFn(releaseDevices);
   const approve = useServerFn(approveDevice);
   const unblock = useServerFn(unblockDevice);
   const [rows, setRows] = useState<DeviceRow[] | null>(null);
-  const [classId, setClassId] = useState("");
   const [query, setQuery] = useState("");
   const [state, setState] = useState<State | "">("");
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -136,12 +211,6 @@ function DeviceList() {
     const t = window.setInterval(() => void refresh(), 30_000);
     return () => window.clearInterval(t);
   }, [refresh]);
-
-  const classes = useMemo(() => {
-    const m = new Map<string, string>();
-    for (const r of rows ?? []) m.set(r.classId, r.className);
-    return [...m].sort((a, b) => a[1].localeCompare(b[1], "vi", { numeric: true }));
-  }, [rows]);
 
   const visible = useMemo(
     () =>
@@ -201,21 +270,7 @@ function DeviceList() {
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-end gap-2">
-        <label className="grid gap-1 text-xs text-muted-foreground">
-          Lớp
-          <select
-            className="entry-select"
-            value={classId}
-            onChange={(e) => setClassId(e.target.value)}
-          >
-            <option value="">Tất cả lớp</option>
-            {classes.map(([id, name]) => (
-              <option key={id} value={id}>
-                {name}
-              </option>
-            ))}
-          </select>
-        </label>
+        <ClassSelect classes={classes} value={classId} onChange={onClass} />
         <label className="grid gap-1 text-xs text-muted-foreground">
           Trạng thái
           <select
@@ -607,49 +662,356 @@ function SettingsForm({
   );
 }
 
-function LogPanel({ studentId, compact = false }: { studentId: string | null; compact?: boolean }) {
+/** Today in Vietnam, YYYY-MM-DD. */
+function vnToday(): string {
+  return new Date(Date.now() + 7 * 3_600_000).toISOString().slice(0, 10);
+}
+
+function LogPanel({
+  studentId,
+  compact = false,
+  classes = [],
+  classId = "",
+  onClass,
+}: {
+  studentId: string | null;
+  compact?: boolean;
+  classes?: ClassOption[];
+  classId?: string;
+  onClass?: (id: string) => void;
+}) {
   const load = useServerFn(deviceLogs);
   const [rows, setRows] = useState<DeviceLogRow[] | null>(null);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [query, setQuery] = useState("");
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const [deleting, setDeleting] = useState(false);
+  const range =
+    from || to ? logPeriodRange({ kind: "range", from: from || to, to: to || from }) : null;
+
+  const refresh = useCallback(async () => {
+    try {
+      setRows(
+        await load({
+          data: {
+            studentId,
+            classId: studentId ? null : classId || null,
+            from: range?.from ?? null,
+            to: range?.to ?? null,
+          },
+        }),
+      );
+      setError("");
+    } catch (e) {
+      setError(message(e));
+    }
+  }, [load, studentId, classId, range?.from, range?.to]);
   useEffect(() => {
-    let alive = true;
-    load({ data: { studentId } })
-      .then((r) => alive && setRows(r))
-      .catch((e: unknown) => alive && setError(message(e)));
-    return () => {
-      alive = false;
-    };
-  }, [load, studentId]);
-  if (error) return <p className="text-sm text-destructive">{error}</p>;
-  if (!rows) return <p className="text-sm text-muted-foreground">Đang tải…</p>;
-  if (!rows.length) return <p className="text-sm text-muted-foreground">Chưa có sự kiện nào.</p>;
-  return (
-    <div className={compact ? "" : "overflow-x-auto rounded-lg border bg-card"}>
-      <table className="w-full text-sm">
-        <thead>
-          <tr className="border-b text-left text-xs text-muted-foreground">
-            <th className="p-2">Thời điểm</th>
-            {compact ? null : <th className="p-2">Học sinh</th>}
-            {compact ? null : <th className="p-2">Lớp</th>}
-            <th className="p-2">Sự kiện</th>
-            <th className="p-2">Thiết bị</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((r, i) => (
-            <tr key={i} className="border-b last:border-0">
-              <td className="p-2 whitespace-nowrap">{when(r.at)}</td>
-              {compact ? null : <td className="p-2">{r.fullName}</td>}
-              {compact ? null : <td className="p-2">{r.className}</td>}
-              <td className={`p-2 ${r.event === "refused" ? "text-destructive" : ""}`}>
-                {DEVICE_EVENT_LABEL[r.event] ?? r.event}
-                {r.reason ? ` (${DEVICE_REASON_LABEL[r.reason] ?? r.reason})` : ""}
-              </td>
-              <td className="p-2">{r.deviceLabel}</td>
+    void refresh();
+  }, [refresh]);
+
+  const visible = useMemo(
+    () => (rows ?? []).filter((r) => matchesName(r.fullName, query)),
+    [rows, query],
+  );
+
+  const table = (list: DeviceLogRow[]) =>
+    !list.length ? (
+      <p className="text-sm text-muted-foreground">Chưa có sự kiện nào.</p>
+    ) : (
+      <div className={compact ? "" : "overflow-x-auto rounded-lg border bg-card"}>
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="border-b text-left text-xs text-muted-foreground">
+              <th className="p-2">Thời điểm</th>
+              {compact ? null : <th className="p-2">Học sinh</th>}
+              {compact ? null : <th className="p-2">Lớp</th>}
+              <th className="p-2">Sự kiện</th>
+              <th className="p-2">Thiết bị</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {list.map((r, i) => (
+              <tr key={i} className="border-b last:border-0">
+                <td className="p-2 whitespace-nowrap">{when(r.at)}</td>
+                {compact ? null : <td className="p-2">{r.fullName}</td>}
+                {compact ? null : <td className="p-2">{r.className}</td>}
+                <td className={`p-2 ${r.event === "refused" ? "text-destructive" : ""}`}>
+                  {DEVICE_EVENT_LABEL[r.event] ?? r.event}
+                  {r.reason ? ` (${DEVICE_REASON_LABEL[r.reason] ?? r.reason})` : ""}
+                </td>
+                <td className="p-2">{r.deviceLabel}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    );
+
+  if (compact) {
+    if (error) return <p className="text-sm text-destructive">{error}</p>;
+    if (!rows) return <p className="text-sm text-muted-foreground">Đang tải…</p>;
+    return table(rows);
+  }
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-end gap-2">
+        <ClassSelect classes={classes} value={classId} onChange={(id) => onClass?.(id)} />
+        <label className="grid gap-1 text-xs text-muted-foreground">
+          Từ ngày
+          <Input
+            type="date"
+            aria-label="Từ ngày"
+            value={from}
+            max={to || undefined}
+            onChange={(e) => setFrom(e.target.value)}
+            className="w-40"
+          />
+        </label>
+        <label className="grid gap-1 text-xs text-muted-foreground">
+          Đến ngày
+          <Input
+            type="date"
+            aria-label="Đến ngày"
+            value={to}
+            min={from || undefined}
+            onChange={(e) => setTo(e.target.value)}
+            className="w-40"
+          />
+        </label>
+        <Input
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Tìm tên học sinh"
+          aria-label="Tìm tên học sinh trong lịch sử"
+          className="w-56"
+        />
+        {from || to || query ? (
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              setFrom("");
+              setTo("");
+              setQuery("");
+            }}
+          >
+            Bỏ lọc
+          </Button>
+        ) : null}
+        <Button variant="outline" size="sm" onClick={() => void refresh()}>
+          <RefreshCw /> Tải lại
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          className="text-destructive"
+          onClick={() => {
+            setNotice("");
+            setDeleting(true);
+          }}
+        >
+          <Trash2 /> Xóa lịch sử…
+        </Button>
+      </div>
+      {notice ? <p className="text-sm text-emerald-700">{notice}</p> : null}
+      {error ? <p className="text-sm text-destructive">{error}</p> : null}
+      {!rows ? (
+        <p className="text-sm text-muted-foreground">Đang tải…</p>
+      ) : (
+        <>
+          <p className="text-xs text-muted-foreground">
+            {visible.length} sự kiện{rows.length >= 500 ? " (500 sự kiện mới nhất)" : ""}
+          </p>
+          {table(visible)}
+        </>
+      )}
+      <DeleteLogsDialog
+        open={deleting}
+        onClose={() => setDeleting(false)}
+        classes={classes}
+        classId={classId}
+        rows={rows ?? []}
+        onDeleted={(n) => {
+          setDeleting(false);
+          setNotice(`Đã xóa ${n} dòng lịch sử đăng nhập.`);
+          void refresh();
+        }}
+      />
     </div>
+  );
+}
+
+type DeleteBy = "day" | "month" | "range" | "student";
+
+/** Deletes login history of the chosen class: by day, month, a range of days, or one student. */
+function DeleteLogsDialog({
+  open,
+  onClose,
+  classes,
+  classId,
+  rows,
+  onDeleted,
+}: {
+  open: boolean;
+  onClose: () => void;
+  classes: ClassOption[];
+  classId: string;
+  rows: DeviceLogRow[];
+  onDeleted: (n: number) => void;
+}) {
+  const remove = useServerFn(deleteDeviceLogs);
+  const [by, setBy] = useState<DeleteBy>("day");
+  const [day, setDay] = useState(vnToday);
+  const [month, setMonth] = useState(() => vnToday().slice(0, 7));
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const [studentId, setStudentId] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const className = classes.find((c) => c.id === classId)?.name;
+
+  // students of the chosen class that have history, ABC by name
+  const students = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const r of rows) if (r.studentId) m.set(r.studentId, r.fullName);
+    return [...m]
+      .map(([id, name]) => ({ id, name }))
+      .sort((a, b) => a.name.localeCompare(b.name, "vi"));
+  }, [rows]);
+
+  const period: LogPeriod | null =
+    by === "day"
+      ? { kind: "day", day }
+      : by === "month"
+        ? { kind: "month", month }
+        : by === "range"
+          ? { kind: "range", from, to }
+          : null;
+  const range = period ? logPeriodRange(period) : null;
+  const ready = by === "student" ? Boolean(studentId) : Boolean(range);
+  const scope =
+    by === "student"
+      ? `toàn bộ lịch sử đăng nhập của ${students.find((s) => s.id === studentId)?.name ?? "học sinh này"}`
+      : `lịch sử đăng nhập của ${className ? `lớp ${className}` : "tất cả các lớp"} ${
+          by === "day"
+            ? `ngày ${day.split("-").reverse().join("/")}`
+            : by === "month"
+              ? `tháng ${month.split("-").reverse().join("/")}`
+              : `từ ${from.split("-").reverse().join("/")} đến ${to.split("-").reverse().join("/")}`
+        }`;
+
+  async function run() {
+    if (!ready || busy) return;
+    if (!window.confirm(`Xóa ${scope}? Không khôi phục được.`)) return;
+    setBusy(true);
+    setError("");
+    try {
+      const r = await remove({
+        data:
+          by === "student"
+            ? { studentId, classId: null, from: null, to: null }
+            : { studentId: null, classId: classId || null, from: range!.from, to: range!.to },
+      });
+      onDeleted(r.deleted);
+    } catch (e) {
+      setError(message(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const choice = (value: DeleteBy, label: string) => (
+    <label className="flex items-center gap-2 text-sm">
+      <input type="radio" name="xoa-theo" checked={by === value} onChange={() => setBy(value)} />
+      {label}
+    </label>
+  );
+
+  return (
+    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-w-md">
+        <DialogTitle>Xóa lịch sử đăng nhập</DialogTitle>
+        <DialogDescription>
+          Phạm vi: {className ? `lớp ${className}` : "tất cả các lớp"} (đổi ở ô Lớp phía trên).
+        </DialogDescription>
+        <div className="grid gap-3">
+          {choice("day", "Theo ngày")}
+          {by === "day" && (
+            <Input
+              type="date"
+              aria-label="Ngày cần xóa"
+              value={day}
+              onChange={(e) => setDay(e.target.value)}
+              className="ml-6 w-44"
+            />
+          )}
+          {choice("month", "Theo tháng")}
+          {by === "month" && (
+            <Input
+              type="month"
+              aria-label="Tháng cần xóa"
+              value={month}
+              onChange={(e) => setMonth(e.target.value)}
+              className="ml-6 w-44"
+            />
+          )}
+          {choice("range", "Từ ngày … đến ngày …")}
+          {by === "range" && (
+            <div className="ml-6 flex flex-wrap items-center gap-2">
+              <Input
+                type="date"
+                aria-label="Xóa từ ngày"
+                value={from}
+                max={to || undefined}
+                onChange={(e) => setFrom(e.target.value)}
+                className="w-40"
+              />
+              <span className="text-sm">đến</span>
+              <Input
+                type="date"
+                aria-label="Xóa đến ngày"
+                value={to}
+                min={from || undefined}
+                onChange={(e) => setTo(e.target.value)}
+                className="w-40"
+              />
+            </div>
+          )}
+          {choice("student", "Theo tên học sinh")}
+          {by === "student" && (
+            <select
+              className="entry-select ml-6"
+              aria-label="Học sinh cần xóa lịch sử"
+              value={studentId}
+              onChange={(e) => setStudentId(e.target.value)}
+            >
+              <option value="">— Chọn học sinh —</option>
+              {students.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                </option>
+              ))}
+            </select>
+          )}
+          {by === "student" && !students.length ? (
+            <p className="ml-6 text-xs text-muted-foreground">
+              Không có học sinh nào có lịch sử trong danh sách đang xem.
+            </p>
+          ) : null}
+          {error ? <p className="text-sm text-destructive">{error}</p> : null}
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" onClick={onClose}>
+              Hủy
+            </Button>
+            <Button variant="destructive" disabled={!ready || busy} onClick={() => void run()}>
+              <Trash2 /> Xóa
+            </Button>
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }
