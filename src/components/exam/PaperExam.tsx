@@ -14,6 +14,7 @@ import {
   PART_TITLE,
   answersFromMarks,
   cardLayout,
+  optionColumns,
   parseQrText,
   type CardLayout,
   type SheetIssue,
@@ -166,7 +167,6 @@ function cardLines(sheet: PaperSheetView, bundle: PaperBundle): string[] {
 // ---------- printing ----------
 
 function PrintedQuestion({ n, q }: { n: number; q: StudentQuestion }) {
-  const short = (t: string) => !t.includes("$$") && t.replace(/\$[^$]*\$/g, "xx").length <= 22;
   return (
     <div className="paper-question">
       <div className="flex gap-1.5">
@@ -183,13 +183,9 @@ function PrintedQuestion({ n, q }: { n: number; q: StudentQuestion }) {
       {q.kind === "mcq" && (
         <div
           className={`mt-1 grid gap-x-4 gap-y-0.5 pl-6 ${
-            q.optionMedia?.some(Boolean)
-              ? "grid-cols-2"
-              : q.options.every(short)
-                ? "grid-cols-4"
-                : q.options.every((o) => o.length <= 60)
-                  ? "grid-cols-2"
-                  : "grid-cols-1"
+            { 1: "grid-cols-1", 2: "grid-cols-2", 4: "grid-cols-4" }[
+              optionColumns(q.options, !!q.optionMedia?.some(Boolean))
+            ]
           }`}
         >
           {q.options.map((o, i) => (

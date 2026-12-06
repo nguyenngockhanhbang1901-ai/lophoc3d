@@ -244,6 +244,30 @@ export function cardLayout(kinds: readonly QuestionKind[]): CardLayout {
   };
 }
 
+// ---------- printing the questions ----------
+
+/**
+ * About how many characters wide an option prints: a formula counts its visible symbols
+ * (\\frac, \\perp… are one symbol each), text counts as written.
+ */
+export function printedLength(t: string): number {
+  if (t.includes("$$") || t.includes("\n")) return 999;
+  return t
+    .replace(/\$([^$]*)\$/g, (_, tex: string) =>
+      "x".repeat(tex.replace(/\\[a-zA-Z]+/g, "x").replace(/[{}^_ ]/g, "").length),
+    )
+    .trim().length;
+}
+
+/** Options per line, like a printed exam: 4 when all are short, else 2, else one each. */
+export function optionColumns(options: string[], pictures: boolean): 1 | 2 | 4 {
+  const longest = Math.max(...options.map(printedLength));
+  if (pictures) return 2;
+  if (longest <= 15) return 4;
+  if (longest <= 40) return 2;
+  return 1;
+}
+
 // ---------- reading a card back ----------
 
 export type SheetIssue = { item: number; text: string };

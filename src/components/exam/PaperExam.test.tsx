@@ -115,3 +115,31 @@ describe("AnswerCard", () => {
     expect(toggle).toHaveBeenCalledWith(5);
   });
 });
+
+describe("optionColumns", () => {
+  it("puts four short options on a line, two medium ones, long ones one each", async () => {
+    const { optionColumns } = await import("@/lib/exam/paper");
+    expect(
+      optionColumns(["$MN \\ss (ABCD)$", "$MN \\ss SO$", "$MN$ cắt $BD$", "$MN \\perp AC$"], false),
+    ).toBe(4);
+    // "giao điểm của NP và CD" wraps in a quarter of the page: two a line
+    expect(
+      optionColumns(
+        [
+          "giao điểm của $NP$ và $CD$",
+          "giao điểm của $NP$ và $DA$",
+          "giao điểm của $NP$ và $BC$",
+          "giao điểm của $NP$ và $AB$",
+        ],
+        false,
+      ),
+    ).toBe(2);
+    expect(
+      optionColumns(
+        ["Cả ba trường hợp trên đều có thể xảy ra, tùy vị trí của hai đường thẳng.", "a", "b", "c"],
+        false,
+      ),
+    ).toBe(1);
+    expect(optionColumns(["a", "b", "c", "d"], true)).toBe(2);
+  });
+});
