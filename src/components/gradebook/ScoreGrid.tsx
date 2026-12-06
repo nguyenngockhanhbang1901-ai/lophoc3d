@@ -147,7 +147,7 @@ export function ScoreGrid({
               {cols.map((c) => (
                 <th
                   key={c.key}
-                  className={`px-1 py-2 ${c.kind === "nx" ? "min-w-[200px] text-left" : "w-16 text-center"} ${c.key === target && hasBonus ? "bg-amber-100" : ""}`}
+                  className={`px-1 py-2 ${c.kind === "nx" ? "min-w-[200px] text-left" : "w-16 min-w-[3.75rem] text-center"} ${c.key === target && hasBonus ? "bg-amber-100" : ""}`}
                   title={c.key === target && hasBonus ? "Cột nhận điểm cộng/trừ" : undefined}
                 >
                   {c.label}
@@ -351,7 +351,7 @@ function Cell({
         aria-label={label}
         inputMode={isNumeric(col) ? "decimal" : "text"}
         maxLength={isNumeric(col) ? 5 : 255}
-        className={`h-8 w-full rounded border px-1 ${isNumeric(col) ? "text-center" : ""} ${bad ? "border-red-500 bg-red-50" : "border-transparent hover:border-border focus:border-primary"} ${bad ? "" : tone} ${saving ? "opacity-60" : ""}`}
+        className={`h-8 w-full rounded border px-1 ${isNumeric(col) ? "min-w-[3.5rem] text-center" : ""} ${bad ? "border-red-500 bg-red-50" : "border-transparent hover:border-border focus:border-primary"} ${bad ? "" : tone} ${saving ? "opacity-60" : ""}`}
         value={text}
         onChange={(e) => {
           const t = e.target.value;
