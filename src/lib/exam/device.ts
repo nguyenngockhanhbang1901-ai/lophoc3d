@@ -195,3 +195,35 @@ export const DEVICE_REASON_LABEL: Record<string, string> = {
   not_approved: "chưa được duyệt",
   cancelled: "hủy yêu cầu",
 };
+
+/** Which login-history events a teacher picks (to show or delete), in Vietnam time. */
+export type LogPeriod =
+  | { kind: "day"; day: string } // YYYY-MM-DD
+  | { kind: "month"; month: string } // YYYY-MM
+  | { kind: "range"; from: string; to: string }; // YYYY-MM-DD, both days included
+
+const vnMidnight = (day: string) => new Date(`${day}T00:00:00+07:00`);
+const nextDay = (day: string) => new Date(vnMidnight(day).getTime() + 86_400_000);
+
+/** The period as [from, to) instants, or null when it is not filled in correctly. */
+export function logPeriodRange(p: LogPeriod): { from: string; to: string } | null {
+  const day = /^\d{4}-\d{2}-\d{2}$/;
+  if (p.kind === "day") {
+    if (!day.test(p.day)) return null;
+    return { from: vnMidnight(p.day).toISOString(), to: nextDay(p.day).toISOString() };
+  }
+  if (p.kind === "month") {
+    const m = /^(\d{4})-(\d{2})$/.exec(p.month);
+    if (!m) return null;
+    const y = Number(m[1]);
+    const mo = Number(m[2]);
+    if (mo < 1 || mo > 12) return null;
+    const next = mo === 12 ? `${y + 1}-01` : `${y}-${String(mo + 1).padStart(2, "0")}`;
+    return {
+      from: vnMidnight(`${p.month}-01`).toISOString(),
+      to: vnMidnight(`${next}-01`).toISOString(),
+    };
+  }
+  if (!day.test(p.from) || !day.test(p.to) || p.from > p.to) return null;
+  return { from: vnMidnight(p.from).toISOString(), to: nextDay(p.to).toISOString() };
+}

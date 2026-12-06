@@ -339,12 +339,43 @@ export interface DeviceLogRow {
   fullName: string;
   className: string;
   deviceLabel: string;
+  studentId: string | null;
+  classId: string;
 }
 
-/** Login history: one student, or the newest events of all the teacher's students. */
+/** The teacher's classes (not archived), ABC order: the class filter of the device page. */
+export const deviceClasses = createServerFn({ method: "POST" })
+  .middleware([requireOwner])
+  .handler(async ({ context }): Promise<{ id: string; name: string }[]> =>
+    (await ownerClasses(context.userId))
+      .filter((c) => !c.archived)
+      .map(({ id, name }) => ({ id, name }))
+      .sort((a, b) => a.name.localeCompare(b.name, "vi", { numeric: true })),
+  );
+
+/** The teacher's students of one class, or null for every class. */
+async function classStudentIds(ownerId: string, classId: string): Promise<string[]> {
+  const { examDb } = await import("./db.server");
+  const { data, error } = await examDb()
+    .from("exam_students")
+    .select("id")
+    .eq("owner_id", ownerId)
+    .eq("class_id", classId);
+  if (error) throw new Error("Không đọc được danh sách học sinh");
+  return ((data ?? []) as { id: string }[]).map((r) => r.id);
+}
+
+const logFilter = z.object({
+  studentId: uuid.nullable(),
+  classId: uuid.nullable().default(null),
+  from: z.string().datetime().nullable().default(null),
+  to: z.string().datetime().nullable().default(null),
+});
+
+/** Login history: one student, or the newest events of one class / all the teacher's students. */
 export const deviceLogs = createServerFn({ method: "POST" })
   .middleware([requireOwner])
-  .inputValidator(z.object({ studentId: uuid.nullable() }))
+  .inputValidator(logFilter)
   .handler(async ({ data, context }): Promise<DeviceLogRow[]> => {
     const { examDb } = await import("./db.server");
     const classes = await ownerClasses(context.userId);
@@ -352,12 +383,19 @@ export const deviceLogs = createServerFn({ method: "POST" })
     let q = examDb()
       .from("exam_device_logs")
       .select(
-        "at,event,reason,student:exam_students(full_name,class_id),device:exam_devices(label)",
+        "at,event,reason,student_id,student:exam_students(full_name,class_id),device:exam_devices(label)",
       )
       .eq("owner_id", context.userId)
       .order("at", { ascending: false })
-      .limit(data.studentId ? 100 : 300);
+      .limit(data.studentId ? 100 : 500);
     if (data.studentId) q = q.eq("student_id", data.studentId);
+    else if (data.classId) {
+      const ids = await classStudentIds(context.userId, data.classId);
+      if (!ids.length) return [];
+      q = q.in("student_id", ids);
+    }
+    if (data.from) q = q.gte("at", data.from);
+    if (data.to) q = q.lt("at", data.to);
     const { data: rows, error } = await q;
     if (error) throw new Error(NOT_READY);
     return (
@@ -365,6 +403,7 @@ export const deviceLogs = createServerFn({ method: "POST" })
         at: string;
         event: string;
         reason: string;
+        student_id: string | null;
         student: { full_name: string; class_id: string } | null;
         device: { label: string } | null;
       }[]
@@ -375,5 +414,35 @@ export const deviceLogs = createServerFn({ method: "POST" })
       fullName: r.student?.full_name ?? "",
       className: r.student ? (className.get(r.student.class_id) ?? "") : "",
       deviceLabel: r.device?.label ?? "",
+      studentId: r.student_id,
+      classId: r.student?.class_id ?? "",
     }));
+  });
+
+/**
+ * Deletes login history: of one student, or of one class / every class within a period
+ * ([from, to)). A student or a period is required, so one click never wipes everything.
+ */
+export const deleteDeviceLogs = createServerFn({ method: "POST" })
+  .middleware([requireOwner])
+  .inputValidator(
+    logFilter.refine((d) => d.studentId || (d.from && d.to), "Chọn học sinh hoặc thời gian"),
+  )
+  .handler(async ({ data, context }): Promise<{ deleted: number }> => {
+    const { examDb } = await import("./db.server");
+    let q = examDb()
+      .from("exam_device_logs")
+      .delete({ count: "exact" })
+      .eq("owner_id", context.userId);
+    if (data.studentId) q = q.eq("student_id", data.studentId);
+    else if (data.classId) {
+      const ids = await classStudentIds(context.userId, data.classId);
+      if (!ids.length) return { deleted: 0 };
+      q = q.in("student_id", ids);
+    }
+    if (data.from) q = q.gte("at", data.from);
+    if (data.to) q = q.lt("at", data.to);
+    const { count, error } = await q;
+    if (error) throw new Error("Không xóa được lịch sử đăng nhập");
+    return { deleted: count ?? 0 };
   });
