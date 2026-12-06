@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import {
   BarChart3,
@@ -7,6 +7,8 @@ import {
   ListChecks,
   Lock,
   PlayCircle,
+  Printer,
+  ScanLine,
   Trophy,
   Pencil,
   Plus,
@@ -28,6 +30,9 @@ import {
 import { WordExams } from "./WordExams";
 import { ExamRace } from "./ExamRace";
 import { QuestionStats } from "./QuestionStats";
+// the print view and the camera scanner (QR reader) load only when a paper exam needs them
+const PaperPrint = lazy(() => import("./PaperExam").then((m) => ({ default: m.PaperPrint })));
+const PaperScanner = lazy(() => import("./PaperExam").then((m) => ({ default: m.PaperScanner })));
 
 /** Per-question statistics open once the whole class has handed in or the assignment closed. */
 function analysisReady(a: AssignmentSummary): boolean {
@@ -130,6 +135,8 @@ export function ExamAssignments({ userId }: { userId: string }) {
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [linking, setLinking] = useState<AssignmentSummary | null>(null);
+  /** Thi trên giấy: the print view or the scanner of this assignment */
+  const [paper, setPaper] = useState<{ a: AssignmentSummary; mode: "print" | "scan" } | null>(null);
   const linkFn = useServerFn(setGradebookLink);
 
   const load = useCallback(async () => {
@@ -262,7 +269,9 @@ export function ExamAssignments({ userId }: { userId: string }) {
                   <td className="p-2 font-medium">
                     {a.title}
                     <div className="text-xs font-normal text-muted-foreground">
-                      {a.questionCount} câu · {a.maxAttempts} lần làm
+                      {a.settings.paper
+                        ? `${a.questionCount} câu · thi trên giấy`
+                        : `${a.questionCount} câu · ${a.maxAttempts} lần làm`}
                     </div>
                     <label
                       className="mt-1 flex w-fit cursor-pointer items-center gap-1.5 text-xs font-normal"
@@ -313,6 +322,28 @@ export function ExamAssignments({ userId }: { userId: string }) {
                         <PlayCircle />
                         Giao bài ngay
                       </Button>
+                    )}
+                    {a.settings.paper && (
+                      <>
+                        <Button
+                          size="sm"
+                          className="mr-1"
+                          title="Bốc đề riêng cho từng học sinh và in (hoặc lưu PDF), mỗi đề có phiếu tô đáp án"
+                          onClick={() => setPaper({ a, mode: "print" })}
+                        >
+                          <Printer />
+                          In đề
+                        </Button>
+                        <Button
+                          size="sm"
+                          className="mr-1"
+                          title="Quét phiếu tô đáp án bằng camera điện thoại để chấm"
+                          onClick={() => setPaper({ a, mode: "scan" })}
+                        >
+                          <ScanLine />
+                          Quét bài
+                        </Button>
+                      </>
                     )}
                     <Button size="sm" variant="outline" onClick={() => setResults(a)}>
                       <BarChart3 />
@@ -391,6 +422,21 @@ export function ExamAssignments({ userId }: { userId: string }) {
           )}
         </DialogContent>
       </Dialog>
+
+      <Suspense fallback={null}>
+        {paper?.mode === "print" && (
+          <PaperPrint assignmentId={paper.a.id} onClose={() => setPaper(null)} />
+        )}
+        {paper?.mode === "scan" && (
+          <PaperScanner
+            assignmentId={paper.a.id}
+            onClose={() => {
+              setPaper(null);
+              void load();
+            }}
+          />
+        )}
+      </Suspense>
 
       <Dialog open={editing !== null} onOpenChange={(o) => !o && !busy && setEditing(null)}>
         <DialogContent className="max-h-[94vh] max-w-2xl overflow-y-auto">
@@ -663,6 +709,28 @@ function AssignmentForm({
           onSubmit(pointsChanged ? { ...v, slotPoints: planScores(plan) } : v);
         }}
       >
+        <label className="grid gap-1 text-sm">
+          Hình thức
+          <select
+            className="entry-select"
+            disabled={locked}
+            aria-label="Hình thức"
+            value={s.paper ? "paper" : "online"}
+            onChange={(e) => setS({ paper: e.target.value === "paper" })}
+          >
+            <option value="online">Thi online trên máy</option>
+            <option value="paper">
+              Thi trên giấy (in đề riêng từng em, quét phiếu tô bằng điện thoại)
+            </option>
+          </select>
+        </label>
+        {s.paper && (
+          <p className="rounded bg-blue-50 px-2 py-1 text-xs text-blue-900">
+            Học sinh không thấy bài này trên máy. Sau khi lưu, bấm “In đề” để bốc đề riêng cho từng
+            em và in (mỗi đề có phiếu tô ở đầu trang), rồi “Quét bài” để chấm bằng camera. Quét xong
+            bài làm mới hiện trong trang của học sinh. Các mục chống gian lận online không áp dụng.
+          </p>
+        )}
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="grid gap-1 text-sm">
             Lớp

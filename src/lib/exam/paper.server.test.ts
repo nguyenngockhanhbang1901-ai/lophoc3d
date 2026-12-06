@@ -1,0 +1,198 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { FakeDb } from "@/test/fake-supabase";
+import type { QuestionBody } from "./questions";
+import type { StudentAnswer } from "./grading";
+
+let db: FakeDb;
+vi.mock("./db.server", () => ({ examDb: () => db, passwordKey: () => "test-key" }));
+
+const { preparePaperSheets, loadPaperSheets, savePaperScan, clearUnscannedSheets } =
+  await import("./paper.server");
+const { studentHistory } = await import("./review.server");
+
+const OWNER = "aaaaaaaa-0000-4000-8000-000000000000";
+const BANK = "bbbbbbbb-0000-4000-8000-000000000000";
+const CLASS = "eeeeeeee-0000-4000-8000-000000000000";
+const A = "dddddddd-0000-4000-8000-000000000000";
+const S1 = "c1c1c1c1-0000-4000-8000-000000000000";
+const S2 = "c2c2c2c2-0000-4000-8000-000000000000";
+
+const mcq = (i: number): QuestionBody => ({
+  stem: `TN ${i}`,
+  media: null,
+  explanation: "",
+  data: { kind: "mcq", options: ["a", "b", "c", "d"], correct: 1 },
+});
+const tf: QuestionBody = {
+  stem: "ĐS",
+  media: null,
+  explanation: "",
+  data: { kind: "tf", statements: ["1", "2", "3", "4"], correct: [true, true, false, false] },
+};
+
+function seed(paper = true) {
+  db = new FakeDb();
+  db.uniques.push(
+    {
+      table: "exam_attempts",
+      columns: ["assignment_id", "student_id"],
+      where: (r) => r["status"] === "in_progress",
+    },
+    { table: "exam_paper_sheets", columns: ["assignment_id", "student_id"] },
+  );
+  const add = (body: QuestionBody, position: number) =>
+    db.rows("exam_questions").push({
+      id: db.id(),
+      owner_id: OWNER,
+      bank_id: BANK,
+      kind: body.data.kind,
+      level: "nb",
+      position,
+      hidden: false,
+      body,
+    });
+  [1, 2, 3, 4].forEach((i) => add(mcq(i), i));
+  add(tf, 5);
+  db.rows("exam_classes").push({ id: CLASS, owner_id: OWNER, name: "11A1" });
+  db.rows("exam_students").push(
+    { id: S1, class_id: CLASS, owner_id: OWNER, full_name: "Nguyễn Văn An", student_code: null },
+    { id: S2, class_id: CLASS, owner_id: OWNER, full_name: "Trần Thị Bình", student_code: null },
+  );
+  db.rows("exam_assignments").push({
+    id: A,
+    owner_id: OWNER,
+    class_id: CLASS,
+    title: "Kiểm tra 15 phút",
+    slots: [
+      { bankId: BANK, kind: "mcq", level: null, points: 2 },
+      { bankId: BANK, kind: "mcq", level: null, points: 2 },
+      { bankId: BANK, kind: "tf", level: null, points: 6 },
+    ],
+    shuffle_options: true,
+    shuffle_order: false,
+    shuffle_statements: true,
+    opens_at: "2026-12-07T01:00:00Z",
+    closes_at: "2026-12-07T02:00:00Z",
+    duration_minutes: 15,
+    max_attempts: 1,
+    matrix_id: null,
+    settings: { scale: 10, paper, review: "immediate" },
+  });
+}
+
+/** the right answers in the sheet's own (shuffled) order */
+function rightAnswers(
+  items: {
+    questionId: string;
+    kind: string;
+    optionOrder: number[] | null;
+    statementOrder?: number[] | null;
+  }[],
+): StudentAnswer[] {
+  return items.map((it) => {
+    const body = db.rows("exam_questions").find((q) => q["id"] === it.questionId)![
+      "body"
+    ] as QuestionBody;
+    if (body.data.kind === "mcq")
+      return { kind: "mcq", choice: (it.optionOrder ?? [0, 1, 2, 3]).indexOf(body.data.correct!) };
+    if (body.data.kind === "tf") {
+      const d = body.data;
+      return {
+        kind: "tf",
+        choices: (it.statementOrder ?? [0, 1, 2, 3]).map((o) => d.correct[o] ?? null),
+      };
+    }
+    throw new Error("unexpected");
+  });
+}
+
+describe("paper exams", () => {
+  beforeEach(() => seed());
+
+  it("draws one exam per student once, with a signed QR code and a 6-digit sheet code", async () => {
+    expect(await preparePaperSheets(OWNER, A)).toBe(2);
+    expect(await preparePaperSheets(OWNER, A)).toBe(0);
+    const b = await loadPaperSheets(OWNER, A);
+    expect(b.assignment).toMatchObject({ title: "Kiểm tra 15 phút", className: "11A1" });
+    expect(b.sheets.map((s) => s.fullName)).toEqual(["Nguyễn Văn An", "Trần Thị Bình"]);
+    for (const s of b.sheets) {
+      expect(s.code).toMatch(/^\d{6}$/);
+      expect(s.qr).toMatch(/^LH1\.[0-9A-F]{32}\.[0-9A-F]{10}$/);
+      expect(s.items.map((i) => i.kind)).toEqual(["mcq", "mcq", "tf"]);
+      for (const it of s.items) expect(b.bodies[it.questionId]).toBeTruthy();
+    }
+    expect(new Set(b.sheets.map((s) => s.code)).size).toBe(2);
+  });
+
+  it("refuses an online assignment and another teacher", async () => {
+    seed(false);
+    await expect(preparePaperSheets(OWNER, A)).rejects.toThrow("không phải bài thi trên giấy");
+    seed();
+    await expect(preparePaperSheets("ffffffff-0000-4000-8000-000000000000", A)).rejects.toThrow(
+      "Không tìm thấy",
+    );
+  });
+
+  it("turns a scan into a graded paper the student sees; a rescan replaces it", async () => {
+    await preparePaperSheets(OWNER, A);
+    const sheet = (await loadPaperSheets(OWNER, A)).sheets[0]!;
+    // nothing for the student before the scan
+    expect(await studentHistory(sheet.studentId)).toEqual([]);
+
+    const right = rightAnswers(sheet.items as never);
+    const r = await savePaperScan(OWNER, { assignmentId: A, qr: sheet.qr, answers: right });
+    expect(r).toMatchObject({ fullName: "Nguyễn Văn An", score: 10, total: 3, replaced: false });
+    const attempts = db.rows("exam_attempts").filter((x) => x["student_id"] === sheet.studentId);
+    expect(attempts).toHaveLength(1);
+    expect(attempts[0]).toMatchObject({ status: "submitted", score: 10 });
+    expect(
+      db.rows("exam_paper_sheets").find((x) => x["id"] === sheet.id)!["scanned_at"],
+    ).toBeTruthy();
+    const history = await studentHistory(sheet.studentId);
+    expect(history).toHaveLength(1);
+
+    // the teacher corrects a bubble: first question left blank
+    const again = await savePaperScan(OWNER, {
+      assignmentId: A,
+      qr: sheet.qr,
+      answers: [null, ...right.slice(1)],
+    });
+    expect(again).toMatchObject({ score: 8, replaced: true });
+    expect(
+      db.rows("exam_attempts").filter((x) => x["student_id"] === sheet.studentId),
+    ).toHaveLength(1);
+    expect((await loadPaperSheets(OWNER, A)).sheets[0]!.score).toBe(8);
+  });
+
+  it("refuses a forged or foreign QR code and answers that do not fit the sheet", async () => {
+    await preparePaperSheets(OWNER, A);
+    const sheet = (await loadPaperSheets(OWNER, A)).sheets[0]!;
+    const forged = sheet.qr.replace(/\.[0-9A-F]{10}$/, ".0000000000");
+    await expect(
+      savePaperScan(OWNER, { assignmentId: A, qr: forged, answers: [null, null, null] }),
+    ).rejects.toThrow("không hợp lệ");
+    await expect(
+      savePaperScan(OWNER, { assignmentId: A, qr: "hello", answers: [null, null, null] }),
+    ).rejects.toThrow("không phải phiếu");
+    await expect(
+      savePaperScan(OWNER, { assignmentId: A, qr: sheet.qr, answers: [null, null] }),
+    ).rejects.toThrow("không khớp");
+    await expect(
+      savePaperScan(OWNER, {
+        assignmentId: A,
+        qr: sheet.qr,
+        answers: [{ kind: "tf", choices: [true, true, true, true] }, null, null],
+      }),
+    ).rejects.toThrow("không hợp lệ");
+  });
+
+  it("draws again only for sheets not scanned yet", async () => {
+    await preparePaperSheets(OWNER, A);
+    const [s1] = (await loadPaperSheets(OWNER, A)).sheets;
+    await savePaperScan(OWNER, { assignmentId: A, qr: s1!.qr, answers: [null, null, null] });
+    expect(await clearUnscannedSheets(OWNER, A)).toBe(1);
+    expect(await preparePaperSheets(OWNER, A)).toBe(1);
+    const sheets = (await loadPaperSheets(OWNER, A)).sheets;
+    expect(sheets.find((s) => s.studentId === S1)!.id).toBe(s1!.id);
+  });
+});
