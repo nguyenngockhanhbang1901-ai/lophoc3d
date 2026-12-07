@@ -23,7 +23,7 @@ import { readCard, toGray, type Point } from "@/lib/exam/omr";
 import { scoreAttempt, studentQuestion, type StudentQuestion } from "@/lib/exam/assignment";
 import { OPTION_LETTERS, STATEMENT_LETTERS, type QuestionKind } from "@/lib/exam/questions";
 import type { StudentAnswer } from "@/lib/exam/grading";
-import { ExamMath, OptionMediaView, QuestionMediaView } from "./ExamMath";
+import { ExamMath } from "./ExamMath";
 
 function message(e: unknown): string {
   return e instanceof Error ? e.message : "Có lỗi, hãy thử lại";
@@ -166,50 +166,79 @@ function cardLines(sheet: PaperSheetView, bundle: PaperBundle): string[] {
 
 // ---------- printing ----------
 
+/** A picture on paper: small and never split across pages (3D models cannot be printed). */
+function PrintedPicture({
+  media,
+  kind,
+}: {
+  media: StudentQuestion["media"] | null | undefined;
+  kind: "stem" | "option";
+}) {
+  if (!media) return null;
+  if (media.kind !== "image")
+    return <p className="text-[9pt] italic">(hình 3D: xem trên bảng hoặc trên máy)</p>;
+  return (
+    <img
+      src={media.src}
+      alt={media.alt ?? "Hình"}
+      className={kind === "stem" ? "paper-figure" : "paper-figure paper-figure-small"}
+      draggable={false}
+    />
+  );
+}
+
+/**
+ * A question laid out like a printed exam: pictures small; the four pictures of options or
+ * đúng/sai statements side by side under the text instead of one under each line.
+ */
 function PrintedQuestion({ n, q }: { n: number; q: StudentQuestion }) {
+  const lines = q.kind === "mcq" ? q.options : q.kind === "tf" ? q.statements : [];
+  const labels =
+    q.kind === "mcq" ? OPTION_LETTERS.map((l) => `${l}.`) : STATEMENT_LETTERS.map((l) => `${l})`);
+  const media = q.kind === "short" ? undefined : q.optionMedia;
+  const pictures = media?.some(Boolean) ? media : null;
+  const columns = q.kind === "mcq" ? optionColumns(q.options, false) : 1;
   return (
     <div className="paper-question">
-      <div className="flex gap-1.5">
+      <div className="paper-stem flex gap-1.5">
         <b className="shrink-0">Câu {n}.</b>
         <div className="min-w-0 flex-1">
           <ExamMath text={q.stem} />
-          {q.media?.kind === "image" ? (
-            <QuestionMediaView media={q.media} />
-          ) : q.media ? (
-            <p className="text-xs italic">(Câu có hình 3D: xem hình trên bảng hoặc trên máy)</p>
-          ) : null}
+          <PrintedPicture media={q.media} kind="stem" />
         </div>
       </div>
-      {q.kind === "mcq" && (
+      {lines.length > 0 && (
         <div
-          className={`mt-1 grid gap-x-4 gap-y-0.5 pl-6 ${
-            { 1: "grid-cols-1", 2: "grid-cols-2", 4: "grid-cols-4" }[
-              optionColumns(q.options, !!q.optionMedia?.some(Boolean))
-            ]
+          className={`paper-lines mt-0.5 grid gap-x-4 pl-6 ${
+            { 1: "grid-cols-1", 2: "grid-cols-2", 4: "grid-cols-4" }[columns]
           }`}
         >
-          {q.options.map((o, i) => (
+          {lines.map((t, i) => (
             <div key={i} className="flex gap-1">
-              <b>{OPTION_LETTERS[i]}.</b>
+              <b className="shrink-0">{labels[i]}</b>
               <div className="min-w-0">
-                <ExamMath text={o} />
-                <OptionMediaView media={q.optionMedia?.[i] ?? null} />
+                <ExamMath text={t} />
               </div>
             </div>
           ))}
         </div>
       )}
-      {q.kind === "tf" && (
-        <div className="mt-1 grid gap-0.5 pl-6">
-          {q.statements.map((s, i) => (
-            <div key={i} className="flex gap-1">
-              <b>{STATEMENT_LETTERS[i]})</b>
-              <div className="min-w-0">
-                <ExamMath text={s} />
-                <OptionMediaView media={q.optionMedia?.[i] ?? null} />
-              </div>
-            </div>
-          ))}
+      {pictures && (
+        <div className="paper-pictures mt-1 grid grid-cols-4 gap-2 pl-6">
+          {pictures.map((m, i) =>
+            m ? (
+              <figure key={i} className="m-0 text-center">
+                <PrintedPicture media={m} kind="option" />
+                <figcaption className="text-[10pt] font-bold">
+                  {q.kind === "mcq"
+                    ? `Hình ${OPTION_LETTERS[i]}`
+                    : `Hình ý ${STATEMENT_LETTERS[i]})`}
+                </figcaption>
+              </figure>
+            ) : (
+              <div key={i} />
+            ),
+          )}
         </div>
       )}
     </div>
