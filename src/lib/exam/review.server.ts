@@ -170,6 +170,8 @@ export interface ReportAttempt {
 }
 export interface AssignmentReport {
   title: string;
+  /** a paper exam: attempt times are the scan's */
+  paper: boolean;
   scale: number;
   scoreRule: string;
   students: { id: string; fullName: string; username: string; studentCode: string | null }[];
@@ -284,6 +286,7 @@ export async function teacherAssignmentReport(
   ].sort((x, y) => new Date(x.at).getTime() - new Date(y.at).getTime());
   return {
     title: (assignment as { title: string }).title,
+    paper: !!settings.paper,
     scale: settings.scale,
     scoreRule: settings.scoreRule,
     students: (

@@ -107,32 +107,50 @@ export async function preparePaperSheets(ownerId: string, assignmentId: string):
     .eq("assignment_id", a.id);
   const have = new Set(((existing ?? []) as { student_id: string }[]).map((r) => r.student_id));
   const codes = new Set(((existing ?? []) as { code: string }[]).map((r) => r.code));
-  const { drawForStudent } = await import("./attempt.server");
+  const todo = students.filter((s) => !have.has(s.id));
+  if (!todo.length) return 0;
+  const { drawForStudents } = await import("./attempt.server");
+  // drawForStudents reads the assignment row the way beginAttempt does
+  const exams = await drawForStudents(
+    a as never,
+    todo.map((s) => s.id),
+  );
+  const rowFor = (studentId: string) => {
+    const exam = exams.get(studentId)!;
+    let code = randomCode();
+    while (codes.has(code)) code = randomCode();
+    codes.add(code);
+    return {
+      owner_id: ownerId,
+      assignment_id: a.id,
+      student_id: studentId,
+      code,
+      exam_code: exam.code.slice(0, 200),
+      items: exam.items as never,
+    };
+  };
   let made = 0;
-  for (const s of students) {
-    if (have.has(s.id)) continue;
-    // drawForStudent reads the assignment row the way beginAttempt does
-    const exam = await drawForStudent(a as never, s.id);
-    for (let tries = 0; tries < 20; tries++) {
-      let code = randomCode();
-      while (codes.has(code)) code = randomCode();
-      const { error } = await db.from("exam_paper_sheets").insert({
-        owner_id: ownerId,
-        assignment_id: a.id,
-        student_id: s.id,
-        code,
-        exam_code: exam.code.slice(0, 200),
-        items: exam.items as never,
-      });
-      if (!error) {
-        codes.add(code);
-        made++;
-        break;
+  // the whole class in a few inserts; a clash (a code taken, a sheet made at the same moment)
+  // sends that batch one sheet at a time
+  for (let i = 0; i < todo.length; i += 50) {
+    const batch = todo.slice(i, i + 50);
+    const { error } = await db.from("exam_paper_sheets").insert(batch.map((s) => rowFor(s.id)));
+    if (!error) {
+      made += batch.length;
+      continue;
+    }
+    if (error.code !== "23505") throw new Error("Không tạo được đề cho học sinh");
+    for (const s of batch) {
+      for (let tries = 0; tries < 20; tries++) {
+        const { error } = await db.from("exam_paper_sheets").insert(rowFor(s.id));
+        if (!error) {
+          made++;
+          break;
+        }
+        // another sheet already has this student (made at the same moment): nothing to do
+        if (error.code === "23505" && /student/.test(error.message ?? "")) break;
+        if (error.code !== "23505") throw new Error("Không tạo được đề cho học sinh");
       }
-      // another sheet already has this student (made at the same moment): nothing to do
-      if (error.code === "23505" && /student/.test(error.message ?? "")) break;
-      if (error.code !== "23505") throw new Error("Không tạo được đề cho học sinh");
-      codes.add(code);
     }
   }
   return made;

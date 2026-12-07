@@ -84,30 +84,35 @@ function cryptoRandom(): () => number {
 
 /** A fresh exam for this student, preferring questions they have not had in earlier attempts. */
 export async function drawForStudent(assignment: AssignmentRow, studentId: string) {
+  return (await drawForStudents(assignment, [studentId])).get(studentId)!;
+}
+
+/**
+ * One exam per student, the question pool and earlier attempts read once for all of them
+ * (printing paper sheets for a whole class).
+ */
+export async function drawForStudents(assignment: AssignmentRow, studentIds: string[]) {
   const db = examDb();
   const slots = matrixSlotsSchema.parse(assignment.slots);
   const { loadSlotPool } = await import("./pool.server");
   const { pool } = await loadSlotPool(db, assignment.owner_id, slots);
-  const { data: earlier } = await db
-    .from("exam_attempts")
-    .select("items")
-    .eq("assignment_id", assignment.id)
-    .eq("student_id", studentId);
-  const avoid = new Set(
-    ((earlier ?? []) as { items: DrawnItem[] }[]).flatMap((a) =>
-      (a.items ?? []).map((i) => i.questionId),
-    ),
-  );
-  return drawExam(
-    slots,
-    pool,
-    cryptoRandom(),
-    {
-      shuffleOptions: assignment.shuffle_options,
-      shuffleOrder: assignment.shuffle_order,
-      shuffleStatements: !!assignment.shuffle_statements,
-    },
-    avoid,
+  const seen = new Map<string, Set<string>>(studentIds.map((id) => [id, new Set<string>()]));
+  for (let i = 0; i < studentIds.length; i += 100) {
+    const { data: earlier } = await db
+      .from("exam_attempts")
+      .select("student_id,items")
+      .eq("assignment_id", assignment.id)
+      .in("student_id", studentIds.slice(i, i + 100));
+    for (const a of (earlier ?? []) as { student_id: string; items: DrawnItem[] }[])
+      for (const it of a.items ?? []) seen.get(a.student_id)?.add(it.questionId);
+  }
+  const options = {
+    shuffleOptions: assignment.shuffle_options,
+    shuffleOrder: assignment.shuffle_order,
+    shuffleStatements: !!assignment.shuffle_statements,
+  };
+  return new Map(
+    studentIds.map((id) => [id, drawExam(slots, pool, cryptoRandom(), options, seen.get(id))]),
   );
 }
 

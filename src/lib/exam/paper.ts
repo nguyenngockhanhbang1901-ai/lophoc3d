@@ -308,7 +308,10 @@ export function answersFromMarks(
       return choices.some((c) => c !== null) ? { kind: "tf", choices } : null;
     }
     // short: the symbols of each column, left to right; empty columns are skipped
+    // (a blank column between filled ones is read as skipped, but the teacher checks it)
     let text = "";
+    let gap = false;
+    let skipped = false;
     for (let c = 0; c < SHORT_COLUMNS; c++) {
       const syms = on.flatMap((b) =>
         b.value.kind === "short" && b.value.column === c ? [b.value.symbol] : [],
@@ -317,8 +320,11 @@ export function answersFromMarks(
         issues.push({ item, text: `cột ${c + 1} tô nhiều ô` });
         return null;
       }
+      if (syms[0] !== undefined && gap) skipped = true;
+      if (syms[0] === undefined && text) gap = true;
       text += syms[0] ?? "";
     }
+    if (skipped) issues.push({ item, text: `bỏ trống cột ở giữa, đọc là "${text}"` });
     return text ? { kind: "short", text } : null;
   });
   return { answers, issues };

@@ -241,7 +241,7 @@ export async function downloadAssignmentReport(
         when(a.startedAt),
         when(a.completedAllAt),
         when(a.finishedAt),
-        minutes(a.startedAt, a.finishedAt),
+        report.paper ? "Bài giấy" : minutes(a.startedAt, a.finishedAt),
         a.correctCount === null ? "" : `${a.correctCount}/${a.questionCount}`,
         a.score ?? "",
         a.violationCount,
