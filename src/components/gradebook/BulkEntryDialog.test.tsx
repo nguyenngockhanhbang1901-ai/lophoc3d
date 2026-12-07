@@ -1,0 +1,103 @@
+import { describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen } from "@testing-library/react";
+
+vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
+const fns = vi.hoisted(() => ({
+  bulkScores: vi.fn().mockResolvedValue({ saved: 2, slot: 1, label: "1.2" }),
+}));
+vi.mock("@/lib/gradebook/gradebook.functions", () => fns);
+
+import { BulkEntryDialog, bulkChoices } from "./BulkEntryDialog";
+import { defaultColumns } from "@/lib/gradebook/scores";
+import type { BookData } from "@/lib/gradebook/gradebook.functions";
+
+const columns = defaultColumns(2).map((c) =>
+  c.key === "tx1" ? { ...c, subs: { labels: ["1.1", "1.2"], mode: "avg" as const } } : c,
+);
+const data: BookData = {
+  book: {
+    id: "b1",
+    classId: "c1",
+    className: "11A1",
+    subject: "Toán",
+    semester: 1,
+    schoolYear: "2026-2027",
+    studentCount: 2,
+    hasSmas: false,
+    updatedAt: "",
+    columns,
+    bonusTarget: null,
+    bonusRule: null,
+    termFrom: "",
+    termTo: "",
+  },
+  students: [
+    { id: "s1", fullName: "Dương Hoàng An", studentCode: null, status: "dang_hoc" },
+    { id: "s2", fullName: "Lê Thị Bình", studentCode: null, status: "dang_hoc" },
+  ],
+  scores: [{ studentId: "s1", key: "gk", num: 7, txt: null }],
+  bonus: [],
+  subs: [{ studentId: "s1", key: "tx1", slot: 1, num: 4, green: false }],
+  counts: {},
+};
+
+describe("Vào điểm hàng loạt", () => {
+  it("offers each sub-score column, a new one, and turning sub-scores on for a plain TX", () => {
+    const tx1 = columns.find((c) => c.key === "tx1")!;
+    expect(bulkChoices(columns, tx1).map((c) => c.label)).toEqual([
+      "Cột 1.1",
+      "Cột 1.2",
+      "Thêm cột phụ mới 1.3",
+    ]);
+    const tx2 = columns.find((c) => c.key === "tx2")!;
+    expect(bulkChoices(columns, tx2).map((c) => c.target.kind)).toEqual(["column", "new"]);
+    expect(bulkChoices(columns, tx2)[1]!.label).toContain("2.2");
+    const gk = columns.find((c) => c.key === "gk")!;
+    expect(bulkChoices(columns, gk)).toHaveLength(1);
+    const split = { ...tx1, subs: { labels: ["O1"], mode: "avg" as const, split: true } };
+    expect(bulkChoices(columns, split).map((c) => c.label)).toEqual([
+      "Thêm một điểm ở lớp",
+      "Online O1",
+      "Thêm cột online mới O2",
+    ]);
+  });
+
+  it("warns before replacing a column that has marks, then saves the whole class", async () => {
+    const onSaved = vi.fn();
+    render(<BulkEntryDialog data={data} onClose={() => {}} onSaved={onSaved} />);
+    fireEvent.change(screen.getByLabelText("Cột phụ"), { target: { value: "slot:1" } });
+    expect(screen.getByText(/đang có điểm của 1 học sinh/)).toBeTruthy();
+    // a column pasted from Excel fills down
+    fireEvent.paste(screen.getByLabelText("Điểm của Dương Hoàng An"), {
+      clipboardData: { getData: () => "8,5\n9\n" },
+    });
+    expect((screen.getByLabelText("Điểm của Lê Thị Bình") as HTMLInputElement).value).toBe("9");
+    fireEvent.click(screen.getByRole("button", { name: /Lưu/ }));
+    expect(screen.getByRole("alertdialog")).toBeTruthy();
+    expect(fns.bulkScores).not.toHaveBeenCalled();
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Thay thế" })));
+    expect(fns.bulkScores).toHaveBeenCalledWith({
+      data: {
+        bookId: "b1",
+        key: "tx1",
+        target: { kind: "slot", slot: 1 },
+        cells: [
+          { studentId: "s1", num: 8.5, txt: null },
+          { studentId: "s2", num: 9, txt: null },
+        ],
+      },
+    });
+    expect(onSaved).toHaveBeenCalledWith("Đã vào 2 điểm vào TX1 – cột 1.2.");
+  });
+
+  it("refuses a mark that is not 0–10 and says a blank will clear an old mark", () => {
+    render(<BulkEntryDialog data={data} onClose={() => {}} onSaved={() => {}} />);
+    fireEvent.change(screen.getByLabelText("Cột điểm"), { target: { value: "gk" } });
+    fireEvent.change(screen.getByLabelText("Điểm của Lê Thị Bình"), { target: { value: "12,5" } });
+    fireEvent.click(screen.getByRole("button", { name: /Lưu/ }));
+    expect(screen.getByText(/Có 1 ô không phải điểm/)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Điểm của Lê Thị Bình"), { target: { value: "6" } });
+    fireEvent.click(screen.getByRole("button", { name: /Lưu/ }));
+    expect(screen.getByRole("alertdialog").textContent).toContain("1 học sinh để trống sẽ bị xóa");
+  });
+});
