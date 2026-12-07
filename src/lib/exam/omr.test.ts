@@ -149,6 +149,43 @@ describe("readCard", { timeout: 30_000 }, () => {
     expect(reading!.filled.flatMap((f, i) => (f ? [i] : []))).toEqual([0, 5, 10]);
   });
 
+  it("reads through a shadow over half the card (each bubble against the paper around it)", () => {
+    const want = new Set<number>();
+    layout.bubbles.forEach((b, i) => {
+      if (b.value.kind === "mcq" && b.value.choice === b.item % 4) want.add(i);
+      if (b.value.kind === "tf" && b.value.value === (b.value.statement !== b.item % 4))
+        want.add(i);
+    });
+    const g = photo(tilted, want);
+    // the phone's shadow: the right half of the card 45 % darker
+    const fromPx = homography(
+      (
+        [
+          [0, 0],
+          [layout.width, 0],
+          [layout.width, layout.height],
+          [0, layout.height],
+        ] as Point[]
+      ).map((p) => apply(tilted, p)),
+      [
+        [0, 0],
+        [layout.width, 0],
+        [layout.width, layout.height],
+        [0, layout.height],
+      ],
+    )!;
+    for (let y = 0; y < g.height; y++)
+      for (let x = 0; x < g.width; x++)
+        if (apply(fromPx, [x, y])[0] > layout.width / 2)
+          g.data[y * g.width + x] = Math.round(g.data[y * g.width + x]! * 0.55);
+    const reading = readCard(g, layout, qrCorners(tilted));
+    expect(reading).not.toBeNull();
+    const wrong = reading!.filled.flatMap((f, i) => (f !== want.has(i) ? [i] : []));
+    // at most a bubble cut by the shadow's edge is misread, and it is flagged for the teacher
+    expect(wrong.length).toBeLessThanOrEqual(2);
+    for (const i of wrong) expect(reading!.unsure[i]).toBe(true);
+  });
+
   it("marks a faint, half-hearted mark as unsure", () => {
     const reading = readCard(
       photo(tilted, new Set([0]), 1400, 1000, new Set([5])),

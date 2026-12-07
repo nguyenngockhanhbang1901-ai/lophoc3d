@@ -252,17 +252,45 @@ export function readCard(g: Gray, layout: CardLayout, qrCorners: Point[]): CardR
   if (off > ppm * 3) return null;
 
   const means = layout.bubbles.map((b) => sampleDisc(g, H, b));
-  // paper brightness: a bright ring just outside each bubble's label area is not reliable, so use
-  // the brightest bubbles (most are empty) as the reference
+  // Each bubble is compared with the paper right around it (a ring just outside its printed
+  // circle), so a shadow or uneven light over part of the card darkens both alike and cancels
+  // out. Where that ring cannot be seen, the brightest bubbles (most are empty) stand in.
   const sorted = [...means].sort((a, b) => a - b);
-  const paper = sorted[Math.floor(sorted.length * 0.85)] ?? 255;
-  const ink = Math.min(sorted[0] ?? 0, paper * 0.4);
-  const darkness = means.map((m) =>
-    Math.max(0, Math.min(1, (paper - m) / Math.max(1, paper - ink))),
-  );
+  const global = sorted[Math.floor(sorted.length * 0.85)] ?? 255;
+  const contrast = layout.bubbles.map((b, i) => {
+    const paper = sampleRing(g, H, b) ?? global;
+    return Math.max(0, 1 - means[i]! / Math.max(1, paper));
+  });
+  // full darkness = the darkest mark on the card, but at least a clear 60 % contrast, so an
+  // empty card (no marks at all) never makes its printed letters look filled in
+  const ink = Math.max(0.6, ...contrast);
+  const darkness = contrast.map((c) => Math.max(0, Math.min(1, c / ink)));
   const filled = darkness.map((d) => d >= 0.5);
   const unsure = darkness.map((d) => d >= 0.3 && d < 0.6);
   return { filled, unsure, darkness, toImage: H };
+}
+
+/**
+ * Brightness of the paper just around a bubble: samples on a ring 0.35–0.65 mm outside its
+ * printed circle (inside the gap to the neighbouring bubbles: 0.35 mm left even in Phần III's
+ * close digit columns), taking a high percentile so the printed circle blurred into the ring, a
+ * filled neighbour on one side or a stray mark does not count.
+ * Null when too little of the ring is in the picture.
+ */
+function sampleRing(g: Gray, H: number[], b: Bubble): number | null {
+  const vals: number[] = [];
+  for (const d of [0.35, 0.5, 0.65])
+    for (let k = 0; k < 16; k++) {
+      const t = (k / 16) * 2 * Math.PI;
+      const [x, y] = apply(H, [b.x + (b.r + d) * Math.cos(t), b.y + (b.r + d) * Math.sin(t)]);
+      const xi = Math.round(x);
+      const yi = Math.round(y);
+      if (xi < 0 || yi < 0 || xi >= g.width || yi >= g.height) continue;
+      vals.push(g.data[yi * g.width + xi]!);
+    }
+  if (vals.length < 24) return null;
+  vals.sort((a, c) => a - c);
+  return vals[Math.floor(vals.length * 0.75)]!;
 }
 
 /** Mean brightness inside 60 % of a bubble's radius (the printed ring stays outside). */
