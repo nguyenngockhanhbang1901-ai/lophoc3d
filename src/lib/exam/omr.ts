@@ -233,23 +233,36 @@ export function readCard(g: Gray, layout: CardLayout, qrCorners: Point[]): CardR
     ([x, y]) => x / W + y / Hh, // bottom-right
     ([x, y]) => -x / W + y / Hh, // bottom-left
   ];
-  const found: Point[] = [];
-  for (const sc of score) {
-    let best: (typeof marks)[number] | null = null;
-    for (const m of marks) if (!best || sc(m.mm) > sc(best.mm)) best = m;
-    if (!best) return null;
-    found.push([best.s.cx, best.s.cy]);
-  }
-  const H = homography(layout.fiducials as Point[], found);
-  if (!H) return null;
-  // check: the corners found must put the QR code where it was seen (else a corner is hidden
-  // and something else was taken for it)
-  const off = Math.max(
-    ...qrMm.map((p, i) =>
-      Math.hypot(apply(H, p)[0] - qrCorners[i]![0], apply(H, p)[1] - qrCorners[i]![1]),
-    ),
-  );
-  if (off > ppm * 3) return null;
+  // The few marks furthest towards each corner are the candidates; the four that put the QR
+  // code exactly where it was seen win (a smudge or the paper's edge beyond the card loses).
+  const K = 4;
+  const candidates = score.map((sc) => [...marks].sort((a, b) => sc(b.mm) - sc(a.mm)).slice(0, K));
+  if (candidates.some((c) => !c.length)) return null;
+  const offOf = (H: number[]) =>
+    Math.max(
+      ...qrMm.map((p, i) => {
+        const [x, y] = apply(H, p);
+        return Math.hypot(x - qrCorners[i]![0], y - qrCorners[i]![1]);
+      }),
+    );
+  let H: number[] | null = null;
+  let bestOff = Infinity;
+  for (const a of candidates[0]!)
+    for (const b of candidates[1]!)
+      for (const c of candidates[2]!)
+        for (const d of candidates[3]!) {
+          const found: Point[] = [a, b, c, d].map((m) => [m.s.cx, m.s.cy]);
+          const h = homography(layout.fiducials as Point[], found);
+          if (!h) continue;
+          const off = offOf(h);
+          if (off < bestOff) {
+            bestOff = off;
+            H = h;
+          }
+        }
+  // the corners found must put the QR code where it was seen (else a corner is hidden and
+  // something else was taken for it)
+  if (!H || bestOff > ppm * 3) return null;
 
   const means = layout.bubbles.map((b) => sampleDisc(g, H, b));
   // Each bubble is compared with the paper right around it (a ring just outside its printed
