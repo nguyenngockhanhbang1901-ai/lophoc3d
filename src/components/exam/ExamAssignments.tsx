@@ -1041,6 +1041,7 @@ function AssignmentForm({
 function Results({ assignment }: { assignment: AssignmentSummary }) {
   const load = useServerFn(assignmentResults);
   const [rows, setRows] = useState<StudentResult[] | null>(null);
+  const paper = !!assignment.settings.paper;
   const [error, setError] = useState("");
   const refresh = useCallback(() => {
     load({ data: { assignmentId: assignment.id } })
@@ -1255,7 +1256,11 @@ function Results({ assignment }: { assignment: AssignmentSummary }) {
                       {last?.finishedAt ? formatTime(last.finishedAt) : ""}
                     </td>
                     <td className="p-2">
-                      {last ? minutesBetween(last.startedAt, last.finishedAt) : ""}
+                      {last
+                        ? paper
+                          ? "Bài giấy"
+                          : minutesBetween(last.startedAt, last.finishedAt)
+                        : ""}
                     </td>
                     <td className="p-2">
                       {last?.correctCount !== null && last?.correctCount !== undefined
@@ -1284,6 +1289,7 @@ function Results({ assignment }: { assignment: AssignmentSummary }) {
               key={`${detailOf.student.studentId}:${detailOf.tab}`}
               student={detailOf.student}
               initialTab={detailOf.tab}
+              paper={paper}
             />
           )}
         </DialogContent>
@@ -1352,9 +1358,12 @@ const CLOCK = new Intl.DateTimeFormat("vi-VN", {
 function AttemptDetailView({
   student,
   initialTab = "timeline",
+  paper = false,
 }: {
   student: StudentResult;
   initialTab?: "timeline" | "questions";
+  /** a scanned paper: its times are the scan's, not working time */
+  paper?: boolean;
 }) {
   const load = useServerFn(attemptDetail);
   const [attemptId, setAttemptId] = useState(student.attempts[student.attempts.length - 1]!.id);
@@ -1395,16 +1404,22 @@ function AttemptDetailView({
             <dd className="font-semibold">
               {detail.score === null ? "—" : `${formatPoints(detail.score)}/${detail.scale}`}
             </dd>
-            <dt className="text-muted-foreground">Bắt đầu</dt>
-            <dd>{formatTime(detail.startedAt)}</dd>
-            <dt className="text-muted-foreground">Kết thúc</dt>
-            <dd>{formatTime(detail.finishedAt)}</dd>
-            <dt className="text-muted-foreground">Làm xong lượt đầu</dt>
+            <dt className="text-muted-foreground">{paper ? "Quét lúc" : "Bắt đầu"}</dt>
             <dd>
-              {detail.completedAllAt
-                ? `sau ${minutesBetween(detail.startedAt, detail.completedAllAt)} phút`
-                : "—"}
+              {formatTime(paper ? (detail.finishedAt ?? detail.startedAt) : detail.startedAt)}
             </dd>
+            {!paper && (
+              <>
+                <dt className="text-muted-foreground">Kết thúc</dt>
+                <dd>{formatTime(detail.finishedAt)}</dd>
+                <dt className="text-muted-foreground">Làm xong lượt đầu</dt>
+                <dd>
+                  {detail.completedAllAt
+                    ? `sau ${minutesBetween(detail.startedAt, detail.completedAllAt)} phút`
+                    : "—"}
+                </dd>
+              </>
+            )}
             <dt className="text-muted-foreground">Câu đã sửa</dt>
             <dd>
               {detail.editCount}/{detail.questions.length}

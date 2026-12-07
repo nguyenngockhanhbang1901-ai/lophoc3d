@@ -871,6 +871,10 @@ html.presenting .teacher-presentation .goal-results-layout.quiz-results .case-bu
 .paper-part { break-after: avoid; }
 .paper-figure { display: block; max-width: 100%; max-height: 42mm; margin: 1mm 0; object-fit: contain; border: 0; }
 .paper-figure-small { max-height: 34mm; margin: 0 auto; }
+.paper-flow { width: 100%; border-collapse: collapse; }
+.paper-flow td { padding: 0; vertical-align: top; }
+.paper-flow thead { display: table-header-group; }
+.paper-runhead { padding-bottom: 1.5mm !important; font-size: 9pt; text-align: right; font-style: italic; }
 @page paper { size: A4; margin: 10mm 12mm; }
 @media print {
   body:has(.paper-print-root) > *:not(.paper-print-root) { display: none !important; }

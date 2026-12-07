@@ -85,6 +85,19 @@ describe("answersFromMarks", () => {
     expect(answers[2]).toBeNull(); // nothing usable left
     expect(issues.map((i) => i.item)).toEqual([1, 2]);
   });
+
+  it("flags a short answer with a blank column between filled ones, a blank right end is fine", () => {
+    const short = (cols: Record<number, string>) =>
+      fill(
+        (b) => b.item === 3 && b.value.kind === "short" && cols[b.value.column] === b.value.symbol,
+      );
+    const gap = answersFromMarks(k, bubbles, short({ 0: "1", 2: "5" }));
+    expect(gap.answers[3]).toEqual({ kind: "short", text: "15" });
+    expect(gap.issues).toEqual([{ item: 3, text: 'bỏ trống cột ở giữa, đọc là "15"' }]);
+    // written from the left, or pushed to the right: nothing to check
+    expect(answersFromMarks(k, bubbles, short({ 0: "1", 1: "5" })).issues).toEqual([]);
+    expect(answersFromMarks(k, bubbles, short({ 2: "1", 3: "5" })).issues).toEqual([]);
+  });
 });
 
 describe("QR text", () => {

@@ -36,7 +36,7 @@ const fmt = (n: number | null | undefined) =>
 
 function QrPath({ text, x, y, size }: { text: string; x: number; y: number; size: number }) {
   const d = useMemo(() => {
-    const q = QRCode.create(text, { errorCorrectionLevel: "L" });
+    const q = QRCode.create(text, { errorCorrectionLevel: "Q" }); // the text is always 47 characters: version 3, as "M" would be
     const n = q.modules.size;
     const m = size / n;
     let path = "";
@@ -255,29 +255,48 @@ export function PrintedSheet({ sheet, bundle }: { sheet: PaperSheetView; bundle:
   let part: QuestionKind | null = null;
   return (
     <section className="paper-sheet">
-      <AnswerCard layout={layout} qr={sheet.qr} lines={cardLines(sheet, bundle)} />
-      <h2 className="mt-3 text-center text-[13pt] font-bold uppercase">
-        {bundle.assignment.title}
-      </h2>
-      <p className="mb-2 text-center text-[10pt] italic">
-        Lớp {bundle.assignment.className} · Thời gian làm bài: {bundle.assignment.durationMinutes}{" "}
-        phút · Mã phiếu {sheet.code}
-      </p>
-      {questions.map((q, i) => {
-        const kind = sheet.items[i]!.kind as QuestionKind;
-        const heading = kind !== part ? PART_TITLE[kind] : null;
-        part = kind;
-        return (
-          <div key={i}>
-            {heading && <h3 className="paper-part">{heading}</h3>}
-            {q ? (
-              <PrintedQuestion n={i + 1} q={q} />
-            ) : (
-              <p className="paper-question italic">Câu {i + 1}. (Câu hỏi đã bị xóa)</p>
-            )}
-          </div>
-        );
-      })}
+      {/* a table so the browser repeats the name line at the top of every printed page:
+          a page that comes loose from the stapled sheet still says whose it is */}
+      <table className="paper-flow">
+        <thead>
+          <tr>
+            <td className="paper-runhead">
+              {sheet.fullName} · Lớp {bundle.assignment.className} · Mã phiếu {sheet.code}
+            </td>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>
+              <AnswerCard layout={layout} qr={sheet.qr} lines={cardLines(sheet, bundle)} />
+              <h2 className="mt-3 text-center text-[13pt] font-bold uppercase">
+                {bundle.assignment.title}
+              </h2>
+              <p className="mb-2 text-center text-[10pt] italic">
+                Lớp {bundle.assignment.className} · Thời gian làm bài:{" "}
+                {bundle.assignment.durationMinutes} phút · Mã phiếu {sheet.code}
+              </p>
+            </td>
+          </tr>
+          {questions.map((q, i) => {
+            const kind = sheet.items[i]!.kind as QuestionKind;
+            const heading = kind !== part ? PART_TITLE[kind] : null;
+            part = kind;
+            return (
+              <tr key={i}>
+                <td>
+                  {heading && <h3 className="paper-part">{heading}</h3>}
+                  {q ? (
+                    <PrintedQuestion n={i + 1} q={q} />
+                  ) : (
+                    <p className="paper-question italic">Câu {i + 1}. (Câu hỏi đã bị xóa)</p>
+                  )}
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
     </section>
   );
 }
@@ -648,9 +667,12 @@ export function PaperScanner({
     return { answers, graded };
   }, [pending, bundle]);
 
+  // one save at a time: the countdown and a tap on Lưu can land together
+  const savingRef = useRef(false);
   const commit = useCallback(async () => {
     const p = pendingRef.current;
-    if (!p || !preview) return;
+    if (!p || !preview || savingRef.current) return;
+    savingRef.current = true;
     setSaving(true);
     setError("");
     try {
@@ -665,6 +687,7 @@ export function PaperScanner({
     } catch (e) {
       setError(message(e));
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   }, [assignmentId, preview, save, onSaved]);

@@ -20,6 +20,7 @@ const { downloadAssignmentReport } = await import("./files");
 it("writes the four report sheets, cancelled attempts included", async () => {
   await downloadAssignmentReport({
     title: "Kiểm tra 15 phút",
+    paper: false,
     scale: 10,
     scoreRule: "latest",
     students: [

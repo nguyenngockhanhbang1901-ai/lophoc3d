@@ -124,6 +124,57 @@ describe("paper exams", () => {
     expect(new Set(b.sheets.map((s) => s.code)).size).toBe(2);
   });
 
+  it("draws a whole class in a few queries; a code clash falls back to one sheet at a time", async () => {
+    for (let i = 0; i < 70; i++)
+      db.rows("exam_students").push({
+        id: `c3c3c3c3-0000-4000-8000-${String(i).padStart(12, "0")}`,
+        class_id: CLASS,
+        owner_id: OWNER,
+        full_name: `Học sinh ${i}`,
+        student_code: null,
+      });
+    db.uniques.push({ table: "exam_paper_sheets", columns: ["assignment_id", "code"] });
+    const tables: string[] = [];
+    const realFrom = db.from.bind(db);
+    let clashed = false;
+    db.from = ((table: string) => {
+      tables.push(table);
+      const q = realFrom(table);
+      const insert = q.insert.bind(q);
+      // another teacher's tab makes a sheet with the first batch's first code at that moment
+      q.insert = ((rows: Record<string, unknown> | Record<string, unknown>[]) => {
+        if (table === "exam_paper_sheets" && Array.isArray(rows) && !clashed) {
+          clashed = true;
+          db.rows("exam_paper_sheets").push({
+            id: db.id(),
+            owner_id: OWNER,
+            assignment_id: A,
+            student_id: "f0f0f0f0-0000-4000-8000-000000000000",
+            code: rows[0]!["code"],
+            items: [],
+          });
+        }
+        return insert(rows);
+      }) as typeof q.insert;
+      return q;
+    }) as typeof db.from;
+    expect(await preparePaperSheets(OWNER, A)).toBe(72);
+    db.from = realFrom;
+    expect(clashed).toBe(true);
+    const sheets = db
+      .rows("exam_paper_sheets")
+      .filter(
+        (r) =>
+          r["assignment_id"] === A && r["student_id"] !== "f0f0f0f0-0000-4000-8000-000000000000",
+      );
+    expect(sheets).toHaveLength(72);
+    expect(new Set(db.rows("exam_paper_sheets").map((r) => r["code"])).size).toBe(73);
+    // questions read once for the class, not once per student
+    expect(tables.filter((t) => t === "exam_questions").length).toBeLessThanOrEqual(2);
+    // read + 2 batches + the clashing batch's 50 one by one (+1 retry for the taken code)
+    expect(tables.filter((t) => t === "exam_paper_sheets").length).toBeLessThanOrEqual(54);
+  });
+
   it("refuses an online assignment and another teacher", async () => {
     seed(false);
     await expect(preparePaperSheets(OWNER, A)).rejects.toThrow("không phải bài thi trên giấy");
