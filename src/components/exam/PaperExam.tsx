@@ -16,10 +16,12 @@ import {
   cardLayout,
   optionColumns,
   parseQrText,
+  shortTextFits,
+  withItemAnswer,
   type CardLayout,
   type SheetIssue,
 } from "@/lib/exam/paper";
-import { readCard, toGray, type Point } from "@/lib/exam/omr";
+import { readCard, toGray, warpCard, type Point } from "@/lib/exam/omr";
 import { scoreAttempt, studentQuestion, type StudentQuestion } from "@/lib/exam/assignment";
 import { OPTION_LETTERS, STATEMENT_LETTERS, type QuestionKind } from "@/lib/exam/questions";
 import type { StudentAnswer } from "@/lib/exam/grading";
@@ -429,7 +431,7 @@ function readDelay(): number {
   }
 }
 
-interface Pending {
+export interface Pending {
   sheet: PaperSheetView;
   qr: string;
   layout: CardLayout;
@@ -437,9 +439,19 @@ interface Pending {
   unsure: boolean[];
   /** the marks as read, to tell whether the teacher changed something */
   read: boolean[];
+  /** questions in the "Sửa câu" list: those with an issue when read, and any the teacher adds */
+  rows: number[];
+  /** questions the teacher has confirmed or set by hand: their issues are settled */
+  confirmed: number[];
+  /** the straightened card as a JPEG data URL, kept with the paper */
+  photo: string | null;
 }
 
-function issuesOf(p: Pending): SheetIssue[] {
+export function issuesOf(
+  p: Pick<Pending, "sheet" | "layout" | "marks" | "unsure" | "read"> & {
+    confirmed?: number[];
+  },
+): SheetIssue[] {
   const kinds = p.sheet.items.map((i) => i.kind) as QuestionKind[];
   const { issues } = answersFromMarks(kinds, p.layout.bubbles, p.marks);
   const doubtful = new Set(
@@ -450,7 +462,258 @@ function issuesOf(p: Pending): SheetIssue[] {
     ...[...doubtful]
       .filter((item) => !issues.some((x) => x.item === item))
       .map((item) => ({ item, text: "có ô tô mờ, cần xem lại" })),
-  ].sort((a, b) => a.item - b.item);
+  ]
+    .filter((x) => !p.confirmed?.includes(x.item))
+    .sort((a, b) => a.item - b.item);
+}
+
+/** The card straightened out of the camera picture, as a JPEG for keeping with the paper. */
+function cardPhoto(
+  rgba: Uint8ClampedArray,
+  width: number,
+  height: number,
+  toImage: number[],
+  layout: CardLayout,
+): string | null {
+  try {
+    const img = warpCard(rgba, width, height, toImage, layout, 6, 4);
+    const c = document.createElement("canvas");
+    c.width = img.width;
+    c.height = img.height;
+    const ctx = c.getContext("2d");
+    if (!ctx) return null;
+    ctx.putImageData(new ImageData(img.data, img.width, img.height), 0, 0);
+    for (const q of [0.82, 0.7, 0.55]) {
+      const url = c.toDataURL("image/jpeg", q);
+      if (url.length < 1_000_000) return url;
+    }
+  } catch {
+    // no photo: the paper is saved all the same
+  }
+  return null;
+}
+
+const answerText = (a: StudentAnswer | null | undefined): string => {
+  if (!a) return "bỏ trống";
+  if (a.kind === "mcq") return a.choice === null ? "bỏ trống" : OPTION_LETTERS[a.choice]!;
+  if (a.kind === "tf")
+    return a.choices
+      .map((c, i) => `${STATEMENT_LETTERS[i]}) ${c === null ? "–" : c ? "Đ" : "S"}`)
+      .join("  ");
+  return a.text || "bỏ trống";
+};
+
+/** One question of the "Sửa câu" list: what the machine read, and buttons to set the answer. */
+function ItemEditor({
+  item,
+  kind,
+  answer,
+  issue,
+  confirmed,
+  onSet,
+  onConfirm,
+}: {
+  item: number;
+  kind: QuestionKind;
+  answer: StudentAnswer | null;
+  issue: string | null;
+  confirmed: boolean;
+  onSet: (a: StudentAnswer | null) => void;
+  onConfirm: () => void;
+}) {
+  const [text, setText] = useState(answer?.kind === "short" ? answer.text : "");
+  useEffect(() => setText(answer?.kind === "short" ? answer.text : ""), [answer]);
+  const pick = "h-8 min-w-8 rounded border px-2 text-sm font-semibold";
+  const on = "border-blue-700 bg-blue-700 text-white";
+  const off = "border-neutral-300 bg-white text-neutral-800 hover:bg-neutral-100";
+  return (
+    <li className="rounded border border-neutral-200 p-2">
+      <div className="flex flex-wrap items-baseline gap-x-2 text-sm">
+        <b>Câu {item + 1}</b>
+        <span>
+          Đang lấy: <b>{answerText(answer)}</b>
+        </span>
+        {issue && <span className="text-amber-800">({issue})</span>}
+        {confirmed && !issue && <span className="text-green-700">✓ đã xác nhận</span>}
+        {issue && (
+          <Button size="sm" variant="outline" className="ml-auto h-7" onClick={onConfirm}>
+            <Check /> Đúng như vậy
+          </Button>
+        )}
+      </div>
+      <div className="mt-1 flex flex-wrap items-center gap-1">
+        {kind === "mcq" && (
+          <>
+            {OPTION_LETTERS.slice(0, 4).map((l, c) => (
+              <button
+                key={l}
+                type="button"
+                className={`${pick} ${answer?.kind === "mcq" && answer.choice === c ? on : off}`}
+                onClick={() => onSet({ kind: "mcq", choice: c })}
+              >
+                {l}
+              </button>
+            ))}
+            <button
+              type="button"
+              className={`${pick} ${!answer || (answer.kind === "mcq" && answer.choice === null) ? on : off}`}
+              onClick={() => onSet(null)}
+            >
+              Bỏ trống
+            </button>
+          </>
+        )}
+        {kind === "tf" &&
+          STATEMENT_LETTERS.slice(0, 4).map((l, st) => {
+            const cur = answer?.kind === "tf" ? (answer.choices[st] ?? null) : null;
+            const set = (v: boolean | null) => {
+              const choices = [0, 1, 2, 3].map((k) =>
+                k === st ? v : answer?.kind === "tf" ? (answer.choices[k] ?? null) : null,
+              );
+              onSet(choices.some((x) => x !== null) ? { kind: "tf", choices } : null);
+            };
+            return (
+              <span key={l} className="mr-2 inline-flex items-center gap-1 text-sm">
+                {l})
+                <button
+                  type="button"
+                  className={`${pick} ${cur === true ? on : off}`}
+                  onClick={() => set(true)}
+                >
+                  Đ
+                </button>
+                <button
+                  type="button"
+                  className={`${pick} ${cur === false ? on : off}`}
+                  onClick={() => set(false)}
+                >
+                  S
+                </button>
+                <button
+                  type="button"
+                  className={`${pick} ${cur === null ? on : off}`}
+                  onClick={() => set(null)}
+                >
+                  –
+                </button>
+              </span>
+            );
+          })}
+        {kind === "short" && (
+          <form
+            className="flex items-center gap-1"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const t = text.trim().replace(".", ",");
+              if (shortTextFits(t)) onSet(t ? { kind: "short", text: t } : null);
+            }}
+          >
+            <input
+              className="h-8 w-28 rounded border border-neutral-300 px-2 font-mono"
+              aria-label={`Đáp án câu ${item + 1}`}
+              inputMode="decimal"
+              value={text}
+              maxLength={4}
+              onChange={(e) => setText(e.target.value)}
+            />
+            <Button
+              size="sm"
+              type="submit"
+              className="h-8"
+              disabled={!shortTextFits(text.trim().replace(".", ","))}
+            >
+              Đặt
+            </Button>
+            <span className="text-xs text-neutral-500">
+              tối đa 4 ký tự: dấu - đầu, dấu phẩy, chữ số
+            </span>
+          </form>
+        )}
+      </div>
+    </li>
+  );
+}
+
+/**
+ * "Sửa câu": the questions the machine was unsure of (and any the teacher adds), each with the
+ * answer being taken and buttons to confirm it or set another — no need to scan again.
+ */
+export function EditList({
+  pending,
+  answers,
+  issues,
+  onChange,
+}: {
+  pending: Pending;
+  answers: (StudentAnswer | null)[];
+  issues: SheetIssue[];
+  onChange: (f: (p: Pending) => Pending) => void;
+}) {
+  const n = pending.sheet.items.length;
+  const confirm = (item: number) => (p: Pending) =>
+    p.confirmed.includes(item) ? p : { ...p, confirmed: [...p.confirmed, item] };
+  return (
+    <div className="mt-2 rounded border border-amber-300 bg-amber-50 p-2">
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        <b>
+          {issues.length
+            ? `Cần xem lại ${new Set(issues.map((x) => x.item)).size} câu`
+            : pending.rows.length
+              ? "Đã xác nhận hết, bấm Lưu"
+              : "Máy đọc rõ cả phiếu"}
+        </b>
+        <label className="ml-auto flex items-center gap-1">
+          Sửa câu
+          <select
+            className="rounded border border-neutral-300 bg-white px-1 py-0.5"
+            aria-label="Sửa câu"
+            value=""
+            onChange={(e) => {
+              const item = Number(e.target.value);
+              onChange((p) =>
+                p.rows.includes(item) ? p : { ...p, rows: [...p.rows, item].sort((a, b) => a - b) },
+              );
+            }}
+          >
+            <option value="">chọn…</option>
+            {Array.from({ length: n }, (_, i) => (
+              <option key={i} value={i}>
+                Câu {i + 1}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      {pending.rows.length > 0 && (
+        <ul className="mt-1 grid gap-1">
+          {pending.rows.map((item) => (
+            <ItemEditor
+              key={item}
+              item={item}
+              kind={pending.sheet.items[item]!.kind as QuestionKind}
+              answer={answers[item] ?? null}
+              issue={
+                issues
+                  .filter((x) => x.item === item)
+                  .map((x) => x.text)
+                  .join("; ") || null
+              }
+              confirmed={pending.confirmed.includes(item)}
+              onConfirm={() => onChange(confirm(item))}
+              onSet={(a) =>
+                onChange((p) =>
+                  confirm(item)({
+                    ...p,
+                    marks: withItemAnswer(p.layout.bubbles, p.marks, item, a),
+                  }),
+                )
+              }
+            />
+          ))}
+        </ul>
+      )}
+    </div>
+  );
 }
 
 /** Full-screen camera that reads the cards one after another. */
@@ -610,7 +873,8 @@ export function PaperScanner({
       const fctx = full.getContext("2d", { willReadFrequently: true });
       if (!fctx) return;
       fctx.drawImage(v, 0, 0, W, H);
-      const gray = toGray(fctx.getImageData(0, 0, W, H).data, W, H);
+      const rgba = fctx.getImageData(0, 0, W, H).data;
+      const gray = toGray(rgba, W, H);
       const L = code.location;
       const corners: Point[] = [
         L.topLeftCorner,
@@ -633,13 +897,19 @@ export function PaperScanner({
         return;
       }
       last.current = null;
-      setPending({
+      const base = {
         sheet,
         qr: code.data,
         layout,
         marks: reading.filled,
         unsure: reading.unsure,
         read: reading.filled,
+      };
+      setPending({
+        ...base,
+        rows: [...new Set(issuesOf(base).map((x) => x.item))],
+        confirmed: [],
+        photo: cardPhoto(rgba, W, H, reading.toImage, layout),
       });
     };
     tick();
@@ -677,7 +947,12 @@ export function PaperScanner({
     setError("");
     try {
       const r = await save({
-        data: { assignmentId, qr: p.qr, answers: preview.answers as (StudentAnswer | null)[] },
+        data: {
+          assignmentId,
+          qr: p.qr,
+          answers: preview.answers as (StudentAnswer | null)[],
+          ...(p.photo ? { photo: p.photo } : {}),
+        },
       });
       seen.current.set(p.sheet.id, Date.now());
       setScanned((x) => new Set(x).add(p.sheet.id));
@@ -784,23 +1059,20 @@ export function PaperScanner({
                 </span>
               </div>
               <p className="text-xs text-neutral-600">
-                Đúng {preview.graded.correctCount}/{pending.sheet.items.length} câu (dự kiến). Chạm
-                vào một ô để sửa nếu máy đọc sai.
+                Đúng {preview.graded.correctCount}/{pending.sheet.items.length} câu (dự kiến). Sửa
+                đáp án ở danh sách bên dưới, hoặc chạm vào một ô trên phiếu.
               </p>
               {rescan && (
                 <p className="mt-1 rounded bg-amber-100 px-2 py-1 text-sm text-amber-900">
                   Phiếu này đã được chấm trước đó. Bấm Lưu để ghi đè bài cũ.
                 </p>
               )}
-              {issues.length > 0 && (
-                <ul className="mt-1 rounded bg-amber-100 px-2 py-1 text-sm text-amber-900">
-                  {issues.map((x, i) => (
-                    <li key={i}>
-                      Câu {x.item + 1}: {x.text}
-                    </li>
-                  ))}
-                </ul>
-              )}
+              <EditList
+                pending={pending}
+                answers={preview.answers}
+                issues={issues}
+                onChange={(f) => setPending((p) => (p ? f(p) : p))}
+              />
               <AnswerCard
                 className="mt-2"
                 layout={pending.layout}
@@ -816,12 +1088,21 @@ export function PaperScanner({
               />
               <div className="mt-2 flex flex-wrap items-center gap-2">
                 <Button disabled={saving} onClick={() => void commit()}>
-                  <Check /> {saving ? "Đang lưu…" : left !== null ? `Lưu (${left})` : "Lưu"}
+                  <Check />{" "}
+                  {saving
+                    ? "Đang lưu…"
+                    : left !== null
+                      ? `Lưu (${left})`
+                      : issues.length
+                        ? `Lưu (còn ${issues.length} câu chưa xác nhận)`
+                        : "Lưu và lấy điểm"}
                 </Button>
                 {edited && (
                   <Button
                     variant="outline"
-                    onClick={() => setPending((p) => (p ? { ...p, marks: p.read } : p))}
+                    onClick={() =>
+                      setPending((p) => (p ? { ...p, marks: p.read, confirmed: [] } : p))
+                    }
                   >
                     <Undo2 /> Như máy đọc
                   </Button>

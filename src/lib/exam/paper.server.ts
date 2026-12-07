@@ -305,6 +305,96 @@ export interface SavedScan {
   total: number;
   /** the sheet had been scanned before and this replaced it */
   replaced: boolean;
+  /** the photo of the card was kept with the paper */
+  photoSaved: boolean;
+}
+
+// ---------- photos of the scanned cards ----------
+// A private Storage bucket made on first use (no schema change). One picture per sheet at
+// <owner>/<sheet id>.jpg, replaced by a rescan; only the teacher gets a short-lived link to it.
+
+export const SCAN_BUCKET = "exam-paper-scans";
+export const SCAN_MAX_BYTES = 800_000;
+const JPEG_DATA_URL = /^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/;
+
+type Store = {
+  getBucket(id: string): PromiseLike<{ data: unknown }>;
+  createBucket(id: string, o: object): PromiseLike<{ error: { message: string } | null }>;
+  from(bucket: string): {
+    upload(path: string, body: Uint8Array, o: object): PromiseLike<{ error: unknown }>;
+    remove(paths: string[]): PromiseLike<unknown>;
+    createSignedUrl(
+      path: string,
+      seconds: number,
+    ): PromiseLike<{ data: { signedUrl: string } | null }>;
+  };
+};
+
+function scanStore(): Store | null {
+  return ((examDb() as unknown as { storage?: Store }).storage ?? null) as Store | null;
+}
+
+const scanPath = (ownerId: string, sheetId: string) => `${ownerId}/${sheetId}.jpg`;
+
+let bucketReady: Promise<void> | null = null;
+function ensureScanBucket(store: Store): Promise<void> {
+  if (!bucketReady) {
+    bucketReady = (async () => {
+      const { data } = await store.getBucket(SCAN_BUCKET);
+      if (data) return;
+      const { error } = await store.createBucket(SCAN_BUCKET, {
+        public: false,
+        fileSizeLimit: SCAN_MAX_BYTES,
+        allowedMimeTypes: ["image/jpeg"],
+      });
+      if (error && !/already exists/i.test(error.message)) throw new Error(error.message);
+    })();
+    bucketReady.catch(() => (bucketReady = null));
+  }
+  return bucketReady;
+}
+
+/** Keep the card's photo with the sheet (replacing a rescan's). False when it could not be kept. */
+async function keepScanPhoto(ownerId: string, sheetId: string, photo: string | undefined) {
+  const store = scanStore();
+  if (!store) return false;
+  const path = scanPath(ownerId, sheetId);
+  try {
+    const m = photo ? JPEG_DATA_URL.exec(photo) : null;
+    const bytes = m ? Uint8Array.from(atob(m[1]!), (c) => c.charCodeAt(0)) : null;
+    if (bytes && bytes.length && bytes.length <= SCAN_MAX_BYTES) {
+      await ensureScanBucket(store);
+      const { error } = await store
+        .from(SCAN_BUCKET)
+        .upload(path, bytes, { contentType: "image/jpeg", upsert: true });
+      if (!error) return true;
+    }
+    // no new picture: an earlier scan's photo would show other marks than the saved answers
+    await store.from(SCAN_BUCKET).remove([path]);
+  } catch {
+    // the paper is saved all the same
+  }
+  return false;
+}
+
+/** A short-lived link to the photo of a scanned paper, or null (online paper, no photo). */
+export async function scanPhotoUrl(ownerId: string, attemptId: string): Promise<string | null> {
+  const { data } = await examDb()
+    .from("exam_paper_sheets")
+    .select("id")
+    .eq("attempt_id", attemptId)
+    .eq("owner_id", ownerId)
+    .maybeSingle();
+  const store = scanStore();
+  if (!data || !store) return null;
+  try {
+    const { data: signed } = await store
+      .from(SCAN_BUCKET)
+      .createSignedUrl(scanPath(ownerId, (data as { id: string }).id), 3600);
+    return signed?.signedUrl ?? null;
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -313,7 +403,13 @@ export interface SavedScan {
  */
 export async function savePaperScan(
   ownerId: string,
-  input: { assignmentId: string; qr: string; answers: (StudentAnswer | null)[] },
+  input: {
+    assignmentId: string;
+    qr: string;
+    answers: (StudentAnswer | null)[];
+    /** the straightened card as a JPEG data URL */
+    photo?: string | undefined;
+  },
 ): Promise<SavedScan> {
   const sheet = await sheetFromQr(ownerId, input.qr);
   if (sheet.assignment_id !== input.assignmentId) throw new Error("Phiếu này thuộc bài giao khác");
@@ -423,6 +519,7 @@ export async function savePaperScan(
     correctCount: done?.correct_count ?? null,
     total: sheet.items.length,
     replaced,
+    photoSaved: await keepScanPhoto(ownerId, sheet.id, input.photo),
   };
 }
 

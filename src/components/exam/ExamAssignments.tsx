@@ -42,6 +42,7 @@ function analysisReady(a: AssignmentSummary): boolean {
   );
 }
 import type { AttemptDetail } from "@/lib/exam/review.server";
+import { paperScanPhoto } from "@/lib/exam/paper.functions";
 import { paperSummary, type MissedQuestion, type ReviewQuestion } from "@/lib/exam/review";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -1376,6 +1377,19 @@ function AttemptDetailView({
       .then(setDetail)
       .catch((e) => setError(message(e)));
   }, [load, attemptId]);
+  // a scanned paper: the photo of the student's answer card, above everything else
+  const loadPhoto = useServerFn(paperScanPhoto);
+  const [photo, setPhoto] = useState<{ attemptId: string; url: string | null } | null>(null);
+  useEffect(() => {
+    if (!paper) return;
+    let live = true;
+    loadPhoto({ data: { attemptId } })
+      .then((r) => live && setPhoto({ attemptId, url: r.url }))
+      .catch(() => live && setPhoto({ attemptId, url: null }));
+    return () => {
+      live = false;
+    };
+  }, [paper, loadPhoto, attemptId]);
   return (
     <div className="grid gap-3">
       <DialogTitle>{student.fullName}</DialogTitle>
@@ -1392,6 +1406,30 @@ function AttemptDetailView({
           </Button>
         ))}
       </div>
+      {paper && (
+        <figure className="grid gap-1">
+          {photo?.attemptId !== attemptId ? (
+            <p className="text-sm text-muted-foreground">Đang tải ảnh phiếu…</p>
+          ) : photo.url ? (
+            <a href={photo.url} target="_blank" rel="noreferrer" title="Mở ảnh cỡ lớn">
+              <img
+                src={photo.url}
+                alt={`Ảnh phiếu tô của ${student.fullName}`}
+                className="w-full rounded-lg border bg-white"
+              />
+            </a>
+          ) : (
+            <p className="text-sm text-muted-foreground">
+              Không có ảnh phiếu (bài quét trước khi có tính năng lưu ảnh).
+            </p>
+          )}
+          {photo?.url && photo.attemptId === attemptId && (
+            <figcaption className="text-xs text-muted-foreground">
+              Ảnh phiếu tô khi quét · bấm vào ảnh để xem cỡ lớn
+            </figcaption>
+          )}
+        </figure>
+      )}
       {error && <p className="error-note">{error}</p>}
       {!detail ? (
         <p>Đang tải…</p>

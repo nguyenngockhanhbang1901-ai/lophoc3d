@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { cardLayout } from "@/lib/exam/paper";
 
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
@@ -141,5 +141,77 @@ describe("optionColumns", () => {
       ),
     ).toBe(1);
     expect(optionColumns(["a", "b", "c", "d"], true)).toBe(2);
+  });
+});
+
+describe("EditList (scanner corrections)", () => {
+  it("lets the teacher confirm a doubtful bubble or set the answer the student meant", async () => {
+    const { useState } = await import("react");
+    const { answersFromMarks } = await import("@/lib/exam/paper");
+    const { EditList, issuesOf } = await import("./PaperExam");
+    type P = import("./PaperExam").Pending;
+    const kinds = ["mcq", "mcq"] as const;
+    const layout = cardLayout([...kinds]);
+    // question 1: B and C both dark (an answer rubbed out badly); question 2: A, but faint
+    const read = layout.bubbles.map(
+      (b) =>
+        (b.item === 0 && b.value.kind === "mcq" && [1, 2].includes(b.value.choice)) ||
+        (b.item === 1 && b.value.kind === "mcq" && b.value.choice === 0),
+    );
+    const unsure = layout.bubbles.map(
+      (b) => b.item === 1 && b.value.kind === "mcq" && b.value.choice === 0,
+    );
+    const base = {
+      sheet: {
+        id: "s",
+        studentId: "st",
+        fullName: "An",
+        studentCode: null,
+        code: "123456",
+        qr: "q",
+        items: kinds.map((kind, i) => ({
+          slot: i,
+          questionId: Q1,
+          kind,
+          points: 5,
+          poolNumber: 1,
+          optionOrder: null,
+        })),
+        scannedAt: null,
+        score: null,
+      },
+      qr: "q",
+      layout,
+      marks: read,
+      unsure,
+      read,
+    } as unknown as P;
+    let latest: P = base;
+    function Host() {
+      const [p, setP] = useState<P>({
+        ...base,
+        rows: [...new Set(issuesOf(base).map((x) => x.item))],
+        confirmed: [],
+        photo: null,
+      });
+      latest = p;
+      const { answers } = answersFromMarks([...kinds], layout.bubbles, p.marks);
+      return (
+        <EditList pending={p} answers={answers} issues={issuesOf(p)} onChange={(f) => setP(f)} />
+      );
+    }
+    render(<Host />);
+    expect(screen.getByText("Cần xem lại 2 câu")).toBeTruthy();
+    // Câu 1: the student meant C
+    const rows = screen.getAllByRole("listitem");
+    fireEvent.click(within(rows[0]!).getByRole("button", { name: "C" }));
+    // Câu 2: the faint A is right
+    fireEvent.click(within(rows[1]!).getByRole("button", { name: /Đúng như vậy/ }));
+    expect(screen.getByText("Đã xác nhận hết, bấm Lưu")).toBeTruthy();
+    expect(answersFromMarks([...kinds], layout.bubbles, latest.marks).answers).toEqual([
+      { kind: "mcq", choice: 2 },
+      { kind: "mcq", choice: 0 },
+    ]);
+    expect(issuesOf(latest)).toEqual([]);
   });
 });

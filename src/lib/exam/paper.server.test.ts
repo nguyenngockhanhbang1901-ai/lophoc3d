@@ -6,7 +6,7 @@ import type { StudentAnswer } from "./grading";
 let db: FakeDb;
 vi.mock("./db.server", () => ({ examDb: () => db, passwordKey: () => "test-key" }));
 
-const { preparePaperSheets, loadPaperSheets, savePaperScan, clearUnscannedSheets } =
+const { preparePaperSheets, loadPaperSheets, savePaperScan, clearUnscannedSheets, scanPhotoUrl } =
   await import("./paper.server");
 const { studentHistory } = await import("./review.server");
 
@@ -253,6 +253,53 @@ describe("paper exams", () => {
     expect(
       db.rows("exam_attempts").filter((x) => x["student_id"] === sheet.studentId),
     ).toHaveLength(1);
+  });
+
+  it("keeps the card's photo with the paper, only the teacher gets a link, a rescan replaces it", async () => {
+    const files = new Map<string, Uint8Array>();
+    const buckets: { id: string; o: { public: boolean } }[] = [];
+    (db as unknown as { storage: unknown }).storage = {
+      getBucket: async (id: string) => ({ data: buckets.find((b) => b.id === id) ?? null }),
+      createBucket: async (id: string, o: { public: boolean }) => (
+        buckets.push({ id, o }),
+        { error: null }
+      ),
+      from: () => ({
+        upload: async (path: string, body: Uint8Array) => (files.set(path, body), { error: null }),
+        remove: async (paths: string[]) => paths.forEach((p) => files.delete(p)),
+        createSignedUrl: async (path: string) => ({
+          data: files.has(path) ? { signedUrl: `https://signed/${path}` } : null,
+        }),
+      }),
+    };
+    await preparePaperSheets(OWNER, A);
+    const sheet = (await loadPaperSheets(OWNER, A)).sheets[0]!;
+    const jpeg = `data:image/jpeg;base64,${btoa("JPEGDATA")}`;
+    const r = await savePaperScan(OWNER, {
+      assignmentId: A,
+      qr: sheet.qr,
+      answers: [null, null, null],
+      photo: jpeg,
+    });
+    expect(r.photoSaved).toBe(true);
+    expect(buckets[0]?.o.public).toBe(false);
+    const path = `${OWNER}/${sheet.id}.jpg`;
+    expect(new TextDecoder().decode(files.get(path))).toBe("JPEGDATA");
+    const attemptId = db.rows("exam_attempts").find((x) => x["student_id"] === sheet.studentId)![
+      "id"
+    ] as string;
+    expect(await scanPhotoUrl(OWNER, attemptId)).toBe(`https://signed/${path}`);
+    expect(await scanPhotoUrl("ffffffff-0000-4000-8000-000000000000", attemptId)).toBeNull();
+
+    // a picture that is not a JPEG is not kept, and the earlier photo goes with the earlier marks
+    const again = await savePaperScan(OWNER, {
+      assignmentId: A,
+      qr: sheet.qr,
+      answers: [null, null, null],
+      photo: "data:text/html;base64,PHA+",
+    });
+    expect(again.photoSaved).toBe(false);
+    expect(files.has(path)).toBe(false);
   });
 
   it("refuses a forged or foreign QR code and answers that do not fit the sheet", async () => {

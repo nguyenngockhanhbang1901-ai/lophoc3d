@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { CARD, answersFromMarks, cardLayout, marksFromAnswers, parseQrText, qrText } from "./paper";
+import {
+  CARD,
+  answersFromMarks,
+  cardLayout,
+  marksFromAnswers,
+  parseQrText,
+  qrText,
+  shortTextFits,
+  withItemAnswer,
+} from "./paper";
 import type { QuestionKind } from "./questions";
 
 const kinds = (mcq: number, tf: number, short: number): QuestionKind[] => [
@@ -97,6 +106,49 @@ describe("answersFromMarks", () => {
     // written from the left, or pushed to the right: nothing to check
     expect(answersFromMarks(k, bubbles, short({ 0: "1", 1: "5" })).issues).toEqual([]);
     expect(answersFromMarks(k, bubbles, short({ 2: "1", 3: "5" })).issues).toEqual([]);
+  });
+});
+
+describe("teacher's corrections in the scanner", () => {
+  const k = kinds(2, 1, 1);
+  const { bubbles } = cardLayout(k);
+
+  it("sets one question's answer and leaves the others as read", () => {
+    // read: question 1 = B and C (erased badly), question 2 = A
+    const read = bubbles.map(
+      (b) =>
+        (b.item === 0 &&
+          b.value.kind === "mcq" &&
+          (b.value.choice === 1 || b.value.choice === 2)) ||
+        (b.item === 1 && b.value.kind === "mcq" && b.value.choice === 0),
+    );
+    expect(answersFromMarks(k, bubbles, read).issues.map((x) => x.item)).toEqual([0]);
+    const fixed = withItemAnswer(bubbles, read, 0, { kind: "mcq", choice: 2 });
+    const { answers, issues } = answersFromMarks(k, bubbles, fixed);
+    expect(issues).toEqual([]);
+    expect(answers.slice(0, 2)).toEqual([
+      { kind: "mcq", choice: 2 },
+      { kind: "mcq", choice: 0 },
+    ]);
+    // Đ/S, a short answer, and a question left blank
+    const more = withItemAnswer(
+      bubbles,
+      withItemAnswer(bubbles, fixed, 2, { kind: "tf", choices: [true, null, false, true] }),
+      3,
+      { kind: "short", text: "-2,5" },
+    );
+    expect(answersFromMarks(k, bubbles, more).answers.slice(2)).toEqual([
+      { kind: "tf", choices: [true, null, false, true] },
+      { kind: "short", text: "-2,5" },
+    ]);
+    expect(
+      answersFromMarks(k, bubbles, withItemAnswer(bubbles, more, 1, null)).answers[1],
+    ).toBeNull();
+  });
+
+  it("accepts only short answers the card can hold", () => {
+    for (const t of ["", "1", "-1,5", "0,25", "1234"]) expect(shortTextFits(t)).toBe(true);
+    for (const t of ["12345", "1-2", ",5", "1.5", "a"]) expect(shortTextFits(t)).toBe(false);
   });
 });
 
