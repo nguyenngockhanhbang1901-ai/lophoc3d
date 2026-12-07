@@ -485,7 +485,10 @@ export function bulkSlot(col: BookColumn, target: BulkTarget): number | null {
   return null;
 }
 
-/** One student's sub-scores after a bulk entry (a blank clears a named slot, adds nothing else). */
+/**
+ * One student's sub-scores after a bulk entry: a blank clears a named slot (green 10s from the
+ * bonus are kept), and adds nothing elsewhere.
+ */
 export function bulkCells(
   col: BookColumn,
   before: SubCell[],
@@ -501,5 +504,8 @@ export function bulkCells(
   }
   const slot = bulkSlot(col, target);
   if (slot === null) return before;
-  return num === null ? before.filter((c) => c.slot !== slot) : placeSub(before, slot, num);
+  // a blank (or "Xóa điểm") removes the typed mark; a green 10 from the bonus stays
+  return num === null
+    ? before.filter((c) => c.slot !== slot || c.green)
+    : placeSub(before, slot, num);
 }

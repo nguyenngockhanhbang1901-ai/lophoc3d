@@ -278,3 +278,21 @@ describe("điểm phụ và cộng/trừ tự động", () => {
     expect(termAverage(cols, { tx1: 7, gk: 8 }).provisional).toBe(7.7);
   });
 });
+
+describe("vào điểm hàng loạt: bulkCells", () => {
+  it("a blank clears the typed mark of a named column but keeps a green 10", async () => {
+    const { bulkCells } = await import("./scores");
+    const col = {
+      key: "tx1",
+      kind: "tx" as const,
+      label: "TX1",
+      subs: { labels: ["1.1", "1.2"], mode: "avg" as const },
+    };
+    const before = [
+      { slot: 0, num: 8, green: false },
+      { slot: 1, num: 10, green: true },
+    ];
+    expect(bulkCells(col, before, { kind: "slot", slot: 0 }, null)).toEqual([before[1]]);
+    expect(bulkCells(col, before, { kind: "slot", slot: 1 }, null)).toEqual(before);
+  });
+});

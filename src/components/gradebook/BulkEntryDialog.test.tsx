@@ -100,4 +100,35 @@ describe("Vào điểm hàng loạt", () => {
     fireEvent.click(screen.getByRole("button", { name: /Lưu/ }));
     expect(screen.getByRole("alertdialog").textContent).toContain("1 học sinh để trống sẽ bị xóa");
   });
+
+  it("clears a whole column only after its own warning, keeping green 10s", async () => {
+    fns.bulkScores.mockClear();
+    const onSaved = vi.fn();
+    const withGreen: BookData = {
+      ...data,
+      subs: [...data.subs, { studentId: "s2", key: "tx1", slot: 1, num: 10, green: true }],
+    };
+    render(<BulkEntryDialog data={withGreen} onClose={() => {}} onSaved={onSaved} />);
+    // nothing to clear in 1.1
+    expect(screen.queryByRole("button", { name: /Xóa điểm cột này/ })).toBeNull();
+    fireEvent.change(screen.getByLabelText("Cột phụ"), { target: { value: "slot:1" } });
+    fireEvent.click(screen.getByRole("button", { name: /Xóa điểm cột này/ }));
+    const warn = screen.getByRole("alertdialog", { name: "Xác nhận xóa điểm" });
+    expect(warn.textContent).toContain("1 học sinh");
+    expect(warn.textContent).toContain("1 điểm 10 xanh");
+    expect(fns.bulkScores).not.toHaveBeenCalled();
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Xóa điểm" })));
+    expect(fns.bulkScores).toHaveBeenCalledWith({
+      data: {
+        bookId: "b1",
+        key: "tx1",
+        target: { kind: "slot", slot: 1 },
+        cells: [
+          { studentId: "s1", num: null, txt: null },
+          { studentId: "s2", num: null, txt: null },
+        ],
+      },
+    });
+    expect(onSaved).toHaveBeenCalledWith("Đã xóa 1 điểm của TX1 – cột 1.2.");
+  });
 });
