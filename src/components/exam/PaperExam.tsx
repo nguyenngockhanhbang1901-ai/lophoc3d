@@ -21,7 +21,8 @@ import {
   type CardLayout,
   type SheetIssue,
 } from "@/lib/exam/paper";
-import { readCard, toGray, warpCard, type Point } from "@/lib/exam/omr";
+import { readAnyCard, toGray, warpCard, type Point } from "@/lib/exam/omr";
+import { printedCardLayouts } from "@/lib/exam/paper-layout-v1";
 import { scoreAttempt, studentQuestion, type StudentQuestion } from "@/lib/exam/assignment";
 import { OPTION_LETTERS, STATEMENT_LETTERS, type QuestionKind } from "@/lib/exam/questions";
 import type { StudentAnswer } from "@/lib/exam/grading";
@@ -762,12 +763,13 @@ export function PaperScanner({
     () => new Map((bundle?.sheets ?? []).map((s) => [s.id, s] as const)),
     [bundle],
   );
-  const layouts = useMemo(() => new Map<string, CardLayout>(), []);
-  const layoutOf = useCallback(
+  // every layout the sheet may have been printed with (sheets printed before a layout change)
+  const layouts = useMemo(() => new Map<string, CardLayout[]>(), []);
+  const layoutsOf = useCallback(
     (s: PaperSheetView) => {
       let l = layouts.get(s.id);
       if (!l) {
-        l = cardLayout(s.items.map((i) => i.kind) as QuestionKind[]);
+        l = printedCardLayouts(s.items.map((i) => i.kind) as QuestionKind[]);
         layouts.set(s.id, l);
       }
       return l;
@@ -820,16 +822,22 @@ export function PaperScanner({
       const W = v.videoWidth;
       const H = v.videoHeight;
       // the QR code on a smaller picture first (fast); when the card is far away, a larger one
-      const findQr = (side: number) => {
-        const k = Math.min(1, side / Math.max(W, H));
-        small.width = Math.round(W * k);
-        small.height = Math.round(H * k);
+      // (a part of the picture: dark filled bubbles can hide the code from the whole-picture search)
+      const findQr = (side: number, [x0, y0, rw, rh] = [0, 0, W, H]) => {
+        const k = Math.min(1, side / Math.max(rw, rh));
+        small.width = Math.round(rw * k);
+        small.height = Math.round(rh * k);
         const sctx = small.getContext("2d", { willReadFrequently: true });
         if (!sctx) return null;
-        sctx.drawImage(v, 0, 0, small.width, small.height);
+        sctx.drawImage(v, x0, y0, rw, rh, 0, 0, small.width, small.height);
         const img = sctx.getImageData(0, 0, small.width, small.height);
         const found = jsQR(img.data, img.width, img.height, { inversionAttempts: "dontInvert" });
-        return found ? { found, k } : null;
+        return found
+          ? {
+              found,
+              toPicture: (p: { x: number; y: number }): Point => [x0 + p.x / k, y0 + p.y / k],
+            }
+          : null;
       };
       // one size a tick, starting from the one that last worked (a phone stays fast)
       const sides = [900, 1300, 1920];
@@ -842,6 +850,13 @@ export function PaperScanner({
           break;
         }
       }
+      if (!hit && missStreak.current > 0) {
+        // one corner of the picture a tick (the code sits in the card's top-left corner)
+        const q = missStreak.current % 4;
+        const rw = Math.round(W * 0.6);
+        const rh = Math.round(H * 0.6);
+        hit = findQr(qrSize.current, [q % 2 ? W - rw : 0, q > 1 ? H - rh : 0, rw, rh]);
+      }
       if (!hit) {
         missStreak.current++;
         // try the next size on the next tick
@@ -849,8 +864,7 @@ export function PaperScanner({
           qrSize.current = sides[(sides.indexOf(qrSize.current) + 1) % sides.length]!;
       } else missStreak.current = 0;
       const code = hit?.found ?? null;
-      const s = hit?.k ?? 1;
-      if (!code) {
+      if (!hit || !code) {
         last.current = null;
         setStatus("Đưa cả phiếu (đủ 4 ô vuông đen) vào khung hình");
         return;
@@ -881,16 +895,16 @@ export function PaperScanner({
         L.topRightCorner,
         L.bottomRightCorner,
         L.bottomLeftCorner,
-      ].map((p) => [p.x / s, p.y / s]);
-      const layout = layoutOf(sheet);
-      const reading = readCard(gray, layout, corners);
-      if (!reading) {
+      ].map(hit.toPicture);
+      const found = readAnyCard(gray, layoutsOf(sheet), corners);
+      if (!found) {
         last.current = null;
         setStatus(`Thấy phiếu của ${sheet.fullName}: đưa đủ 4 ô vuông đen vào khung, giữ yên máy`);
         return;
       }
+      const { layout, reading } = found;
       // the same reading twice in a row: the picture is steady
-      const key = reading.filled.map((f) => (f ? 1 : 0)).join("");
+      const key = `${layoutsOf(sheet).indexOf(layout)}:${reading.filled.map((f) => (f ? 1 : 0)).join("")}`;
       if (!last.current || last.current.id !== sheet.id || last.current.key !== key) {
         last.current = { id: sheet.id, key };
         setStatus(`Đang đọc phiếu của ${sheet.fullName}…`);
@@ -917,7 +931,7 @@ export function PaperScanner({
       alive = false;
       window.clearTimeout(timer);
     };
-  }, [bundle, sheets, layoutOf]);
+  }, [bundle, sheets, layoutsOf]);
 
   const issues = pending ? issuesOf(pending) : [];
   const edited = pending ? pending.marks.some((m, i) => m !== pending.read[i]) : false;

@@ -187,6 +187,8 @@ export interface CardReading {
   darkness: number[];
   /** card millimetres → picture pixels */
   toImage: number[];
+  /** how far (mm) the corner squares found put the QR code from where it was seen: small = fits */
+  misfit: number;
 }
 
 /**
@@ -280,7 +282,7 @@ export function readCard(g: Gray, layout: CardLayout, qrCorners: Point[]): CardR
   const darkness = contrast.map((c) => Math.max(0, Math.min(1, c / ink)));
   const filled = darkness.map((d) => d >= 0.5);
   const unsure = darkness.map((d) => d >= 0.3 && d < 0.6);
-  return { filled, unsure, darkness, toImage: H };
+  return { filled, unsure, darkness, toImage: H, misfit: bestOff / ppm };
 }
 
 /**
@@ -325,6 +327,23 @@ function sampleDisc(g: Gray, H: number[], b: Bubble): number {
       n++;
     }
   return n ? s / n : 255;
+}
+
+/**
+ * Read a card that may have been printed with any of these layouts (the current one first, then
+ * older ones still in students' hands): the layout whose corner squares fit the QR code best wins.
+ */
+export function readAnyCard<L extends CardLayout>(
+  g: Gray,
+  layouts: readonly L[],
+  qrCorners: Point[],
+): { layout: L; reading: CardReading } | null {
+  let best: { layout: L; reading: CardReading } | null = null;
+  for (const layout of layouts) {
+    const reading = readCard(g, layout, qrCorners);
+    if (reading && (!best || reading.misfit < best.reading.misfit)) best = { layout, reading };
+  }
+  return best;
 }
 
 /**

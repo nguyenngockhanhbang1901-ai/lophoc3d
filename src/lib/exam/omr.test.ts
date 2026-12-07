@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { apply, homography, readCard, warpCard, type Gray, type Point } from "./omr";
-import { answersFromMarks, cardLayout, CARD } from "./paper";
+import { apply, homography, readAnyCard, readCard, warpCard, type Gray, type Point } from "./omr";
+import { cardLayoutV1, printedCardLayouts } from "./paper-layout-v1";
+import { answersFromMarks, cardLayout, CARD, type CardLayout } from "./paper";
 import type { QuestionKind } from "./questions";
 
 const kinds: QuestionKind[] = [
@@ -17,19 +18,20 @@ function photo(
   width = 1400,
   height = 1000,
   faint = new Set<number>(),
+  lay: CardLayout = layout,
 ): Gray {
   const fromPx = homography(
     [
       [0, 0],
-      [layout.width, 0],
-      [layout.width, layout.height],
-      [0, layout.height],
+      [lay.width, 0],
+      [lay.width, lay.height],
+      [0, lay.height],
     ].map((p) => apply(toPx, p as Point)),
     [
       [0, 0],
-      [layout.width, 0],
-      [layout.width, layout.height],
-      [0, layout.height],
+      [lay.width, 0],
+      [lay.width, lay.height],
+      [0, lay.height],
     ],
   )!;
   const data = new Uint8Array(width * height);
@@ -40,11 +42,11 @@ function photo(
       const [mx, my] = apply(fromPx, [x, y]);
       let v = 235; // paper (a bit grey: a phone photo)
       // the desk, beyond the sheet of paper the card is printed on
-      if (mx < -12 || my < -12 || mx > layout.width + 12 || my > layout.height + 40) v = 90;
-      for (const [fx, fy] of layout.fiducials)
+      if (mx < -12 || my < -12 || mx > lay.width + 12 || my > lay.height + 40) v = 90;
+      for (const [fx, fy] of lay.fiducials)
         if (Math.abs(mx - fx) <= CARD.fiducial / 2 && Math.abs(my - fy) <= CARD.fiducial / 2)
           v = 25;
-      const q = layout.qr;
+      const q = lay.qr;
       if (mx >= q.x && mx <= q.x + q.size && my >= q.y && my <= q.y + q.size) {
         const m = q.size / 29;
         v = (Math.floor((mx - q.x) / m) * 7 + Math.floor((my - q.y) / m) * 3) % 5 < 2 ? 30 : 235;
@@ -52,7 +54,7 @@ function photo(
       data[y * width + x] = Math.max(0, Math.min(255, v + noise()));
     }
   // bubbles: only the pixels near each one
-  layout.bubbles.forEach((b, i) => {
+  lay.bubbles.forEach((b, i) => {
     const corners = [
       [b.x - b.r - 0.3, b.y - b.r - 0.3],
       [b.x + b.r + 0.3, b.y + b.r + 0.3],
@@ -78,8 +80,8 @@ function photo(
   return { width, height, data };
 }
 
-function qrCorners(toPx: number[]): Point[] {
-  const q = layout.qr;
+function qrCorners(toPx: number[], lay: CardLayout = layout): Point[] {
+  const q = lay.qr;
   return (
     [
       [q.x, q.y],
@@ -200,6 +202,47 @@ describe("readCard", { timeout: 30_000 }, () => {
     expect(at([layout.width / 2, layout.height - 1])).toBeGreaterThan(180);
     const b = layout.bubbles[0]!;
     expect(at([b.x, b.y])).toBeLessThan(80);
+  });
+
+  it("still reads sheets printed with the earlier card layout, each with its own layout", () => {
+    const old = cardLayoutV1(kinds);
+    const both = printedCardLayouts(kinds);
+    expect(both).toHaveLength(2);
+    // the same sheet, in each layout: Phần I answers A B C D A…, Phần III "1,25"
+    for (const [lay, which] of [
+      [layout, 0],
+      [old, 1],
+    ] as const) {
+      const toPx = homography(
+        [
+          [0, 0],
+          [lay.width, 0],
+          [lay.width, lay.height],
+          [0, lay.height],
+        ],
+        [
+          [140, 120],
+          [1290, 160],
+          [1260, 840],
+          [110, 790],
+        ],
+      )!;
+      const want = new Set<number>();
+      lay.bubbles.forEach((b, i) => {
+        if (b.value.kind === "mcq" && b.value.choice === b.item % 4) want.add(i);
+        if (b.value.kind === "short" && b.value.symbol === ["1", ",", "2", "5"][b.value.column])
+          want.add(i);
+      });
+      const g = photo(toPx, want, 1400, 1000, new Set(), lay);
+      // the reader that only knows the current layout gives up on the old sheet
+      if (which === 1) expect(readCard(g, layout, qrCorners(toPx, lay))).toBeNull();
+      const got = readAnyCard(g, both, qrCorners(toPx, lay));
+      expect(got).not.toBeNull();
+      expect(got!.layout).toBe(both[which]);
+      const { answers } = answersFromMarks(kinds, got!.layout.bubbles, got!.reading.filled);
+      expect(answers[1]).toEqual({ kind: "mcq", choice: 1 });
+      expect(answers[16]).toEqual({ kind: "short", text: "1,25" });
+    }
   });
 
   it("marks a faint, half-hearted mark as unsure", () => {
