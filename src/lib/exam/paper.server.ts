@@ -316,9 +316,20 @@ export async function savePaperScan(
     .maybeSingle();
   const now = new Date().toISOString();
 
-  // a rescan replaces the earlier paper
+  // A rescan replaces the earlier paper, but only once the new one is graded and linked: the old
+  // graded attempt is deleted last, so a failed save leaves the student's earlier score in place.
+  // An earlier attempt still in progress (a save that broke half-way) would block the new insert
+  // (one open attempt per student) and holds no finished score, so it goes first.
   const replaced = !!sheet.attempt_id;
-  if (sheet.attempt_id) await db.from("exam_attempts").delete().eq("id", sheet.attempt_id);
+  if (sheet.attempt_id) {
+    const { data: old } = await db
+      .from("exam_attempts")
+      .select("status")
+      .eq("id", sheet.attempt_id)
+      .maybeSingle();
+    if ((old as { status: string } | null)?.status === "in_progress")
+      await db.from("exam_attempts").delete().eq("id", sheet.attempt_id);
+  }
 
   const { data: created, error } = await db
     .from("exam_attempts")
@@ -357,15 +368,36 @@ export async function savePaperScan(
     }
   }
   const { finishAttempt } = await import("./attempt.server");
-  const done = await finishAttempt(attempt, "submitted");
-  await db
-    .from("exam_paper_sheets")
-    .update({
-      scanned_at: now,
-      attempt_id: attempt.id,
-      marks: answers as never,
-    })
-    .eq("id", sheet.id);
+  let done: Awaited<ReturnType<typeof finishAttempt>>;
+  try {
+    done = await finishAttempt(attempt, "submitted");
+  } catch {
+    done = null;
+  }
+  const { error: linkErr } = done
+    ? await db
+        .from("exam_paper_sheets")
+        .update({
+          scanned_at: now,
+          attempt_id: attempt.id,
+          marks: answers as never,
+        })
+        .eq("id", sheet.id)
+    : { error: { message: "not graded" } };
+  if (!done || linkErr) {
+    // the new paper is not complete: drop it and keep the earlier one (if any)
+    await db.from("exam_attempts").delete().eq("id", attempt.id);
+    throw new Error("Không lưu được bài làm, hãy quét lại");
+  }
+  // the new paper is graded and linked: now the earlier one can go
+  if (sheet.attempt_id && sheet.attempt_id !== attempt.id) {
+    await db.from("exam_attempts").delete().eq("id", sheet.attempt_id);
+    // finishAttempt synced "Lấy điểm" while the earlier paper still existed: sync once more
+    if (readSettings(a.settings).gradebook) {
+      const { syncGradebook } = await import("./regrade.server");
+      await syncGradebook(a.id, sheet.student_id).catch(() => undefined);
+    }
+  }
   return {
     sheetId: sheet.id,
     fullName: (st as { full_name: string } | null)?.full_name ?? "",

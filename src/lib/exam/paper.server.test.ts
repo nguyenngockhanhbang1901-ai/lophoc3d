@@ -164,6 +164,46 @@ describe("paper exams", () => {
     expect((await loadPaperSheets(OWNER, A)).sheets[0]!.score).toBe(8);
   });
 
+  it("keeps the earlier graded paper when a rescan cannot be saved", async () => {
+    await preparePaperSheets(OWNER, A);
+    const sheet = (await loadPaperSheets(OWNER, A)).sheets[0]!;
+    const right = rightAnswers(sheet.items as never);
+    await savePaperScan(OWNER, { assignmentId: A, qr: sheet.qr, answers: right });
+    const first = db.rows("exam_attempts").find((x) => x["student_id"] === sheet.studentId)!;
+
+    // the rescan's answers cannot be written (network, timeout…)
+    const realFrom = db.from.bind(db);
+    db.from = ((table: string) => {
+      const q = realFrom(table);
+      if (table === "exam_answers")
+        (q as unknown as { insert: () => unknown }).insert = () => ({
+          then: (ok: (v: unknown) => unknown) =>
+            Promise.resolve({ data: null, error: { message: "timeout" } }).then(ok),
+        });
+      return q;
+    }) as typeof db.from;
+    await expect(
+      savePaperScan(OWNER, { assignmentId: A, qr: sheet.qr, answers: [null, ...right.slice(1)] }),
+    ).rejects.toThrow("Không lưu được");
+    db.from = realFrom;
+
+    const left = db.rows("exam_attempts").filter((x) => x["student_id"] === sheet.studentId);
+    expect(left).toHaveLength(1);
+    expect(left[0]).toMatchObject({ id: first["id"], status: "submitted", score: 10 });
+    expect((await loadPaperSheets(OWNER, A)).sheets[0]!.score).toBe(10);
+
+    // a later rescan that works replaces it as before
+    const again = await savePaperScan(OWNER, {
+      assignmentId: A,
+      qr: sheet.qr,
+      answers: [null, ...right.slice(1)],
+    });
+    expect(again).toMatchObject({ score: 8, replaced: true });
+    expect(
+      db.rows("exam_attempts").filter((x) => x["student_id"] === sheet.studentId),
+    ).toHaveLength(1);
+  });
+
   it("refuses a forged or foreign QR code and answers that do not fit the sheet", async () => {
     await preparePaperSheets(OWNER, A);
     const sheet = (await loadPaperSheets(OWNER, A)).sheets[0]!;
