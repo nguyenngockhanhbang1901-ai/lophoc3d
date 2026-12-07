@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { apply, homography, readCard, type Gray, type Point } from "./omr";
+import { apply, homography, readCard, warpCard, type Gray, type Point } from "./omr";
 import { answersFromMarks, cardLayout, CARD } from "./paper";
 import type { QuestionKind } from "./questions";
 
@@ -184,6 +184,22 @@ describe("readCard", { timeout: 30_000 }, () => {
     // at most a bubble cut by the shadow's edge is misread, and it is flagged for the teacher
     expect(wrong.length).toBeLessThanOrEqual(2);
     for (const i of wrong) expect(reading!.unsure[i]).toBe(true);
+  });
+
+  it("cuts the card out of the photo, straightened, for keeping with the paper", () => {
+    const g = photo(tilted, new Set([0]));
+    const rgba = new Uint8ClampedArray(g.width * g.height * 4);
+    g.data.forEach((v, i) => rgba.set([v, v, v, 255], i * 4));
+    const reading = readCard(g, layout, qrCorners(tilted))!;
+    const img = warpCard(rgba, g.width, g.height, reading.toImage, layout, 4, 3);
+    expect(img.width).toBe(Math.round((layout.width + 6) * 4));
+    const at = ([x, y]: Point) =>
+      img.data[(Math.round((y + 3) * 4) * img.width + Math.round((x + 3) * 4)) * 4]!;
+    // the corner squares are dark where the card says they are, the paper between them light
+    for (const f of layout.fiducials) expect(at(f)).toBeLessThan(80);
+    expect(at([layout.width / 2, layout.height - 1])).toBeGreaterThan(180);
+    const b = layout.bubbles[0]!;
+    expect(at([b.x, b.y])).toBeLessThan(80);
   });
 
   it("marks a faint, half-hearted mark as unsure", () => {

@@ -326,3 +326,38 @@ function sampleDisc(g: Gray, H: number[], b: Bubble): number {
     }
   return n ? s / n : 255;
 }
+
+/**
+ * The card cut out of a colour picture and straightened (RGBA, `pxPerMm` pixels a millimetre,
+ * `margin` mm of paper around it), for keeping a photo of the student's card with the paper.
+ */
+export function warpCard(
+  rgba: Uint8ClampedArray | Uint8Array,
+  width: number,
+  height: number,
+  toImage: number[],
+  card: { width: number; height: number },
+  pxPerMm = 6,
+  margin = 3,
+): { width: number; height: number; data: Uint8ClampedArray<ArrayBuffer> } {
+  const w = Math.round((card.width + 2 * margin) * pxPerMm);
+  const h = Math.round((card.height + 2 * margin) * pxPerMm);
+  const out = new Uint8ClampedArray(w * h * 4);
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const [sx, sy] = apply(toImage, [x / pxPerMm - margin, y / pxPerMm - margin]);
+      const o = (y * w + x) * 4;
+      const ix = Math.round(sx);
+      const iy = Math.round(sy);
+      if (ix < 0 || iy < 0 || ix >= width || iy >= height) {
+        out[o] = out[o + 1] = out[o + 2] = 255;
+      } else {
+        const i = (iy * width + ix) * 4;
+        out[o] = rgba[i]!;
+        out[o + 1] = rgba[i + 1]!;
+        out[o + 2] = rgba[i + 2]!;
+      }
+      out[o + 3] = 255;
+    }
+  return { width: w, height: h, data: out };
+}

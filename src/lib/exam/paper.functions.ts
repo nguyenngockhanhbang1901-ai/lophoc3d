@@ -25,6 +25,10 @@ export const savePaperScan = createServerFn({ method: "POST" })
       assignmentId: uuid,
       qr: z.string().max(100),
       answers: z.array(studentAnswerSchema.nullable()).max(200),
+      photo: z
+        .string()
+        .max(Math.ceil((800_000 * 4) / 3) + 64)
+        .optional(),
     }),
   )
   .handler(async ({ data, context }): Promise<SavedScan> => {
@@ -39,4 +43,13 @@ export const redrawPaperSheets = createServerFn({ method: "POST" })
   .handler(async ({ data, context }): Promise<{ removed: number }> => {
     const { clearUnscannedSheets } = await import("./paper.server");
     return { removed: await clearUnscannedSheets(context.userId, data.assignmentId) };
+  });
+
+/** A short-lived link to the photo of a scanned card (null for an online paper). */
+export const paperScanPhoto = createServerFn({ method: "POST" })
+  .middleware([requireOwner])
+  .inputValidator(z.object({ attemptId: uuid }))
+  .handler(async ({ data, context }): Promise<{ url: string | null }> => {
+    const { scanPhotoUrl } = await import("./paper.server");
+    return { url: await scanPhotoUrl(context.userId, data.attemptId) };
   });

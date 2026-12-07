@@ -390,6 +390,28 @@ export function marksFromAnswers(
   });
 }
 
+/** Whether a Phần III answer can be written on the card (one symbol a column, from the left). */
+export function shortTextFits(text: string): boolean {
+  return text.length <= SHORT_COLUMNS && [...text].every((ch, c) => shortSymbols(c).includes(ch));
+}
+
+/**
+ * The marks with one question's bubbles set to the teacher's answer (null = left blank), the
+ * other questions untouched: the scanner's "Sửa câu" writes through this, so what is saved is
+ * still read from the marks like any scan.
+ */
+export function withItemAnswer(
+  bubbles: readonly Bubble[],
+  marks: readonly boolean[],
+  item: number,
+  answer: StudentAnswer | null,
+): boolean[] {
+  const answers: (StudentAnswer | null)[] = [];
+  answers[item] = answer;
+  const fresh = marksFromAnswers(bubbles, answers);
+  return marks.map((m, i) => (bubbles[i]!.item === item ? fresh[i]! : m));
+}
+
 // ---------- sheet codes ----------
 
 /**
