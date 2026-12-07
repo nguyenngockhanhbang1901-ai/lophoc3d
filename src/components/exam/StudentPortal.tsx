@@ -11,6 +11,7 @@ import {
   LogOut,
   Settings,
   SquareCheck,
+  NotebookPen,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -39,6 +40,7 @@ import { AuthorCredit, SiteLogo } from "@/components/site/brand";
 import { HistoryList } from "./StudentHistory";
 import { GradesList } from "./StudentGrades";
 import { LessonList } from "./StudentLessons";
+import { StudentHomeworkList } from "@/components/homework/StudentHomework";
 import type { Notice } from "@/lib/exam/retakes.server";
 import { passwordProblem } from "@/lib/exam/accounts";
 
@@ -156,6 +158,7 @@ export function StudentPortal() {
   const nav = [
     { key: "home", label: "Lớp học của tôi", icon: Home, badge: 0 },
     { key: "assigned", label: "Bài thi", icon: SquareCheck, badge: 0 },
+    { key: "homework", label: "Bài tập về nhà", icon: NotebookPen, badge: 0 },
     { key: "history", label: "Kết quả học tập", icon: BarChart3, badge: 0 },
     { key: "notices", label: "Thông báo", icon: Bell, badge: unread },
     { key: "me", label: "Cài đặt", icon: Settings, badge: 0 },
@@ -265,6 +268,7 @@ export function StudentPortal() {
             />
           )}
           {tab === "assigned" && <AssignedList token={token} onOpen={setOpenAssignment} />}
+          {tab === "homework" && <StudentHomeworkList token={token} />}
           {tab === "history" && (
             <div className="space-y-6">
               <section>
