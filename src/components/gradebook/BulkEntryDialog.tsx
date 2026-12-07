@@ -4,7 +4,7 @@
 // Saving into a column that already has marks replaces all of them, after a warning.
 import { useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { ListChecks, Save, TriangleAlert } from "lucide-react";
+import { ListChecks, Save, Trash2, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { bulkScores, type BookData } from "@/lib/gradebook/gradebook.functions";
@@ -90,7 +90,8 @@ export function BulkEntryDialog({
   const choice = choices.find((c) => c.value === pick) ?? choices[0]!;
   const numeric = isNumeric(col);
   const [texts, setTexts] = useState<Record<string, string>>({});
-  const [confirm, setConfirm] = useState(false);
+  /** the warning shown before a change that removes marks */
+  const [confirm, setConfirm] = useState<null | "replace" | "clear">(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const listRef = useRef<HTMLDivElement>(null);
@@ -107,7 +108,8 @@ export function BulkEntryDialog({
         }
     } else if (t.kind === "slot") {
       for (const s of data.subs)
-        if (s.key === col.key && s.slot === t.slot) out.set(s.studentId, formatScore(s.num));
+        if (s.key === col.key && s.slot === t.slot && !s.green)
+          out.set(s.studentId, formatScore(s.num));
     }
     return out;
   }, [data, col, numeric, choice]);
@@ -131,7 +133,18 @@ export function BulkEntryDialog({
       : `${col.label} – ${choice.label.replace(/^Cột /, "")}`;
 
   const hasMarks = (t: BulkTarget) =>
-    t.kind === "slot" && data.subs.some((s) => s.key === col.key && s.slot === t.slot);
+    t.kind === "slot" && data.subs.some((s) => s.key === col.key && s.slot === t.slot && !s.green);
+  /** green 10s from the bonus in the chosen sub-score column: kept when it is cleared */
+  const greens =
+    choice.target.kind === "slot"
+      ? data.subs.filter(
+          (s) =>
+            s.key === col.key &&
+            choice.target.kind === "slot" &&
+            s.slot === choice.target.slot &&
+            s.green,
+        ).length
+      : 0;
 
   function changeColumn(next: string) {
     setKey(next);
@@ -163,8 +176,8 @@ export function BulkEntryDialog({
     });
   }
 
-  async function run() {
-    setConfirm(false);
+  async function run(clear = false) {
+    setConfirm(null);
     setBusy(true);
     setError("");
     try {
@@ -173,7 +186,11 @@ export function BulkEntryDialog({
           bookId: data.book.id,
           key: col.key,
           target: choice.target,
-          cells: parsed.map((p) => ({ studentId: p.s.id, num: p.num, txt: p.txt })),
+          cells: parsed.map((p) =>
+            clear
+              ? { studentId: p.s.id, num: null, txt: null }
+              : { studentId: p.s.id, num: p.num, txt: p.txt },
+          ),
         },
       });
       const name =
@@ -182,7 +199,9 @@ export function BulkEntryDialog({
           : r.label && r.label !== col.label
             ? `${col.label} – cột ${r.label}`
             : col.label;
-      await onSaved(`Đã vào ${typed} điểm vào ${name}.`);
+      await onSaved(
+        clear ? `Đã xóa ${replaced} điểm của ${name}.` : `Đã vào ${typed} điểm vào ${name}.`,
+      );
     } catch (e) {
       setError(errorText(e));
     } finally {
@@ -199,7 +218,7 @@ export function BulkEntryDialog({
       setError("Chưa nhập điểm nào.");
       return;
     }
-    if (replaced) setConfirm(true);
+    if (replaced) setConfirm("replace");
     else void run();
   }
 
@@ -325,7 +344,32 @@ export function BulkEntryDialog({
 
         {error ? <p className="text-sm text-destructive">{error}</p> : null}
 
-        {confirm ? (
+        {confirm === "clear" ? (
+          <div
+            role="alertdialog"
+            aria-label="Xác nhận xóa điểm"
+            className="grid gap-2 rounded-md border border-red-300 bg-red-50 p-3 text-sm text-red-900"
+          >
+            <p className="flex items-start gap-2 font-medium">
+              <TriangleAlert size={16} className="mt-0.5 shrink-0" />
+              Xóa toàn bộ điểm của {where}?
+            </p>
+            <p>
+              Cột này đang có điểm của <b>{replaced} học sinh</b>. Tất cả sẽ bị xóa
+              {choice.target.kind === "slot" ? " (tên cột phụ vẫn giữ để vào điểm lại)" : ""}
+              {greens ? `; ${greens} điểm 10 xanh từ điểm cộng được giữ lại` : ""}. Không hoàn tác
+              được.
+            </p>
+            <div className="flex justify-end gap-2">
+              <Button variant="outline" size="sm" onClick={() => setConfirm(null)}>
+                Quay lại
+              </Button>
+              <Button variant="destructive" size="sm" onClick={() => void run(true)}>
+                <Trash2 /> Xóa điểm
+              </Button>
+            </div>
+          </div>
+        ) : confirm === "replace" ? (
           <div
             role="alertdialog"
             aria-label="Xác nhận thay thế điểm"
@@ -345,7 +389,7 @@ export function BulkEntryDialog({
               . Không hoàn tác được.
             </p>
             <div className="flex justify-end gap-2">
-              <Button variant="outline" size="sm" onClick={() => setConfirm(false)}>
+              <Button variant="outline" size="sm" onClick={() => setConfirm(null)}>
                 Quay lại
               </Button>
               <Button variant="destructive" size="sm" onClick={() => void run()}>
@@ -361,7 +405,20 @@ export function BulkEntryDialog({
                 ? ` · cột online từ ô ${ONLINE_BASE + 1}`
                 : ""}
             </span>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap justify-end gap-2">
+              {replaced ? (
+                <Button
+                  variant="outline"
+                  className="border-red-200 text-red-700 hover:bg-red-50 hover:text-red-800"
+                  onClick={() => {
+                    setError("");
+                    setConfirm("clear");
+                  }}
+                  disabled={busy}
+                >
+                  <Trash2 /> Xóa điểm cột này
+                </Button>
+              ) : null}
               <Button variant="outline" onClick={onClose} disabled={busy}>
                 Đóng
               </Button>
