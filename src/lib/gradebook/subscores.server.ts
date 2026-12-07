@@ -11,6 +11,8 @@ import {
   MAX_SUBS,
   addGreens,
   autoBonus,
+  bulkCells,
+  bulkSlot,
   greensDue,
   isOnlineSlot,
   labelIndex,
@@ -24,6 +26,7 @@ import {
   type BehaviorKind,
   type BonusRule,
   type BookColumn,
+  type BulkTarget,
   type Counts,
   type SubCell,
 } from "./scores";
@@ -661,4 +664,57 @@ export async function splitOldColumns(book: BookRef, ownerId: string): Promise<b
   const old = book.columns.filter((c) => c.subs && c.subs.split === undefined);
   for (const c of old) await splitColumn(book, ownerId, c.key);
   return old.length > 0;
+}
+
+/**
+ * "Vào điểm hàng loạt" into a column with sub-scores: every listed student's mark at the target
+ * (a blank clears that student's mark in a named column), new named columns added as needed.
+ * Returns the slot written (null for "Điểm ở lớp", where each student has their own place).
+ */
+export async function setBulkSubs(
+  book: BookRef,
+  key: string,
+  target: BulkTarget,
+  marks: { studentId: string; num: number | null }[],
+): Promise<{ slot: number | null; label: string | null }> {
+  let col = book.columns.find((c) => c.key === key);
+  if (!col) throw new Error("Cột điểm không có trong sổ");
+  if (!col.subs) {
+    if (target.kind !== "new") throw new Error("Cột này chưa có điểm phụ");
+    if (!marks.some((m) => m.num !== null)) throw new Error("Chưa nhập điểm nào");
+    await enableSubs(book, key);
+    col = book.columns.find((c) => c.key === key)!;
+  }
+  if (target.kind === "new" && !marks.some((m) => m.num !== null))
+    throw new Error("Chưa nhập điểm nào");
+  const slot = bulkSlot(col, target);
+  const all = await loadSubs(
+    book.id,
+    marks.map((m) => m.studentId),
+  );
+  const limit = col.subs!.split ? ONLINE_BASE * 2 : ONLINE_BASE;
+  const plans: { studentId: string; before: SubCell[]; after: SubCell[] }[] = [];
+  let need = col.subs!.labels.length;
+  if (slot !== null) need = Math.max(need, (labelIndex(col, slot) ?? -1) + 1);
+  for (const m of marks) {
+    const before = all.get(m.studentId)?.get(key) ?? [];
+    const after = bulkCells(col, before, target, m.num);
+    if (after.some((c) => c.slot >= limit && !before.some((b) => b.slot === c.slot)))
+      throw new Error("Đã đủ 30 điểm phụ");
+    need = Math.max(need, labelsNeeded(col, after));
+    plans.push({ studentId: m.studentId, before, after });
+  }
+  const grown = grownColumns(book.columns, new Map([[key, need]]));
+  if (grown) {
+    const { error } = await examDb()
+      .from("gb_books")
+      .update({ columns: grown, updated_at: new Date().toISOString() })
+      .eq("id", book.id);
+    if (error) throw new Error("Không thêm được cột điểm phụ");
+    book.columns = grown;
+    col = grown.find((c) => c.key === key)!;
+  }
+  for (const p of plans) await writeSubs(book.id, p.studentId, key, p.before, p.after);
+  const i = slot === null ? null : labelIndex(col, slot);
+  return { slot, label: i === null ? null : (col.subs?.labels[i] ?? null) };
 }

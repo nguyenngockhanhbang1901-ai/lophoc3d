@@ -2,7 +2,17 @@
 // the score table and the in-class records.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { Download, FileUp, NotebookPen, Plus, Search, Settings2, Upload, X } from "lucide-react";
+import {
+  Download,
+  FileUp,
+  ListChecks,
+  NotebookPen,
+  Plus,
+  Search,
+  Settings2,
+  Upload,
+  X,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -22,6 +32,7 @@ import { downloadTable, fileSafe } from "@/components/homeroom/sheets";
 import { BonusDialog, BookSettingsDialog, NewBookDialog, SmasImportDialog } from "./BookDialogs";
 import { BehaviorPanel } from "./BehaviorPanel";
 import { SubScoresDialog } from "./SubScoresDialog";
+import { BulkEntryDialog } from "./BulkEntryDialog";
 import { ScoreGrid, matchesName, sortedStudents, studentValues, type Student } from "./ScoreGrid";
 import { downloadBytes, errorText, fromBase64 } from "./files";
 
@@ -33,6 +44,7 @@ type Dialog =
   | { kind: "settings" }
   | { kind: "bonus"; student: Student }
   | { kind: "subs"; student: Student; key: string }
+  | { kind: "bulk" }
   | null;
 
 const term = (n: 1 | 2) => (n === 1 ? "HK I" : "HK II");
@@ -302,6 +314,9 @@ export function GradebookPage() {
               <TabsTrigger value="diem">Bảng điểm</TabsTrigger>
               <TabsTrigger value="ghi-nhan">Ghi nhận trong tiết</TabsTrigger>
             </TabsList>
+            <Button variant="outline" size="sm" onClick={() => setDialog({ kind: "bulk" })}>
+              <ListChecks /> Vào điểm hàng loạt
+            </Button>
             <div className="relative w-full max-w-xs">
               <Search
                 size={16}
@@ -408,6 +423,17 @@ export function GradebookPage() {
           onSaved={() => {
             setDialog(null);
             void refreshBook();
+          }}
+        />
+      ) : null}
+      {dialog?.kind === "bulk" && data ? (
+        <BulkEntryDialog
+          data={data}
+          onClose={() => setDialog(null)}
+          onSaved={async (message) => {
+            setDialog(null);
+            setNotice(message);
+            await refreshBook();
           }}
         />
       ) : null}

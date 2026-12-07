@@ -7,6 +7,7 @@ import { z } from "zod";
 import { requireOwner } from "@/lib/owner-middleware";
 import {
   BEHAVIOR_KINDS,
+  isNumeric,
   bonusRuleSchema,
   shownBonus,
   columnsSchema,
@@ -943,4 +944,74 @@ export const deleteSubColumn = createServerFn({ method: "POST" })
     const removed = await removeSubColumn(book, context.userId, data.key, data.slot);
     await settle(book);
     return { removed };
+  });
+
+/**
+ * "Vào điểm hàng loạt": one column typed for the whole class in one go. A column without
+ * sub-scores (or the target "column") is replaced outright (a blank clears the student's mark);
+ * a named sub-score column likewise; "new" adds the next named sub-score column (turning
+ * sub-scores on for a plain TX column, its marks becoming the first one); "class" adds one more
+ * "Điểm ở lớp" mark to a split column for the students who have one typed.
+ */
+export const bulkScores = createServerFn({ method: "POST" })
+  .middleware([requireOwner])
+  .inputValidator(
+    z.object({
+      bookId: uuid,
+      key: z.string().regex(/^[a-z0-9_]{1,20}$/),
+      target: z.discriminatedUnion("kind", [
+        z.object({ kind: z.literal("column") }),
+        z.object({ kind: z.literal("slot"), slot: z.number().int().min(0).max(59) }),
+        z.object({ kind: z.literal("new") }),
+        z.object({ kind: z.literal("class") }),
+      ]),
+      cells: z
+        .array(
+          z.object({
+            studentId: uuid,
+            num: z.number().min(0).max(10).nullable(),
+            txt: z.string().trim().max(255).nullable(),
+          }),
+        )
+        .min(1)
+        .max(200),
+    }),
+  )
+  .handler(async ({ data, context }) => {
+    const book = await ownedBook(context.userId, data.bookId);
+    const col = book.columns.find((c) => c.key === data.key);
+    if (!col) throw new Error("Cột điểm không có trong sổ");
+    const { studentsInClass } = await import("@/lib/exam/db.server");
+    const valid = new Set(
+      await studentsInClass(book.class_id, [...new Set(data.cells.map((c) => c.studentId))]),
+    );
+    const cells = data.cells.filter((c) => valid.has(c.studentId));
+    if (data.target.kind === "column") {
+      if (col.subs) throw new Error("Cột này có điểm phụ: hãy chọn cột phụ để vào điểm");
+      const numeric = isNumeric(col);
+      const saved = await writeCells(
+        book.id,
+        book.class_id,
+        cells.map((c) => ({
+          studentId: c.studentId,
+          key: col.key,
+          num: numeric ? c.num : null,
+          txt: numeric ? null : c.txt || null,
+        })),
+      );
+      await settle(
+        book,
+        cells.map((c) => c.studentId),
+      );
+      return { saved, slot: null, label: col.label };
+    }
+    const { setBulkSubs } = await import("./subscores.server");
+    const out = await setBulkSubs(
+      book,
+      col.key,
+      data.target,
+      cells.map((c) => ({ studentId: c.studentId, num: c.num })),
+    );
+    await settle(book);
+    return { saved: cells.length, ...out };
   });

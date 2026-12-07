@@ -458,3 +458,48 @@ export function markRank(v: number): Rank {
   if (v >= 5) return "dat";
   return "chua_dat";
 }
+
+// ---- "Vào điểm hàng loạt": one column (or one sub-score column) typed for the whole class ----
+
+/**
+ * Where a bulk entry goes: the column's own mark (a column without sub-scores), one named
+ * sub-score column (its slot), a new named sub-score column, or one more "Điểm ở lớp" mark of
+ * a split column (each student's next free place).
+ */
+export type BulkTarget =
+  { kind: "column" } | { kind: "slot"; slot: number } | { kind: "new" } | { kind: "class" };
+
+/** The slot a bulk entry writes (null for "column" and "class", which have none shared). */
+export function bulkSlot(col: BookColumn, target: BulkTarget): number | null {
+  if (target.kind === "slot") {
+    const i = col.subs ? labelIndex(col, target.slot) : null;
+    if (i === null || i >= (col.subs?.labels.length ?? 0))
+      throw new Error("Không có cột điểm phụ này");
+    return target.slot;
+  }
+  if (target.kind === "new") {
+    const n = col.subs?.labels.length ?? 0;
+    if (n >= MAX_SUBS) throw new Error(`Cột ${col.label} đã đủ ${MAX_SUBS} điểm phụ`);
+    return subSlot(col, n);
+  }
+  return null;
+}
+
+/** One student's sub-scores after a bulk entry (a blank clears a named slot, adds nothing else). */
+export function bulkCells(
+  col: BookColumn,
+  before: SubCell[],
+  target: BulkTarget,
+  num: number | null,
+): SubCell[] {
+  if (target.kind === "class") {
+    if (!col.subs?.split) throw new Error("Cột này không có Điểm ở lớp");
+    if (num === null) return before;
+    const slot = firstFreeSlot(classCells(before));
+    if (slot >= ONLINE_BASE) throw new Error(`Đã đủ ${ONLINE_BASE} điểm ở lớp`);
+    return [...before, { slot, num, green: false }].sort((a, b) => a.slot - b.slot);
+  }
+  const slot = bulkSlot(col, target);
+  if (slot === null) return before;
+  return num === null ? before.filter((c) => c.slot !== slot) : placeSub(before, slot, num);
+}
