@@ -1,0 +1,778 @@
+// Bài tập về nhà on the server: all reads and writes go through the service role after checking
+// the teacher owns the class, or (for students) the exam session and that the homework is theirs.
+// Photos live in the private Storage bucket "homework-photos" (made on first use), shown through
+// short-lived signed links.
+import { examDb } from "@/lib/exam/db.server";
+import { compareByGivenName } from "@/lib/exam/accounts";
+import type { GameQuestion } from "@/lib/slides/game";
+import { isActive, type StudentStatus } from "@/lib/homeroom/profiles";
+import { keyText } from "@/lib/slides/game-run";
+import {
+  MAX_PHOTO_BYTES,
+  MAX_PHOTOS_PER_QUESTION,
+  answerValid,
+  forStudent,
+  hwPublicQuestion,
+  hwQuestionsSchema,
+  hwState,
+  objectiveScore,
+  progress,
+  questionShare,
+  type HwPublicQuestion,
+  type HwState,
+  type ShowKey,
+} from "./homework";
+
+const BUCKET = "homework-photos";
+const LINK_SECONDS = 3600;
+
+export interface HwRow {
+  id: string;
+  owner_id: string;
+  class_id: string;
+  title: string;
+  note: string;
+  questions: GameQuestion[];
+  opens_at: string;
+  closes_at: string;
+  target_all: boolean;
+  show_key: ShowKey;
+  created_at: string;
+  updated_at: string;
+}
+
+interface SubmissionRow {
+  id: string;
+  assignment_id: string;
+  student_id: string;
+  owner_id: string;
+  answers: Record<string, string>;
+  objective_score: number | null;
+  teacher_score: number | null;
+  teacher_note: string;
+  updated_at: string;
+}
+
+interface PhotoRow {
+  id: string;
+  assignment_id: string;
+  student_id: string;
+  question_id: string;
+  path: string;
+  created_at: string;
+}
+
+const num = (v: unknown): number | null => (v === null || v === undefined ? null : Number(v));
+
+async function storage() {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  return supabaseAdmin.storage;
+}
+
+async function ensureBucket() {
+  const s = await storage();
+  const { data } = await s.getBucket(BUCKET);
+  if (data) return;
+  const { error } = await s.createBucket(BUCKET, {
+    public: false,
+    fileSizeLimit: MAX_PHOTO_BYTES,
+    allowedMimeTypes: ["image/jpeg", "image/png", "image/webp"],
+  });
+  if (error && !/already exists/i.test(error.message)) throw new Error("Không tạo được kho ảnh");
+}
+
+/** Signed links for stored photos (path → url). */
+async function photoLinks(paths: string[]): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  if (!paths.length) return out;
+  const s = await storage();
+  const { data } = await s.from(BUCKET).createSignedUrls(paths, LINK_SECONDS);
+  for (const r of data ?? []) if (r.path && r.signedUrl) out.set(r.path, r.signedUrl);
+  return out;
+}
+
+// ---------- teacher ----------
+
+async function ownedClass(ownerId: string, classId: string) {
+  const { data } = await examDb()
+    .from("exam_classes")
+    .select("id,name")
+    .eq("id", classId)
+    .eq("owner_id", ownerId)
+    .maybeSingle();
+  if (!data) throw new Error("Không tìm thấy lớp");
+  return data as { id: string; name: string };
+}
+
+async function ownedHomework(ownerId: string, id: string): Promise<HwRow> {
+  const { data } = await examDb()
+    .from("hw_assignments")
+    .select("*")
+    .eq("id", id)
+    .eq("owner_id", ownerId)
+    .maybeSingle();
+  if (!data) throw new Error("Không tìm thấy bài tập");
+  return data as unknown as HwRow;
+}
+
+export interface RosterStudent {
+  id: string;
+  fullName: string;
+  studentCode: string | null;
+}
+
+/** The class's students who are still in it, ABC by given name. */
+export async function classRoster(ownerId: string, classId: string): Promise<RosterStudent[]> {
+  await ownedClass(ownerId, classId);
+  const { data, error } = await examDb()
+    .from("exam_students")
+    .select("id,full_name,student_code,hr_student_profiles(status)")
+    .eq("class_id", classId);
+  if (error) throw new Error("Không đọc được danh sách học sinh");
+  type Row = {
+    id: string;
+    full_name: string;
+    student_code: string | null;
+    hr_student_profiles?: { status: StudentStatus } | { status: StudentStatus }[] | null;
+  };
+  return ((data ?? []) as unknown as Row[])
+    .filter((r) => {
+      const p = Array.isArray(r.hr_student_profiles)
+        ? r.hr_student_profiles[0]
+        : r.hr_student_profiles;
+      return !p?.status || isActive(p.status);
+    })
+    .sort((a, b) => compareByGivenName(a.full_name, b.full_name))
+    .map((r) => ({ id: r.id, fullName: r.full_name, studentCode: r.student_code }));
+}
+
+export interface HwSummary {
+  id: string;
+  title: string;
+  note: string;
+  classId: string;
+  className: string;
+  opensAt: string;
+  closesAt: string;
+  state: HwState;
+  targetAll: boolean;
+  targetIds: string[];
+  showKey: ShowKey;
+  questions: GameQuestion[];
+  /** students it is for, and how many have sent anything */
+  assigned: number;
+  started: number;
+}
+
+export async function listHomework(ownerId: string): Promise<HwSummary[]> {
+  const db = examDb();
+  const { data, error } = await db
+    .from("hw_assignments")
+    .select("*")
+    .eq("owner_id", ownerId)
+    .order("created_at", { ascending: false })
+    .limit(200);
+  if (error) throw new Error("Chưa đọc được bài tập về nhà");
+  const rows = (data ?? []) as unknown as HwRow[];
+  if (!rows.length) return [];
+  const ids = rows.map((r) => r.id);
+  const classIds = [...new Set(rows.map((r) => r.class_id))];
+  const [
+    { data: classes },
+    { data: targets },
+    { data: subs },
+    { data: photos },
+    { data: students },
+  ] = await Promise.all([
+    db.from("exam_classes").select("id,name").in("id", classIds),
+    db.from("hw_targets").select("assignment_id,student_id").in("assignment_id", ids),
+    db.from("hw_submissions").select("assignment_id,student_id").in("assignment_id", ids),
+    db.from("hw_photos").select("assignment_id,student_id").in("assignment_id", ids),
+    db.from("exam_students").select("id,class_id").in("class_id", classIds),
+  ]);
+  const className = new Map(
+    ((classes ?? []) as { id: string; name: string }[]).map((c) => [c.id, c.name]),
+  );
+  const targetsOf = new Map<string, string[]>();
+  for (const t of (targets ?? []) as { assignment_id: string; student_id: string }[])
+    targetsOf.set(t.assignment_id, [...(targetsOf.get(t.assignment_id) ?? []), t.student_id]);
+  const startedOf = new Map<string, Set<string>>();
+  for (const s of [
+    ...((subs ?? []) as { assignment_id: string; student_id: string }[]),
+    ...((photos ?? []) as { assignment_id: string; student_id: string }[]),
+  ]) {
+    const set = startedOf.get(s.assignment_id) ?? new Set<string>();
+    set.add(s.student_id);
+    startedOf.set(s.assignment_id, set);
+  }
+  const classSize = new Map<string, number>();
+  for (const s of (students ?? []) as { class_id: string }[])
+    classSize.set(s.class_id, (classSize.get(s.class_id) ?? 0) + 1);
+  return rows.map((r) => {
+    const targetIds = targetsOf.get(r.id) ?? [];
+    return {
+      id: r.id,
+      title: r.title,
+      note: r.note,
+      classId: r.class_id,
+      className: className.get(r.class_id) ?? "",
+      opensAt: r.opens_at,
+      closesAt: r.closes_at,
+      state: hwState(r.opens_at, r.closes_at),
+      targetAll: r.target_all,
+      targetIds,
+      showKey: r.show_key,
+      questions: r.questions,
+      assigned: r.target_all ? (classSize.get(r.class_id) ?? 0) : targetIds.length,
+      started: startedOf.get(r.id)?.size ?? 0,
+    };
+  });
+}
+
+export interface HwInput {
+  id: string | null;
+  classId: string;
+  title: string;
+  note: string;
+  questions: GameQuestion[];
+  opensAt: string;
+  closesAt: string;
+  targetAll: boolean;
+  targetIds: string[];
+  showKey: ShowKey;
+}
+
+export async function saveHomework(ownerId: string, input: HwInput): Promise<string> {
+  const questions = hwQuestionsSchema.parse(input.questions);
+  if (new Set(questions.map((q) => q.id)).size !== questions.length)
+    throw new Error("Hai câu hỏi trùng mã");
+  if (new Date(input.closesAt) <= new Date(input.opensAt))
+    throw new Error("Giờ đóng bài phải sau giờ mở bài");
+  await ownedClass(ownerId, input.classId);
+  const roster = await classRoster(ownerId, input.classId);
+  const inClass = new Set(roster.map((s) => s.id));
+  const targetIds = input.targetAll
+    ? []
+    : [...new Set(input.targetIds)].filter((id) => inClass.has(id));
+  if (!input.targetAll && !targetIds.length) throw new Error("Hãy chọn ít nhất một học sinh");
+
+  const db = examDb();
+  const row = {
+    owner_id: ownerId,
+    class_id: input.classId,
+    title: input.title.trim().slice(0, 200) || "Bài tập về nhà",
+    note: input.note.slice(0, 2000),
+    questions: questions as never,
+    opens_at: input.opensAt,
+    closes_at: input.closesAt,
+    target_all: input.targetAll,
+    show_key: input.showKey,
+    updated_at: new Date().toISOString(),
+  };
+  let id = input.id;
+  if (id) {
+    const old = await ownedHomework(ownerId, id);
+    const { error } = await db
+      .from("hw_assignments")
+      .update(row)
+      .eq("id", id)
+      .eq("owner_id", ownerId);
+    if (error) throw new Error("Không lưu được bài tập");
+    // answers of questions that changed are marked again; the class cannot change once sent
+    if (old.class_id !== input.classId) {
+      const { count } = await db
+        .from("hw_submissions")
+        .select("id", { count: "exact", head: true })
+        .eq("assignment_id", id);
+      if ((count ?? 0) > 0) throw new Error("Đã có học sinh làm bài: không đổi lớp được");
+    }
+    await rescore(id, questions);
+  } else {
+    const { data, error } = await db.from("hw_assignments").insert(row).select("id").single();
+    if (error || !data) throw new Error("Không lưu được bài tập");
+    id = (data as { id: string }).id;
+  }
+  await db.from("hw_targets").delete().eq("assignment_id", id);
+  if (targetIds.length)
+    await db
+      .from("hw_targets")
+      .insert(targetIds.map((student_id) => ({ assignment_id: id!, student_id })));
+  return id;
+}
+
+async function rescore(assignmentId: string, questions: GameQuestion[]) {
+  const db = examDb();
+  const { data } = await db
+    .from("hw_submissions")
+    .select("id,answers")
+    .eq("assignment_id", assignmentId);
+  for (const s of (data ?? []) as { id: string; answers: Record<string, string> }[])
+    await db
+      .from("hw_submissions")
+      .update({ objective_score: objectiveScore(questions, s.answers ?? {}) })
+      .eq("id", s.id);
+}
+
+export async function deleteHomework(ownerId: string, id: string): Promise<void> {
+  await ownedHomework(ownerId, id);
+  const db = examDb();
+  const { data: photos } = await db.from("hw_photos").select("path").eq("assignment_id", id);
+  const paths = ((photos ?? []) as { path: string }[]).map((p) => p.path);
+  if (paths.length) {
+    const s = await storage();
+    for (let i = 0; i < paths.length; i += 100)
+      await s.from(BUCKET).remove(paths.slice(i, i + 100));
+  }
+  const { error } = await db.from("hw_assignments").delete().eq("id", id).eq("owner_id", ownerId);
+  if (error) throw new Error("Không xóa được bài tập");
+}
+
+/** Close at once (a closing time in the past); open again by saving a later time. */
+export async function closeHomeworkNow(ownerId: string, id: string): Promise<void> {
+  const hw = await ownedHomework(ownerId, id);
+  const now = new Date();
+  const opens =
+    new Date(hw.opens_at) < now ? hw.opens_at : new Date(now.getTime() - 60_000).toISOString();
+  await examDb()
+    .from("hw_assignments")
+    .update({ closes_at: now.toISOString(), opens_at: opens, updated_at: now.toISOString() })
+    .eq("id", id)
+    .eq("owner_id", ownerId);
+}
+
+export interface HwResultRow {
+  studentId: string;
+  fullName: string;
+  done: number;
+  total: number;
+  objectiveScore: number | null;
+  teacherScore: number | null;
+  teacherNote: string;
+  photos: number;
+  updatedAt: string | null;
+}
+
+export async function homeworkResults(
+  ownerId: string,
+  id: string,
+): Promise<{ homework: HwSummary; rows: HwResultRow[] }> {
+  const all = await listHomework(ownerId);
+  const homework = all.find((h) => h.id === id);
+  if (!homework) throw new Error("Không tìm thấy bài tập");
+  const roster = await classRoster(ownerId, homework.classId);
+  const targets = new Set(homework.targetIds);
+  const students = homework.targetAll ? roster : roster.filter((s) => targets.has(s.id));
+  const db = examDb();
+  const [{ data: subs }, { data: photos }] = await Promise.all([
+    db.from("hw_submissions").select("*").eq("assignment_id", id),
+    db.from("hw_photos").select("student_id,question_id,created_at").eq("assignment_id", id),
+  ]);
+  const subOf = new Map(((subs ?? []) as unknown as SubmissionRow[]).map((s) => [s.student_id, s]));
+  const photoCounts = new Map<string, Record<string, number>>();
+  const lastPhoto = new Map<string, string>();
+  for (const p of (photos ?? []) as {
+    student_id: string;
+    question_id: string;
+    created_at: string;
+  }[]) {
+    const c = photoCounts.get(p.student_id) ?? {};
+    c[p.question_id] = (c[p.question_id] ?? 0) + 1;
+    photoCounts.set(p.student_id, c);
+    if (!lastPhoto.has(p.student_id) || lastPhoto.get(p.student_id)! < p.created_at)
+      lastPhoto.set(p.student_id, p.created_at);
+  }
+  const rows = students.map((s): HwResultRow => {
+    const sub = subOf.get(s.id);
+    const counts = photoCounts.get(s.id) ?? {};
+    const { done, total } = progress(homework.questions, sub?.answers ?? {}, counts);
+    const times = [sub?.updated_at, lastPhoto.get(s.id)].filter(Boolean) as string[];
+    return {
+      studentId: s.id,
+      fullName: s.fullName,
+      done,
+      total,
+      objectiveScore: num(sub?.objective_score),
+      teacherScore: num(sub?.teacher_score),
+      teacherNote: sub?.teacher_note ?? "",
+      photos: Object.values(counts).reduce((a, b) => a + b, 0),
+      updatedAt: times.sort().pop() ?? null,
+    };
+  });
+  return { homework, rows };
+}
+
+export interface HwQuestionWork {
+  question: GameQuestion;
+  answer: string | null;
+  /** 0–1 earned, null for essays / no key */
+  share: number | null;
+  key: string;
+  photos: { id: string; url: string; at: string }[];
+}
+
+/** One student's work, question by question, with photo links (teacher). */
+export async function homeworkWork(
+  ownerId: string,
+  id: string,
+  studentId: string,
+): Promise<{
+  fullName: string;
+  teacherScore: number | null;
+  teacherNote: string;
+  objectiveScore: number | null;
+  items: HwQuestionWork[];
+}> {
+  const hw = await ownedHomework(ownerId, id);
+  const db = examDb();
+  const [{ data: st }, { data: sub }, { data: photos }] = await Promise.all([
+    db.from("exam_students").select("full_name,class_id").eq("id", studentId).maybeSingle(),
+    db
+      .from("hw_submissions")
+      .select("*")
+      .eq("assignment_id", id)
+      .eq("student_id", studentId)
+      .maybeSingle(),
+    db
+      .from("hw_photos")
+      .select("*")
+      .eq("assignment_id", id)
+      .eq("student_id", studentId)
+      .order("created_at", { ascending: true }),
+  ]);
+  const student = st as { full_name: string; class_id: string } | null;
+  if (!student || student.class_id !== hw.class_id) throw new Error("Không tìm thấy học sinh");
+  const s = sub as unknown as SubmissionRow | null;
+  const list = (photos ?? []) as PhotoRow[];
+  const links = await photoLinks(list.map((p) => p.path));
+  return {
+    fullName: student.full_name,
+    teacherScore: num(s?.teacher_score),
+    teacherNote: s?.teacher_note ?? "",
+    objectiveScore: num(s?.objective_score),
+    items: hw.questions.map((q) => {
+      const answer = s?.answers?.[q.id] ?? null;
+      return {
+        question: q,
+        answer,
+        share: questionShare(q, answer ?? undefined),
+        key: keyText(q),
+        photos: list
+          .filter((p) => p.question_id === q.id)
+          .map((p) => ({ id: p.id, url: links.get(p.path) ?? "", at: p.created_at })),
+      };
+    }),
+  };
+}
+
+export async function markHomework(
+  ownerId: string,
+  input: { id: string; studentId: string; score: number | null; note: string },
+): Promise<void> {
+  const hw = await ownedHomework(ownerId, input.id);
+  const db = examDb();
+  const { data: st } = await db
+    .from("exam_students")
+    .select("class_id")
+    .eq("id", input.studentId)
+    .maybeSingle();
+  if (!st || (st as { class_id: string }).class_id !== hw.class_id)
+    throw new Error("Không tìm thấy học sinh");
+  const { data: existing } = await db
+    .from("hw_submissions")
+    .select("id")
+    .eq("assignment_id", hw.id)
+    .eq("student_id", input.studentId)
+    .maybeSingle();
+  const values = {
+    teacher_score: input.score,
+    teacher_note: input.note.slice(0, 2000),
+    updated_at: new Date().toISOString(),
+  };
+  const { error } = existing
+    ? await db
+        .from("hw_submissions")
+        .update(values)
+        .eq("id", (existing as { id: string }).id)
+    : await db.from("hw_submissions").insert({
+        ...values,
+        assignment_id: hw.id,
+        student_id: input.studentId,
+        owner_id: ownerId,
+        answers: {},
+      });
+  if (error) throw new Error("Không lưu được điểm");
+}
+
+// ---------- student ----------
+
+interface StudentLike {
+  id: string;
+  class_id: string;
+}
+
+async function studentHomeworkRows(student: StudentLike): Promise<HwRow[]> {
+  const db = examDb();
+  const [{ data }, { data: mine }] = await Promise.all([
+    db
+      .from("hw_assignments")
+      .select("*")
+      .eq("class_id", student.class_id)
+      .lte("opens_at", new Date().toISOString())
+      .order("closes_at", { ascending: false })
+      .limit(100),
+    db.from("hw_targets").select("assignment_id").eq("student_id", student.id),
+  ]);
+  const targets = new Set(
+    ((mine ?? []) as { assignment_id: string }[]).map((t) => t.assignment_id),
+  );
+  // whole-class homework, or homework this student was picked for
+  return ((data ?? []) as unknown as HwRow[]).filter((h) =>
+    forStudent(h, student, targets.has(h.id) ? new Set([student.id]) : new Set()),
+  );
+}
+
+async function studentHomework(student: StudentLike, id: string): Promise<HwRow> {
+  const rows = await studentHomeworkRows(student);
+  const hw = rows.find((r) => r.id === id);
+  if (!hw) throw new Error("Không tìm thấy bài tập này");
+  return hw;
+}
+
+export interface MyHwItem {
+  id: string;
+  title: string;
+  opensAt: string;
+  closesAt: string;
+  state: HwState;
+  done: number;
+  total: number;
+  teacherScore: number | null;
+  objectiveScore: number | null;
+}
+
+export async function myHomework(student: StudentLike): Promise<MyHwItem[]> {
+  const rows = await studentHomeworkRows(student);
+  if (!rows.length) return [];
+  const db = examDb();
+  const ids = rows.map((r) => r.id);
+  const [{ data: subs }, { data: photos }] = await Promise.all([
+    db.from("hw_submissions").select("*").eq("student_id", student.id).in("assignment_id", ids),
+    db
+      .from("hw_photos")
+      .select("assignment_id,question_id")
+      .eq("student_id", student.id)
+      .in("assignment_id", ids),
+  ]);
+  const subOf = new Map(
+    ((subs ?? []) as unknown as SubmissionRow[]).map((s) => [s.assignment_id, s]),
+  );
+  return rows.map((r) => {
+    const counts: Record<string, number> = {};
+    for (const p of (photos ?? []) as { assignment_id: string; question_id: string }[])
+      if (p.assignment_id === r.id) counts[p.question_id] = (counts[p.question_id] ?? 0) + 1;
+    const sub = subOf.get(r.id);
+    const state = hwState(r.opens_at, r.closes_at);
+    return {
+      id: r.id,
+      title: r.title,
+      opensAt: r.opens_at,
+      closesAt: r.closes_at,
+      state,
+      ...progress(r.questions, sub?.answers ?? {}, counts),
+      teacherScore: num(sub?.teacher_score),
+      // the computer's mark only once the key may be shown
+      objectiveScore:
+        state === "closed" && r.show_key === "after_close" ? num(sub?.objective_score) : null,
+    };
+  });
+}
+
+export interface MyHwQuestion {
+  question: HwPublicQuestion;
+  answer: string | null;
+  photos: { id: string; url: string }[];
+  /** after closing (when the teacher allows): the key, the worked solution and the result */
+  key: string | null;
+  explanation: string | null;
+  share: number | null;
+}
+
+export interface MyHwView {
+  id: string;
+  title: string;
+  note: string;
+  opensAt: string;
+  closesAt: string;
+  state: HwState;
+  showKey: ShowKey;
+  teacherScore: number | null;
+  teacherNote: string;
+  objectiveScore: number | null;
+  items: MyHwQuestion[];
+}
+
+export async function openMyHomework(student: StudentLike, id: string): Promise<MyHwView> {
+  const hw = await studentHomework(student, id);
+  const db = examDb();
+  const [{ data: sub }, { data: photos }] = await Promise.all([
+    db
+      .from("hw_submissions")
+      .select("*")
+      .eq("assignment_id", id)
+      .eq("student_id", student.id)
+      .maybeSingle(),
+    db
+      .from("hw_photos")
+      .select("*")
+      .eq("assignment_id", id)
+      .eq("student_id", student.id)
+      .order("created_at", { ascending: true }),
+  ]);
+  const s = sub as unknown as SubmissionRow | null;
+  const list = (photos ?? []) as PhotoRow[];
+  const links = await photoLinks(list.map((p) => p.path));
+  const state = hwState(hw.opens_at, hw.closes_at);
+  const reveal = state === "closed" && hw.show_key === "after_close";
+  return {
+    id: hw.id,
+    title: hw.title,
+    note: hw.note,
+    opensAt: hw.opens_at,
+    closesAt: hw.closes_at,
+    state,
+    showKey: hw.show_key,
+    teacherScore: num(s?.teacher_score),
+    teacherNote: s?.teacher_note ?? "",
+    objectiveScore: reveal ? num(s?.objective_score) : null,
+    items: hw.questions.map((q) => {
+      const answer = s?.answers?.[q.id] ?? null;
+      return {
+        question: hwPublicQuestion(q),
+        answer,
+        photos: list
+          .filter((p) => p.question_id === q.id)
+          .map((p) => ({ id: p.id, url: links.get(p.path) ?? "" })),
+        key: reveal ? keyText(q) : null,
+        explanation: reveal ? q.explanation || null : null,
+        share: reveal ? questionShare(q, answer ?? undefined) : null,
+      };
+    }),
+  };
+}
+
+function requireOpen(hw: HwRow) {
+  const state = hwState(hw.opens_at, hw.closes_at);
+  if (state === "closed") throw new Error("Bài tập đã đóng, không gửi thêm được");
+  if (state === "upcoming") throw new Error("Bài tập chưa mở");
+}
+
+export async function saveMyAnswer(
+  student: StudentLike,
+  input: { id: string; questionId: string; answer: string | null },
+): Promise<void> {
+  const hw = await studentHomework(student, input.id);
+  requireOpen(hw);
+  const q = hw.questions.find((x) => x.id === input.questionId);
+  if (!q || q.data.kind === "essay") throw new Error("Không tìm thấy câu hỏi");
+  if (input.answer !== null && !answerValid(q, input.answer))
+    throw new Error("Câu trả lời không hợp lệ");
+  const db = examDb();
+  const { data: existing } = await db
+    .from("hw_submissions")
+    .select("id,answers")
+    .eq("assignment_id", hw.id)
+    .eq("student_id", student.id)
+    .maybeSingle();
+  const answers = { ...((existing as { answers: Record<string, string> } | null)?.answers ?? {}) };
+  if (input.answer === null) delete answers[q.id];
+  else answers[q.id] = input.answer.trim();
+  const values = {
+    answers: answers as never,
+    objective_score: objectiveScore(hw.questions, answers),
+    updated_at: new Date().toISOString(),
+  };
+  const { error } = existing
+    ? await db
+        .from("hw_submissions")
+        .update(values)
+        .eq("id", (existing as { id: string }).id)
+    : await db.from("hw_submissions").insert({
+        ...values,
+        assignment_id: hw.id,
+        student_id: student.id,
+        owner_id: hw.owner_id,
+      });
+  if (error) {
+    // two first answers at once: the other one made the row, write into it
+    if (error.code === "23505") return saveMyAnswer(student, input);
+    throw new Error("Không lưu được câu trả lời");
+  }
+}
+
+export async function addMyPhoto(
+  student: StudentLike,
+  input: { id: string; questionId: string; dataUrl: string },
+): Promise<{ id: string; url: string }> {
+  const hw = await studentHomework(student, input.id);
+  requireOpen(hw);
+  const q = hw.questions.find((x) => x.id === input.questionId);
+  if (!q || q.data.kind !== "essay") throw new Error("Câu này không nộp bằng ảnh");
+  const m = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/.exec(input.dataUrl);
+  if (!m) throw new Error("Ảnh không hợp lệ");
+  const bytes = Buffer.from(m[2]!, "base64");
+  if (!bytes.length || bytes.length > MAX_PHOTO_BYTES) throw new Error("Ảnh quá lớn");
+  const db = examDb();
+  const { count } = await db
+    .from("hw_photos")
+    .select("id", { count: "exact", head: true })
+    .eq("assignment_id", hw.id)
+    .eq("student_id", student.id)
+    .eq("question_id", q.id);
+  if ((count ?? 0) >= MAX_PHOTOS_PER_QUESTION)
+    throw new Error(`Mỗi câu gửi tối đa ${MAX_PHOTOS_PER_QUESTION} ảnh`);
+  await ensureBucket();
+  const ext = m[1] === "jpeg" ? "jpg" : m[1];
+  const path = `${hw.owner_id}/${hw.id}/${student.id}/${q.id}/${crypto.randomUUID()}.${ext}`;
+  const s = await storage();
+  const { error: upErr } = await s
+    .from(BUCKET)
+    .upload(path, bytes, { contentType: `image/${m[1]}`, upsert: false });
+  if (upErr) throw new Error("Không tải được ảnh lên, hãy thử lại");
+  const { data, error } = await db
+    .from("hw_photos")
+    .insert({
+      assignment_id: hw.id,
+      student_id: student.id,
+      owner_id: hw.owner_id,
+      question_id: q.id,
+      path,
+    })
+    .select("id")
+    .single();
+  if (error || !data) {
+    await s.from(BUCKET).remove([path]);
+    throw new Error("Không lưu được ảnh");
+  }
+  const links = await photoLinks([path]);
+  return { id: (data as { id: string }).id, url: links.get(path) ?? "" };
+}
+
+export async function removeMyPhoto(
+  student: StudentLike,
+  input: { id: string; photoId: string },
+): Promise<void> {
+  const hw = await studentHomework(student, input.id);
+  requireOpen(hw);
+  const db = examDb();
+  const { data } = await db
+    .from("hw_photos")
+    .select("id,path")
+    .eq("id", input.photoId)
+    .eq("assignment_id", hw.id)
+    .eq("student_id", student.id)
+    .maybeSingle();
+  if (!data) throw new Error("Không tìm thấy ảnh");
+  await db.from("hw_photos").delete().eq("id", input.photoId);
+  const s = await storage();
+  await s.from(BUCKET).remove([(data as { path: string }).path]);
+}
