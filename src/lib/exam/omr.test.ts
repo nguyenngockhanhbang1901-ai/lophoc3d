@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { apply, homography, readAnyCard, readCard, warpCard, type Gray, type Point } from "./omr";
+import {
+  apply,
+  homography,
+  mergeReadings,
+  readAnyCard,
+  readCard,
+  warpCard,
+  type CardReading,
+  type Gray,
+  type Point,
+} from "./omr";
 import { cardLayoutV1, printedCardLayouts } from "./paper-layout-v1";
 import { answersFromMarks, cardLayout, CARD, type CardLayout } from "./paper";
 import type { QuestionKind } from "./questions";
@@ -262,5 +272,59 @@ describe("readCard", { timeout: 30_000 }, () => {
     for (let y = Math.round(cy - 40); y < cy + 40; y++)
       for (let x = Math.round(cx - 40); x < cx + 40; x++) g.data[y * g.width + x] = 200;
     expect(readCard(g, layout, qrCorners(tilted))).toBeNull();
+  });
+
+  it("finds a corner square that a pencil stroke runs into (a stricter darkness cut)", () => {
+    const g = photo(tilted, new Set([0]));
+    // a student's pencil line from the bottom-left square across the card's foot
+    const fromPx = homography(
+      [
+        [0, 0],
+        [layout.width, 0],
+        [layout.width, layout.height],
+        [0, layout.height],
+      ].map((p) => apply(tilted, p as Point)),
+      [
+        [0, 0],
+        [layout.width, 0],
+        [layout.width, layout.height],
+        [0, layout.height],
+      ],
+    )!;
+    const [fx, fy] = layout.fiducials[3]!;
+    for (let y = 0; y < g.height; y++)
+      for (let x = 0; x < g.width; x++) {
+        const [mx, my] = apply(fromPx, [x, y]);
+        if (Math.abs(my - fy) < 0.5 && mx > fx && mx < fx + 60) g.data[y * g.width + x] = 115;
+      }
+    const reading = readCard(g, layout, qrCorners(tilted));
+    expect(reading).not.toBeNull();
+    expect(reading!.filled[0]).toBe(true);
+    expect(reading!.filled.filter(Boolean)).toHaveLength(1);
+  });
+});
+
+describe("mergeReadings", () => {
+  const r = (darkness: number[]): CardReading => ({
+    darkness,
+    filled: darkness.map((d) => d >= 0.5),
+    unsure: darkness.map((d) => d >= 0.3 && d < 0.6),
+    toImage: [],
+    misfit: 0,
+  });
+
+  it("a mark flickering at the threshold does not stop two frames agreeing; it stays unsure", () => {
+    const m = mergeReadings(r([1, 0, 0.48]), r([1, 0, 0.53]));
+    expect(m.agree).toBe(true);
+    expect(m.flickering).toBe(1);
+    expect(m.reading.filled).toEqual([true, false, true]);
+    expect(m.reading.unsure).toEqual([false, false, true]);
+  });
+
+  it("a clear mark that changes between frames is a disagreement (the card moved)", () => {
+    const m = mergeReadings(r([1, 0, 0]), r([0, 1, 0]));
+    expect(m.agree).toBe(false);
+    expect(m.flickering).toBe(2);
+    expect(m.reading.unsure).toEqual([true, true, false]);
   });
 });

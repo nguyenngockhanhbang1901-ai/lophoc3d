@@ -21,7 +21,14 @@ import {
   type CardLayout,
   type SheetIssue,
 } from "@/lib/exam/paper";
-import { readAnyCard, toGray, warpCard, type Point } from "@/lib/exam/omr";
+import {
+  mergeReadings,
+  readAnyCard,
+  toGray,
+  warpCard,
+  type CardReading,
+  type Point,
+} from "@/lib/exam/omr";
 import { printedCardLayouts } from "@/lib/exam/paper-layout-v1";
 import { scoreAttempt, studentQuestion, type StudentQuestion } from "@/lib/exam/assignment";
 import { OPTION_LETTERS, STATEMENT_LETTERS, type QuestionKind } from "@/lib/exam/questions";
@@ -745,7 +752,10 @@ export function PaperScanner({
   pendingRef.current = pending;
   /** sheets saved in this session: ignored while they stay in front of the camera */
   const seen = useRef(new Map<string, number>());
-  const last = useRef<{ id: string; key: string } | null>(null);
+  /** the previous frame's reading of the card in view, and how many frames it has disagreed */
+  const last = useRef<{ id: string; layout: number; reading: CardReading; tries: number } | null>(
+    null,
+  );
   /** picture size the QR code was last found at, and how many ticks found nothing */
   const qrSize = useRef(900);
   const missStreak = useRef(0);
@@ -902,14 +912,30 @@ export function PaperScanner({
         setStatus(`Thấy phiếu của ${sheet.fullName}: đưa đủ 4 ô vuông đen vào khung, giữ yên máy`);
         return;
       }
-      const { layout, reading } = found;
-      // the same reading twice in a row: the picture is steady
-      const key = `${layoutsOf(sheet).indexOf(layout)}:${reading.filled.map((f) => (f ? 1 : 0)).join("")}`;
-      if (!last.current || last.current.id !== sheet.id || last.current.key !== key) {
-        last.current = { id: sheet.id, key };
+      const { layout } = found;
+      // Two frames in a row must agree (the picture is steady). A light or rubbed-out mark right
+      // at the threshold flickers between frames: it doesn't block agreement, it is only marked
+      // unsure; and after a few frames that still disagree, their average is taken, with every
+      // flickering bubble marked unsure for the teacher to look at, so no card waits forever.
+      const li = layoutsOf(sheet).indexOf(layout);
+      const prev = last.current;
+      if (!prev || prev.id !== sheet.id || prev.layout !== li) {
+        last.current = { id: sheet.id, layout: li, reading: found.reading, tries: 0 };
         setStatus(`Đang đọc phiếu của ${sheet.fullName}…`);
         return;
       }
+      const merged = mergeReadings(prev.reading, found.reading);
+      // a few flickering bubbles: a borderline mark; many: the card is still moving
+      if (!merged.agree && (prev.tries < 3 || merged.flickering > 4)) {
+        last.current = {
+          ...prev,
+          reading: found.reading,
+          tries: merged.flickering > 4 ? 0 : prev.tries + 1,
+        };
+        setStatus(`Đang đọc phiếu của ${sheet.fullName}… giữ yên máy`);
+        return;
+      }
+      const reading = merged.reading;
       last.current = null;
       const base = {
         sheet,
