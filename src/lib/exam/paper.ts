@@ -60,8 +60,12 @@ export interface CardLayout {
   /** centres of the corner squares: top-left, top-right, bottom-right, bottom-left */
   fiducials: [number, number][];
   qr: { x: number; y: number; size: number };
-  /** where the name / class / code lines go (x, first baseline) */
-  header: { x: number; y: number };
+  /**
+   * where the name / class / code lines go (x, first baseline); `compact`: two lines across the
+   * card above the QR code (name, class and code on the first, the instruction on the second)
+   * instead of four lines beside it
+   */
+  header: { x: number; y: number; compact?: boolean };
   bubbles: Bubble[];
   texts: CardText[];
 }
@@ -228,38 +232,46 @@ function shortPart(items: number[], inner: number): PartBox {
 }
 
 /**
- * The card for an exam whose questions have these kinds, in printed order (Phần I, II, III).
- * Parts the exam does not have take no room at all, and parts that fit side by side share a
- * row, so a short exam's card stays small.
+ * The card for an exam whose questions have these kinds, in printed order (Phần I, II, III),
+ * as small as it can be: two name lines across the top, then the QR code with the parts packed
+ * beside it and below it, side by side wherever they fit (each part laid out for the width left
+ * in its row). Parts the exam does not have take no room at all. Sheets printed with earlier
+ * layouts are read with those (printedCardLayouts): a change here must freeze this one first.
  */
 export function cardLayout(kinds: readonly QuestionKind[]): CardLayout {
   const W = CARD.width;
   const left = CARD.margin;
   const inner = W - 2 * CARD.margin;
   const top = CARD.fiducial + 1.5;
-  const qr = { x: left, y: top, size: CARD.qr };
+  const qrY = top + 9.5;
+  const qr = { x: left, y: qrY, size: CARD.qr };
   const indices = (k: QuestionKind) => kinds.flatMap((kind, i) => (kind === k ? [i] : []));
-  const parts: PartBox[] = [];
+  const builders: ((width: number) => PartBox)[] = [];
   const mcq = indices("mcq");
   const tf = indices("tf");
   const short = indices("short");
-  if (mcq.length) parts.push(mcqPart(mcq, inner));
-  if (tf.length) parts.push(tfPart(tf, inner));
-  if (short.length) parts.push(shortPart(short, inner));
+  if (mcq.length) builders.push((w) => mcqPart(mcq, w));
+  if (tf.length) builders.push((w) => tfPart(tf, w));
+  if (short.length) builders.push((w) => shortPart(short, w));
 
   const bubbles: Bubble[] = [];
   const texts: CardText[] = [];
   const sideGap = 8;
-  let y = top + CARD.qr + CARD.gap;
-  let x = 0;
+  /** a row level with the QR code starts to its right (8 mm away: its quiet zone and more) */
+  const rowStart = (y: number) => (y < qrY + CARD.qr + CARD.gap ? CARD.qr + sideGap : 0);
+  let y = qrY;
+  let x = rowStart(y);
   let rowH = 0;
-  for (const part of parts) {
-    if (x > 0 && x + sideGap + part.w > inner) {
+  for (const build of builders) {
+    const room = inner - x - (x > rowStart(y) ? sideGap : 0);
+    let part = build(room);
+    if (x > rowStart(y) && part.w > room) {
       y += rowH + CARD.gap;
-      x = 0;
+      x = rowStart(y);
       rowH = 0;
+      part = build(inner - x);
     }
-    const px = left + (x > 0 ? x + sideGap : 0);
+    const px = left + x + (x > rowStart(y) ? sideGap : 0);
     for (const b of part.bubbles) bubbles.push({ ...b, x: b.x + px, y: b.y + y });
     for (const t of part.texts) texts.push({ ...t, x: t.x + px, y: t.y + y });
     x = px - left + part.w;
@@ -267,7 +279,7 @@ export function cardLayout(kinds: readonly QuestionKind[]): CardLayout {
   }
   y += rowH;
 
-  const height = Math.max(y + CARD.gap, top + CARD.qr + CARD.gap) + CARD.fiducial + 1;
+  const height = Math.max(y, qrY + CARD.qr) + CARD.gap + CARD.fiducial + 1;
   const f = CARD.fiducial / 2;
   return {
     width: W,
@@ -279,7 +291,7 @@ export function cardLayout(kinds: readonly QuestionKind[]): CardLayout {
       [f, height - f],
     ],
     qr,
-    header: { x: left + CARD.qr + 5, y: top + 4 },
+    header: { x: left, y: top + 3.2, compact: true },
     bubbles,
     texts,
   };
@@ -300,12 +312,21 @@ export function printedLength(t: string): number {
     .trim().length;
 }
 
-/** Options per line, like a printed exam: 4 when all are short, else 2, else one each. */
-export function optionColumns(options: string[], pictures: boolean): 1 | 2 | 4 {
+/**
+ * Options (or đúng/sai statements) per line, like a printed exam: 4 when all are short, else 2,
+ * else one each. `share` is the part of the line's width they have (0.6 beside a figure), and
+ * statements never go 4 a line.
+ */
+export function optionColumns(
+  options: string[],
+  pictures: boolean,
+  share = 1,
+  kind: "mcq" | "tf" = "mcq",
+): 1 | 2 | 4 {
   const longest = Math.max(...options.map(printedLength));
   if (pictures) return 2;
-  if (longest <= 15) return 4;
-  if (longest <= 40) return 2;
+  if (kind === "mcq" && longest <= 15 * share) return 4;
+  if (longest <= 40 * share) return 2;
   return 1;
 }
 

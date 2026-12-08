@@ -13,6 +13,7 @@ import {
   type Point,
 } from "./omr";
 import { cardLayoutV1, printedCardLayouts } from "./paper-layout-v1";
+import { cardLayoutV2 } from "./paper-layout-v2";
 import { answersFromMarks, cardLayout, CARD, type CardLayout } from "./paper";
 import type { QuestionKind } from "./questions";
 
@@ -224,12 +225,14 @@ describe("readCard", { timeout: 30_000 }, () => {
 
   it("still reads sheets printed with the earlier card layout, each with its own layout", () => {
     const old = cardLayoutV1(kinds);
+    const v2 = cardLayoutV2(kinds);
     const both = printedCardLayouts(kinds);
-    expect(both).toHaveLength(2);
+    expect(both).toHaveLength(3);
     // the same sheet, in each layout: Phần I answers A B C D A…, Phần III "1,25"
     for (const [lay, which] of [
       [layout, 0],
-      [old, 1],
+      [v2, 1],
+      [old, 2],
     ] as const) {
       const toPx = homography(
         [

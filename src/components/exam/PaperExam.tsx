@@ -105,18 +105,33 @@ export function AnswerCard({
         <rect key={i} x={cx - f / 2} y={cy - f / 2} width={f} height={f} fill="#000" />
       ))}
       <QrPath text={qr} x={layout.qr.x} y={layout.qr.y} size={layout.qr.size} />
-      {lines.map((t, i) => (
-        <text
-          key={i}
-          x={layout.header.x}
-          y={layout.header.y + i * 4.6}
-          fontSize={i === 0 ? 3.6 : 3}
-          fontWeight={i === 0 ? 700 : 400}
-          fill="#000"
-        >
-          {t}
-        </text>
-      ))}
+      {layout.header.compact ? (
+        // two lines across the card: name + class and code, then the instruction
+        <>
+          <text x={layout.header.x} y={layout.header.y} fontSize={3.6} fill="#000">
+            <tspan fontWeight={700}>{lines[0]}</tspan>
+            <tspan fontSize={3} dx={6}>
+              {lines[1]}
+            </tspan>
+          </text>
+          <text x={layout.header.x} y={layout.header.y + 4.6} fontSize={2.9} fill="#000">
+            {lines[3]}
+          </text>
+        </>
+      ) : (
+        lines.map((t, i) => (
+          <text
+            key={i}
+            x={layout.header.x}
+            y={layout.header.y + i * 4.6}
+            fontSize={i === 0 ? 3.6 : 3}
+            fontWeight={i === 0 ? 700 : 400}
+            fill="#000"
+          >
+            {t}
+          </text>
+        ))
+      )}
       {layout.texts.map((t, i) => (
         <text
           key={i}
@@ -207,19 +222,22 @@ function PrintedQuestion({ n, q }: { n: number; q: StudentQuestion }) {
     q.kind === "mcq" ? OPTION_LETTERS.map((l) => `${l}.`) : STATEMENT_LETTERS.map((l) => `${l})`);
   const media = q.kind === "short" ? undefined : q.optionMedia;
   const pictures = media?.some(Boolean) ? media : null;
-  const columns = q.kind === "mcq" ? optionColumns(q.options, false) : 1;
-  return (
-    <div className="paper-question">
+  // a figure goes to the right of the question's text, as in a printed exam, not under it
+  const beside = q.media?.kind === "image";
+  const columns =
+    q.kind === "short" || !lines.length ? 1 : optionColumns(lines, false, beside ? 0.6 : 1, q.kind);
+  const text = (
+    <>
       <div className="paper-stem flex gap-1.5">
         <b className="shrink-0">Câu {n}.</b>
         <div className="min-w-0 flex-1">
           <ExamMath text={q.stem} />
-          <PrintedPicture media={q.media} kind="stem" />
+          {!beside && <PrintedPicture media={q.media} kind="stem" />}
         </div>
       </div>
       {lines.length > 0 && (
         <div
-          className={`paper-lines mt-0.5 grid gap-x-4 pl-6 ${
+          className={`paper-lines grid gap-x-4 pl-6 ${
             { 1: "grid-cols-1", 2: "grid-cols-2", 4: "grid-cols-4" }[columns]
           }`}
         >
@@ -233,13 +251,25 @@ function PrintedQuestion({ n, q }: { n: number; q: StudentQuestion }) {
           ))}
         </div>
       )}
+    </>
+  );
+  return (
+    <div className="paper-question">
+      {beside ? (
+        <div className="paper-beside">
+          <div className="min-w-0">{text}</div>
+          <PrintedPicture media={q.media} kind="stem" />
+        </div>
+      ) : (
+        text
+      )}
       {pictures && (
-        <div className="paper-pictures mt-1 grid grid-cols-4 gap-2 pl-6">
+        <div className="paper-pictures grid grid-cols-4 gap-2 pl-6">
           {pictures.map((m, i) =>
             m ? (
               <figure key={i} className="m-0 text-center">
                 <PrintedPicture media={m} kind="option" />
-                <figcaption className="text-[10pt] font-bold">
+                <figcaption className="text-[9.5pt] font-bold leading-tight">
                   {q.kind === "mcq"
                     ? `Hình ${OPTION_LETTERS[i]}`
                     : `Hình ý ${STATEMENT_LETTERS[i]})`}
@@ -279,13 +309,14 @@ export function PrintedSheet({ sheet, bundle }: { sheet: PaperSheetView; bundle:
           <tr>
             <td>
               <AnswerCard layout={layout} qr={sheet.qr} lines={cardLines(sheet, bundle)} />
-              <h2 className="mt-3 text-center text-[13pt] font-bold uppercase">
-                {bundle.assignment.title}
+              {/* one line: class and sheet code are on the card already */}
+              <h2 className="paper-title">
+                <span className="uppercase">{bundle.assignment.title}</span>
+                <span className="paper-title-time">
+                  {" "}
+                  · Thời gian làm bài: {bundle.assignment.durationMinutes} phút
+                </span>
               </h2>
-              <p className="mb-2 text-center text-[10pt] italic">
-                Lớp {bundle.assignment.className} · Thời gian làm bài:{" "}
-                {bundle.assignment.durationMinutes} phút · Mã phiếu {sheet.code}
-              </p>
             </td>
           </tr>
           {questions.map((q, i) => {
