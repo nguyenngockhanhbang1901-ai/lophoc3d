@@ -334,8 +334,7 @@ function readBubbles(g: Gray, layout: CardLayout, H: number[], misfit: number): 
     return Math.max(0, 1 - means[i]! / Math.max(1, paper));
   });
   const darkness = markScale(contrast);
-  const filled = darkness.map((d) => d >= 0.5);
-  const unsure = darkness.map((d) => d >= 0.3 && d < 0.65);
+  const { filled, unsure } = pickMarks(layout.bubbles, darkness);
   return { filled, unsure, darkness, toImage: H, misfit };
 }
 
@@ -362,12 +361,15 @@ function sampleRing(g: Gray, H: number[], b: Bubble): number | null {
   return vals[Math.floor(vals.length * 0.75)]!;
 }
 
-/** Mean brightness inside 60 % of a bubble's radius (the printed ring stays outside). */
+/**
+ * Brightness inside 70 % of a bubble's radius (the printed ring stays outside): the mean of the
+ * darkest 60 % of the samples, so a bubble filled only in part (a stroke, a half-filled circle)
+ * still reads dark, while an empty bubble's small grey letter hardly counts.
+ */
 function sampleDisc(g: Gray, H: number[], b: Bubble): number {
-  const r = b.r * 0.6;
-  let s = 0;
-  let n = 0;
-  const steps = 5;
+  const r = b.r * 0.7;
+  const vals: number[] = [];
+  const steps = 6;
   for (let i = -steps; i <= steps; i++)
     for (let j = -steps; j <= steps; j++) {
       const dx = (i / steps) * r;
@@ -377,10 +379,73 @@ function sampleDisc(g: Gray, H: number[], b: Bubble): number {
       const xi = Math.round(x);
       const yi = Math.round(y);
       if (xi < 0 || yi < 0 || xi >= g.width || yi >= g.height) continue;
-      s += g.data[yi * g.width + xi]!;
-      n++;
+      vals.push(g.data[yi * g.width + xi]!);
     }
-  return n ? s / n : 255;
+  if (!vals.length) return 255;
+  vals.sort((a, c) => a - c);
+  const k = Math.max(1, Math.round(vals.length * 0.6));
+  let s = 0;
+  for (let i = 0; i < k; i++) s += vals[i]!;
+  return s / k;
+}
+
+/** The bubbles that answer one choice together: a question's A–D, one ý's Đ/S, one column. */
+function groupKey(b: Bubble): string {
+  const v = b.value;
+  if (v.kind === "mcq") return `${b.item}`;
+  if (v.kind === "tf") return `${b.item}.${v.statement}`;
+  return `${b.item}:${v.column}`;
+}
+
+/**
+ * Which bubbles count as filled, decided within each group (a question's A–D, one ý's Đ/S, one
+ * column of Phần III) rather than bubble by bubble, so the darkest mark wins:
+ * - two or more look filled but one is clearly darker (≥ 0.25 more: a mark rubbed out and filled
+ *   again elsewhere, a smudge or spill from the filled bubble, a shadow) → only the darkest
+ *   counts; unsure when the lead is under 0.4, so the teacher sees it;
+ * - nothing reaches 0.5 but one bubble stands out (≥ 0.3 and ≥ 0.2 above the rest: filled only in
+ *   part, or very lightly) → it counts, marked unsure;
+ * - marks about equally dark (a real double answer) stay as they are, for answersFromMarks to
+ *   raise; a lone filled bubble is unsure when it is pale (under 0.65) or another one in the group
+ *   comes close (within 0.4).
+ */
+export function pickMarks(
+  bubbles: readonly Bubble[],
+  darkness: readonly number[],
+): { filled: boolean[]; unsure: boolean[] } {
+  const filled = darkness.map((d) => d >= 0.5);
+  const unsure = darkness.map(() => false);
+  const groups = new Map<string, number[]>();
+  bubbles.forEach((b, i) => {
+    const k = groupKey(b);
+    const list = groups.get(k);
+    if (list) list.push(i);
+    else groups.set(k, [i]);
+  });
+  for (const idx of groups.values()) {
+    const order = [...idx].sort((a, b) => darkness[b]! - darkness[a]!);
+    const top = order[0]!;
+    const d1 = darkness[top]!;
+    const d2 = order.length > 1 ? darkness[order[1]!]! : 0;
+    const lead = d1 - d2;
+    if (d1 < 0.3) continue;
+    if (d1 < 0.5) {
+      if (lead >= 0.2) {
+        filled[top] = true;
+        unsure[top] = true;
+      } else for (const i of idx) if (darkness[i]! >= 0.3) unsure[i] = true;
+      continue;
+    }
+    if (d2 >= 0.5) {
+      if (lead >= 0.25) {
+        for (const i of order.slice(1)) filled[i] = false;
+        if (lead < 0.4) unsure[top] = true;
+      } else for (const i of idx) if (darkness[i]! >= 0.5) unsure[i] = true;
+      continue;
+    }
+    if (d1 < 0.65 || (d2 >= 0.3 && lead < 0.4)) unsure[top] = true;
+  }
+  return { filled, unsure };
 }
 
 /**
