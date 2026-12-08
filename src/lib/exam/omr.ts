@@ -286,6 +286,41 @@ function fitCorners(
   return { H, off: bestOff };
 }
 
+/**
+ * Each bubble's contrast against the paper → 0 (like the card's empty bubbles) … 1 (like its
+ * filled ones). An empty bubble is not white: its printed ring and letter, blurred in a phone
+ * picture, give it some contrast (0.3–0.45 of a filled one on real photos), so the scale is set
+ * by the card itself: the bubbles split into a light and a dark group where the split separates
+ * them best (Otsu), the light group's mean is 0 and the dark group's 1. A card with no real marks
+ * (dark group under 0.3 contrast, or the groups too close) reads as empty.
+ */
+export function markScale(contrast: number[]): number[] {
+  const sorted = [...contrast].sort((a, b) => a - b);
+  const n = sorted.length;
+  if (!n) return [];
+  const prefix = [0];
+  for (const v of sorted) prefix.push(prefix[prefix.length - 1]! + v);
+  let best = -1;
+  let lo = sorted[0]!;
+  let hi = sorted[n - 1]!;
+  for (let k = 1; k < n; k++) {
+    const m0 = prefix[k]! / k;
+    const m1 = (prefix[n]! - prefix[k]!) / (n - k);
+    const between = k * (n - k) * (m1 - m0) ** 2;
+    if (between > best) {
+      best = between;
+      lo = m0;
+      hi = m1;
+    }
+  }
+  // no clear marks: measure against a full 60 % contrast, as an empty card's letters are faint
+  if (hi < 0.3 || hi - lo < 0.15) {
+    const ink = Math.max(0.6, sorted[n - 1]!);
+    return contrast.map((c) => Math.max(0, Math.min(1, c / ink)));
+  }
+  return contrast.map((c) => Math.max(0, Math.min(1, (c - lo) / (hi - lo))));
+}
+
 /** Darkness of every bubble once the card is placed (H: card mm → picture pixels). */
 function readBubbles(g: Gray, layout: CardLayout, H: number[], misfit: number): CardReading {
   const means = layout.bubbles.map((b) => sampleDisc(g, H, b));
@@ -298,12 +333,9 @@ function readBubbles(g: Gray, layout: CardLayout, H: number[], misfit: number): 
     const paper = sampleRing(g, H, b) ?? global;
     return Math.max(0, 1 - means[i]! / Math.max(1, paper));
   });
-  // full darkness = the darkest mark on the card, but at least a clear 60 % contrast, so an
-  // empty card (no marks at all) never makes its printed letters look filled in
-  const ink = Math.max(0.6, ...contrast);
-  const darkness = contrast.map((c) => Math.max(0, Math.min(1, c / ink)));
+  const darkness = markScale(contrast);
   const filled = darkness.map((d) => d >= 0.5);
-  const unsure = darkness.map((d) => d >= 0.3 && d < 0.6);
+  const unsure = darkness.map((d) => d >= 0.3 && d < 0.65);
   return { filled, unsure, darkness, toImage: H, misfit };
 }
 

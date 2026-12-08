@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   apply,
   homography,
+  markScale,
   mergeReadings,
   readAnyCard,
   readCard,
@@ -326,5 +327,20 @@ describe("mergeReadings", () => {
     expect(m.agree).toBe(false);
     expect(m.flickering).toBe(2);
     expect(m.reading.unsure).toEqual([true, true, false]);
+  });
+});
+
+describe("markScale", () => {
+  it("a phone photo's empty bubbles (ring and letter, 0.3–0.46 of a filled one) read as empty", () => {
+    // contrast of a real 15-minute test card photographed on 08/12/2026: 8 filled, 32 empty
+    const filled = [0.62, 0.65, 0.64, 0.67, 0.64, 0.65, 0.68, 0.7];
+    const empty = [0.22, 0.27, 0.21, 0.28, 0.24, 0.19, 0.27, 0.3, 0.32, 0.25, 0.2, 0.35];
+    const d = markScale([...filled, ...empty, ...empty, ...empty.slice(0, 8)]);
+    expect(d.slice(0, 8).every((x) => x >= 0.65)).toBe(true);
+    expect(d.slice(8).every((x) => x < 0.3)).toBe(true);
+  });
+
+  it("a card with no marks stays empty (its printed letters are faint)", () => {
+    expect(markScale([0.1, 0.12, 0.15, 0.11, 0.2]).every((x) => x < 0.5)).toBe(true);
   });
 });
