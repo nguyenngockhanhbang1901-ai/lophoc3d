@@ -13,6 +13,7 @@ import {
   ONLINE_BASE,
   formatScore,
   isNumeric,
+  isWholeMark,
   onlineLabels,
   parseScore,
   subLabels,
@@ -320,11 +321,22 @@ export function BulkEntryDialog({
                   autoComplete="off"
                   aria-label={`Điểm của ${p.s.fullName}`}
                   aria-invalid={p.bad || undefined}
-                  onChange={(e) => setTexts((t) => ({ ...t, [p.s.id]: e.target.value }))}
+                  onChange={(e) => {
+                    const v = e.target.value;
+                    // a whole mark ("20" = 2,0; "72" = 7,2; "7,25") goes on to the next student
+                    const whole = numeric && isWholeMark(v);
+                    setTexts((t) => ({
+                      ...t,
+                      [p.s.id]: whole ? formatScore(parseScore(v) as number) : v,
+                    }));
+                    if (whole) focusRow(i + 1);
+                  }}
                   onPaste={(e) => paste(i, e)}
-                  onBlur={() => {
-                    if (numeric && p.num !== null)
-                      setTexts((t) => ({ ...t, [p.s.id]: formatScore(p.num) }));
+                  onBlur={(e) => {
+                    // read the box itself: a move made while typing leaves this render's text behind
+                    const v = parseScore(e.currentTarget.value);
+                    if (numeric && typeof v === "number")
+                      setTexts((t) => ({ ...t, [p.s.id]: formatScore(v) }));
                   }}
                   onKeyDown={(e) => {
                     if (e.key === "Enter" || e.key === "ArrowDown") {

@@ -11,6 +11,7 @@ import {
   formatNumber,
   formatScore,
   isNumeric,
+  isWholeMark,
   parseScore,
   scoreClass,
   termAverage,
@@ -284,8 +285,6 @@ export function ScoreGrid({
   );
 }
 
-const AUTO_NEXT = /^(\d\d|\d{1,2}[.,]\d\d)$/;
-
 function Cell({
   col,
   id,
@@ -359,7 +358,7 @@ function Cell({
           setBad(false);
           // two digits ("72" = 7,2, "10" = 10,0) or two decimals ("7,25") are a whole mark:
           // save it and go on to the next student
-          if (isNumeric(col) && AUTO_NEXT.test(t.trim()) && parseScore(t) !== "invalid") {
+          if (isNumeric(col) && isWholeMark(t)) {
             void done(t);
             onMove(1, 0);
           }
