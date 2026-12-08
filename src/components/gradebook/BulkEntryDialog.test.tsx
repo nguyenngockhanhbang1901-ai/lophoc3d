@@ -131,4 +131,18 @@ describe("Vào điểm hàng loạt", () => {
     });
     expect(onSaved).toHaveBeenCalledWith("Đã xóa 1 điểm của TX1 – cột 1.2.");
   });
+
+  it("a whole mark (two digits) goes on to the next student by itself", () => {
+    render(<BulkEntryDialog data={data} onClose={() => {}} onSaved={() => {}} />);
+    const an = screen.getByLabelText("Điểm của Dương Hoàng An") as HTMLInputElement;
+    const binh = screen.getByLabelText("Điểm của Lê Thị Bình") as HTMLInputElement;
+    an.focus();
+    fireEvent.change(an, { target: { value: "2" } });
+    expect(document.activeElement).toBe(an);
+    fireEvent.change(an, { target: { value: "20" } });
+    expect(an.value).toBe("2,0");
+    expect(document.activeElement).toBe(binh);
+    fireEvent.change(binh, { target: { value: "72" } });
+    expect(binh.value).toBe("7,2");
+  });
 });

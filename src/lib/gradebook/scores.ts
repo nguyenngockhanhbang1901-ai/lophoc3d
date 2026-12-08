@@ -509,3 +509,11 @@ export function bulkCells(
     ? before.filter((c) => c.slot !== slot || c.green)
     : placeSub(before, slot, num);
 }
+
+/**
+ * A typed mark that is complete as it stands: two digits ("72" = 7,2; "10" = 10,0) or two
+ * decimals ("7,25"). Typing one moves on to the next student by itself.
+ */
+export function isWholeMark(text: string): boolean {
+  return /^(\d\d|\d{1,2}[.,]\d\d)$/.test(text.trim()) && parseScore(text) !== "invalid";
+}
