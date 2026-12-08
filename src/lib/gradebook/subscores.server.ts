@@ -719,20 +719,27 @@ export async function setBulkSubs(
   return { slot, label: i === null ? null : (col.subs?.labels[i] ?? null) };
 }
 
+/** One column to empty: all of it, or (a column with sub-scores) only these slots. */
+export interface ClearTarget {
+  key: string;
+  slots?: number[] | undefined;
+}
+
 /**
- * "Xóa điểm nhiều cột": every mark of the chosen columns for the whole class. A plain column
- * loses its cells; a column with sub-scores loses every typed sub-score (class marks and named
- * columns alike, names kept) but not the green 10s converted from the bonus. The caller settles
- * the book afterwards, which works the sub-score columns' cached marks out again.
+ * "Xóa điểm nhiều cột": marks of the chosen columns for the whole class. A plain column loses
+ * its cells; a column with sub-scores loses its typed sub-scores — every one, or only the slots
+ * listed (named sub-score columns, or slots 0–29 for a split column's "Điểm ở lớp") — but not
+ * the green 10s converted from the bonus; column names stay. The caller settles the book
+ * afterwards, which works the sub-score columns' cached marks out again.
  */
-export async function clearColumns(book: BookRef, keys: string[]): Promise<void> {
-  const cols = keys
-    .map((k) => book.columns.find((c) => c.key === k))
-    .filter((c): c is BookColumn => !!c);
-  if (!cols.length) throw new Error("Chưa chọn cột điểm nào");
-  const plain = cols.filter((c) => !c.subs).map((c) => c.key);
-  const withSubs = cols.filter((c) => c.subs).map((c) => c.key);
+export async function clearColumns(book: BookRef, targets: ClearTarget[]): Promise<void> {
+  const found = targets.flatMap((t) => {
+    const col = book.columns.find((c) => c.key === t.key);
+    return col ? [{ col, slots: col.subs ? t.slots : undefined }] : [];
+  });
+  if (!found.length) throw new Error("Chưa chọn cột điểm nào");
   const db = examDb();
+  const plain = found.filter((f) => !f.col.subs).map((f) => f.col.key);
   if (plain.length) {
     const { error } = await db
       .from("gb_scores")
@@ -741,13 +748,16 @@ export async function clearColumns(book: BookRef, keys: string[]): Promise<void>
       .in("column_key", plain);
     if (error) throw new Error("Không xóa được điểm");
   }
-  if (withSubs.length) {
-    const { error } = await db
+  for (const f of found.filter((x) => x.col.subs)) {
+    if (f.slots && !f.slots.length) continue;
+    let q = db
       .from("gb_subscores")
       .delete()
       .eq("book_id", book.id)
-      .in("column_key", withSubs)
+      .eq("column_key", f.col.key)
       .eq("green", false);
+    if (f.slots) q = q.in("slot", f.slots);
+    const { error } = await q;
     if (error) throw new Error("Không xóa được điểm phụ");
   }
 }

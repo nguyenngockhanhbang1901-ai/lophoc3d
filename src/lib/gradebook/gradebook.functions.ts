@@ -1016,14 +1016,19 @@ export const bulkScores = createServerFn({ method: "POST" })
     return { saved: cells.length, ...out };
   });
 
-/** "Xóa điểm nhiều cột": the chosen columns emptied for the whole class (see clearColumns). */
+/** "Xóa điểm nhiều cột": the chosen columns (or sub-score columns) emptied for the class. */
 export const clearScoreColumns = createServerFn({ method: "POST" })
   .middleware([requireOwner])
   .inputValidator(
     z.object({
       bookId: uuid,
-      keys: z
-        .array(z.string().regex(/^[a-z0-9_]{1,20}$/))
+      targets: z
+        .array(
+          z.object({
+            key: z.string().regex(/^[a-z0-9_]{1,20}$/),
+            slots: z.array(z.number().int().min(0).max(59)).max(60).optional(),
+          }),
+        )
         .min(1)
         .max(40),
     }),
@@ -1031,7 +1036,7 @@ export const clearScoreColumns = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const book = await ownedBook(context.userId, data.bookId);
     const { clearColumns } = await import("./subscores.server");
-    await clearColumns(book, data.keys);
+    await clearColumns(book, data.targets);
     await settle(book);
-    return { cleared: data.keys.length };
+    return { cleared: data.targets.length };
   });

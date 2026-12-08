@@ -333,9 +333,16 @@ describe("điểm phụ on the server", () => {
       green: true,
     });
     db.rows("gb_scores").push({ book_id: BOOK, student_id: AN, column_key: "tx2", num: 5 });
-    await clearColumns(b, ["tx1", "tx2"]);
+    await setSub(b, AN, "tx1", 2, 7);
+    // only column 1.3 first, then the whole of TX1 with TX2
+    await clearColumns(b, [{ key: "tx1", slots: [2] }]);
+    expect(subs()).toEqual([
+      [0, 4, false],
+      [1, 10, true],
+    ]);
+    await clearColumns(b, [{ key: "tx1" }, { key: "tx2" }]);
     expect(subs()).toEqual([[1, 10, true]]);
     expect(db.rows("gb_scores").some((r) => r["column_key"] === "tx2")).toBe(false);
-    await expect(clearColumns(b, ["zz"])).rejects.toThrow("Chưa chọn cột điểm nào");
+    await expect(clearColumns(b, [{ key: "zz" }])).rejects.toThrow("Chưa chọn cột điểm nào");
   });
 });
