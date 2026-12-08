@@ -1022,7 +1022,10 @@ export const clearScoreColumns = createServerFn({ method: "POST" })
   .inputValidator(
     z.object({
       bookId: uuid,
-      keys: z.array(z.string().regex(/^[a-z0-9_]{1,20}$/)).min(1).max(40),
+      keys: z
+        .array(z.string().regex(/^[a-z0-9_]{1,20}$/))
+        .min(1)
+        .max(40),
     }),
   )
   .handler(async ({ data, context }) => {
