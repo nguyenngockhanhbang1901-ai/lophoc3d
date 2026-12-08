@@ -718,3 +718,36 @@ export async function setBulkSubs(
   const i = slot === null ? null : labelIndex(col, slot);
   return { slot, label: i === null ? null : (col.subs?.labels[i] ?? null) };
 }
+
+/**
+ * "Xóa điểm nhiều cột": every mark of the chosen columns for the whole class. A plain column
+ * loses its cells; a column with sub-scores loses every typed sub-score (class marks and named
+ * columns alike, names kept) but not the green 10s converted from the bonus. The caller settles
+ * the book afterwards, which works the sub-score columns' cached marks out again.
+ */
+export async function clearColumns(book: BookRef, keys: string[]): Promise<void> {
+  const cols = keys
+    .map((k) => book.columns.find((c) => c.key === k))
+    .filter((c): c is BookColumn => !!c);
+  if (!cols.length) throw new Error("Chưa chọn cột điểm nào");
+  const plain = cols.filter((c) => !c.subs).map((c) => c.key);
+  const withSubs = cols.filter((c) => c.subs).map((c) => c.key);
+  const db = examDb();
+  if (plain.length) {
+    const { error } = await db
+      .from("gb_scores")
+      .delete()
+      .eq("book_id", book.id)
+      .in("column_key", plain);
+    if (error) throw new Error("Không xóa được điểm");
+  }
+  if (withSubs.length) {
+    const { error } = await db
+      .from("gb_subscores")
+      .delete()
+      .eq("book_id", book.id)
+      .in("column_key", withSubs)
+      .eq("green", false);
+    if (error) throw new Error("Không xóa được điểm phụ");
+  }
+}
