@@ -752,6 +752,8 @@ export function PaperScanner({
   pendingRef.current = pending;
   /** sheets saved in this session: ignored while they stay in front of the camera */
   const seen = useRef(new Map<string, number>());
+  /** the QR code's text and corners last seen in the picture, and when */
+  const lastQr = useRef<{ data: string; corners: Point[]; at: number } | null>(null);
   /** the previous frame's reading of the card in view, and how many frames it has disagreed */
   const last = useRef<{ id: string; layout: number; reading: CardReading; tries: number } | null>(
     null,
@@ -873,12 +875,28 @@ export function PaperScanner({
         if (missStreak.current % 2 === 0)
           qrSize.current = sides[(sides.indexOf(qrSize.current) + 1) % sides.length]!;
       } else missStreak.current = 0;
-      const code = hit?.found ?? null;
-      if (!hit || !code) {
+      // Where the QR code is in the picture. A frame that misses it (dark filled bubbles beside
+      // it, a moment's blur) keeps the last place seen for a second, so the frames read so far are
+      // not thrown away; if the card has moved, the corner squares no longer fit and it is
+      // simply not read.
+      const t = Date.now();
+      let qrSeen: { data: string; corners: Point[] } | null = null;
+      if (hit) {
+        const L = hit.found.location;
+        qrSeen = {
+          data: hit.found.data,
+          corners: [L.topLeftCorner, L.topRightCorner, L.bottomRightCorner, L.bottomLeftCorner].map(
+            hit.toPicture,
+          ),
+        };
+        lastQr.current = { ...qrSeen, at: t };
+      } else if (lastQr.current && t - lastQr.current.at < 1200) qrSeen = lastQr.current;
+      if (!qrSeen) {
         last.current = null;
         setStatus("Đưa cả phiếu (đủ 4 ô vuông đen) vào khung hình");
         return;
       }
+      const code = qrSeen;
       const parsed = parseQrText(code.data);
       const sheet = parsed ? sheets.get(parsed.sheetId) : undefined;
       if (!sheet) {
@@ -899,13 +917,7 @@ export function PaperScanner({
       fctx.drawImage(v, 0, 0, W, H);
       const rgba = fctx.getImageData(0, 0, W, H).data;
       const gray = toGray(rgba, W, H);
-      const L = code.location;
-      const corners: Point[] = [
-        L.topLeftCorner,
-        L.topRightCorner,
-        L.bottomRightCorner,
-        L.bottomLeftCorner,
-      ].map(hit.toPicture);
+      const corners = code.corners;
       const found = readAnyCard(gray, layoutsOf(sheet), corners);
       if (!found) {
         last.current = null;
