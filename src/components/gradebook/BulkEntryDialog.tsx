@@ -409,19 +409,69 @@ export function BulkEntryDialog({
   );
 }
 
+/** One part of a column that "Xóa điểm nhiều cột" can empty on its own. */
+export interface ClearPart {
+  /** "all" for a plain column, "class" for a split column's "Điểm ở lớp", else the slot */
+  id: string;
+  label: string;
+  /** sub-score slots it covers (none for a plain column) */
+  slots: number[];
+  marks: number;
+  students: number;
+}
+
+/**
+ * The parts of a column for "Xóa điểm nhiều cột": a plain column is one part; a column with
+ * sub-scores has one part per named sub-score column (4.1, 4.2… or O1, O2…), and a split column
+ * also its "Điểm ở lớp" (slots 0–29). Green 10s from the bonus are never counted (never cleared).
+ */
+export function clearParts(data: BookData, col: BookColumn): ClearPart[] {
+  const count = (cells: { studentId: string }[]) => ({
+    marks: cells.length,
+    students: new Set(cells.map((c) => c.studentId)).size,
+  });
+  if (!col.subs) {
+    const cells = data.scores.filter(
+      (s) => s.key === col.key && (s.num !== null || (s.txt ?? "").trim() !== ""),
+    );
+    return [{ id: "all", label: col.label, slots: [], ...count(cells) }];
+  }
+  const typed = data.subs.filter((s) => s.key === col.key && !s.green);
+  const parts: ClearPart[] = [];
+  if (col.subs.split) {
+    const slots = Array.from({ length: ONLINE_BASE }, (_, i) => i);
+    parts.push({
+      id: "class",
+      label: "Điểm ở lớp",
+      slots,
+      ...count(typed.filter((s) => s.slot < ONLINE_BASE)),
+    });
+  }
+  col.subs.labels.forEach((l, i) => {
+    const slot = subSlot(col, i);
+    parts.push({
+      id: String(slot),
+      label: col.subs!.split ? `Online ${l}` : `Cột ${l}`,
+      slots: [slot],
+      ...count(typed.filter((s) => s.slot === slot)),
+    });
+  });
+  return parts;
+}
+
 /** marks of one column for the whole class: how many cells and how many students have one */
 export function columnMarks(data: BookData, col: BookColumn): { marks: number; students: number } {
   if (col.subs) {
     const cells = data.subs.filter((s) => s.key === col.key && !s.green);
     return { marks: cells.length, students: new Set(cells.map((c) => c.studentId)).size };
   }
-  const cells = data.scores.filter(
-    (s) => s.key === col.key && (s.num !== null || (s.txt ?? "").trim() !== ""),
-  );
-  return { marks: cells.length, students: cells.length };
+  return clearParts(data, col)[0]!;
 }
 
-/** "Xóa điểm nhiều cột": tick columns, then every mark in them goes, after a red warning. */
+/**
+ * "Xóa điểm nhiều cột": tick whole columns, or single sub-score columns inside a column, then
+ * every mark in them goes, after a red warning.
+ */
 function ClearColumns({
   data,
   onBack,
@@ -433,26 +483,55 @@ function ClearColumns({
 }) {
   const clear = useServerFn(clearScoreColumns);
   const cols = data.book.columns;
-  const counts = useMemo(
-    () => new Map(cols.map((c) => [c.key, columnMarks(data, c)])),
-    [cols, data],
-  );
-  const filled = cols.filter((c) => counts.get(c.key)!.marks > 0);
+  const parts = useMemo(() => new Map(cols.map((c) => [c.key, clearParts(data, c)])), [cols, data]);
+  /** the parts of a column that have marks (only those can be ticked) */
+  const live = (key: string) => (parts.get(key) ?? []).filter((p) => p.marks > 0);
+  const filled = cols.filter((c) => live(c.key).length > 0);
+  /** ticked parts, as "key|part id" */
   const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [open, setOpen] = useState<Set<string>>(new Set());
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const chosen = cols.filter((c) => picked.has(c.key));
-  const total = chosen.reduce((n, c) => n + counts.get(c.key)!.marks, 0);
-  const greens = data.subs.filter((s) => s.green && picked.has(s.key)).length;
-  const names = chosen.map((c) => c.label).join(", ");
+  const id = (key: string, part: string) => `${key}|${part}`;
+  const pickedOf = (key: string) => live(key).filter((p) => picked.has(id(key, p.id)));
 
-  function toggle(key: string) {
+  /** what will be cleared, column by column */
+  const plan = filled.flatMap((c) => {
+    const chosen = pickedOf(c.key);
+    if (!chosen.length) return [];
+    const whole = chosen.length === live(c.key).length;
+    return [
+      {
+        col: c,
+        chosen,
+        whole,
+        target:
+          whole || !c.subs ? { key: c.key } : { key: c.key, slots: chosen.flatMap((p) => p.slots) },
+        marks: chosen.reduce((n, p) => n + p.marks, 0),
+        name:
+          !c.subs || whole
+            ? c.subs && live(c.key).length > 1
+              ? `${c.label} (tất cả cột phụ)`
+              : c.label
+            : `${c.label} (${chosen.map((p) => p.label.replace(/^Cột /, "")).join(", ")})`,
+      },
+    ];
+  });
+  const total = plan.reduce((n, p) => n + p.marks, 0);
+  const greens = data.subs.filter(
+    (s) => s.green && plan.some((p) => p.col.key === s.key && p.whole),
+  ).length;
+  const names = plan.map((p) => p.name).join(", ");
+
+  function set(keys: string[], on: boolean) {
     setConfirm(false);
     setPicked((p) => {
       const out = new Set(p);
-      if (out.has(key)) out.delete(key);
-      else out.add(key);
+      for (const k of keys) {
+        if (on) out.add(k);
+        else out.delete(k);
+      }
       return out;
     });
   }
@@ -461,8 +540,8 @@ function ClearColumns({
     setBusy(true);
     setError("");
     try {
-      await clear({ data: { bookId: data.book.id, keys: chosen.map((c) => c.key) } });
-      await onDone(`Đã xóa ${total} điểm của ${chosen.length} cột: ${names}.`);
+      await clear({ data: { bookId: data.book.id, targets: plan.map((p) => p.target) } });
+      await onDone(`Đã xóa ${total} điểm: ${names}.`);
     } catch (e) {
       setError(errorText(e));
       setConfirm(false);
@@ -471,11 +550,14 @@ function ClearColumns({
     }
   }
 
+  const allIds = filled.flatMap((c) => live(c.key).map((p) => id(c.key, p.id)));
+  const allPicked = allIds.length > 0 && allIds.every((k) => picked.has(k));
+
   return (
     <>
       <DialogDescription>
-        Chọn các cột cần xóa hết điểm của lớp {data.book.className}. Tên cột và cột phụ vẫn giữ để
-        vào điểm lại.
+        Chọn cột cần xóa hết điểm của lớp {data.book.className}. Cột có điểm phụ: bấm “Chọn cột phụ”
+        để chỉ xóa một vài cột phụ. Tên cột và cột phụ vẫn giữ để vào điểm lại.
       </DialogDescription>
       <div className="flex items-center justify-between text-sm">
         <span className="text-muted-foreground">
@@ -485,50 +567,91 @@ function ClearColumns({
           <button
             type="button"
             className="text-primary hover:underline"
-            onClick={() => {
-              setConfirm(false);
-              setPicked(
-                picked.size === filled.length ? new Set() : new Set(filled.map((c) => c.key)),
-              );
-            }}
+            onClick={() => set(allIds, !allPicked)}
           >
-            {picked.size === filled.length ? "Bỏ chọn tất cả" : "Chọn tất cả cột có điểm"}
+            {allPicked ? "Bỏ chọn tất cả" : "Chọn tất cả cột có điểm"}
           </button>
         ) : null}
       </div>
       <div className="-mx-1 min-h-0 flex-1 overflow-y-auto px-1">
         <ul className="divide-y text-sm">
           {cols.map((c) => {
-            const n = counts.get(c.key)!;
+            const mine = live(c.key);
+            const ids = mine.map((p) => id(c.key, p.id));
+            const n = pickedOf(c.key).length;
+            const all = mine.length > 0 && n === mine.length;
+            const subs = c.subs ? (parts.get(c.key) ?? []) : [];
+            const expanded = open.has(c.key);
+            const marks = mine.reduce((k, p) => k + p.marks, 0);
             return (
-              <li key={c.key}>
-                <label
-                  className={`flex items-center gap-3 py-2 ${n.marks ? "cursor-pointer" : "text-muted-foreground"}`}
+              <li key={c.key} className="py-1.5">
+                <div
+                  className={`flex items-center gap-3 ${mine.length ? "" : "text-muted-foreground"}`}
                 >
                   <input
                     type="checkbox"
                     className="h-4 w-4"
-                    checked={picked.has(c.key)}
-                    disabled={!n.marks || busy}
-                    onChange={() => toggle(c.key)}
+                    checked={all}
+                    ref={(el) => {
+                      if (el) el.indeterminate = n > 0 && !all;
+                    }}
+                    disabled={!mine.length || busy}
+                    onChange={() => set(ids, !all)}
                     aria-label={`Xóa điểm cột ${c.label}`}
                   />
                   <span className="flex-1 font-medium">
                     {c.label}
-                    {c.subs ? (
-                      <span className="ml-1 text-xs font-normal text-muted-foreground">
-                        (có điểm phụ)
+                    {c.subs && n > 0 && !all ? (
+                      <span className="ml-1 text-xs font-normal text-red-700">
+                        ({n}/{mine.length} cột phụ)
                       </span>
                     ) : null}
                   </span>
-                  <span className="text-xs text-muted-foreground">
-                    {n.marks
-                      ? c.subs
-                        ? `${n.marks} điểm phụ · ${n.students} HS`
-                        : `${n.students} HS có điểm`
-                      : "trống"}
+                  {subs.length > 1 && mine.length ? (
+                    <button
+                      type="button"
+                      className="text-xs text-primary hover:underline"
+                      onClick={() =>
+                        setOpen((o) => {
+                          const out = new Set(o);
+                          if (out.has(c.key)) out.delete(c.key);
+                          else out.add(c.key);
+                          return out;
+                        })
+                      }
+                      aria-expanded={expanded}
+                    >
+                      {expanded ? "Thu gọn" : `Chọn cột phụ (${subs.length})`}
+                    </button>
+                  ) : null}
+                  <span className="w-24 text-right text-xs text-muted-foreground">
+                    {marks ? (c.subs ? `${marks} điểm phụ` : `${marks} HS có điểm`) : "trống"}
                   </span>
-                </label>
+                </div>
+                {expanded ? (
+                  <ul className="ml-7 mt-1 grid gap-0.5 border-l pl-3">
+                    {subs.map((p) => (
+                      <li key={p.id}>
+                        <label
+                          className={`flex items-center gap-3 py-0.5 ${p.marks ? "cursor-pointer" : "text-muted-foreground"}`}
+                        >
+                          <input
+                            type="checkbox"
+                            className="h-4 w-4"
+                            checked={picked.has(id(c.key, p.id))}
+                            disabled={!p.marks || busy}
+                            onChange={(e) => set([id(c.key, p.id)], e.target.checked)}
+                            aria-label={`Xóa điểm ${c.label} ${p.label}`}
+                          />
+                          <span className="flex-1">{p.label}</span>
+                          <span className="text-xs text-muted-foreground">
+                            {p.marks ? `${p.students} HS có điểm` : "trống"}
+                          </span>
+                        </label>
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
               </li>
             );
           })}
@@ -543,7 +666,7 @@ function ClearColumns({
         >
           <p className="flex items-start gap-2 font-medium">
             <TriangleAlert size={16} className="mt-0.5 shrink-0" />
-            Xóa toàn bộ điểm của {chosen.length} cột: {names}?
+            Xóa toàn bộ điểm của: {names}?
           </p>
           <p>
             Sẽ xóa <b>{total} điểm</b> của lớp {data.book.className}
@@ -566,10 +689,10 @@ function ClearColumns({
           </Button>
           <Button
             variant="destructive"
-            disabled={!chosen.length || busy}
+            disabled={!plan.length || busy}
             onClick={() => setConfirm(true)}
           >
-            <Trash2 /> Xóa điểm {chosen.length ? `${chosen.length} cột` : ""}
+            <Trash2 /> Xóa điểm {plan.length ? `(${total})` : ""}
           </Button>
         </div>
       )}
