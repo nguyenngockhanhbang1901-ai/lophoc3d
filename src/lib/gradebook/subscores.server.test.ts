@@ -13,6 +13,7 @@ const {
   mergeColumn,
   setClassSubs,
   setBulkSubs,
+  clearColumns,
 } = await import("./subscores.server");
 
 const BOOK = "b0000000-0000-4000-8000-000000000000";
@@ -318,5 +319,23 @@ describe("điểm phụ on the server", () => {
       [30, 5, false],
       [31, 9, false],
     ]);
+  });
+
+  it("xóa điểm nhiều cột: empties plain cells and typed sub-scores, keeps green 10s", async () => {
+    const b = book([tx("tx1", "TX1", { labels: ["1.1", "1.2"], mode: "avg" }), tx("tx2", "TX2")]);
+    await setSub(b, AN, "tx1", 0, 4);
+    db.rows("gb_subscores").push({
+      book_id: BOOK,
+      student_id: AN,
+      column_key: "tx1",
+      slot: 1,
+      num: 10,
+      green: true,
+    });
+    db.rows("gb_scores").push({ book_id: BOOK, student_id: AN, column_key: "tx2", num: 5 });
+    await clearColumns(b, ["tx1", "tx2"]);
+    expect(subs()).toEqual([[1, 10, true]]);
+    expect(db.rows("gb_scores").some((r) => r["column_key"] === "tx2")).toBe(false);
+    await expect(clearColumns(b, ["zz"])).rejects.toThrow("Chưa chọn cột điểm nào");
   });
 });

@@ -4,6 +4,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
 const fns = vi.hoisted(() => ({
   bulkScores: vi.fn().mockResolvedValue({ saved: 2, slot: 1, label: "1.2" }),
+  clearScoreColumns: vi.fn().mockResolvedValue({ cleared: 2 }),
 }));
 vi.mock("@/lib/gradebook/gradebook.functions", () => fns);
 
@@ -101,35 +102,28 @@ describe("Vào điểm hàng loạt", () => {
     expect(screen.getByRole("alertdialog").textContent).toContain("1 học sinh để trống sẽ bị xóa");
   });
 
-  it("clears a whole column only after its own warning, keeping green 10s", async () => {
-    fns.bulkScores.mockClear();
+  it("clears the marks of several ticked columns after a red warning, keeping green 10s", async () => {
     const onSaved = vi.fn();
     const withGreen: BookData = {
       ...data,
       subs: [...data.subs, { studentId: "s2", key: "tx1", slot: 1, num: 10, green: true }],
     };
     render(<BulkEntryDialog data={withGreen} onClose={() => {}} onSaved={onSaved} />);
-    // nothing to clear in 1.1
-    expect(screen.queryByRole("button", { name: /Xóa điểm cột này/ })).toBeNull();
-    fireEvent.change(screen.getByLabelText("Cột phụ"), { target: { value: "slot:1" } });
-    fireEvent.click(screen.getByRole("button", { name: /Xóa điểm cột này/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Xóa điểm nhiều cột/ }));
+    // empty columns can't be ticked
+    expect((screen.getByLabelText("Xóa điểm cột TX2") as HTMLInputElement).disabled).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Chọn tất cả cột có điểm" }));
+    fireEvent.click(screen.getByRole("button", { name: /Xóa điểm 2 cột/ }));
     const warn = screen.getByRole("alertdialog", { name: "Xác nhận xóa điểm" });
-    expect(warn.textContent).toContain("1 học sinh");
+    expect(warn.textContent).toContain("TX1, GK");
+    expect(warn.textContent).toContain("2 điểm");
     expect(warn.textContent).toContain("1 điểm 10 xanh");
-    expect(fns.bulkScores).not.toHaveBeenCalled();
+    expect(fns.clearScoreColumns).not.toHaveBeenCalled();
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Xóa điểm" })));
-    expect(fns.bulkScores).toHaveBeenCalledWith({
-      data: {
-        bookId: "b1",
-        key: "tx1",
-        target: { kind: "slot", slot: 1 },
-        cells: [
-          { studentId: "s1", num: null, txt: null },
-          { studentId: "s2", num: null, txt: null },
-        ],
-      },
+    expect(fns.clearScoreColumns).toHaveBeenCalledWith({
+      data: { bookId: "b1", keys: ["tx1", "gk"] },
     });
-    expect(onSaved).toHaveBeenCalledWith("Đã xóa 1 điểm của TX1 – cột 1.2.");
+    expect(onSaved).toHaveBeenCalledWith("Đã xóa 2 điểm của 2 cột: TX1, GK.");
   });
 
   it("a whole mark (two digits) goes on to the next student by itself", () => {

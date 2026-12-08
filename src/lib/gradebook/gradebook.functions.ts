@@ -1015,3 +1015,20 @@ export const bulkScores = createServerFn({ method: "POST" })
     await settle(book);
     return { saved: cells.length, ...out };
   });
+
+/** "Xóa điểm nhiều cột": the chosen columns emptied for the whole class (see clearColumns). */
+export const clearScoreColumns = createServerFn({ method: "POST" })
+  .middleware([requireOwner])
+  .inputValidator(
+    z.object({
+      bookId: uuid,
+      keys: z.array(z.string().regex(/^[a-z0-9_]{1,20}$/)).min(1).max(40),
+    }),
+  )
+  .handler(async ({ data, context }) => {
+    const book = await ownedBook(context.userId, data.bookId);
+    const { clearColumns } = await import("./subscores.server");
+    await clearColumns(book, data.keys);
+    await settle(book);
+    return { cleared: data.keys.length };
+  });
