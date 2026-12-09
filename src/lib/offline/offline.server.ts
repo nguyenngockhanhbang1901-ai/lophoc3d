@@ -1,0 +1,409 @@
+// "Chấm điểm & trả bài" on the server: paper tests scanned to one PDF, split in the teacher's
+// browser into one PDF per student. Rows (offline_tests, offline_test_papers) are service-role
+// only and reached after checking the teacher owns the class, or (students) the exam session.
+// Files live in the private Storage bucket "offline-tests" (made on first use): the browser
+// uploads each student's file straight to Storage with a one-time signed upload link, and
+// reading is only ever through short-lived signed links.
+import { examDb } from "@/lib/exam/db.server";
+import { compareByGivenName } from "@/lib/exam/accounts";
+import { paperPath, studentQrText } from "./offline";
+
+export const OFFLINE_BUCKET = "offline-tests";
+const MAX_FILE_BYTES = 25 * 1024 * 1024;
+const LINK_SECONDS = 3600;
+
+const num = (v: unknown): number | null => (v === null || v === undefined ? null : Number(v));
+
+async function storage() {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  return supabaseAdmin.storage;
+}
+
+async function ensureBucket() {
+  const s = await storage();
+  const { data } = await s.getBucket(OFFLINE_BUCKET);
+  if (data) return;
+  const { error } = await s.createBucket(OFFLINE_BUCKET, {
+    public: false,
+    fileSizeLimit: MAX_FILE_BYTES,
+    allowedMimeTypes: ["application/pdf"],
+  });
+  if (error && !/already exists/i.test(error.message)) throw new Error("Không tạo được kho bài");
+}
+
+async function links(paths: string[]): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  if (!paths.length) return out;
+  const s = await storage();
+  const { data } = await s.from(OFFLINE_BUCKET).createSignedUrls(paths, LINK_SECONDS);
+  for (const r of data ?? []) if (r.path && r.signedUrl) out.set(r.path, r.signedUrl);
+  return out;
+}
+
+async function ownedClass(ownerId: string, classId: string) {
+  const { data } = await examDb()
+    .from("exam_classes")
+    .select("id,name")
+    .eq("id", classId)
+    .eq("owner_id", ownerId)
+    .maybeSingle();
+  if (!data) throw new Error("Không tìm thấy lớp");
+  return data as { id: string; name: string };
+}
+
+interface TestRow {
+  id: string;
+  owner_id: string;
+  class_id: string;
+  title: string;
+  subject: string;
+  test_date: string;
+  released_at: string | null;
+  created_at: string;
+}
+
+interface PaperRow {
+  id: string;
+  test_id: string;
+  student_id: string;
+  pages: number;
+  score: unknown;
+  path: string | null;
+  bytes: number | null;
+}
+
+async function ownedTest(ownerId: string, testId: string): Promise<TestRow> {
+  const { data } = await examDb()
+    .from("offline_tests")
+    .select("*")
+    .eq("id", testId)
+    .eq("owner_id", ownerId)
+    .maybeSingle();
+  if (!data) throw new Error("Không tìm thấy bài kiểm tra");
+  return data as TestRow;
+}
+
+// ---------- teacher ----------
+
+export interface QrStudent {
+  id: string;
+  fullName: string;
+  qr: string;
+}
+
+/** Every student of the class (ABC by given name) with the text of their QR label. */
+export async function classQrRoster(
+  ownerId: string,
+  classId: string,
+): Promise<{ className: string; students: QrStudent[] }> {
+  const cls = await ownedClass(ownerId, classId);
+  const { data, error } = await examDb()
+    .from("exam_students")
+    .select("id,full_name")
+    .eq("class_id", classId);
+  if (error) throw new Error("Không đọc được danh sách học sinh");
+  const students = ((data ?? []) as { id: string; full_name: string }[])
+    .sort((a, b) => compareByGivenName(a.full_name, b.full_name))
+    .map((s) => ({ id: s.id, fullName: s.full_name, qr: studentQrText(s.id) }));
+  return { className: cls.name, students };
+}
+
+export interface OfflineTestSummary {
+  id: string;
+  classId: string;
+  className: string;
+  title: string;
+  subject: string;
+  testDate: string;
+  releasedAt: string | null;
+  papers: number;
+  createdAt: string;
+}
+
+export async function listOfflineTests(ownerId: string): Promise<OfflineTestSummary[]> {
+  const db = examDb();
+  const { data, error } = await db
+    .from("offline_tests")
+    .select("*")
+    .eq("owner_id", ownerId)
+    .order("created_at", { ascending: false });
+  if (error) throw new Error("Không đọc được danh sách bài kiểm tra");
+  const tests = (data ?? []) as TestRow[];
+  if (!tests.length) return [];
+  const ids = tests.map((t) => t.id);
+  const classIds = [...new Set(tests.map((t) => t.class_id))];
+  const [{ data: classes }, { data: papers }] = await Promise.all([
+    db.from("exam_classes").select("id,name").in("id", classIds),
+    db.from("offline_test_papers").select("test_id").in("test_id", ids),
+  ]);
+  const names = new Map(
+    ((classes ?? []) as { id: string; name: string }[]).map((c) => [c.id, c.name]),
+  );
+  const count = new Map<string, number>();
+  for (const p of (papers ?? []) as { test_id: string }[])
+    count.set(p.test_id, (count.get(p.test_id) ?? 0) + 1);
+  return tests.map((t) => ({
+    id: t.id,
+    classId: t.class_id,
+    className: names.get(t.class_id) ?? "",
+    title: t.title,
+    subject: t.subject,
+    testDate: t.test_date,
+    releasedAt: t.released_at,
+    papers: count.get(t.id) ?? 0,
+    createdAt: t.created_at,
+  }));
+}
+
+export interface NewOfflineTest {
+  classId: string;
+  title: string;
+  subject: string;
+  testDate: string;
+  /** when students see it (now, a later time) or null to hand back later */
+  releaseAt: string | null;
+  papers: { studentId: string; pages: number; score: number | null }[];
+}
+
+export interface UploadSlot {
+  studentId: string;
+  path: string;
+  token: string;
+}
+
+/**
+ * Save a test and its papers, and hand out one signed upload link per student; the browser
+ * sends each student's PDF there, then calls markUploaded. A student shows up only once.
+ */
+export async function createOfflineTest(
+  ownerId: string,
+  input: NewOfflineTest,
+): Promise<{ testId: string; uploads: UploadSlot[] }> {
+  await ownedClass(ownerId, input.classId);
+  const ids = input.papers.map((p) => p.studentId);
+  if (new Set(ids).size !== ids.length) throw new Error("Một học sinh có hai bài");
+  const db = examDb();
+  const { data: inClass } = await db
+    .from("exam_students")
+    .select("id")
+    .eq("class_id", input.classId)
+    .in("id", ids.length ? ids : ["00000000-0000-0000-0000-000000000000"]);
+  const valid = new Set(((inClass ?? []) as { id: string }[]).map((s) => s.id));
+  if (ids.some((id) => !valid.has(id))) throw new Error("Có học sinh không thuộc lớp này");
+  await ensureBucket();
+
+  const { data: created, error } = await db
+    .from("offline_tests")
+    .insert({
+      owner_id: ownerId,
+      class_id: input.classId,
+      title: input.title.trim(),
+      subject: input.subject.trim(),
+      test_date: input.testDate,
+      released_at: input.releaseAt,
+    })
+    .select("id")
+    .single();
+  if (error || !created) throw new Error("Không lưu được bài kiểm tra");
+  const testId = (created as { id: string }).id;
+  if (input.papers.length) {
+    const { error: pErr } = await db.from("offline_test_papers").insert(
+      input.papers.map((p) => ({
+        test_id: testId,
+        student_id: p.studentId,
+        owner_id: ownerId,
+        pages: p.pages,
+        score: p.score,
+        path: paperPath(ownerId, testId, p.studentId),
+      })),
+    );
+    if (pErr) {
+      await db.from("offline_tests").delete().eq("id", testId);
+      throw new Error("Không lưu được bài của học sinh");
+    }
+  }
+  const s = await storage();
+  const uploads: UploadSlot[] = [];
+  for (const p of input.papers) {
+    const path = paperPath(ownerId, testId, p.studentId);
+    const { data, error: uErr } = await s
+      .from(OFFLINE_BUCKET)
+      .createSignedUploadUrl(path, { upsert: true });
+    if (uErr || !data) throw new Error("Không tạo được đường gửi bài");
+    uploads.push({ studentId: p.studentId, path, token: data.token });
+  }
+  return { testId, uploads };
+}
+
+/** After the browser has sent the files: note each one's size (a paper without one is not shown). */
+export async function markUploaded(
+  ownerId: string,
+  testId: string,
+  files: { studentId: string; bytes: number }[],
+): Promise<void> {
+  await ownedTest(ownerId, testId);
+  const db = examDb();
+  for (const f of files) {
+    const { error } = await db
+      .from("offline_test_papers")
+      .update({ bytes: f.bytes, updated_at: new Date().toISOString() })
+      .eq("test_id", testId)
+      .eq("student_id", f.studentId);
+    if (error) throw new Error("Không lưu được bài của học sinh");
+  }
+}
+
+export interface OfflinePaperView {
+  studentId: string;
+  fullName: string;
+  pages: number;
+  score: number | null;
+  uploaded: boolean;
+  url: string | null;
+}
+
+export interface OfflineTestDetail extends OfflineTestSummary {
+  papers: number;
+  list: OfflinePaperView[];
+  /** students of the class without a paper in this test */
+  missing: { id: string; fullName: string }[];
+}
+
+export async function offlineTestDetail(
+  ownerId: string,
+  testId: string,
+): Promise<OfflineTestDetail> {
+  const t = await ownedTest(ownerId, testId);
+  const db = examDb();
+  const [{ data: papers }, { data: students }, cls] = await Promise.all([
+    db.from("offline_test_papers").select("*").eq("test_id", testId),
+    db.from("exam_students").select("id,full_name").eq("class_id", t.class_id),
+    ownedClass(ownerId, t.class_id),
+  ]);
+  const rows = (papers ?? []) as PaperRow[];
+  const names = new Map(
+    ((students ?? []) as { id: string; full_name: string }[]).map((s) => [s.id, s.full_name]),
+  );
+  const urls = await links(rows.filter((r) => r.path && r.bytes).map((r) => r.path!));
+  const list = rows
+    .map((r) => ({
+      studentId: r.student_id,
+      fullName: names.get(r.student_id) ?? "",
+      pages: r.pages,
+      score: num(r.score),
+      uploaded: !!r.bytes,
+      url: r.path ? (urls.get(r.path) ?? null) : null,
+    }))
+    .sort((a, b) => compareByGivenName(a.fullName, b.fullName));
+  const have = new Set(rows.map((r) => r.student_id));
+  const missing = [...names]
+    .filter(([id]) => !have.has(id))
+    .map(([id, fullName]) => ({ id, fullName }))
+    .sort((a, b) => compareByGivenName(a.fullName, b.fullName));
+  return {
+    id: t.id,
+    classId: t.class_id,
+    className: cls.name,
+    title: t.title,
+    subject: t.subject,
+    testDate: t.test_date,
+    releasedAt: t.released_at,
+    papers: rows.length,
+    createdAt: t.created_at,
+    list,
+    missing,
+  };
+}
+
+export async function setPaperScore(
+  ownerId: string,
+  testId: string,
+  studentId: string,
+  score: number | null,
+): Promise<void> {
+  await ownedTest(ownerId, testId);
+  const { error } = await examDb()
+    .from("offline_test_papers")
+    .update({ score, updated_at: new Date().toISOString() })
+    .eq("test_id", testId)
+    .eq("student_id", studentId);
+  if (error) throw new Error("Không lưu được điểm");
+}
+
+/** Hand the test back now / at a time, or take it back (null). */
+export async function setRelease(
+  ownerId: string,
+  testId: string,
+  releaseAt: string | null,
+): Promise<void> {
+  await ownedTest(ownerId, testId);
+  const { error } = await examDb()
+    .from("offline_tests")
+    .update({ released_at: releaseAt, updated_at: new Date().toISOString() })
+    .eq("id", testId);
+  if (error) throw new Error("Không lưu được");
+}
+
+export async function deleteOfflineTest(ownerId: string, testId: string): Promise<void> {
+  await ownedTest(ownerId, testId);
+  const db = examDb();
+  const { data } = await db.from("offline_test_papers").select("path").eq("test_id", testId);
+  const paths = ((data ?? []) as { path: string | null }[]).flatMap((p) =>
+    p.path ? [p.path] : [],
+  );
+  if (paths.length) await (await storage()).from(OFFLINE_BUCKET).remove(paths);
+  const { error } = await db.from("offline_tests").delete().eq("id", testId);
+  if (error) throw new Error("Không xóa được bài kiểm tra");
+}
+
+// ---------- student ----------
+
+export interface MyOfflineTest {
+  id: string;
+  title: string;
+  subject: string;
+  testDate: string;
+  score: number | null;
+  pages: number;
+  url: string | null;
+}
+
+/** The student's own papers of tests handed back (release time reached), newest first. */
+export async function myOfflineTests(student: {
+  id: string;
+  class_id: string;
+}): Promise<MyOfflineTest[]> {
+  const db = examDb();
+  const { data: papers } = await db
+    .from("offline_test_papers")
+    .select("*")
+    .eq("student_id", student.id);
+  const mine = ((papers ?? []) as PaperRow[]).filter((p) => p.bytes && p.path);
+  if (!mine.length) return [];
+  const { data: tests } = await db
+    .from("offline_tests")
+    .select("*")
+    .in(
+      "id",
+      mine.map((p) => p.test_id),
+    )
+    .eq("class_id", student.class_id)
+    .lte("released_at", new Date().toISOString());
+  const shown = new Map(((tests ?? []) as TestRow[]).map((t) => [t.id, t]));
+  const kept = mine.filter((p) => shown.has(p.test_id));
+  const urls = await links(kept.map((p) => p.path!));
+  return kept
+    .map((p) => {
+      const t = shown.get(p.test_id)!;
+      return {
+        id: t.id,
+        title: t.title,
+        subject: t.subject,
+        testDate: t.test_date,
+        score: num(p.score),
+        pages: p.pages,
+        url: urls.get(p.path!) ?? null,
+      };
+    })
+    .sort((a, b) => (a.testDate < b.testDate ? 1 : a.testDate > b.testDate ? -1 : 0));
+}

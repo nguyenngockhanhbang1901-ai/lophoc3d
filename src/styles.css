@@ -883,6 +883,12 @@ html.presenting .teacher-presentation .goal-results-layout.quiz-results .case-bu
 .paper-flow thead { display: table-header-group; }
 .paper-runhead { padding-bottom: 1mm !important; font-size: 8.5pt; text-align: right; font-style: italic; }
 @page paper { size: A4; margin: 8mm 10mm; }
+/* "In mã QR học sinh": 24 labels a page (3 × 8), cut along the dashed lines */
+.qr-label-sheet { display: grid; grid-template-columns: repeat(3, 1fr); grid-auto-rows: 34mm; gap: 0; align-content: start; font-family: Arial, Helvetica, sans-serif; }
+.qr-label { display: flex; align-items: center; gap: 3mm; padding: 3mm; border: 0.3mm dashed #9ca3af; overflow: hidden; }
+.qr-label-code { flex: none; width: 26mm; height: 26mm; }
+.qr-label-code svg { display: block; width: 100%; height: 100%; }
+.qr-label-text { display: grid; gap: 1mm; font-size: 9.5pt; line-height: 1.2; }
 @media print {
   body:has(.paper-print-root) > *:not(.paper-print-root) { display: none !important; }
   body:has(.paper-print-root) { background: #fff !important; }

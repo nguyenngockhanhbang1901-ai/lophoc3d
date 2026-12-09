@@ -38,6 +38,7 @@ import { getDeviceId } from "@/lib/exam/device-id";
 import { LoginScreen } from "@/components/site/LoginScreen";
 import { AuthorCredit, SiteLogo } from "@/components/site/brand";
 import { HistoryList } from "./StudentHistory";
+import { OfflineTestsList } from "@/components/offline/StudentOffline";
 import { GradesList } from "./StudentGrades";
 import { LessonList } from "./StudentLessons";
 import { StudentHomeworkList } from "@/components/homework/StudentHomework";
@@ -274,6 +275,10 @@ export function StudentPortal() {
               <section>
                 <h2 className="mb-3 text-lg font-semibold">Sổ điểm môn học</h2>
                 <GradesList token={token} />
+              </section>
+              <section>
+                <h2 className="mb-3 text-lg font-semibold">Bài kiểm tra offline</h2>
+                <OfflineTestsList token={token} />
               </section>
               <section>
                 <h2 className="mb-3 text-lg font-semibold">Bài thi trực tuyến</h2>
