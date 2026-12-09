@@ -38,6 +38,7 @@ import {
   formatNumber,
   formatScore,
   markRank,
+  isWholeMark,
   parseScore,
   shownBonus,
   subLabels,
@@ -650,7 +651,24 @@ function SheetTable({
                     value={t}
                     disabled={busy}
                     title={g ? "Điểm 10 đổi từ điểm cộng" : undefined}
-                    onChange={(e) => onText(i, e.target.value)}
+                    data-score-cell={i}
+                    onChange={(e) => {
+                      const v = e.target.value;
+                      // a whole mark ("20" = 2,0; "72" = 7,2; "7,25") is put in shape and the
+                      // next box of this table gets the cursor, as in the main grid
+                      if (!isWholeMark(v)) return onText(i, v);
+                      onText(i, formatScore(parseScore(v) as number));
+                      const next = e.currentTarget
+                        .closest("tr")
+                        ?.querySelector<HTMLInputElement>(`[data-score-cell="${i + 1}"]`);
+                      next?.focus();
+                      next?.select();
+                    }}
+                    onBlur={(e) => {
+                      const n = parseScore(e.currentTarget.value);
+                      if (typeof n === "number" && formatScore(n) !== e.currentTarget.value)
+                        onText(i, formatScore(n));
+                    }}
                     className={`h-10 w-full rounded-lg border px-2 text-center text-base shadow-sm outline-none focus:border-blue-500 ${
                       p === "invalid"
                         ? "border-red-500"
