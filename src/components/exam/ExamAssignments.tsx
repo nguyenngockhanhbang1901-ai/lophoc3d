@@ -1,4 +1,4 @@
-import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import {
   BarChart3,
@@ -43,6 +43,7 @@ function analysisReady(a: AssignmentSummary): boolean {
 }
 import type { AttemptDetail } from "@/lib/exam/review.server";
 import { paperScanPhoto } from "@/lib/exam/paper.functions";
+import { PaperAnswerFix } from "./PaperAnswerEditor";
 import { paperSummary, type MissedQuestion, type ReviewQuestion } from "@/lib/exam/review";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -1291,6 +1292,7 @@ function Results({ assignment }: { assignment: AssignmentSummary }) {
               student={detailOf.student}
               initialTab={detailOf.tab}
               paper={paper}
+              onChanged={refresh}
             />
           )}
         </DialogContent>
@@ -1360,23 +1362,31 @@ function AttemptDetailView({
   student,
   initialTab = "timeline",
   paper = false,
+  onChanged,
 }: {
   student: StudentResult;
   initialTab?: "timeline" | "questions";
   /** a scanned paper: its times are the scan's, not working time */
   paper?: boolean;
+  /** a scanned answer was corrected (the results table shows the new score) */
+  onChanged?: () => void;
 }) {
   const load = useServerFn(attemptDetail);
+  const [version, setVersion] = useState(0);
   const [attemptId, setAttemptId] = useState(student.attempts[student.attempts.length - 1]!.id);
   const [detail, setDetail] = useState<AttemptDetail | null>(null);
   const [tab, setTab] = useState<"timeline" | "questions">(initialTab);
   const [error, setError] = useState("");
+  // another attempt starts blank; a corrected answer keeps the page (and its scroll) while the
+  // paper is read again
+  const shown = useRef(attemptId);
   useEffect(() => {
-    setDetail(null);
+    if (shown.current !== attemptId) setDetail(null);
+    shown.current = attemptId;
     load({ data: { attemptId } })
       .then(setDetail)
       .catch((e) => setError(message(e)));
-  }, [load, attemptId]);
+  }, [load, attemptId, version]);
   // a scanned paper: the photo of the student's answer card, above everything else
   const loadPhoto = useServerFn(paperScanPhoto);
   const [photo, setPhoto] = useState<{ attemptId: string; url: string | null } | null>(null);
@@ -1510,13 +1520,28 @@ function AttemptDetailView({
             <div className="grid gap-2">
               <PaperSummaryView questions={detail.questions} labels={detail.labels} />
               {detail.questions.map((q, i) => (
-                <ReviewQuestionCard
-                  key={i}
-                  id={`paper-q-${i}`}
-                  framed
-                  label={detail.labels[i] ?? `Câu ${i + 1}`}
-                  q={q}
-                />
+                <div key={i} className="grid gap-1">
+                  <ReviewQuestionCard
+                    id={`paper-q-${i}`}
+                    framed
+                    label={detail.labels[i] ?? `Câu ${i + 1}`}
+                    q={q}
+                  />
+                  {paper && (
+                    <PaperAnswerFix
+                      key={`${attemptId}:${i}:${JSON.stringify(q.answer)}`}
+                      attemptId={attemptId}
+                      index={i}
+                      label={detail.labels[i] ?? `Câu ${i + 1}`}
+                      kind={q.kind}
+                      answer={q.answer}
+                      onSaved={() => {
+                        setVersion((v) => v + 1);
+                        onChanged?.();
+                      }}
+                    />
+                  )}
+                </div>
               ))}
             </div>
           )}

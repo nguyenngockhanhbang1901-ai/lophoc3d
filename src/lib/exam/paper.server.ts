@@ -523,6 +523,73 @@ export async function savePaperScan(
   };
 }
 
+/**
+ * The teacher corrects one answer of a scanned paper (a bubble read wrong): the answer is
+ * replaced, the paper graded again with the assignment's points, the sheet's marks kept in step
+ * and "Lấy điểm" synced. Only papers that came from a scan, and only the owner's.
+ */
+export async function correctPaperAnswer(
+  ownerId: string,
+  input: { attemptId: string; index: number; answer: StudentAnswer | null },
+): Promise<{ score: number | null; correctCount: number | null }> {
+  const db = examDb();
+  const { data: row } = await db
+    .from("exam_attempts")
+    .select("*")
+    .eq("id", input.attemptId)
+    .eq("owner_id", ownerId)
+    .maybeSingle();
+  const attempt = row as import("./attempt.server").AttemptRow | null;
+  if (!attempt) throw new Error("Không tìm thấy bài làm");
+  const { data: sheetRow } = await db
+    .from("exam_paper_sheets")
+    .select("id,marks")
+    .eq("attempt_id", attempt.id)
+    .maybeSingle();
+  const sheet = sheetRow as { id: string; marks: unknown } | null;
+  if (!sheet) throw new Error("Chỉ sửa được đáp án của bài làm trên giấy đã quét");
+  if (attempt.status === "in_progress") throw new Error("Bài làm chưa được chấm");
+  const item = attempt.items[input.index];
+  if (!item) throw new Error("Không có câu này trong bài");
+  let answer: StudentAnswer | null = null;
+  if (input.answer) {
+    const p = studentAnswerSchema.safeParse(input.answer);
+    if (!p.success || p.data.kind !== item.kind) throw new Error("Đáp án không hợp lệ");
+    answer = p.data;
+  }
+
+  const now = new Date().toISOString();
+  const { error: delErr } = await db
+    .from("exam_answers")
+    .delete()
+    .eq("attempt_id", attempt.id)
+    .eq("item_index", input.index);
+  if (delErr) throw new Error("Không sửa được đáp án");
+  if (answer) {
+    const { error } = await db.from("exam_answers").insert({
+      attempt_id: attempt.id,
+      item_index: input.index,
+      answer: answer as never,
+      updated_at: now,
+    });
+    if (error) throw new Error("Không sửa được đáp án");
+  }
+  const marks = Array.isArray(sheet.marks) ? [...(sheet.marks as unknown[])] : [];
+  while (marks.length < attempt.items.length) marks.push(null);
+  marks[input.index] = answer;
+  await db
+    .from("exam_paper_sheets")
+    .update({ marks: marks as never })
+    .eq("id", sheet.id);
+
+  const a = await paperAssignment(ownerId, attempt.assignment_id);
+  const { regradeAttempt, syncGradebook } = await import("./regrade.server");
+  const graded = await regradeAttempt(attempt, a.slots, readSettings(a.settings).scale);
+  if (readSettings(a.settings).gradebook)
+    await syncGradebook(a.id, attempt.student_id).catch(() => undefined);
+  return graded;
+}
+
 /** Delete every sheet not yet scanned (to draw new exams); scanned ones stay. */
 export async function clearUnscannedSheets(ownerId: string, assignmentId: string): Promise<number> {
   const a = await paperAssignment(ownerId, assignmentId);
