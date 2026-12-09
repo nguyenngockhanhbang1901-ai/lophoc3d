@@ -76,10 +76,16 @@ export function BulkEntryDialog({
   data,
   onClose,
   onSaved,
+  initialTexts,
+  title,
 }: {
   data: BookData;
   onClose: () => void;
   onSaved: (message: string) => void | Promise<void>;
+  /** marks already typed elsewhere (Chấm điểm & trả bài), by student id */
+  initialTexts?: Record<string, string> | undefined;
+  /** heading instead of "Vào điểm hàng loạt" */
+  title?: string | undefined;
 }) {
   const save = useServerFn(bulkScores);
   const cols = data.book.columns;
@@ -90,7 +96,7 @@ export function BulkEntryDialog({
   const [pick, setPick] = useState(() => choices[0]?.value ?? "column");
   const choice = choices.find((c) => c.value === pick) ?? choices[0]!;
   const numeric = isNumeric(col);
-  const [texts, setTexts] = useState<Record<string, string>>({});
+  const [texts, setTexts] = useState<Record<string, string>>(() => ({ ...initialTexts }));
   /** the warning shown before a change that removes marks */
   /** typing marks, or the "Xóa điểm nhiều cột" panel */
   const [mode, setMode] = useState<"enter" | "clear">("enter");
@@ -142,7 +148,7 @@ export function BulkEntryDialog({
     setKey(next);
     const c = cols.find((x) => x.key === next);
     setPick(c ? (bulkChoices(cols, c)[0]?.value ?? "column") : "column");
-    setTexts({});
+    setTexts({ ...initialTexts });
     setError("");
   }
 
@@ -212,7 +218,8 @@ export function BulkEntryDialog({
     <Dialog open onOpenChange={(o) => !o && !busy && onClose()}>
       <DialogContent className="flex max-h-[92vh] max-w-lg flex-col gap-3">
         <DialogTitle className="flex items-center gap-2">
-          <ListChecks size={18} /> {mode === "clear" ? "Xóa điểm nhiều cột" : "Vào điểm hàng loạt"}
+          <ListChecks size={18} />{" "}
+          {mode === "clear" ? "Xóa điểm nhiều cột" : (title ?? "Vào điểm hàng loạt")}
         </DialogTitle>
         {mode === "clear" ? (
           <ClearColumns data={data} onBack={() => setMode("enter")} onDone={onSaved} />
