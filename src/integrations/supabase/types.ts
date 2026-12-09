@@ -2461,6 +2461,106 @@ export type Database = {
         }
         Relationships: []
       }
+      offline_test_papers: {
+        Row: {
+          bytes: number | null
+          created_at: string
+          id: string
+          owner_id: string
+          pages: number
+          path: string | null
+          score: number | null
+          student_id: string
+          test_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          bytes?: number | null
+          created_at?: string
+          id?: string
+          owner_id: string
+          pages?: number
+          path?: string | null
+          score?: number | null
+          student_id: string
+          test_id: string
+          updated_at?: string
+        }
+        Update: {
+          bytes?: number | null
+          created_at?: string
+          id?: string
+          owner_id?: string
+          pages?: number
+          path?: string | null
+          score?: number | null
+          student_id?: string
+          test_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "offline_test_papers_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "exam_students"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "offline_test_papers_test_id_fkey"
+            columns: ["test_id"]
+            isOneToOne: false
+            referencedRelation: "offline_tests"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      offline_tests: {
+        Row: {
+          class_id: string
+          created_at: string
+          id: string
+          owner_id: string
+          released_at: string | null
+          subject: string
+          test_date: string
+          title: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          class_id: string
+          created_at?: string
+          id?: string
+          owner_id: string
+          released_at?: string | null
+          subject?: string
+          test_date?: string
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          class_id?: string
+          created_at?: string
+          id?: string
+          owner_id?: string
+          released_at?: string | null
+          subject?: string
+          test_date?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "offline_tests_class_id_fkey"
+            columns: ["class_id"]
+            isOneToOne: false
+            referencedRelation: "exam_classes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       slide_game_photos: {
         Row: {
           created_at: string
