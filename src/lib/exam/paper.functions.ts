@@ -53,3 +53,18 @@ export const paperScanPhoto = createServerFn({ method: "POST" })
     const { scanPhotoUrl } = await import("./paper.server");
     return { url: await scanPhotoUrl(context.userId, data.attemptId) };
   });
+
+/** The teacher corrects one answer of a scanned paper; the paper is graded again. */
+export const correctPaperAnswer = createServerFn({ method: "POST" })
+  .middleware([requireOwner])
+  .inputValidator(
+    z.object({
+      attemptId: uuid,
+      index: z.number().int().min(0).max(200),
+      answer: studentAnswerSchema.nullable(),
+    }),
+  )
+  .handler(async ({ data, context }) => {
+    const { correctPaperAnswer: correct } = await import("./paper.server");
+    return correct(context.userId, data);
+  });
