@@ -42,6 +42,7 @@ import type {
 import {
   assignPapers,
   groupPages,
+  firstPagesFromMarks,
   guessFirstPages,
   typedMark,
   type PageGroup,
@@ -344,12 +345,26 @@ function NewOfflineTest({
   const [release, setRelease] = useState(true);
   const [zoom, setZoom] = useState<{ index: number; url: string | null } | null>(null);
 
+  // the roster belongs to the class it was loaded for: a slow answer for a class chosen earlier
+  // must never replace the list of the class now chosen (11A1's names shown for 11A3)
+  const [rosterClass, setRosterClass] = useState("");
   useEffect(() => {
     if (!classId) return;
+    let current = true;
+    setRoster([]);
+    setRosterClass("");
     loadRoster({ data: { classId } })
-      .then((r) => setRoster(r.students))
-      .catch((e) => setError(message(e)));
+      .then((r) => {
+        if (!current) return;
+        setRoster(r.students);
+        setRosterClass(classId);
+      })
+      .catch((e) => current && setError(message(e)));
+    return () => {
+      current = false;
+    };
   }, [loadRoster, classId]);
+  const rosterReady = rosterClass === classId && roster.length > 0;
 
   const rosterIds = useMemo(() => roster.map((s) => s.id), [roster]);
   const nameOf = useMemo(() => new Map(roster.map((s) => [s.id, s.fullName])), [roster]);
@@ -365,7 +380,10 @@ function NewOfflineTest({
       const { readPdfPages } = await import("@/lib/offline/pdf-pages");
       const got = await readPdfPages(buf, (d, t) => setProgress(`Đang đọc trang ${d}/${t}…`));
       const anyQr = got.some((p) => p.studentId);
-      const f = anyQr ? got.map((p) => !!p.studentId) : guessFirstPages(got.map((p) => p.top));
+      const f = anyQr
+        ? got.map((p) => !!p.studentId)
+        : (firstPagesFromMarks(got.map((p) => typedMark(p.added, p.printed).score !== null)) ??
+          guessFirstPages(got.map((p) => p.top)));
       if (anyQr && !f[0]) f[0] = true;
       setPages(got);
       setFirsts(f);
@@ -528,7 +546,7 @@ function NewOfflineTest({
               className="sr-only"
             />
           </label>
-          <Button onClick={() => void read()} disabled={!file || busy || !roster.length}>
+          <Button onClick={() => void read()} disabled={!file || busy || !rosterReady}>
             <FileUp /> Đọc file
           </Button>
           {progress && <span className="text-sm text-muted-foreground">{progress}</span>}
@@ -544,7 +562,7 @@ function NewOfflineTest({
             <p className="text-sm text-muted-foreground">
               {withQr
                 ? "Bài được tách theo mã QR dán ở trang đầu: trang có mã là trang đầu của em đó, các trang sau thuộc em đó cho tới mã kế tiếp."
-                : "File không có mã QR: web đoán trang đầu của mỗi bài theo phần in sẵn ở đầu trang và gán theo thứ tự danh sách lớp. Chạm vào một trang để đánh dấu / bỏ đánh dấu trang đầu."}
+                : "File không có mã QR: trang có điểm thầy/cô gõ là trang đầu của một bài (nếu không có điểm gõ, web đoán theo phần in sẵn ở đầu trang); bài được gán theo thứ tự danh sách lớp. Chạm vào một trang để đánh dấu / bỏ đánh dấu trang đầu."}
             </p>
             <div
               className={`rounded-md border p-2 text-sm ${

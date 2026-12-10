@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   assignPapers,
   correlation,
+  firstPagesFromMarks,
   groupPages,
   guessFirstPages,
   marksIn,
@@ -75,5 +76,22 @@ describe("Chấm điểm & trả bài (pure)", () => {
     // a paper without a code, or a code found twice, is left for the teacher
     expect(assignPapers(groups, [B, null], [A, B])).toEqual([B, null]);
     expect(assignPapers(groups, [B, B], [A, B])).toEqual([null, null]);
+  });
+});
+
+describe("firstPagesFromMarks", () => {
+  it("starts a paper at every page with a typed mark", () => {
+    expect(firstPagesFromMarks([true, true, true, false, true])).toEqual([
+      true,
+      true,
+      true,
+      false,
+      true,
+    ]);
+    expect(firstPagesFromMarks([false, true, false, true])).toEqual([true, true, false, true]);
+  });
+  it("leaves the decision to the page tops when marks are too few", () => {
+    expect(firstPagesFromMarks([true, false, false])).toBeNull();
+    expect(firstPagesFromMarks([false, false])).toBeNull();
   });
 });
