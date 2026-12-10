@@ -10,6 +10,7 @@ import {
   LayoutTemplate,
   Play,
   Plus,
+  FileUp,
   Presentation,
   Redo2,
   RotateCcw,
@@ -91,6 +92,7 @@ import { SlideStage } from "./SlideStage";
 import { ElementInspector } from "./ElementInspector";
 import { AnimationPanel } from "./AnimationPanel";
 import { ShapeMenu, TableMenu } from "./InsertMenus";
+import { ImportPptxDialog } from "./ImportPptxDialog";
 import { LayoutPicker } from "./LayoutPicker";
 import { MediaDialog, type MediaKind, type MediaLibrary, type MediaPick } from "./MediaDialog";
 import {
@@ -178,6 +180,7 @@ export function SlideEditor({
   const [layoutFor, setLayoutFor] = useState<{ activityId: string | null } | null>(null);
   const [overflow, setOverflow] = useState<{ apply: () => void } | null>(null);
   const [previewStep, setPreviewStep] = useState<number | null>(null);
+  const [importOpen, setImportOpen] = useState(false);
   const [editRequest, setEditRequest] = useState<string | null>(null);
   const [gameOpen, setGameOpen] = useState(false);
   const [solidFor, setSolidFor] = useState<string | null>(null);
@@ -303,12 +306,12 @@ export function SlideEditor({
     const url = `/xem-bai?lesson=${encodeURIComponent(activeKey)}&mode=${mode}`;
     void flush().then(() => window.open(url, "_blank"));
   }
-  function createLesson() {
+  function createLesson(from?: { title: string; content: SlideContent }) {
     void flush();
     const row: SlideLessonRow = {
       lesson_key: newSlideLessonKey(),
-      title: "Bài học mới",
-      content: newSlideContent(),
+      title: from?.title ?? "Bài học mới",
+      content: from?.content ?? newSlideContent(),
     };
     setLessons((rows) => [...rows, row]);
     setActiveKey(row.lesson_key);
@@ -586,9 +589,13 @@ export function SlideEditor({
             onChange={(e) => changeTitle(e.target.value)}
           />
         )}
-        <Button variant="outline" size="sm" onClick={createLesson}>
+        <Button variant="outline" size="sm" onClick={() => createLesson()}>
           <Plus />
           Thêm bài học
+        </Button>
+        <Button variant="outline" size="sm" onClick={() => setImportOpen(true)}>
+          <FileUp />
+          Nhập từ PowerPoint
         </Button>
         {activeKey && (
           <>
@@ -1031,6 +1038,12 @@ export function SlideEditor({
           }}
         />
       ) : null}
+      {importOpen && (
+        <ImportPptxDialog
+          onClose={() => setImportOpen(false)}
+          onImported={(t, content) => createLesson({ title: t, content })}
+        />
+      )}
       <LayoutPicker
         open={layoutFor !== null}
         title={layoutFor?.activityId ? "Chọn layout cho slide mới" : "Đổi layout của slide"}

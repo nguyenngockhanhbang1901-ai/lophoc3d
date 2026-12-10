@@ -148,6 +148,8 @@ function ShapeView({ el, shown }: { el: SlideElement; shown: number | undefined 
           style={{
             ...textStyle({ ...el, align: el.align ?? "center" }),
             justifyContent: VALIGN[el.valign ?? "middle"],
+            // a callout's words sit in its body, not over its tail
+            ...(el.shape?.endsWith("allout") ? { bottom: "20%" } : {}),
           }}
         >
           <TextBody el={el} shown={shown} />

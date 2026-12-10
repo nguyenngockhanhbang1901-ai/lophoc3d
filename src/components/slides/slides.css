@@ -344,3 +344,6 @@
   width: 1.2em;
   margin-left: -1.2em;
 }
+.slide-rich .katex {
+  font-size: 1.05em;
+}
