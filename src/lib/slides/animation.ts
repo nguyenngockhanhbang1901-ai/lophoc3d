@@ -29,7 +29,39 @@ export function resolveOrder(slide: Slide): string[] {
   return [...order, ...slide.elements.filter((e) => !seen.has(e.id)).map((e) => e.id)];
 }
 
-export type AppearanceStep = { step: number; id: string; mode: AnimMode };
+export type AppearanceStep = {
+  step: number;
+  id: string;
+  mode: AnimMode;
+  /** the last step at which one more of its paragraphs appears ("Từng đoạn"); = step otherwise */
+  last: number;
+};
+
+/**
+ * The paragraphs of a text, shape or table cell, as the slide draws them: the rich paragraphs,
+ * or the plain text split at new lines.
+ */
+export function paragraphTexts(el: Pick<SlideElement, "text" | "rich">): string[] {
+  return el.rich ? el.rich.map((p) => p.runs.map((r) => r.t).join("")) : el.text.split("\n");
+}
+/**
+ * "Từng đoạn": for each paragraph, how many Enters after the element's own step it appears. The
+ * first paragraph with text comes with the element; each later one with text needs one more
+ * Enter; empty paragraphs come with the paragraph before them (as in PowerPoint).
+ */
+export function paragraphOffsets(el: SlideElement): number[] {
+  const texts = paragraphTexts(el);
+  let n = -1;
+  return texts.map((t) => {
+    if (t.trim()) n += 1;
+    return Math.max(0, n);
+  });
+}
+function extraSteps(el: SlideElement): number {
+  if (!el.byParagraph) return 0;
+  return paragraphOffsets(el).reduce((m, v) => Math.max(m, v), 0);
+}
+
 export function appearances(slide: Slide): AppearanceStep[] {
   const byId = new Map(slide.elements.map((e) => [e.id, e]));
   let step = 0;
@@ -39,14 +71,17 @@ export function appearances(slide: Slide): AppearanceStep[] {
     const el = byId.get(id) as SlideElement;
     const mode = el.anim;
     const at = mode === "immediate" ? 0 : mode === "with" ? previous : ++step;
-    previous = at;
-    out.push({ step: at, id, mode });
+    const last = at + extraSteps(el);
+    // later paragraphs take the next Enters; what comes after starts after them
+    step = Math.max(step, last);
+    previous = last;
+    out.push({ step: at, id, mode, last });
   }
   return out;
 }
 /** Number of Enter presses a slide needs to show everything. */
 export function stepCount(slide: Slide): number {
-  return appearances(slide).reduce((max, a) => Math.max(max, a.step), 0);
+  return appearances(slide).reduce((max, a) => Math.max(max, a.last), 0);
 }
 /** Ids on screen once `step` Enters have been pressed. */
 export function visibleIds(slide: Slide, step: number): Set<string> {
@@ -55,6 +90,20 @@ export function visibleIds(slide: Slide, step: number): Set<string> {
       .filter((a) => a.step <= step)
       .map((a) => a.id),
   );
+}
+/**
+ * For elements shown paragraph by paragraph and only partly shown at `step`: how many of their
+ * paragraphs are on screen. Elements fully shown (or not shown at all) are not listed.
+ */
+export function shownParagraphs(slide: Slide, step: number): Map<string, number> {
+  const out = new Map<string, number>();
+  const byId = new Map(slide.elements.map((e) => [e.id, e]));
+  for (const a of appearances(slide)) {
+    if (a.step > step || a.last <= step) continue;
+    const offsets = paragraphOffsets(byId.get(a.id) as SlideElement);
+    out.set(a.id, offsets.filter((o) => a.step + o <= step).length);
+  }
+  return out;
 }
 /** Step at which an element appears (0 when it is not in the list). */
 export function stepOf(slide: Slide, elementId: string): number {

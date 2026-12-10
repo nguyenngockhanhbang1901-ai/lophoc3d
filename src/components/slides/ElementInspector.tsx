@@ -10,11 +10,21 @@ import {
   PenLine,
   SendToBack,
   Trash2,
+  Type,
 } from "lucide-react";
+import { RichTextDialog } from "./RichTextDialog";
 import { useEffect, useState } from "react";
 import type { ElementPatch } from "@/lib/slides/model";
 import { slotOf } from "@/lib/slides/layouts";
-import type { Align, Box, Slide, SlideElement } from "@/lib/slides/types";
+import type { Align, Box, Slide, SlideBackground, SlideElement } from "@/lib/slides/types";
+import {
+  BackgroundFormat,
+  LineFormat,
+  ShapeFormat,
+  TableFormat,
+  TextBoxFormat,
+  TurnFormat,
+} from "./FormatPanels";
 import { SOLID_PREFIX, modelName } from "@/lib/slides/model-library";
 import { Button } from "../ui/button";
 import { Textarea } from "../ui/textarea";
@@ -130,6 +140,8 @@ export function ElementInspector({
   onDelete,
   onMedia,
   onSolid,
+  onBackground,
+  onBackgroundAll,
 }: {
   slide: Slide;
   el: SlideElement | null;
@@ -141,15 +153,29 @@ export function ElementInspector({
   onMedia: () => void;
   /** library solids only: draw on the model and capture pictures */
   onSolid?: (() => void) | undefined;
+  /** the slide's background (shown when nothing is selected) */
+  onBackground?: ((bg: SlideBackground | undefined) => void) | undefined;
+  onBackgroundAll?: (() => void) | undefined;
 }) {
+  const [richOpen, setRichOpen] = useState(false);
   if (!el)
     return (
-      <p className="text-sm text-muted-foreground">
-        Bấm vào một phần tử trên slide để chỉnh. Kéo để di chuyển, kéo các ô vuông ở góc để đổi kích
-        thước, bấm đúp vào chữ để sửa ngay trên slide.
-      </p>
+      <div className="flex flex-col gap-3">
+        <p className="text-sm text-muted-foreground">
+          Bấm vào một phần tử trên slide để chỉnh. Kéo để di chuyển, kéo các ô vuông ở góc để đổi
+          kích thước, bấm đúp vào chữ để sửa ngay trên slide.
+        </p>
+        {onBackground && (
+          <BackgroundFormat
+            slide={slide}
+            onChange={onBackground}
+            onApplyAll={() => onBackgroundAll?.()}
+          />
+        )}
+      </div>
     );
-  const isText = el.type === "title" || el.type === "text";
+  const isText = el.type === "title" || el.type === "text" || el.type === "shape";
+  const isMedia = el.type === "image" || el.type === "model3d";
   const slot = slotOf(slide.layout, el.slot);
   const box: Box = { x: el.x, y: el.y, w: el.w, h: el.h };
   const align = el.align ?? "left";
@@ -224,6 +250,22 @@ export function ElementInspector({
             }
             onChange={(e) => onPatch({ text: e.target.value })}
           />
+          <div className="flex flex-wrap items-center gap-2">
+            <Button type="button" variant="outline" size="sm" onClick={() => setRichOpen(true)}>
+              <Type />
+              Định dạng chữ…
+            </Button>
+            {el.rich ? (
+              <span className="text-xs text-muted-foreground">Chữ đang có định dạng riêng</span>
+            ) : null}
+          </div>
+          {richOpen && (
+            <RichTextDialog
+              el={el}
+              onClose={() => setRichOpen(false)}
+              onSave={(text, rich) => onPatch({ text, rich })}
+            />
+          )}
           <div className="flex flex-wrap items-center gap-1">
             <label className="flex items-center gap-1 text-xs">
               <span className="text-muted-foreground">Cỡ chữ</span>
@@ -291,7 +333,7 @@ export function ElementInspector({
         </>
       )}
 
-      {!isText && (
+      {isMedia && (
         <div className="flex items-center gap-2">
           {el.type === "image" && el.src ? (
             <img src={el.src} alt="" className="h-12 w-16 rounded border object-contain" />
@@ -313,12 +355,18 @@ export function ElementInspector({
           </Button>
         </div>
       )}
-      {!isText && el.type === "model3d" && el.modelId?.startsWith(SOLID_PREFIX) && onSolid ? (
+      {el.type === "model3d" && el.modelId?.startsWith(SOLID_PREFIX) && onSolid ? (
         <Button size="sm" onClick={onSolid}>
           <PenLine />
           Vẽ thêm / Chụp ảnh{el.solid ? " (đã vẽ thêm)" : ""}
         </Button>
       ) : null}
+
+      {el.type === "shape" && <ShapeFormat el={el} onPatch={onPatch} />}
+      {(el.type === "title" || el.type === "text") && <TextBoxFormat el={el} onPatch={onPatch} />}
+      {el.type === "line" && <LineFormat el={el} onPatch={onPatch} />}
+      {el.type === "table" && <TableFormat el={el} onPatch={onPatch} />}
+      <TurnFormat el={el} onPatch={onPatch} />
 
       <fieldset className="grid grid-cols-2 gap-2">
         <legend className="mb-1 text-xs font-medium">Vị trí và kích thước (% slide)</legend>
@@ -339,14 +387,14 @@ export function ElementInspector({
         <NumberField
           label="Rộng"
           value={box.w}
-          min={3}
+          min={el.type === "line" ? 0.5 : 3}
           max={100 - box.x}
           onChange={(w) => onBox({ ...box, w })}
         />
         <NumberField
           label="Cao"
           value={box.h}
-          min={3}
+          min={el.type === "line" ? 0.5 : 3}
           max={100 - box.y}
           onChange={(h) => onBox({ ...box, h })}
         />

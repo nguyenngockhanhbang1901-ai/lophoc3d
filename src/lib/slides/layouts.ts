@@ -131,8 +131,15 @@ export function slotOf(layoutId: string, slotId: string | undefined): LayoutSlot
   return slotId ? getLayout(layoutId).slots.find((s) => s.id === slotId) : undefined;
 }
 
-export function slotKindOf(type: ElementType): SlotKind {
-  return type === "title" ? "title" : type === "text" ? "text" : "media";
+/** The layout slot an element can take; drawn shapes, lines and tables never take one. */
+export function slotKindOf(type: ElementType): SlotKind | null {
+  return type === "title"
+    ? "title"
+    : type === "text"
+      ? "text"
+      : type === "image" || type === "model3d"
+        ? "media"
+        : null;
 }
 
 /** Defaults a new element of this type starts with when no layout slot decides them. */

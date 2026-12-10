@@ -1,4 +1,6 @@
 import { clampBox } from "./boxes";
+import { RUN_KEYS, richWithText, withoutRunFormat } from "./rich-text";
+import { newTable, tableText } from "./table-ops";
 import { autoOrder, moveInOrder, resetAutomatic, resolveOrder, setAnimMode } from "./animation";
 import { DEFAULT_LAYOUT_ID, applyLayout, defaultStyle, restoreLayout } from "./layouts";
 import {
@@ -17,6 +19,7 @@ import {
   type ElementType,
   type IdFactory,
   type Slide,
+  type SlideBackground,
   type SlideContent,
   type SlideElement,
 } from "./types";
@@ -96,6 +99,9 @@ const FREE_BOXES: Record<ElementType, Box> = {
   text: { x: 25, y: 40, w: 50, h: 15 },
   image: { x: 30, y: 25, w: 40, h: 50 },
   model3d: { x: 30, y: 25, w: 40, h: 50 },
+  shape: { x: 35, y: 30, w: 30, h: 30 },
+  line: { x: 30, y: 45, w: 40, h: 0.5 },
+  table: { x: 15, y: 25, w: 70, h: 40 },
 };
 /** A free element (not bound to a layout slot); `offset` cascades several new ones so they do not stack exactly. */
 export function newElement(
@@ -114,8 +120,26 @@ export function newElement(
     ...defaultStyle(type),
     ...clampBox({ ...box, x: box.x + shift, y: box.y + shift }),
     ...(type === "image" ? { src: "" } : {}),
+    ...KIND_DEFAULTS[type]?.(),
   };
 }
+/** How a newly inserted shape, line or table looks before the teacher changes it. */
+const KIND_DEFAULTS: Partial<Record<ElementType, () => Partial<SlideElement>>> = {
+  shape: () => ({
+    shape: "rect",
+    fill: "#dbeafe",
+    stroke: "#2563eb",
+    strokeW: 2,
+    fontSize: 24,
+    align: "center",
+    valign: "middle",
+  }),
+  line: () => ({ stroke: "#111827", strokeW: 3 }),
+  table: () => {
+    const table = newTable(3, 3);
+    return { table, fontSize: 18, text: tableText(table) };
+  },
+};
 export function newSlide(layoutId: string = DEFAULT_LAYOUT_ID, id: IdFactory = randomId): Slide {
   return applyLayout({ id: id(), layout: layoutId, elements: [], order: [] }, layoutId, id);
 }
@@ -270,21 +294,7 @@ export function moveSlide(
 }
 
 export type ElementPatch = Partial<
-  Pick<
-    SlideElement,
-    | "text"
-    | "fontSize"
-    | "fit"
-    | "bold"
-    | "italic"
-    | "color"
-    | "align"
-    | "custom"
-    | "src"
-    | "alt"
-    | "modelId"
-    | "type"
-  >
+  Omit<SlideElement, "id" | "x" | "y" | "w" | "h" | "slot" | "anim">
 >;
 
 /** New elements are free (not bound to a layout slot) and join the end of the appearance order. */
@@ -293,10 +303,14 @@ export function addElement(
   slideId: string,
   type: ElementType,
   id: IdFactory = randomId,
+  init: ElementPatch = {},
 ): SlideContent {
   return mapSlide(content, slideId, (s) => {
     if (s.elements.length >= MAX_ELEMENTS_PER_SLIDE) return s;
-    const el = newElement(type, "", id, s.elements.filter((e) => !e.slot).length);
+    const el: SlideElement = {
+      ...newElement(type, "", id, s.elements.filter((e) => !e.slot).length),
+      ...init,
+    };
     return { ...s, elements: [...s.elements, el], order: [...resolveOrder(s), el.id] };
   });
 }
@@ -324,11 +338,29 @@ export function updateElement(
   patch: ElementPatch,
 ): SlideContent {
   return mapElement(content, slideId, elementId, (e) => {
-    const next: ElementPatch = { ...patch };
-    if (typeof next.text === "string") next.text = next.text.slice(0, MAX_TEXT_LENGTH);
+    const next = patchFor(e, patch);
     const changed = (Object.keys(next) as (keyof ElementPatch)[]).some((k) => e[k] !== next[k]);
     return changed ? { ...e, ...next } : e;
   });
+}
+/**
+ * A patch made whole: typed text carries the formats along (each line keeps its look), a table
+ * keeps its plain text, and a whole-box Đậm/Nghiêng/Màu/Cỡ chữ wins over the same format on
+ * single runs. Used by every change to one element.
+ */
+export function patchFor(e: SlideElement, patch: ElementPatch): ElementPatch {
+  const next: ElementPatch = { ...patch };
+  if (typeof next.text === "string") {
+    next.text = next.text.slice(0, MAX_TEXT_LENGTH);
+    if (e.rich && !("rich" in next) && next.text !== e.text)
+      next.rich = richWithText(e.rich, next.text);
+  }
+  if (next.table) next.text = tableText(next.table);
+  if (e.rich && !("rich" in next)) {
+    const drop = RUN_KEYS.filter(([k]) => k in next).map(([, r]) => r);
+    if (drop.length) next.rich = withoutRunFormat(next.rich ?? e.rich, drop);
+  }
+  return next;
 }
 export function updateElementText(
   content: SlideContent,
@@ -347,7 +379,8 @@ export function setElementBox(
   custom?: boolean,
 ): SlideContent {
   return mapElement(content, slideId, elementId, (e) => {
-    const next = clampBox(box);
+    // drags already keep 3 % (lines 0.5 %); thin lines and small imported shapes stay as they are
+    const next = clampBox(box, 0.5);
     const same = e.x === next.x && e.y === next.y && e.w === next.w && e.h === next.h;
     const flag = custom === undefined ? e.custom : custom || undefined;
     if (same && flag === e.custom) return e;
@@ -492,4 +525,28 @@ export function updateSlide(
   fn: (s: Slide) => Slide,
 ): SlideContent {
   return mapSlide(content, slideId, fn);
+}
+
+/** A slide's background; undefined goes back to white. */
+export function setSlideBackground(
+  content: SlideContent,
+  slideId: string,
+  bg: SlideBackground | undefined,
+): SlideContent {
+  return mapSlide(content, slideId, (s) => {
+    if (JSON.stringify(s.bg) === JSON.stringify(bg)) return s;
+    const { bg: _old, ...rest } = s;
+    void _old;
+    return bg ? { ...rest, bg } : rest;
+  });
+}
+/** The same background on every slide of the lesson. */
+export function setBackgroundEverywhere(
+  content: SlideContent,
+  bg: SlideBackground | undefined,
+): SlideContent {
+  let out = content;
+  for (const a of content.activities)
+    for (const s of a.slides) out = setSlideBackground(out, s.id, bg);
+  return out;
 }

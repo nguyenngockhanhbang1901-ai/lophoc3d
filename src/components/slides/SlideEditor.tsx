@@ -10,6 +10,7 @@ import {
   LayoutTemplate,
   Play,
   Plus,
+  FileUp,
   Presentation,
   Redo2,
   RotateCcw,
@@ -33,6 +34,7 @@ import {
   moveElementInOrder,
   moveSlide,
   newSlideContent,
+  patchFor,
   newSlideLessonKey,
   randomId,
   renameActivity,
@@ -40,12 +42,16 @@ import {
   replaceElement,
   resetSlideAnimation,
   restoreSlideLayout,
+  setBackgroundEverywhere,
   setElementAnim,
+  setSlideBackground,
   setSlideLayout,
+  updateElement,
   updateSlide,
   MAX_TEXT_LENGTH,
   type Box,
   type ElementPatch,
+  type ElementType,
   type SlideContent,
   type SlideElement,
 } from "@/lib/slides/model";
@@ -85,6 +91,8 @@ import { SlideCanvas } from "./SlideCanvas";
 import { SlideStage } from "./SlideStage";
 import { ElementInspector } from "./ElementInspector";
 import { AnimationPanel } from "./AnimationPanel";
+import { ShapeMenu, TableMenu } from "./InsertMenus";
+import { ImportPptxDialog } from "./ImportPptxDialog";
 import { LayoutPicker } from "./LayoutPicker";
 import { MediaDialog, type MediaKind, type MediaLibrary, type MediaPick } from "./MediaDialog";
 import {
@@ -172,6 +180,7 @@ export function SlideEditor({
   const [layoutFor, setLayoutFor] = useState<{ activityId: string | null } | null>(null);
   const [overflow, setOverflow] = useState<{ apply: () => void } | null>(null);
   const [previewStep, setPreviewStep] = useState<number | null>(null);
+  const [importOpen, setImportOpen] = useState(false);
   const [editRequest, setEditRequest] = useState<string | null>(null);
   const [gameOpen, setGameOpen] = useState(false);
   const [solidFor, setSolidFor] = useState<string | null>(null);
@@ -297,12 +306,12 @@ export function SlideEditor({
     const url = `/xem-bai?lesson=${encodeURIComponent(activeKey)}&mode=${mode}`;
     void flush().then(() => window.open(url, "_blank"));
   }
-  function createLesson() {
+  function createLesson(from?: { title: string; content: SlideContent }) {
     void flush();
     const row: SlideLessonRow = {
       lesson_key: newSlideLessonKey(),
-      title: "Bài học mới",
-      content: newSlideContent(),
+      title: from?.title ?? "Bài học mới",
+      content: from?.content ?? newSlideContent(),
     };
     setLessons((rows) => [...rows, row]);
     setActiveKey(row.lesson_key);
@@ -422,10 +431,10 @@ export function SlideEditor({
   }
   function commitText(id: string, text: string) {
     const el = elementById(id);
-    if (el) propose({ ...el, text: text.slice(0, MAX_TEXT_LENGTH) });
+    if (el) propose({ ...el, ...patchFor(el, { text: text.slice(0, MAX_TEXT_LENGTH) }) });
   }
   function patchSelected(patch: ElementPatch) {
-    if (selectedEl) propose({ ...selectedEl, ...patch });
+    if (selectedEl) propose({ ...selectedEl, ...patchFor(selectedEl, patch) });
   }
   function onAddElement(type: "text" | "image" | "model3d") {
     if (!slide) return;
@@ -439,7 +448,16 @@ export function SlideEditor({
     setEditRequest(newId);
     setTab("format");
   }
+  /** Shapes, lines and tables go straight onto the slide, selected, with their format open. */
+  function insertKind(type: ElementType, init: ElementPatch) {
+    if (!slide) return;
+    const newId = randomId();
+    edit((c) => addElement(c, slide.id, type, () => newId, init));
+    setElementId(newId);
+    setTab("format");
+  }
   function openMediaFor(el: SlideElement) {
+    if (el.type !== "image" && el.type !== "model3d") return;
     const empty = !el.src && !el.modelId;
     setMedia({
       kind: el.type === "model3d" ? "model3d" : "image",
@@ -571,9 +589,13 @@ export function SlideEditor({
             onChange={(e) => changeTitle(e.target.value)}
           />
         )}
-        <Button variant="outline" size="sm" onClick={createLesson}>
+        <Button variant="outline" size="sm" onClick={() => createLesson()}>
           <Plus />
           Thêm bài học
+        </Button>
+        <Button variant="outline" size="sm" onClick={() => setImportOpen(true)}>
+          <FileUp />
+          Nhập từ PowerPoint
         </Button>
         {activeKey && (
           <>
@@ -780,6 +802,8 @@ export function SlideEditor({
                     <BoxIcon />
                     Mô hình 3D
                   </Button>
+                  <ShapeMenu onInsert={insertKind} />
+                  <TableMenu onInsert={insertKind} />
                   <span className="mx-1 h-6 w-px bg-border" aria-hidden="true" />
                   <Button
                     variant="outline"
@@ -929,6 +953,8 @@ export function SlideEditor({
                       onDelete={() => selectedEl && removeElement(selectedEl.id)}
                       onMedia={() => selectedEl && openMediaFor(selectedEl)}
                       onSolid={() => selectedEl && setSolidFor(selectedEl.id)}
+                      onBackground={(bg) => edit((c) => setSlideBackground(c, slide.id, bg))}
+                      onBackgroundAll={() => edit((c) => setBackgroundEverywhere(c, slide.bg))}
                     />
                   </TabsContent>
                   <TabsContent value="anim" className="mt-3">
@@ -941,6 +967,11 @@ export function SlideEditor({
                       onMove={(from, to) => edit((c) => moveElementInOrder(c, slide.id, from, to))}
                       onReset={() => edit((c) => resetSlideAnimation(c, slide.id))}
                       onPreview={() => setPreviewStep((p) => (p === null ? 0 : null))}
+                      onByParagraph={(id, on) =>
+                        edit((c) =>
+                          updateElement(c, slide.id, id, { byParagraph: on || undefined }),
+                        )
+                      }
                     />
                   </TabsContent>
                 </Tabs>
@@ -1007,6 +1038,12 @@ export function SlideEditor({
           }}
         />
       ) : null}
+      {importOpen && (
+        <ImportPptxDialog
+          onClose={() => setImportOpen(false)}
+          onImported={(t, content) => createLesson({ title: t, content })}
+        />
+      )}
       <LayoutPicker
         open={layoutFor !== null}
         title={layoutFor?.activityId ? "Chọn layout cho slide mới" : "Đổi layout của slide"}
