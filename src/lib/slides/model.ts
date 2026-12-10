@@ -1,4 +1,5 @@
 import { clampBox } from "./boxes";
+import { RUN_KEYS, richWithText, withoutRunFormat } from "./rich-text";
 import { autoOrder, moveInOrder, resetAutomatic, resolveOrder, setAnimMode } from "./animation";
 import { DEFAULT_LAYOUT_ID, applyLayout, defaultStyle, restoreLayout } from "./layouts";
 import {
@@ -96,6 +97,9 @@ const FREE_BOXES: Record<ElementType, Box> = {
   text: { x: 25, y: 40, w: 50, h: 15 },
   image: { x: 30, y: 25, w: 40, h: 50 },
   model3d: { x: 30, y: 25, w: 40, h: 50 },
+  shape: { x: 35, y: 30, w: 30, h: 30 },
+  line: { x: 30, y: 45, w: 40, h: 0.5 },
+  table: { x: 15, y: 25, w: 70, h: 40 },
 };
 /** A free element (not bound to a layout slot); `offset` cascades several new ones so they do not stack exactly. */
 export function newElement(
@@ -270,21 +274,7 @@ export function moveSlide(
 }
 
 export type ElementPatch = Partial<
-  Pick<
-    SlideElement,
-    | "text"
-    | "fontSize"
-    | "fit"
-    | "bold"
-    | "italic"
-    | "color"
-    | "align"
-    | "custom"
-    | "src"
-    | "alt"
-    | "modelId"
-    | "type"
-  >
+  Omit<SlideElement, "id" | "x" | "y" | "w" | "h" | "slot" | "anim">
 >;
 
 /** New elements are free (not bound to a layout slot) and join the end of the appearance order. */
@@ -325,7 +315,17 @@ export function updateElement(
 ): SlideContent {
   return mapElement(content, slideId, elementId, (e) => {
     const next: ElementPatch = { ...patch };
-    if (typeof next.text === "string") next.text = next.text.slice(0, MAX_TEXT_LENGTH);
+    if (typeof next.text === "string") {
+      next.text = next.text.slice(0, MAX_TEXT_LENGTH);
+      // formatted text follows the typed text, keeping each line's look
+      if (e.rich && !("rich" in next) && next.text !== e.text)
+        next.rich = richWithText(e.rich, next.text);
+    }
+    // a whole-box format (Đậm, Nghiêng, Màu, Cỡ chữ) wins over the same format on single runs
+    if (e.rich && !("rich" in next)) {
+      const drop = RUN_KEYS.filter(([k]) => k in next).map(([, r]) => r);
+      if (drop.length) next.rich = withoutRunFormat(next.rich ?? e.rich, drop);
+    }
     const changed = (Object.keys(next) as (keyof ElementPatch)[]).some((k) => e[k] !== next[k]);
     return changed ? { ...e, ...next } : e;
   });

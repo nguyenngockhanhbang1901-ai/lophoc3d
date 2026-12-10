@@ -28,6 +28,8 @@ type Drag = {
   start: Box;
   keepRatio: boolean;
 };
+/** Text boxes and drawn shapes take typing in place. */
+const typable = (el: SlideElement) => isTextElement(el) || el.type === "shape";
 const NO_GUIDES: Guides = { vertical: [], horizontal: [] };
 const boxStyle = (b: Box): CSSProperties => ({
   left: `${b.x}%`,
@@ -87,7 +89,7 @@ export function SlideStage({
 
   useEffect(() => {
     const el = editRequest ? slide.elements.find((e) => e.id === editRequest) : undefined;
-    if (el && isTextElement(el)) setEditing({ id: el.id, text: el.text });
+    if (el && typable(el)) setEditing({ id: el.id, text: el.text });
     // only when a new request arrives
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editRequest]);
@@ -182,7 +184,7 @@ export function SlideStage({
   }
 
   function startEditing(el: SlideElement) {
-    if (isTextElement(el)) setEditing({ id: el.id, text: el.text });
+    if (typable(el)) setEditing({ id: el.id, text: el.text });
     else onActivate(el);
   }
   function commitEditing() {

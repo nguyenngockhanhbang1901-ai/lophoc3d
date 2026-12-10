@@ -149,7 +149,8 @@ export function ElementInspector({
         thước, bấm đúp vào chữ để sửa ngay trên slide.
       </p>
     );
-  const isText = el.type === "title" || el.type === "text";
+  const isText = el.type === "title" || el.type === "text" || el.type === "shape";
+  const isMedia = el.type === "image" || el.type === "model3d";
   const slot = slotOf(slide.layout, el.slot);
   const box: Box = { x: el.x, y: el.y, w: el.w, h: el.h };
   const align = el.align ?? "left";
@@ -291,7 +292,7 @@ export function ElementInspector({
         </>
       )}
 
-      {!isText && (
+      {isMedia && (
         <div className="flex items-center gap-2">
           {el.type === "image" && el.src ? (
             <img src={el.src} alt="" className="h-12 w-16 rounded border object-contain" />
@@ -313,7 +314,7 @@ export function ElementInspector({
           </Button>
         </div>
       )}
-      {!isText && el.type === "model3d" && el.modelId?.startsWith(SOLID_PREFIX) && onSolid ? (
+      {el.type === "model3d" && el.modelId?.startsWith(SOLID_PREFIX) && onSolid ? (
         <Button size="sm" onClick={onSolid}>
           <PenLine />
           Vẽ thêm / Chụp ảnh{el.solid ? " (đã vẽ thêm)" : ""}

@@ -6,6 +6,9 @@ export const TYPE_NAMES: Record<ElementType, string> = {
   text: "Văn bản",
   image: "Hình ảnh",
   model3d: "Mô hình 3D",
+  shape: "Hình vẽ",
+  line: "Đường",
+  table: "Bảng",
 };
 /** Short name of an element for lists: its kind plus the start of its text or its model. */
 export function elementLabel(el: SlideElement): string {
@@ -13,6 +16,11 @@ export function elementLabel(el: SlideElement): string {
     const t = el.text.replace(/\s+/g, " ").trim();
     return t ? (t.length > 34 ? `${t.slice(0, 34)}…` : t) : `${TYPE_NAMES[el.type]} (trống)`;
   }
+  if (el.type === "shape" || el.type === "table") {
+    const t = el.text.replace(/\s+/g, " ").trim();
+    return t ? (t.length > 34 ? `${t.slice(0, 34)}…` : t) : TYPE_NAMES[el.type];
+  }
+  if (el.type === "line") return el.headEnd && el.headEnd !== "none" ? "Mũi tên" : TYPE_NAMES.line;
   if (el.type === "model3d")
     return el.modelId
       ? modelName(el.modelId)

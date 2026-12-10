@@ -440,6 +440,7 @@ export function SlideEditor({
     setTab("format");
   }
   function openMediaFor(el: SlideElement) {
+    if (el.type !== "image" && el.type !== "model3d") return;
     const empty = !el.src && !el.modelId;
     setMedia({
       kind: el.type === "model3d" ? "model3d" : "image",
