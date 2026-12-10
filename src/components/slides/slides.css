@@ -280,6 +280,12 @@
   display: flex;
   flex-direction: column;
   color: #111827;
+  /* words in a shape are never cut off (PowerPoint lets them run over) */
+  overflow: visible;
+  padding: 0.2cqw 0.4cqw;
+  width: auto;
+  height: auto;
+  box-sizing: border-box;
 }
 .slide-rich {
   width: 100%;
