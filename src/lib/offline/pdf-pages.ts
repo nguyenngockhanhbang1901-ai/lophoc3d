@@ -21,13 +21,15 @@ export interface PageInfo {
   top: number[];
 }
 
-type PdfJs = typeof import("pdfjs-dist");
+// The legacy build carries polyfills (Uint8Array.prototype.toHex…) that the modern build expects
+// from the browser; phones with an older Chrome failed with "a.toHex is not a function".
+type PdfJs = typeof import("pdfjs-dist/legacy/build/pdf.mjs");
 let pdfjsPromise: Promise<PdfJs> | null = null;
 
 async function pdfjs(): Promise<PdfJs> {
   pdfjsPromise ??= (async () => {
-    const lib = await import("pdfjs-dist");
-    const worker = (await import("pdfjs-dist/build/pdf.worker.min.mjs?url")).default;
+    const lib = await import("pdfjs-dist/legacy/build/pdf.mjs");
+    const worker = (await import("pdfjs-dist/legacy/build/pdf.worker.min.mjs?url")).default;
     lib.GlobalWorkerOptions.workerSrc = worker;
     return lib;
   })();
