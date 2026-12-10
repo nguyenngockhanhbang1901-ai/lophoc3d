@@ -57,7 +57,7 @@ describe("Vào điểm hàng loạt", () => {
     expect(bulkChoices(columns, gk)).toHaveLength(1);
     const split = { ...tx1, subs: { labels: ["O1"], mode: "avg" as const, split: true } };
     expect(bulkChoices(columns, split).map((c) => c.label)).toEqual([
-      "Thêm một điểm ở lớp",
+      "Điểm ở lớp: tự thêm cột mới cho từng em",
       "Online O1",
       "Thêm cột online mới O2",
     ]);
@@ -169,5 +169,24 @@ describe("Vào điểm hàng loạt", () => {
     expect(document.activeElement).toBe(binh);
     fireEvent.change(binh, { target: { value: "72" } });
     expect(binh.value).toBe("7,2");
+  });
+
+  it("shows the next Điểm ở lớp column of each student when adding class marks", () => {
+    const split = columns.map((c) =>
+      c.key === "tx1" ? { ...c, subs: { labels: ["O1"], mode: "avg" as const, split: true } } : c,
+    );
+    const d: BookData = {
+      ...data,
+      book: { ...data.book, columns: split },
+      subs: [
+        { studentId: "s1", key: "tx1", slot: 0, num: 8, green: false },
+        { studentId: "s1", key: "tx1", slot: 1, num: 7, green: false },
+        { studentId: "s1", key: "tx1", slot: 30, num: 9, green: false },
+        { studentId: "s2", key: "tx1", slot: 0, num: 6, green: false },
+      ],
+    };
+    render(<BulkEntryDialog data={d} onClose={() => {}} onSaved={() => {}} />);
+    expect(screen.getByText("→ 1.3")).toBeTruthy();
+    expect(screen.getByText("→ 1.2")).toBeTruthy();
   });
 });
