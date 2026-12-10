@@ -85,7 +85,9 @@ describe("PowerPoint import", () => {
     const t = byText("Định nghĩa");
     expect(t.rich![0]!.bullet).toEqual({ char: "•" });
     expect(t.rich![0]!.runs[0]).toMatchObject({ t: "Định nghĩa", b: true, color: "#ff0000", size: 32 });
-    expect(t.text).toContain("$\\displaystyle a\\ss b$");
+    expect(t.text).toContain("$a\\ss b$");
+    // text without a font of its own takes the theme's; a formula inside a line stays line-sized
+    expect(t.rich![0]!.runs[0]!.font).toBe("Calibri");
     expect(r.report.formulas).toBe(1);
   });
   it("takes groups apart, keeps pictures for upload, lines and free shapes", () => {

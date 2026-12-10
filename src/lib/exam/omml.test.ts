@@ -33,7 +33,7 @@ describe("Word equations to LaTeX", () => {
     [`<m:func><m:fName>${r("sin")}</m:fName><m:e>${r("x")}</m:e></m:func>`, "\\sin x"],
     [
       `<m:func><m:fName><m:limLow><m:e>${r("lim")}</m:e><m:lim>${r("x→0")}</m:lim></m:limLow></m:fName><m:e>${r("f(x)")}</m:e></m:func>`,
-      "\\lim_{x\\to 0} f(x)",
+      "\\lim\\limits_{x\\to 0} f(x)",
     ],
     [`<m:acc><m:e>${r("ABC")}</m:e></m:acc>`, "\\widehat{ABC}"],
     [
@@ -46,6 +46,10 @@ describe("Word equations to LaTeX", () => {
     ],
     [r("x ∈ ℝ, 60°"), "x \\in \\mathbb{R}, 60^\\circ"],
     [r("với mọi"), "\\text{với mọi}"],
+    // PowerPoint splits words over runs and uses math italic letters
+    [r("2") + r("𝑛") + r("ế") + r("𝑢") + r(" 𝑥=1"), "2\\text{nếu}\\ x=1"],
+    [r("2 nếu x ≠ 1 và x>0"), "2\\ \\text{nếu}\\ x \\ne 1\\ \\text{và}\\ x>0"],
+    [r("α β"), "\\alpha \\beta"],
   ];
   for (const [xml, want] of cases)
     it(want, () => {

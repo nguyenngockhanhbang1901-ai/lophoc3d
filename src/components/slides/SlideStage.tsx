@@ -207,8 +207,19 @@ export function SlideStage({
   }
 
   function onKeyDown(e: KeyboardEvent<HTMLDivElement>) {
-    if (editing || !selected) return;
+    if (editing) return;
     if ((e.target as HTMLElement).closest(".slide-inline-editor")) return;
+    // Tab / Shift+Tab walk through the slide's elements, as in PowerPoint (reaches boxes hidden
+    // under others)
+    if (e.key === "Tab" && slide.elements.length) {
+      e.preventDefault();
+      const i = selected ? slide.elements.findIndex((x) => x.id === selected.id) : -1;
+      const n = slide.elements.length;
+      const next = e.shiftKey ? (i <= 0 ? n - 1 : i - 1) : (i + 1) % n;
+      onSelect(slide.elements[next]!.id);
+      return;
+    }
+    if (!selected) return;
     const step = e.shiftKey ? 5 : 0.5;
     const moves: Record<string, [number, number]> = {
       ArrowLeft: [-step, 0],

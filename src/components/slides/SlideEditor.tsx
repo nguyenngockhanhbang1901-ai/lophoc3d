@@ -1,5 +1,22 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
+  AArrowDown,
+  AArrowUp,
+  AlignCenter,
+  AlignLeft,
+  AlignRight,
+  Bold,
+  ChevronsDown,
+  ChevronsUp,
+  CopyPlus,
+  Eraser,
+  Italic,
+  Layers,
+  ListOrdered,
+  MonitorPlay,
+  PaintBucket,
+  Paintbrush,
+  PenLine,
   ArrowDown,
   ArrowUp,
   BookOpen,
@@ -88,6 +105,19 @@ import {
   AlertDialogTitle,
 } from "../ui/alert-dialog";
 import { SlideCanvas } from "./SlideCanvas";
+import { SlideThumbs } from "./SlideThumbs";
+import { SelectionPane } from "./SelectionPane";
+import { Presenter, enterFullscreen } from "./Presenter";
+
+const NO_NUMBERS: ReadonlyMap<string, number> = new Map();
+type RibbonTab = "home" | "insert" | "design" | "anim" | "show";
+const RIBBON_TABS: [RibbonTab, string][] = [
+  ["home", "Trang chủ"],
+  ["insert", "Chèn"],
+  ["design", "Thiết kế"],
+  ["anim", "Hoạt hình"],
+  ["show", "Trình chiếu"],
+];
 import { SlideStage } from "./SlideStage";
 import { ElementInspector } from "./ElementInspector";
 import { AnimationPanel } from "./AnimationPanel";
@@ -181,6 +211,9 @@ export function SlideEditor({
   const [overflow, setOverflow] = useState<{ apply: () => void } | null>(null);
   const [previewStep, setPreviewStep] = useState<number | null>(null);
   const [importOpen, setImportOpen] = useState(false);
+  const [ribbonTab, setRibbonTab] = useState<RibbonTab>("home");
+  const [richFor, setRichFor] = useState<string | null>(null);
+  const [show, setShow] = useState<{ from: string | null } | null>(null);
   const [editRequest, setEditRequest] = useState<string | null>(null);
   const [gameOpen, setGameOpen] = useState(false);
   const [solidFor, setSolidFor] = useState<string | null>(null);
@@ -301,6 +334,12 @@ export function SlideEditor({
     if (row && row.lesson_key !== activeKey) openLesson(row);
   }
   /** Saves what is pending, then opens the lesson read from the database in a new tab. */
+  /** Slide show in this page, full screen (asked for inside the click), from a slide or the first. */
+  function present(from: string | null) {
+    enterFullscreen();
+    setPreviewStep(null);
+    setShow({ from });
+  }
   function openViewer(mode: "lecture" | "presentation") {
     if (!activeKey) return;
     const url = `/xem-bai?lesson=${encodeURIComponent(activeKey)}&mode=${mode}`;
@@ -393,6 +432,12 @@ export function SlideEditor({
   historyKeys.current = (e: KeyboardEvent) => {
     const t = e.target as HTMLElement | null;
     if (t?.closest("input, textarea, select, [contenteditable='true']")) return;
+    // F5: show from the first slide; Shift+F5: from the slide being edited (PowerPoint's keys)
+    if (e.key === "F5" && !show && hist) {
+      e.preventDefault();
+      present(e.shiftKey ? slideId : null);
+      return;
+    }
     if (!(e.ctrlKey || e.metaKey)) return;
     const k = e.key.toLowerCase();
     if (k === "z" && !e.shiftKey) {
@@ -559,14 +604,144 @@ export function SlideEditor({
       </p>
     );
 
+  const textual =
+    selectedEl &&
+    (selectedEl.type === "title" || selectedEl.type === "text" || selectedEl.type === "shape");
+  const bump = (by: number) =>
+    selectedEl &&
+    patchSelected({
+      fontSize: Math.max(8, Math.min(200, (selectedEl.fontSize ?? (selectedEl.type === "title" ? 40 : 24)) + by)),
+    });
+  const tool = (
+    label: string,
+    icon: ReactNode,
+    onClick: () => void,
+    opts: { disabled?: boolean; pressed?: boolean; title?: string; small?: boolean } = {},
+  ) => (
+    <Button
+      variant={opts.pressed ? "secondary" : "ghost"}
+      size="sm"
+      className={opts.small ? "ppt-tool-small" : "ppt-tool"}
+      aria-label={opts.small ? label : undefined}
+      disabled={opts.disabled}
+      aria-pressed={opts.pressed}
+      title={opts.title ?? label}
+      onClick={onClick}
+    >
+      {icon}
+      {opts.small ? null : <span>{label}</span>}
+    </Button>
+  );
+  const group = (name: string, children: ReactNode) => (
+    <div className="ppt-group" role="group" aria-label={name}>
+      <div className="ppt-group-tools">{children}</div>
+      <div className="ppt-group-name">{name}</div>
+    </div>
+  );
+  const slideGroup = slide
+    ? group(
+        "Slide",
+        <>
+          {found && tool("Slide mới", <Plus />, () => setLayoutFor({ activityId: found.activity.id }), { title: "Thêm slide (chọn bố cục)" })}
+          {tool(`Layout: ${getLayout(slide.layout).name}`, <LayoutTemplate />, () => setLayoutFor({ activityId: null }), { title: "Đổi bố cục của slide" })}
+          {tool("Khôi phục layout mặc định", <RotateCcw />, restoreLayout, { disabled: !canRestore })}
+          {tool("Nhân đôi slide", <Copy />, onDuplicate)}
+          {tool("Xóa slide", <Trash2 />, onDeleteSlide, { disabled: !found || found.activity.slides.length <= 1 })}
+        </>,
+      )
+    : null;
+  const insertTools = (
+    <>
+      {tool("Văn bản", <Type />, () => onAddElement("text"))}
+      {tool("Hình ảnh", <ImagePlus />, () => onAddElement("image"))}
+      {tool("Mô hình 3D", <BoxIcon />, () => onAddElement("model3d"))}
+      <ShapeMenu onInsert={insertKind} />
+      <TableMenu onInsert={insertKind} />
+    </>
+  );
+  const ribbon: Record<RibbonTab, ReactNode> = {
+    home: (
+      <>
+        {slideGroup}
+        {group("Chèn nhanh", insertTools)}
+        {group(
+          "Chữ",
+          <>
+            {tool("Phóng to chữ", <AArrowUp />, () => bump(2), { small: true, disabled: !textual })}
+            {tool("Thu nhỏ chữ", <AArrowDown />, () => bump(-2), { small: true, disabled: !textual })}
+            {tool("In đậm", <Bold />, () => selectedEl && patchSelected({ bold: !(selectedEl.bold ?? selectedEl.type === "title") }), { small: true, disabled: !textual, pressed: !!textual && !!(selectedEl.bold ?? selectedEl.type === "title") })}
+            {tool("In nghiêng", <Italic />, () => selectedEl && patchSelected({ italic: !selectedEl.italic }), { small: true, disabled: !textual, pressed: !!textual && !!selectedEl.italic })}
+            {tool("Căn trái chữ", <AlignLeft />, () => patchSelected({ align: "left" }), { small: true, disabled: !textual })}
+            {tool("Căn giữa chữ", <AlignCenter />, () => patchSelected({ align: "center" }), { small: true, disabled: !textual })}
+            {tool("Căn phải chữ", <AlignRight />, () => patchSelected({ align: "right" }), { small: true, disabled: !textual })}
+            {tool("Định dạng chữ…", <PenLine />, () => { setTab("format"); setRichFor(selectedEl?.id ?? null); }, { disabled: !textual })}
+          </>,
+        )}
+        {group(
+          "Sắp xếp",
+          <>
+            {tool("Lên trên cùng", <ChevronsUp />, () => selectedEl && slide && edit((c) => reorderElement(c, slide.id, selectedEl.id, "front")), { small: true, disabled: !selectedEl })}
+            {tool("Xuống dưới cùng", <ChevronsDown />, () => selectedEl && slide && edit((c) => reorderElement(c, slide.id, selectedEl.id, "back")), { small: true, disabled: !selectedEl })}
+            {tool("Vùng chọn", <Layers />, () => setTab("select"), { pressed: tab === "select" })}
+            {tool("Nhân bản", <CopyPlus />, () => selectedEl && copyElement(selectedEl.id), { small: true, disabled: !selectedEl })}
+            {tool("Xóa đã chọn", <Eraser />, () => selectedEl && removeElement(selectedEl.id), { small: true, disabled: !selectedEl })}
+          </>,
+        )}
+      </>
+    ),
+    insert: (
+      <>
+        {slide && found && group("Slide", tool("Slide mới", <Plus />, () => setLayoutFor({ activityId: found.activity.id })))}
+        {group("Chèn", insertTools)}
+        {slide && group("Bài tập", tool(slide.game ? "Chế độ bài tập: Bật" : "Chế độ bài tập", <ClipboardList />, () => setGameOpen(true), { pressed: !!slide.game }))}
+      </>
+    ),
+    design: (
+      <>
+        {slide && group("Bố cục", tool(`Layout: ${getLayout(slide.layout).name}`, <LayoutTemplate />, () => setLayoutFor({ activityId: null })))}
+        {slide && group(
+          "Nền",
+          <>
+            {tool("Nền slide", <Paintbrush />, () => { setElementId(null); setTab("format"); })}
+            {tool("Nền này cho cả bài", <PaintBucket />, () => edit((c) => setBackgroundEverywhere(c, slide.bg)))}
+          </>,
+        )}
+      </>
+    ),
+    anim: (
+      <>
+        {group(
+          "Hiệu ứng",
+          <>
+            {tool(previewStep !== null ? "Dừng xem thử" : "Xem thử", <Play />, () => setPreviewStep((p) => (p === null ? 0 : null)), { pressed: previewStep !== null })}
+            {tool("Thứ tự xuất hiện", <ListOrdered />, () => setTab("anim"), { pressed: tab === "anim" })}
+            {slide && tool("Đặt lại tự động", <RotateCcw />, () => edit((c) => resetSlideAnimation(c, slide.id)))}
+          </>,
+        )}
+      </>
+    ),
+    show: (
+      <>
+        {group(
+          "Trình chiếu",
+          <>
+            {tool("Từ đầu", <Presentation />, () => present(null), { title: "Trình chiếu từ slide đầu (F5)" })}
+            {tool("Từ slide hiện tại", <MonitorPlay />, () => present(slideId), { title: "Trình chiếu từ slide đang chọn (Shift+F5)" })}
+            {tool("Xem bài giảng", <BookOpen />, () => openViewer("lecture"))}
+          </>,
+        )}
+      </>
+    ),
+  };
+
   return (
-    <div className="flex flex-col gap-4" data-testid="slide-editor">
-      <div className="flex flex-wrap items-center gap-2">
+    <div className="ppt-editor" data-testid="slide-editor">
+      <div className="ppt-titlebar">
         {lessons.length > 0 && (
           <select
             aria-label="Chọn bài học"
             className="entry-select"
-            style={{ width: "auto", maxWidth: "24rem" }}
+            style={{ width: "auto", maxWidth: "18rem" }}
             value={activeKey ?? ""}
             onChange={(e) => {
               e.target.blur();
@@ -583,12 +758,32 @@ export function SlideEditor({
         {activeKey && (
           <Input
             aria-label="Tên bài học"
-            className="w-64"
+            className="h-8 w-56"
             value={title}
             maxLength={150}
             onChange={(e) => changeTitle(e.target.value)}
           />
         )}
+        {hist && (
+          <>
+            <Button variant="ghost" size="icon" aria-label="Hoàn tác" title="Hoàn tác (Ctrl+Z)" disabled={!canUndo(hist)} onClick={() => stepHistory(undo)}>
+              <Undo2 />
+            </Button>
+            <Button variant="ghost" size="icon" aria-label="Làm lại" title="Làm lại (Ctrl+Y)" disabled={!canRedo(hist)} onClick={() => stepHistory(redo)}>
+              <Redo2 />
+            </Button>
+          </>
+        )}
+        {status === "error" ? (
+          <Button variant="link" size="sm" onClick={() => void flush()}>
+            {statusText}
+          </Button>
+        ) : (
+          <span className="text-sm text-muted-foreground" role="status" aria-live="polite">
+            {statusText}
+          </span>
+        )}
+        <span className="ml-auto" />
         <Button variant="outline" size="sm" onClick={() => createLesson()}>
           <Plus />
           Thêm bài học
@@ -598,20 +793,8 @@ export function SlideEditor({
           Nhập từ PowerPoint
         </Button>
         {activeKey && (
-          <>
-            <Button variant="outline" size="sm" onClick={() => openViewer("lecture")}>
-              <BookOpen />
-              Xem bài giảng
-            </Button>
-            <Button variant="outline" size="sm" onClick={() => openViewer("presentation")}>
-              <Presentation />
-              Trình chiếu
-            </Button>
-          </>
-        )}
-        {activeKey && (
           <Button
-            variant="outline"
+            variant="ghost"
             size="icon"
             aria-label="Xóa bài học"
             title="Xóa bài học"
@@ -627,44 +810,11 @@ export function SlideEditor({
             <Trash2 />
           </Button>
         )}
-        {hist && (
-          <>
-            <Button
-              variant="outline"
-              size="icon"
-              aria-label="Hoàn tác"
-              title="Hoàn tác"
-              disabled={!canUndo(hist)}
-              onClick={() => stepHistory(undo)}
-            >
-              <Undo2 />
-            </Button>
-            <Button
-              variant="outline"
-              size="icon"
-              aria-label="Làm lại"
-              title="Làm lại"
-              disabled={!canRedo(hist)}
-              onClick={() => stepHistory(redo)}
-            >
-              <Redo2 />
-            </Button>
-          </>
-        )}
-        {status === "error" ? (
-          <Button
-            variant="link"
-            size="sm"
-            onClick={() => {
-              void flush();
-            }}
-          >
-            {statusText}
+        {activeKey && (
+          <Button size="sm" onClick={() => present(slideId)} title="Trình chiếu từ slide đang chọn (Shift+F5)">
+            <MonitorPlay />
+            Trình chiếu
           </Button>
-        ) : (
-          <span className="text-sm text-muted-foreground" role="status" aria-live="polite">
-            {statusText}
-          </span>
         )}
       </div>
       {unreadable > 0 && (
@@ -675,311 +825,161 @@ export function SlideEditor({
       )}
 
       {!hist || !content ? (
-        <p>Chưa có bài học dạng slide. Bấm "Thêm bài học" để bắt đầu.</p>
+        <p>Chưa có bài học dạng slide. Bấm "Thêm bài học" hoặc "Nhập từ PowerPoint" để bắt đầu.</p>
       ) : (
-        <div className="grid gap-4 lg:grid-cols-[220px_minmax(0,1fr)_330px]">
-          <aside className="flex flex-col gap-3" aria-label="Hoạt động và slide">
-            {content.activities.map((a, ai) => (
-              <section
-                key={a.id}
-                className="rounded-md border p-2"
-                aria-label={`Hoạt động ${ai + 1}`}
+        <>
+          <div className="ppt-tabs" role="tablist" aria-label="Thanh công cụ">
+            {RIBBON_TABS.map(([id, name]) => (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                aria-selected={ribbonTab === id}
+                className="ppt-tab"
+                onClick={() => {
+                  setRibbonTab(id);
+                  if (id === "anim") setTab("anim");
+                }}
               >
-                <div className="flex items-center gap-1">
-                  <Input
-                    aria-label={`Tên hoạt động ${ai + 1}`}
-                    className="h-8"
-                    value={a.title}
-                    maxLength={150}
-                    onChange={(e) => edit((c) => renameActivity(c, a.id, e.target.value))}
-                  />
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="h-8 w-8"
-                    aria-label={`Đưa hoạt động ${ai + 1} lên`}
-                    disabled={ai === 0}
-                    onClick={() => edit((c) => moveActivity(c, ai, ai - 1))}
-                  >
-                    <ArrowUp />
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="h-8 w-8"
-                    aria-label={`Đưa hoạt động ${ai + 1} xuống`}
-                    disabled={ai === content.activities.length - 1}
-                    onClick={() => edit((c) => moveActivity(c, ai, ai + 1))}
-                  >
-                    <ArrowDown />
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="h-8 w-8"
-                    aria-label={`Xóa hoạt động ${ai + 1}`}
-                    disabled={content.activities.length <= 1}
-                    onClick={() => askDeleteActivity(a.id, a.title, a.slides.length)}
-                  >
-                    <Trash2 />
-                  </Button>
-                </div>
-                <ol className="mt-2 flex flex-col gap-1">
-                  {a.slides.map((s, si) => {
-                    const label =
-                      s.elements
-                        .find((e) => e.text.trim())
-                        ?.text.trim()
-                        .slice(0, 40) || "Slide trống";
-                    return (
-                      <li
-                        key={s.id}
-                        draggable
-                        onDragStart={() => setDragFrom({ activityId: a.id, index: si })}
-                        onDragOver={(e) => {
-                          if (dragFrom?.activityId === a.id) e.preventDefault();
-                        }}
-                        onDrop={(e) => {
-                          e.preventDefault();
-                          if (dragFrom?.activityId === a.id)
-                            edit((c) => moveSlide(c, a.id, dragFrom.index, si));
-                          setDragFrom(null);
-                        }}
-                        onDragEnd={() => setDragFrom(null)}
-                      >
-                        <button
-                          type="button"
-                          aria-current={s.id === slideId ? "true" : undefined}
-                          className={`w-full truncate rounded px-2 py-1 text-left text-sm ${s.id === slideId ? "bg-primary text-primary-foreground" : "hover:bg-accent"}`}
-                          onClick={() => setSelectedId(s.id)}
-                        >
-                          {s.game ? (
-                            <ClipboardList
-                              className="mr-1 inline h-3.5 w-3.5"
-                              aria-label="Có bài tập"
-                            />
-                          ) : null}
-                          {si + 1}. {label}
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ol>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="mt-1 w-full"
-                  onClick={() => setLayoutFor({ activityId: a.id })}
-                >
-                  <Plus />
-                  Thêm slide
-                </Button>
-              </section>
+                {name}
+              </button>
             ))}
-            <Button variant="outline" size="sm" onClick={onAddActivity}>
-              <Plus />
-              Thêm hoạt động
-            </Button>
-          </aside>
+          </div>
+          <div className="ppt-ribbon" role="toolbar" aria-label={RIBBON_TABS.find(([id]) => id === ribbonTab)?.[1]}>
+            {ribbon[ribbonTab]}
+          </div>
+          <div className="ppt-body">
+            <SlideThumbs
+              activities={content.activities}
+              currentId={slideId}
+              onOpen={(id) => {
+                setSelectedId(id);
+                setElementId(null);
+              }}
+              onRename={(id, t) => edit((c) => renameActivity(c, id, t))}
+              onMoveActivity={(from, to) => edit((c) => moveActivity(c, from, to))}
+              onDeleteActivity={(a) => askDeleteActivity(a.id, a.title, a.slides.length)}
+              onMoveSlide={(aid, from, to) => edit((c) => moveSlide(c, aid, from, to))}
+              onAddSlide={(aid) => setLayoutFor({ activityId: aid })}
+              onAddActivity={onAddActivity}
+            />
 
-          <main aria-label="Slide đang chọn" className="flex min-w-0 flex-col gap-2">
-            {slide && (
-              <>
-                <div
-                  className="flex flex-wrap items-center gap-2"
-                  role="toolbar"
-                  aria-label="Chèn và bố cục"
-                >
-                  <Button variant="outline" size="sm" onClick={() => onAddElement("text")}>
-                    <Type />
-                    Văn bản
-                  </Button>
-                  <Button variant="outline" size="sm" onClick={() => onAddElement("image")}>
-                    <ImagePlus />
-                    Hình ảnh
-                  </Button>
-                  <Button variant="outline" size="sm" onClick={() => onAddElement("model3d")}>
-                    <BoxIcon />
-                    Mô hình 3D
-                  </Button>
-                  <ShapeMenu onInsert={insertKind} />
-                  <TableMenu onInsert={insertKind} />
-                  <span className="mx-1 h-6 w-px bg-border" aria-hidden="true" />
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setLayoutFor({ activityId: null })}
-                  >
-                    <LayoutTemplate />
-                    Layout: {getLayout(slide.layout).name}
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={!canRestore}
-                    onClick={restoreLayout}
-                  >
-                    <RotateCcw />
-                    Khôi phục layout mặc định
-                  </Button>
-                  <span className="mx-1 h-6 w-px bg-border" aria-hidden="true" />
-                  <Button
-                    variant={slide.game ? "default" : "outline"}
-                    size="sm"
-                    onClick={() => setGameOpen(true)}
-                  >
-                    <ClipboardList />
-                    Chế độ bài tập{slide.game ? ": Bật" : ""}
-                  </Button>
-                  <Button
-                    variant={previewStep !== null ? "default" : "outline"}
-                    size="sm"
-                    className="ml-auto"
-                    onClick={() => setPreviewStep((p) => (p === null ? 0 : null))}
-                  >
-                    <Play />
-                    {previewStep !== null ? "Dừng xem thử" : "Xem thử"}
-                  </Button>
-                </div>
-                {slide.game ? (
-                  <button
-                    type="button"
-                    className="rounded-lg border border-primary/40 bg-primary/5 px-3 py-2 text-left text-sm"
-                    onClick={() => setGameOpen(true)}
-                  >
-                    <b>Bài tập trên slide:</b> {gameSummary(slide.game)}
-                  </button>
-                ) : null}
-                {previewStep !== null ? (
-                  <div
-                    className="slide-preview"
-                    title="Bấm để dừng xem thử"
-                    onClick={() => setPreviewStep(null)}
-                  >
-                    <SlideCanvas key={`p-${slide.id}`} slide={slide} step={previewStep} />
+            <main aria-label="Slide đang chọn" className="ppt-main">
+              {slide && (
+                <>
+                  {slide.game ? (
+                    <button
+                      type="button"
+                      className="rounded-lg border border-primary/40 bg-primary/5 px-3 py-1.5 text-left text-sm"
+                      onClick={() => setGameOpen(true)}
+                    >
+                      <b>Bài tập trên slide:</b> {gameSummary(slide.game)}
+                    </button>
+                  ) : null}
+                  <div className="ppt-canvas-wrap">
+                    {previewStep !== null ? (
+                      <div className="slide-preview" title="Bấm để dừng xem thử" onClick={() => setPreviewStep(null)}>
+                        <SlideCanvas key={`p-${slide.id}`} slide={slide} step={previewStep} />
+                      </div>
+                    ) : (
+                      <SlideStage
+                        slide={slide}
+                        selectedId={elementId}
+                        numbers={tab === "anim" ? numbers : NO_NUMBERS}
+                        onSelect={setElementId}
+                        onCommitBox={commitBox}
+                        onCommitText={commitText}
+                        onDelete={removeElement}
+                        onDuplicate={copyElement}
+                        onActivate={openMediaFor}
+                        editRequest={editRequest}
+                      />
+                    )}
                   </div>
-                ) : (
-                  <SlideStage
-                    slide={slide}
-                    selectedId={elementId}
-                    numbers={numbers}
-                    onSelect={setElementId}
-                    onCommitBox={commitBox}
-                    onCommitText={commitText}
-                    onDelete={removeElement}
-                    onDuplicate={copyElement}
-                    onActivate={openMediaFor}
-                    editRequest={editRequest}
-                  />
-                )}
-                <p className="text-xs text-muted-foreground">
-                  Bấm đúp vào chữ để sửa · kéo các ô vuông để đổi kích thước (Shift giữ tỉ lệ) ·
-                  phím mũi tên để dịch từng chút · Delete để xóa · giữ Alt để đặt tự do không bám
-                  đường căn · số xanh là thứ tự xuất hiện khi bấm Enter.
-                </p>
-              </>
-            )}
-          </main>
+                  <p className="ppt-hint">
+                    Bấm đúp vào chữ để sửa · Tab chọn lần lượt từng phần tử (kể cả phần tử bị che) ·
+                    kéo ô vuông để đổi kích thước (Shift giữ tỉ lệ) · mũi tên để dịch · Delete để xóa ·
+                    Alt để đặt tự do · F5 / Shift+F5 để trình chiếu
+                  </p>
+                </>
+              )}
+            </main>
 
-          <section className="flex flex-col gap-3" aria-label="Nội dung slide">
-            {found && slide && (
-              <>
-                <div className="flex flex-wrap items-center gap-1">
-                  <strong className="mr-auto text-sm">
-                    {found.activity.title || "Hoạt động"} · Slide {found.index + 1}/
-                    {found.activity.slides.length}
-                  </strong>
-                  <Button
-                    variant="outline"
-                    size="icon"
-                    aria-label="Đưa slide lên"
-                    disabled={found.index === 0}
-                    onClick={() =>
-                      edit((c) => moveSlide(c, found.activity.id, found.index, found.index - 1))
-                    }
-                  >
-                    <ArrowUp />
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="icon"
-                    aria-label="Đưa slide xuống"
-                    disabled={found.index === found.activity.slides.length - 1}
-                    onClick={() =>
-                      edit((c) => moveSlide(c, found.activity.id, found.index, found.index + 1))
-                    }
-                  >
-                    <ArrowDown />
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="icon"
-                    aria-label="Nhân đôi slide"
-                    title="Nhân đôi slide"
-                    onClick={onDuplicate}
-                  >
-                    <Copy />
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="icon"
-                    aria-label="Xóa slide"
-                    title="Xóa slide"
-                    disabled={found.activity.slides.length <= 1}
-                    onClick={onDeleteSlide}
-                  >
-                    <Trash2 />
-                  </Button>
-                </div>
-                <Tabs value={tab} onValueChange={setTab}>
-                  <TabsList className="w-full">
-                    <TabsTrigger value="format" className="flex-1">
-                      Định dạng
-                    </TabsTrigger>
-                    <TabsTrigger value="anim" className="flex-1">
-                      Hiệu ứng
-                    </TabsTrigger>
-                  </TabsList>
-                  <TabsContent value="format" className="mt-3">
-                    <ElementInspector
-                      slide={slide}
-                      el={selectedEl}
-                      onPatch={patchSelected}
-                      onBox={(box) => selectedEl && commitBox(selectedEl.id, box)}
-                      onLayer={(to) =>
-                        selectedEl && edit((c) => reorderElement(c, slide.id, selectedEl.id, to))
-                      }
-                      onDuplicate={() => selectedEl && copyElement(selectedEl.id)}
-                      onDelete={() => selectedEl && removeElement(selectedEl.id)}
-                      onMedia={() => selectedEl && openMediaFor(selectedEl)}
-                      onSolid={() => selectedEl && setSolidFor(selectedEl.id)}
-                      onBackground={(bg) => edit((c) => setSlideBackground(c, slide.id, bg))}
-                      onBackgroundAll={() => edit((c) => setBackgroundEverywhere(c, slide.bg))}
-                    />
-                  </TabsContent>
-                  <TabsContent value="anim" className="mt-3">
-                    <AnimationPanel
-                      slide={slide}
-                      selectedId={elementId}
-                      previewing={previewStep !== null}
-                      onSelect={setElementId}
-                      onMode={(id, mode) => edit((c) => setElementAnim(c, slide.id, id, mode))}
-                      onMove={(from, to) => edit((c) => moveElementInOrder(c, slide.id, from, to))}
-                      onReset={() => edit((c) => resetSlideAnimation(c, slide.id))}
-                      onPreview={() => setPreviewStep((p) => (p === null ? 0 : null))}
-                      onByParagraph={(id, on) =>
-                        edit((c) =>
-                          updateElement(c, slide.id, id, { byParagraph: on || undefined }),
-                        )
-                      }
-                    />
-                  </TabsContent>
-                </Tabs>
-              </>
-            )}
-          </section>
-        </div>
+            <section className="ppt-pane" aria-label="Nội dung slide">
+              {found && slide && (
+                <>
+                  <div className="flex flex-wrap items-center gap-1">
+                    <strong className="mr-auto text-sm">
+                      {found.activity.title || "Hoạt động"} · Slide {found.index + 1}/{found.activity.slides.length}
+                    </strong>
+                    <Button variant="ghost" size="icon" aria-label="Đưa slide lên" disabled={found.index === 0} onClick={() => edit((c) => moveSlide(c, found.activity.id, found.index, found.index - 1))}>
+                      <ArrowUp />
+                    </Button>
+                    <Button variant="ghost" size="icon" aria-label="Đưa slide xuống" disabled={found.index === found.activity.slides.length - 1} onClick={() => edit((c) => moveSlide(c, found.activity.id, found.index, found.index + 1))}>
+                      <ArrowDown />
+                    </Button>
+                  </div>
+                  <Tabs value={tab} onValueChange={setTab}>
+                    <TabsList className="w-full">
+                      <TabsTrigger value="format" className="flex-1">
+                        Định dạng
+                      </TabsTrigger>
+                      <TabsTrigger value="anim" className="flex-1">
+                        Hiệu ứng
+                      </TabsTrigger>
+                      <TabsTrigger value="select" className="flex-1">
+                        Vùng chọn
+                      </TabsTrigger>
+                    </TabsList>
+                    <TabsContent value="format" className="mt-3">
+                      <ElementInspector
+                        slide={slide}
+                        el={selectedEl}
+                        onPatch={patchSelected}
+                        onBox={(box) => selectedEl && commitBox(selectedEl.id, box)}
+                        onLayer={(to) => selectedEl && edit((c) => reorderElement(c, slide.id, selectedEl.id, to))}
+                        onDuplicate={() => selectedEl && copyElement(selectedEl.id)}
+                        onDelete={() => selectedEl && removeElement(selectedEl.id)}
+                        onMedia={() => selectedEl && openMediaFor(selectedEl)}
+                        onSolid={() => selectedEl && setSolidFor(selectedEl.id)}
+                        onBackground={(bg) => edit((c) => setSlideBackground(c, slide.id, bg))}
+                        onBackgroundAll={() => edit((c) => setBackgroundEverywhere(c, slide.bg))}
+                        richRequest={richFor}
+                        onRichDone={() => setRichFor(null)}
+                      />
+                    </TabsContent>
+                    <TabsContent value="anim" className="mt-3">
+                      <AnimationPanel
+                        slide={slide}
+                        selectedId={elementId}
+                        previewing={previewStep !== null}
+                        onSelect={setElementId}
+                        onMode={(id, mode) => edit((c) => setElementAnim(c, slide.id, id, mode))}
+                        onMove={(from, to) => edit((c) => moveElementInOrder(c, slide.id, from, to))}
+                        onReset={() => edit((c) => resetSlideAnimation(c, slide.id))}
+                        onPreview={() => setPreviewStep((p) => (p === null ? 0 : null))}
+                        onByParagraph={(id, on) => edit((c) => updateElement(c, slide.id, id, { byParagraph: on || undefined }))}
+                      />
+                    </TabsContent>
+                    <TabsContent value="select" className="mt-3">
+                      <SelectionPane
+                        slide={slide}
+                        selectedId={elementId}
+                        onSelect={setElementId}
+                        onLayer={(id, to) => edit((c) => reorderElement(c, slide.id, id, to))}
+                      />
+                    </TabsContent>
+                  </Tabs>
+                </>
+              )}
+            </section>
+          </div>
+        </>
       )}
+
+      {show && content ? (
+        <Presenter content={content} startSlideId={show.from ?? undefined} onClose={() => setShow(null)} />
+      ) : null}
 
       {solidFor && slide && solidBase(elementById(solidFor)) ? (
         <SolidExtrasDialog
