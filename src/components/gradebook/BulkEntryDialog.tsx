@@ -11,6 +11,7 @@ import { bulkScores, clearScoreColumns, type BookData } from "@/lib/gradebook/gr
 import {
   MAX_SUBS,
   ONLINE_BASE,
+  firstFreeSlot,
   formatScore,
   isNumeric,
   isWholeMark,
@@ -57,7 +58,14 @@ export function bulkChoices(columns: BookColumn[], col: BookColumn): Choice[] {
     target: { kind: "slot", slot: subSlot(col, i) } as BulkTarget,
   }));
   const out: Choice[] = subs.split
-    ? [{ value: "class", label: "Thêm một điểm ở lớp", target: { kind: "class" } }, ...named]
+    ? [
+        {
+          value: "class",
+          label: "Điểm ở lớp: tự thêm cột mới cho từng em",
+          target: { kind: "class" },
+        },
+        ...named,
+      ]
     : named;
   if (subs.labels.length < MAX_SUBS) {
     const next = subs.split
@@ -122,6 +130,21 @@ export function BulkEntryDialog({
     }
     return out;
   }, [data, col, numeric, choice]);
+
+  /** "Điểm ở lớp: tự thêm cột": the class column each student's mark goes to (1.3 after 1.1, 1.2) */
+  const nextClass = useMemo(() => {
+    const out = new Map<string, string>();
+    if (choice.target.kind !== "class") return out;
+    const n = cols.filter((c) => c.kind === "tx").findIndex((c) => c.key === col.key) + 1 || 1;
+    for (const st of students) {
+      const cells = data.subs.filter(
+        (x) => x.key === col.key && x.studentId === st.id && x.slot < ONLINE_BASE,
+      );
+      const slot = firstFreeSlot(cells.map((x) => ({ slot: x.slot, num: x.num, green: x.green })));
+      out.set(st.id, slot < ONLINE_BASE ? `${n}.${slot + 1}` : "đủ 30");
+    }
+    return out;
+  }, [choice, cols, col, students, data.subs]);
 
   const parsed = students.map((s) => {
     const text = texts[s.id] ?? "";
@@ -279,7 +302,9 @@ export function BulkEntryDialog({
               </p>
             ) : choice.target.kind === "class" ? (
               <p className="text-xs text-muted-foreground">
-                Mỗi học sinh có điểm được thêm một điểm ở lớp mới; ô để trống giữ nguyên.
+                Mỗi em có điểm được tự thêm một cột Điểm ở lớp mới, nối tiếp các cột em đã có (ví dụ
+                em đã có 1.1 và 1.2 thì điểm vào 1.3; em mới có 1.1 thì vào 1.2). Cột mỗi em sẽ nhận
+                hiện ở bên phải tên. Ô để trống giữ nguyên.
               </p>
             ) : null}
 
@@ -305,6 +330,13 @@ export function BulkEntryDialog({
                         title="Điểm đang có (sẽ bị thay)"
                       >
                         {current.get(p.s.id)}
+                      </span>
+                    ) : nextClass.has(p.s.id) ? (
+                      <span
+                        className="w-12 shrink-0 text-right text-xs text-muted-foreground"
+                        title="Cột Điểm ở lớp sẽ thêm cho em này"
+                      >
+                        → {nextClass.get(p.s.id)}
                       </span>
                     ) : (
                       <span className="w-12 shrink-0" />
