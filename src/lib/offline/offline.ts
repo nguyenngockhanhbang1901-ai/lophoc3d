@@ -85,6 +85,17 @@ export function guessFirstPages(tops: readonly (readonly number[])[], threshold 
   return tops.map((t, i) => i === 0 || correlation(ref, t) >= threshold);
 }
 
+/**
+ * First pages from the marks the teacher typed: the score goes on a paper's first page only, so
+ * when at least two pages carry a typed mark, every page with one starts a paper and pages
+ * without one (sheets written on to continue) follow the one before; page 1 always starts one.
+ * Null when there are too few marks to go by (then guessFirstPages decides).
+ */
+export function firstPagesFromMarks(hasMark: readonly boolean[]): boolean[] | null {
+  if (hasMark.filter(Boolean).length < 2) return null;
+  return hasMark.map((m, i) => i === 0 || m);
+}
+
 /** Pearson correlation of two equally long series (0 when either is flat). */
 export function correlation(a: readonly number[], b: readonly number[]): number {
   const n = Math.min(a.length, b.length);
