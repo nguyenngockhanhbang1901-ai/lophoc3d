@@ -498,18 +498,36 @@ function NewOfflineTest({
           <Input type="date" value={testDate} onChange={(e) => setTestDate(e.target.value)} />
         </label>
         <div className="flex flex-wrap items-center gap-2 sm:col-span-2 lg:col-span-4">
-          <input
-            type="file"
-            accept="application/pdf,.pdf"
-            aria-label="File PDF bài làm cả lớp"
-            disabled={busy}
-            onChange={(e) => {
-              setFile(e.target.files?.[0] ?? null);
-              setPages(null);
-              setPapers([]);
-            }}
-            className="text-sm"
-          />
+          {/* a big, plain "choose the PDF" area: the browser's own file box is easy to miss on a phone */}
+          <label
+            className={`flex min-h-16 w-full cursor-pointer items-center gap-3 rounded-lg border-2 border-dashed px-4 py-3 text-sm transition-colors sm:w-auto sm:min-w-80 ${
+              file
+                ? "border-emerald-400 bg-emerald-50"
+                : "border-blue-300 bg-blue-50/60 hover:bg-blue-50"
+            } ${busy ? "pointer-events-none opacity-60" : ""}`}
+          >
+            <FileUp className={`size-6 shrink-0 ${file ? "text-emerald-600" : "text-blue-600"}`} />
+            <span className="min-w-0">
+              <b className="block">{file ? file.name : "Bấm để chọn file PDF bài làm cả lớp"}</b>
+              <span className="text-xs text-muted-foreground">
+                {file
+                  ? `${file.size < 1024 * 1024 ? `${Math.max(1, Math.round(file.size / 1024))} KB` : `${(file.size / 1024 / 1024).toFixed(1)} MB`} · bấm để chọn file khác`
+                  : "File scan tất cả bài của lớp (.pdf)"}
+              </span>
+            </span>
+            <input
+              type="file"
+              accept="application/pdf,.pdf"
+              aria-label="File PDF bài làm cả lớp"
+              disabled={busy}
+              onChange={(e) => {
+                setFile(e.target.files?.[0] ?? null);
+                setPages(null);
+                setPapers([]);
+              }}
+              className="sr-only"
+            />
+          </label>
           <Button onClick={() => void read()} disabled={!file || busy || !roster.length}>
             <FileUp /> Đọc file
           </Button>
