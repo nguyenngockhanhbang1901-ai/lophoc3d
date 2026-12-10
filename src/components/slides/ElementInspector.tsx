@@ -142,6 +142,8 @@ export function ElementInspector({
   onSolid,
   onBackground,
   onBackgroundAll,
+  richRequest,
+  onRichDone,
 }: {
   slide: Slide;
   el: SlideElement | null;
@@ -156,8 +158,12 @@ export function ElementInspector({
   /** the slide's background (shown when nothing is selected) */
   onBackground?: ((bg: SlideBackground | undefined) => void) | undefined;
   onBackgroundAll?: (() => void) | undefined;
+  /** the ribbon's "Định dạng chữ…" asks for this element's dialog */
+  richRequest?: string | null | undefined;
+  onRichDone?: (() => void) | undefined;
 }) {
-  const [richOpen, setRichOpen] = useState(false);
+  const [richState, setRichOpen] = useState(false);
+  const richOpen = richState || (!!el && richRequest === el.id);
   if (!el)
     return (
       <div className="flex flex-col gap-3">
@@ -232,7 +238,7 @@ export function ElementInspector({
           <Trash2 />
         </Button>
       </div>
-      {el.custom && (
+      {el.custom && el.slot && slide.layout !== "blank" && (
         <p className="rounded bg-amber-50 px-2 py-1 text-xs text-amber-800">
           Phần tử này đã được chỉnh ra ngoài layout. Dùng "Khôi phục layout mặc định" để đưa về như
           cũ.
@@ -262,7 +268,10 @@ export function ElementInspector({
           {richOpen && (
             <RichTextDialog
               el={el}
-              onClose={() => setRichOpen(false)}
+              onClose={() => {
+                setRichOpen(false);
+                onRichDone?.();
+              }}
               onSave={(text, rich) => onPatch({ text, rich })}
             />
           )}

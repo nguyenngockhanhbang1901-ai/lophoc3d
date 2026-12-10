@@ -1,5 +1,5 @@
 import { strFromU8 } from "fflate";
-import { ommlToLatex } from "@/lib/exam/omml";
+import { ommlToLatex, plainMathLetters } from "@/lib/exam/omml";
 import { autoOrder } from "../animation";
 import {
   MAX_ACTIVITIES,
@@ -88,20 +88,7 @@ function drop(report: ImportReport, what: string, n = 1) {
 
 // ---------- Text ------------------------------------------------------------------------------
 
-/** Mathematical italic/bold letters (𝐴𝐵, 𝑥…) as plain letters, which KaTeX typesets itself. */
-export function plainMathLetters(s: string): string {
-  let out = "";
-  for (const ch of s) {
-    const c = ch.codePointAt(0) ?? 0;
-    if (c >= 0x1d400 && c <= 0x1d6a3) {
-      const i = (c - 0x1d400) % 52;
-      out += String.fromCharCode(i < 26 ? 65 + i : 97 + i - 26);
-    } else if (c >= 0x1d7ce && c <= 0x1d7ff) out += String((c - 0x1d7ce) % 10);
-    else if (c === 0x210e) out += "h";
-    else out += ch;
-  }
-  return out;
-}
+export { plainMathLetters };
 
 const WINGDINGS: Record<string, string> = {
   "§": "■",
@@ -298,7 +285,9 @@ function readParagraphs(
     const algn = firstAttr(lvlProps, "algn");
     if (algn === "ctr") para.align = "center";
     else if (algn === "r") para.align = "right";
-    else if (algn === "just" || algn === "dist") para.align = "justify";
+    // "căn đều": lines break where the web's letters fall, not PowerPoint's, and a spread line
+    // with a formula in it leaves big gaps, so imported text is left-aligned
+    else if (algn === "dist") para.align = "justify";
     if (lvl) para.level = lvl;
     // bullets: the nearest of buNone / buChar / buAutoNum wins
     for (const e of lvlProps) {
@@ -352,7 +341,7 @@ function readParagraphs(
           const math = n.localName === "m" ? kids(n)[0] : n;
           if (!math) continue;
           for (const t of findAll(math, "t")) t.textContent = plainMathLetters(t.textContent ?? "");
-          const tex = (math.localName === "oMathPara" ? "\\displaystyle " : "") + ommlToLatex(math);
+          const tex = ommlToLatex(math);
           if (tex) {
             formulas += 1;
             const rPr = find(math, "rPr");
@@ -378,6 +367,8 @@ function readParagraphs(
     ) {
       const jc = attr(find(display, "jc"), "m:val") ?? attr(find(display, "jc"), "val");
       if (jc !== "left") para.align = jc === "right" ? "right" : "center";
+      // a formula on its own line is shown full size (fractions, limits below), as PowerPoint does
+      for (const r of runs) if (r.t.startsWith("$")) r.t = `$\\displaystyle ${r.t.slice(1)}`;
     }
     if (!runs.length) {
       // an empty paragraph keeps its height: the size of its end mark
@@ -409,6 +400,14 @@ function readParagraphs(
           : 0;
     if (paras.length > 0 && before > 0.5) para.before = Math.min(200, r2(before * scale));
     paras.push(para);
+  }
+  // text with no font of its own uses the theme's (titles the heading font), never the site's
+  const ph = placeholderOf(sp);
+  const themeFont = ph && isTitle(ph.type) ? ctx.theme.majorFont : ctx.theme.minorFont;
+  if (themeFont) {
+    ctx.fonts.add(themeFont);
+    for (const p of paras)
+      for (const r of p.runs) if (!r.font && !r.t.startsWith("$")) r.font = themeFont.slice(0, 60);
   }
   // a trailing empty paragraph only adds height PowerPoint does not show
   while (paras.length > 1 && !paras.at(-1)!.runs.some((r) => r.t)) paras.pop();

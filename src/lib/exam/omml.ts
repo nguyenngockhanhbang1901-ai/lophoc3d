@@ -178,20 +178,88 @@ function group(tex: string): string {
   return `{${tex.trim()}}`;
 }
 
-function textRun(raw: string, plain: boolean): string {
-  const word = raw.trim();
-  if (plain && word && /[^\x20-\x7e]|[a-z]{2,}/i.test(word) && !FUNCTIONS.has(word.toLowerCase()))
-    return `\\text{${raw}}`;
-  if (FUNCTIONS.has(word) && word === raw) return `\\${word} `;
-  // Vietnamese words typed inside an equation stay upright text
-  if (/[À-ỹ]/.test(raw) && /[a-zà-ỹ]{2,}/i.test(raw)) return `\\text{${raw}}`;
+/** Mathematical italic/bold letters (𝐴𝐵, 𝑥…) as plain letters, which KaTeX typesets itself. */
+export function plainMathLetters(s: string): string {
   let out = "";
-  for (const ch of raw) out += SYMBOLS[ch] ?? ch;
+  for (const ch of s) {
+    const c = ch.codePointAt(0) ?? 0;
+    if (c >= 0x1d400 && c <= 0x1d6a3) {
+      const i = (c - 0x1d400) % 52;
+      out += String.fromCharCode(i < 26 ? 65 + i : 97 + i - 26);
+    } else if (c >= 0x1d7ce && c <= 0x1d7ff) out += String((c - 0x1d7ce) % 10);
+    else if (c === 0x210e) out += "h";
+    else out += ch;
+  }
   return out;
 }
 
+/** Letters only Vietnamese (and other Latin) words have: such a word is text, not variables. */
+const LATIN_WORD = /[À-ÖØ-öø-ÿĀ-ſƠ-ưẠ-ỹ]/;
+const TEXT_WORDS = new Set(["khi", "hay", "va", "neu", "voi", "thi"]);
+const isTextWord = (w: string) =>
+  /\p{L}/u.test(w) && (LATIN_WORD.test(w) || TEXT_WORDS.has(w.toLowerCase()));
+const escText = (w: string) => w.replace(/([\\{}$&#%_^~])/g, "\\$1");
+
+function textRun(rawIn: string, plain: boolean): string {
+  const raw = plainMathLetters(rawIn);
+  const word = raw.trim();
+  if (plain && word && /[^\x20-\x7e]|[a-z]{2,}/i.test(word) && !FUNCTIONS.has(word.toLowerCase()))
+    return `\\text{${escText(raw)}}`;
+  if (FUNCTIONS.has(word) && word === raw) return `\\${word} `;
+  // words typed inside an equation ("nếu", "khi", "và") stay upright text with their spaces;
+  // everything else is maths, where spaces mean nothing. Split into spaces, letter runs and the
+  // rest ("2nếu" = "2" + "nếu").
+  const tokens = raw.match(/\s+|\p{L}+|[^\s\p{L}]+/gu) ?? [];
+  let out = "";
+  let words: string[] = []; // text words waiting, with the spaces between them
+  const flush = () => {
+    if (words.length) out += `\\text{${escText(words.join(""))}}`;
+    words = [];
+  };
+  tokens.forEach((t, i) => {
+    if (/^\s+$/.test(t)) {
+      const next = tokens[i + 1];
+      if (words.length && next && isTextWord(next)) words.push(" ");
+      else {
+        const near = words.length > 0 || (next !== undefined && isTextWord(next));
+        flush();
+        out += near ? "\\ " : " ";
+      }
+    } else if (isTextWord(t)) words.push(t);
+    else {
+      flush();
+      for (const ch of t) out += SYMBOLS[ch] ?? ch;
+    }
+  });
+  flush();
+  return out;
+}
+
+/** Plain flag of a run (m:nor), so neighbouring runs of the same kind are read as one text. */
+function runPlain(r: Element): boolean {
+  const rPr = child(r, "rPr");
+  return !!(rPr && child(rPr, "nor"));
+}
 function convertAll(els: Element[]): string {
-  return els.map(convert).join("");
+  // Word and PowerPoint split one word over several runs ("n", "ế", "u"): read them together
+  let out = "";
+  for (let i = 0; i < els.length; i++) {
+    const el = els[i]!;
+    if (el.localName !== "r") {
+      out += convert(el);
+      continue;
+    }
+    const plain = runPlain(el);
+    let text = "";
+    let j = i;
+    for (; j < els.length && els[j]!.localName === "r" && runPlain(els[j]!) === plain; j++)
+      text += children(els[j]!, "t")
+        .map((x) => x.textContent ?? "")
+        .join("");
+    out += textRun(text, plain);
+    i = j - 1;
+  }
+  return out;
 }
 
 function inner(el: Element | undefined): string {
@@ -295,14 +363,19 @@ export function convert(el: Element): string {
       const base = inner(child(el, "e")).trim();
       const lim = inner(child(el, "lim"));
       const word = base.replace(/^\\/, "").trim();
-      if (FUNCTIONS.has(word)) return `\\${word}_${group(lim)} `;
+      // as Word and PowerPoint show it: the limit under "lim", also inside a line
+      if (FUNCTIONS.has(word)) return `\\${word}\\limits_${group(lim)} `;
       return `\\underset${group(lim)}${group(base)}`;
     }
     case "limUpp":
       return `\\overset${group(inner(child(el, "lim")))}${group(inner(child(el, "e")))}`;
     case "eqArr":
+      // each row at full size, as Word and PowerPoint draw a system or a piecewise function
       return `\\begin{array}{l}${children(el, "e")
-        .map((e) => inner(e))
+        .map((e) => {
+          const row = inner(e).trim();
+          return /\\frac|\\lim|\\sum|\\int/.test(row) ? `\\displaystyle ${row}` : row;
+        })
         .join(" \\\\ ")}\\end{array}`;
     case "m": {
       const rows = children(el, "mr").map((r) =>

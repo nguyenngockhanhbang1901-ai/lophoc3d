@@ -430,12 +430,20 @@ export function reorderElement(
   content: SlideContent,
   slideId: string,
   elementId: string,
-  to: "front" | "back",
+  to: "front" | "back" | "forward" | "backward",
 ): SlideContent {
   return mapSlide(content, slideId, (s) => {
     const index = s.elements.findIndex((e) => e.id === elementId);
     if (index < 0) return s;
-    const target = to === "front" ? s.elements.length - 1 : 0;
+    const last = s.elements.length - 1;
+    const target =
+      to === "front"
+        ? last
+        : to === "back"
+          ? 0
+          : to === "forward"
+            ? Math.min(last, index + 1)
+            : Math.max(0, index - 1);
     if (index === target) return s;
     return { ...s, elements: [...moveItem(s.elements, index, target)] };
   });
