@@ -41,8 +41,7 @@ describe("Trình chiếu", () => {
     render(<Presenter content={content} startSlideId="s2" onClose={() => {}} />);
     expect(shownSlide()).toContain("Hai");
     expect(screen.getByText("Slide 2/3")).toBeTruthy();
-    const hidden = () =>
-      document.querySelector('[data-el-id="t3"]')?.getAttribute("data-hidden");
+    const hidden = () => document.querySelector('[data-el-id="t3"]')?.getAttribute("data-hidden");
     expect(hidden()).toBe("true");
     key("Enter");
     expect(hidden()).toBeNull();

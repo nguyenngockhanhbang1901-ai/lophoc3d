@@ -6,7 +6,10 @@ const NS =
   'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"';
 const rels = (items: [string, string, string][]) =>
   `<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${items
-    .map(([id, type, target]) => `<Relationship Id="${id}" Type="http://x/${type}" Target="${target}"/>`)
+    .map(
+      ([id, type, target]) =>
+        `<Relationship Id="${id}" Type="http://x/${type}" Target="${target}"/>`,
+    )
     .join("")}</Relationships>`;
 const xfrm = (x: number, y: number, w: number, h: number) =>
   `<a:xfrm><a:off x="${x}" y="${y}"/><a:ext cx="${w}" cy="${h}"/></a:xfrm>`;
@@ -84,7 +87,12 @@ describe("PowerPoint import", () => {
   it("keeps each run's format, bullets and formulas", () => {
     const t = byText("Định nghĩa");
     expect(t.rich![0]!.bullet).toEqual({ char: "•" });
-    expect(t.rich![0]!.runs[0]).toMatchObject({ t: "Định nghĩa", b: true, color: "#ff0000", size: 32 });
+    expect(t.rich![0]!.runs[0]).toMatchObject({
+      t: "Định nghĩa",
+      b: true,
+      color: "#ff0000",
+      size: 32,
+    });
     expect(t.text).toContain("$a\\ss b$");
     // text without a font of its own takes the theme's; a formula inside a line stays line-sized
     expect(t.rich![0]!.runs[0]!.font).toBe("Calibri");
@@ -92,12 +100,28 @@ describe("PowerPoint import", () => {
   });
   it("takes groups apart, keeps pictures for upload, lines and free shapes", () => {
     const callout = byText("Giải");
-    expect(callout).toMatchObject({ type: "shape", shape: "ovalCallout", fill: "#ffcc00", x: 50, y: 50, w: 12.5, h: 12.5 });
+    expect(callout).toMatchObject({
+      type: "shape",
+      shape: "ovalCallout",
+      fill: "#ffcc00",
+      x: 50,
+      y: 50,
+      w: 12.5,
+      h: 12.5,
+    });
     const pic = slide.elements.find((e) => e.type === "image")!;
-    expect(pic).toMatchObject({ src: "pptx:ppt/media/image1.png", crop: { l: 10, t: 0, r: 0, b: 0 } });
+    expect(pic).toMatchObject({
+      src: "pptx:ppt/media/image1.png",
+      crop: { l: 10, t: 0, r: 0, b: 0 },
+    });
     expect(r.media.map((m) => m.path)).toEqual(["ppt/media/image1.png"]);
     const ln = slide.elements.find((e) => e.type === "line")!;
-    expect(ln).toMatchObject({ stroke: "#0000ff", dash: "dash", headEnd: "triangle", strokeW: 2.67 });
+    expect(ln).toMatchObject({
+      stroke: "#0000ff",
+      dash: "dash",
+      headEnd: "triangle",
+      strokeW: 2.67,
+    });
     const f = slide.elements.find((e) => e.shape === "path")!;
     expect(f.d).toBe("M0 0 L1000 0 L1000 1000 Z");
   });
@@ -118,6 +142,10 @@ describe("PowerPoint import", () => {
   it("refuses what is not a .pptx and reads math letters", () => {
     expect(() => importPptx(new Uint8Array([1, 2, 3]))).toThrow(/pptx/);
     expect(plainMathLetters("𝐴𝐵 𝑥")).toBe("AB x");
-    expect(customPath(new DOMParser().parseFromString("<c><pathLst/></c>", "application/xml").documentElement)).toBeUndefined();
+    expect(
+      customPath(
+        new DOMParser().parseFromString("<c><pathLst/></c>", "application/xml").documentElement,
+      ),
+    ).toBeUndefined();
   });
 });

@@ -610,7 +610,10 @@ export function SlideEditor({
   const bump = (by: number) =>
     selectedEl &&
     patchSelected({
-      fontSize: Math.max(8, Math.min(200, (selectedEl.fontSize ?? (selectedEl.type === "title" ? 40 : 24)) + by)),
+      fontSize: Math.max(
+        8,
+        Math.min(200, (selectedEl.fontSize ?? (selectedEl.type === "title" ? 40 : 24)) + by),
+      ),
     });
   const tool = (
     label: string,
@@ -642,11 +645,23 @@ export function SlideEditor({
     ? group(
         "Slide",
         <>
-          {found && tool("Slide mới", <Plus />, () => setLayoutFor({ activityId: found.activity.id }), { title: "Thêm slide (chọn bố cục)" })}
-          {tool(`Layout: ${getLayout(slide.layout).name}`, <LayoutTemplate />, () => setLayoutFor({ activityId: null }), { title: "Đổi bố cục của slide" })}
-          {tool("Khôi phục layout mặc định", <RotateCcw />, restoreLayout, { disabled: !canRestore })}
+          {found &&
+            tool("Slide mới", <Plus />, () => setLayoutFor({ activityId: found.activity.id }), {
+              title: "Thêm slide (chọn bố cục)",
+            })}
+          {tool(
+            `Layout: ${getLayout(slide.layout).name}`,
+            <LayoutTemplate />,
+            () => setLayoutFor({ activityId: null }),
+            { title: "Đổi bố cục của slide" },
+          )}
+          {tool("Khôi phục layout mặc định", <RotateCcw />, restoreLayout, {
+            disabled: !canRestore,
+          })}
           {tool("Nhân đôi slide", <Copy />, onDuplicate)}
-          {tool("Xóa slide", <Trash2 />, onDeleteSlide, { disabled: !found || found.activity.slides.length <= 1 })}
+          {tool("Xóa slide", <Trash2 />, onDeleteSlide, {
+            disabled: !found || found.activity.slides.length <= 1,
+          })}
         </>,
       )
     : null;
@@ -668,44 +683,128 @@ export function SlideEditor({
           "Chữ",
           <>
             {tool("Phóng to chữ", <AArrowUp />, () => bump(2), { small: true, disabled: !textual })}
-            {tool("Thu nhỏ chữ", <AArrowDown />, () => bump(-2), { small: true, disabled: !textual })}
-            {tool("In đậm", <Bold />, () => selectedEl && patchSelected({ bold: !(selectedEl.bold ?? selectedEl.type === "title") }), { small: true, disabled: !textual, pressed: !!textual && !!(selectedEl.bold ?? selectedEl.type === "title") })}
-            {tool("In nghiêng", <Italic />, () => selectedEl && patchSelected({ italic: !selectedEl.italic }), { small: true, disabled: !textual, pressed: !!textual && !!selectedEl.italic })}
-            {tool("Căn trái chữ", <AlignLeft />, () => patchSelected({ align: "left" }), { small: true, disabled: !textual })}
-            {tool("Căn giữa chữ", <AlignCenter />, () => patchSelected({ align: "center" }), { small: true, disabled: !textual })}
-            {tool("Căn phải chữ", <AlignRight />, () => patchSelected({ align: "right" }), { small: true, disabled: !textual })}
-            {tool("Định dạng chữ…", <PenLine />, () => { setTab("format"); setRichFor(selectedEl?.id ?? null); }, { disabled: !textual })}
+            {tool("Thu nhỏ chữ", <AArrowDown />, () => bump(-2), {
+              small: true,
+              disabled: !textual,
+            })}
+            {tool(
+              "In đậm",
+              <Bold />,
+              () =>
+                selectedEl &&
+                patchSelected({ bold: !(selectedEl.bold ?? selectedEl.type === "title") }),
+              {
+                small: true,
+                disabled: !textual,
+                pressed: !!textual && !!(selectedEl.bold ?? selectedEl.type === "title"),
+              },
+            )}
+            {tool(
+              "In nghiêng",
+              <Italic />,
+              () => selectedEl && patchSelected({ italic: !selectedEl.italic }),
+              { small: true, disabled: !textual, pressed: !!textual && !!selectedEl.italic },
+            )}
+            {tool("Căn trái chữ", <AlignLeft />, () => patchSelected({ align: "left" }), {
+              small: true,
+              disabled: !textual,
+            })}
+            {tool("Căn giữa chữ", <AlignCenter />, () => patchSelected({ align: "center" }), {
+              small: true,
+              disabled: !textual,
+            })}
+            {tool("Căn phải chữ", <AlignRight />, () => patchSelected({ align: "right" }), {
+              small: true,
+              disabled: !textual,
+            })}
+            {tool(
+              "Định dạng chữ…",
+              <PenLine />,
+              () => {
+                setTab("format");
+                setRichFor(selectedEl?.id ?? null);
+              },
+              { disabled: !textual },
+            )}
           </>,
         )}
         {group(
           "Sắp xếp",
           <>
-            {tool("Lên trên cùng", <ChevronsUp />, () => selectedEl && slide && edit((c) => reorderElement(c, slide.id, selectedEl.id, "front")), { small: true, disabled: !selectedEl })}
-            {tool("Xuống dưới cùng", <ChevronsDown />, () => selectedEl && slide && edit((c) => reorderElement(c, slide.id, selectedEl.id, "back")), { small: true, disabled: !selectedEl })}
+            {tool(
+              "Lên trên cùng",
+              <ChevronsUp />,
+              () =>
+                selectedEl &&
+                slide &&
+                edit((c) => reorderElement(c, slide.id, selectedEl.id, "front")),
+              { small: true, disabled: !selectedEl },
+            )}
+            {tool(
+              "Xuống dưới cùng",
+              <ChevronsDown />,
+              () =>
+                selectedEl &&
+                slide &&
+                edit((c) => reorderElement(c, slide.id, selectedEl.id, "back")),
+              { small: true, disabled: !selectedEl },
+            )}
             {tool("Vùng chọn", <Layers />, () => setTab("select"), { pressed: tab === "select" })}
-            {tool("Nhân bản", <CopyPlus />, () => selectedEl && copyElement(selectedEl.id), { small: true, disabled: !selectedEl })}
-            {tool("Xóa đã chọn", <Eraser />, () => selectedEl && removeElement(selectedEl.id), { small: true, disabled: !selectedEl })}
+            {tool("Nhân bản", <CopyPlus />, () => selectedEl && copyElement(selectedEl.id), {
+              small: true,
+              disabled: !selectedEl,
+            })}
+            {tool("Xóa đã chọn", <Eraser />, () => selectedEl && removeElement(selectedEl.id), {
+              small: true,
+              disabled: !selectedEl,
+            })}
           </>,
         )}
       </>
     ),
     insert: (
       <>
-        {slide && found && group("Slide", tool("Slide mới", <Plus />, () => setLayoutFor({ activityId: found.activity.id })))}
+        {slide &&
+          found &&
+          group(
+            "Slide",
+            tool("Slide mới", <Plus />, () => setLayoutFor({ activityId: found.activity.id })),
+          )}
         {group("Chèn", insertTools)}
-        {slide && group("Bài tập", tool(slide.game ? "Chế độ bài tập: Bật" : "Chế độ bài tập", <ClipboardList />, () => setGameOpen(true), { pressed: !!slide.game }))}
+        {slide &&
+          group(
+            "Bài tập",
+            tool(
+              slide.game ? "Chế độ bài tập: Bật" : "Chế độ bài tập",
+              <ClipboardList />,
+              () => setGameOpen(true),
+              { pressed: !!slide.game },
+            ),
+          )}
       </>
     ),
     design: (
       <>
-        {slide && group("Bố cục", tool(`Layout: ${getLayout(slide.layout).name}`, <LayoutTemplate />, () => setLayoutFor({ activityId: null })))}
-        {slide && group(
-          "Nền",
-          <>
-            {tool("Nền slide", <Paintbrush />, () => { setElementId(null); setTab("format"); })}
-            {tool("Nền này cho cả bài", <PaintBucket />, () => edit((c) => setBackgroundEverywhere(c, slide.bg)))}
-          </>,
-        )}
+        {slide &&
+          group(
+            "Bố cục",
+            tool(`Layout: ${getLayout(slide.layout).name}`, <LayoutTemplate />, () =>
+              setLayoutFor({ activityId: null }),
+            ),
+          )}
+        {slide &&
+          group(
+            "Nền",
+            <>
+              {tool("Nền slide", <Paintbrush />, () => {
+                setElementId(null);
+                setTab("format");
+              })}
+              {tool("Nền này cho cả bài", <PaintBucket />, () =>
+                edit((c) => setBackgroundEverywhere(c, slide.bg)),
+              )}
+            </>,
+          )}
       </>
     ),
     anim: (
@@ -713,9 +812,19 @@ export function SlideEditor({
         {group(
           "Hiệu ứng",
           <>
-            {tool(previewStep !== null ? "Dừng xem thử" : "Xem thử", <Play />, () => setPreviewStep((p) => (p === null ? 0 : null)), { pressed: previewStep !== null })}
-            {tool("Thứ tự xuất hiện", <ListOrdered />, () => setTab("anim"), { pressed: tab === "anim" })}
-            {slide && tool("Đặt lại tự động", <RotateCcw />, () => edit((c) => resetSlideAnimation(c, slide.id)))}
+            {tool(
+              previewStep !== null ? "Dừng xem thử" : "Xem thử",
+              <Play />,
+              () => setPreviewStep((p) => (p === null ? 0 : null)),
+              { pressed: previewStep !== null },
+            )}
+            {tool("Thứ tự xuất hiện", <ListOrdered />, () => setTab("anim"), {
+              pressed: tab === "anim",
+            })}
+            {slide &&
+              tool("Đặt lại tự động", <RotateCcw />, () =>
+                edit((c) => resetSlideAnimation(c, slide.id)),
+              )}
           </>,
         )}
       </>
@@ -725,8 +834,12 @@ export function SlideEditor({
         {group(
           "Trình chiếu",
           <>
-            {tool("Từ đầu", <Presentation />, () => present(null), { title: "Trình chiếu từ slide đầu (F5)" })}
-            {tool("Từ slide hiện tại", <MonitorPlay />, () => present(slideId), { title: "Trình chiếu từ slide đang chọn (Shift+F5)" })}
+            {tool("Từ đầu", <Presentation />, () => present(null), {
+              title: "Trình chiếu từ slide đầu (F5)",
+            })}
+            {tool("Từ slide hiện tại", <MonitorPlay />, () => present(slideId), {
+              title: "Trình chiếu từ slide đang chọn (Shift+F5)",
+            })}
             {tool("Xem bài giảng", <BookOpen />, () => openViewer("lecture"))}
           </>,
         )}
@@ -766,10 +879,24 @@ export function SlideEditor({
         )}
         {hist && (
           <>
-            <Button variant="ghost" size="icon" aria-label="Hoàn tác" title="Hoàn tác (Ctrl+Z)" disabled={!canUndo(hist)} onClick={() => stepHistory(undo)}>
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label="Hoàn tác"
+              title="Hoàn tác (Ctrl+Z)"
+              disabled={!canUndo(hist)}
+              onClick={() => stepHistory(undo)}
+            >
               <Undo2 />
             </Button>
-            <Button variant="ghost" size="icon" aria-label="Làm lại" title="Làm lại (Ctrl+Y)" disabled={!canRedo(hist)} onClick={() => stepHistory(redo)}>
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label="Làm lại"
+              title="Làm lại (Ctrl+Y)"
+              disabled={!canRedo(hist)}
+              onClick={() => stepHistory(redo)}
+            >
               <Redo2 />
             </Button>
           </>
@@ -811,7 +938,11 @@ export function SlideEditor({
           </Button>
         )}
         {activeKey && (
-          <Button size="sm" onClick={() => present(slideId)} title="Trình chiếu từ slide đang chọn (Shift+F5)">
+          <Button
+            size="sm"
+            onClick={() => present(slideId)}
+            title="Trình chiếu từ slide đang chọn (Shift+F5)"
+          >
             <MonitorPlay />
             Trình chiếu
           </Button>
@@ -845,7 +976,11 @@ export function SlideEditor({
               </button>
             ))}
           </div>
-          <div className="ppt-ribbon" role="toolbar" aria-label={RIBBON_TABS.find(([id]) => id === ribbonTab)?.[1]}>
+          <div
+            className="ppt-ribbon"
+            role="toolbar"
+            aria-label={RIBBON_TABS.find(([id]) => id === ribbonTab)?.[1]}
+          >
             {ribbon[ribbonTab]}
           </div>
           <div className="ppt-body">
@@ -878,7 +1013,11 @@ export function SlideEditor({
                   ) : null}
                   <div className="ppt-canvas-wrap">
                     {previewStep !== null ? (
-                      <div className="slide-preview" title="Bấm để dừng xem thử" onClick={() => setPreviewStep(null)}>
+                      <div
+                        className="slide-preview"
+                        title="Bấm để dừng xem thử"
+                        onClick={() => setPreviewStep(null)}
+                      >
                         <SlideCanvas key={`p-${slide.id}`} slide={slide} step={previewStep} />
                       </div>
                     ) : (
@@ -898,8 +1037,8 @@ export function SlideEditor({
                   </div>
                   <p className="ppt-hint">
                     Bấm đúp vào chữ để sửa · Tab chọn lần lượt từng phần tử (kể cả phần tử bị che) ·
-                    kéo ô vuông để đổi kích thước (Shift giữ tỉ lệ) · mũi tên để dịch · Delete để xóa ·
-                    Alt để đặt tự do · F5 / Shift+F5 để trình chiếu
+                    kéo ô vuông để đổi kích thước (Shift giữ tỉ lệ) · mũi tên để dịch · Delete để
+                    xóa · Alt để đặt tự do · F5 / Shift+F5 để trình chiếu
                   </p>
                 </>
               )}
@@ -910,12 +1049,29 @@ export function SlideEditor({
                 <>
                   <div className="flex flex-wrap items-center gap-1">
                     <strong className="mr-auto text-sm">
-                      {found.activity.title || "Hoạt động"} · Slide {found.index + 1}/{found.activity.slides.length}
+                      {found.activity.title || "Hoạt động"} · Slide {found.index + 1}/
+                      {found.activity.slides.length}
                     </strong>
-                    <Button variant="ghost" size="icon" aria-label="Đưa slide lên" disabled={found.index === 0} onClick={() => edit((c) => moveSlide(c, found.activity.id, found.index, found.index - 1))}>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      aria-label="Đưa slide lên"
+                      disabled={found.index === 0}
+                      onClick={() =>
+                        edit((c) => moveSlide(c, found.activity.id, found.index, found.index - 1))
+                      }
+                    >
                       <ArrowUp />
                     </Button>
-                    <Button variant="ghost" size="icon" aria-label="Đưa slide xuống" disabled={found.index === found.activity.slides.length - 1} onClick={() => edit((c) => moveSlide(c, found.activity.id, found.index, found.index + 1))}>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      aria-label="Đưa slide xuống"
+                      disabled={found.index === found.activity.slides.length - 1}
+                      onClick={() =>
+                        edit((c) => moveSlide(c, found.activity.id, found.index, found.index + 1))
+                      }
+                    >
                       <ArrowDown />
                     </Button>
                   </div>
@@ -937,7 +1093,9 @@ export function SlideEditor({
                         el={selectedEl}
                         onPatch={patchSelected}
                         onBox={(box) => selectedEl && commitBox(selectedEl.id, box)}
-                        onLayer={(to) => selectedEl && edit((c) => reorderElement(c, slide.id, selectedEl.id, to))}
+                        onLayer={(to) =>
+                          selectedEl && edit((c) => reorderElement(c, slide.id, selectedEl.id, to))
+                        }
                         onDuplicate={() => selectedEl && copyElement(selectedEl.id)}
                         onDelete={() => selectedEl && removeElement(selectedEl.id)}
                         onMedia={() => selectedEl && openMediaFor(selectedEl)}
@@ -955,10 +1113,16 @@ export function SlideEditor({
                         previewing={previewStep !== null}
                         onSelect={setElementId}
                         onMode={(id, mode) => edit((c) => setElementAnim(c, slide.id, id, mode))}
-                        onMove={(from, to) => edit((c) => moveElementInOrder(c, slide.id, from, to))}
+                        onMove={(from, to) =>
+                          edit((c) => moveElementInOrder(c, slide.id, from, to))
+                        }
                         onReset={() => edit((c) => resetSlideAnimation(c, slide.id))}
                         onPreview={() => setPreviewStep((p) => (p === null ? 0 : null))}
-                        onByParagraph={(id, on) => edit((c) => updateElement(c, slide.id, id, { byParagraph: on || undefined }))}
+                        onByParagraph={(id, on) =>
+                          edit((c) =>
+                            updateElement(c, slide.id, id, { byParagraph: on || undefined }),
+                          )
+                        }
                       />
                     </TabsContent>
                     <TabsContent value="select" className="mt-3">
@@ -978,7 +1142,11 @@ export function SlideEditor({
       )}
 
       {show && content ? (
-        <Presenter content={content} startSlideId={show.from ?? undefined} onClose={() => setShow(null)} />
+        <Presenter
+          content={content}
+          startSlideId={show.from ?? undefined}
+          onClose={() => setShow(null)}
+        />
       ) : null}
 
       {solidFor && slide && solidBase(elementById(solidFor)) ? (

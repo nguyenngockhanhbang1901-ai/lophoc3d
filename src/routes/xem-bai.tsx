@@ -129,8 +129,8 @@ function ViewPage() {
       {mode === "presentation" ? (
         <div className="flex flex-col items-center gap-3 py-16">
           <p>
-            Trình chiếu toàn màn hình: Enter, → hoặc bấm chuột để hiện bước kế tiếp, ← lùi một
-            bước, gõ số slide rồi Enter để nhảy đến slide đó, Esc để thoát.
+            Trình chiếu toàn màn hình: Enter, → hoặc bấm chuột để hiện bước kế tiếp, ← lùi một bước,
+            gõ số slide rồi Enter để nhảy đến slide đó, Esc để thoát.
           </p>
           <Button size="lg" onClick={start}>
             <Maximize />

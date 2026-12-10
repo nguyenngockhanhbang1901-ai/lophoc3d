@@ -127,20 +127,38 @@ export function Presenter({
         <SlideCanvas key={slide.id} slide={slide} step={state.step} />
       </div>
       <div className="slide-presenter-bar" data-shown={bar || undefined}>
-        <button type="button" aria-label="Bước trước" onClick={() => setAt((a) => Math.max(0, a - 1))}>
+        <button
+          type="button"
+          aria-label="Bước trước"
+          onClick={() => setAt((a) => Math.max(0, a - 1))}
+        >
           <ChevronLeft />
         </button>
         <span aria-live="polite">
           Slide {state.slideIndex + 1}/{slides.length}
           {typed ? ` → ${typed}` : ""}
         </span>
-        <button type="button" aria-label="Bước sau" onClick={() => setAt((a) => Math.min(last, a + 1))}>
+        <button
+          type="button"
+          aria-label="Bước sau"
+          onClick={() => setAt((a) => Math.min(last, a + 1))}
+        >
           <ChevronRight />
         </button>
-        <button type="button" aria-label="Chọn slide" title="Chọn slide" onClick={() => setGrid(true)}>
+        <button
+          type="button"
+          aria-label="Chọn slide"
+          title="Chọn slide"
+          onClick={() => setGrid(true)}
+        >
           <LayoutGrid />
         </button>
-        <button type="button" aria-label="Kết thúc trình chiếu" title="Kết thúc (Esc)" onClick={close}>
+        <button
+          type="button"
+          aria-label="Kết thúc trình chiếu"
+          title="Kết thúc (Esc)"
+          onClick={close}
+        >
           <X />
         </button>
       </div>

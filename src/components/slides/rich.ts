@@ -1,4 +1,5 @@
 import katex from "katex";
+import { katexReady } from "@/lib/katex-text";
 import { BULLET_NUMBERS, REFERENCE_WIDTH, type Paragraph, type TextRun } from "@/lib/slides/types";
 
 /**
@@ -21,7 +22,7 @@ export function mathHtml(text: string): string {
     .map((part, i) =>
       i % 2 === 0
         ? escapeHtml(part)
-        : `<span class="math-inline">${katex.renderToString(part, { throwOnError: false, macros: { ...MACROS } })}</span>`,
+        : `<span class="math-inline">${katex.renderToString(katexReady(part), { throwOnError: false, macros: { ...MACROS } })}</span>`,
     )
     .join("");
 }

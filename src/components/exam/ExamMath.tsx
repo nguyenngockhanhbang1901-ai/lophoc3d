@@ -1,4 +1,5 @@
 import katex from "katex";
+import { katexReady } from "@/lib/katex-text";
 import "katex/dist/katex.min.css";
 import { Fragment, lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { mathLines, insertSnippet, inlineTex } from "@/lib/exam/math-text";
@@ -15,7 +16,7 @@ import { Textarea } from "@/components/ui/textarea";
 const MACROS = { "\\ss": "\\mathrel{/\\mkern-5mu/}" };
 
 function tex(source: string, displayMode: boolean): string {
-  return katex.renderToString(displayMode ? source : inlineTex(source), {
+  return katex.renderToString(katexReady(displayMode ? source : inlineTex(source)), {
     throwOnError: false,
     displayMode,
     macros: { ...MACROS },

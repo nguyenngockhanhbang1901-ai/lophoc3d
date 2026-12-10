@@ -370,8 +370,12 @@ export function convert(el: Element): string {
     case "limUpp":
       return `\\overset${group(inner(child(el, "lim")))}${group(inner(child(el, "e")))}`;
     case "eqArr":
+      // each row at full size, as Word and PowerPoint draw a system or a piecewise function
       return `\\begin{array}{l}${children(el, "e")
-        .map((e) => inner(e))
+        .map((e) => {
+          const row = inner(e).trim();
+          return /\\frac|\\lim|\\sum|\\int/.test(row) ? `\\displaystyle ${row}` : row;
+        })
         .join(" \\\\ ")}\\end{array}`;
     case "m": {
       const rows = children(el, "mr").map((r) =>
