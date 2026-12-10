@@ -27,6 +27,8 @@ type Drag = {
   startY: number;
   start: Box;
   keepRatio: boolean;
+  /** lines may be as thin as 0.5 % */
+  thin: boolean;
 };
 /** Text boxes and drawn shapes take typing in place. */
 const typable = (el: SlideElement) => isTextElement(el) || el.type === "shape";
@@ -117,7 +119,14 @@ export function SlideStage({
       const others = slide.elements.filter((o) => o.id !== d.id).map(pick);
       let next: { box: Box; guides: Guides };
       if (d.handle) {
-        const raw = resizeBox(d.start, d.handle, dx, dy, d.keepRatio || e.shiftKey);
+        const raw = resizeBox(
+          d.start,
+          d.handle,
+          dx,
+          dy,
+          d.keepRatio || e.shiftKey,
+          d.thin ? 0.5 : undefined,
+        );
         next =
           e.altKey || d.keepRatio || e.shiftKey
             ? { box: raw, guides: NO_GUIDES }
@@ -179,7 +188,10 @@ export function SlideStage({
       startX: e.clientX,
       startY: e.clientY,
       start: pick(el),
-      keepRatio: Boolean(handle && handle.length === 2 && !isTextElement(el)),
+      keepRatio: Boolean(
+        handle && handle.length === 2 && (el.type === "image" || el.type === "model3d"),
+      ),
+      thin: el.type === "line",
     };
   }
 

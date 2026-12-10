@@ -33,6 +33,7 @@ import {
   moveElementInOrder,
   moveSlide,
   newSlideContent,
+  patchFor,
   newSlideLessonKey,
   randomId,
   renameActivity,
@@ -40,12 +41,16 @@ import {
   replaceElement,
   resetSlideAnimation,
   restoreSlideLayout,
+  setBackgroundEverywhere,
   setElementAnim,
+  setSlideBackground,
   setSlideLayout,
+  updateElement,
   updateSlide,
   MAX_TEXT_LENGTH,
   type Box,
   type ElementPatch,
+  type ElementType,
   type SlideContent,
   type SlideElement,
 } from "@/lib/slides/model";
@@ -85,6 +90,7 @@ import { SlideCanvas } from "./SlideCanvas";
 import { SlideStage } from "./SlideStage";
 import { ElementInspector } from "./ElementInspector";
 import { AnimationPanel } from "./AnimationPanel";
+import { ShapeMenu, TableMenu } from "./InsertMenus";
 import { LayoutPicker } from "./LayoutPicker";
 import { MediaDialog, type MediaKind, type MediaLibrary, type MediaPick } from "./MediaDialog";
 import {
@@ -422,10 +428,10 @@ export function SlideEditor({
   }
   function commitText(id: string, text: string) {
     const el = elementById(id);
-    if (el) propose({ ...el, text: text.slice(0, MAX_TEXT_LENGTH) });
+    if (el) propose({ ...el, ...patchFor(el, { text: text.slice(0, MAX_TEXT_LENGTH) }) });
   }
   function patchSelected(patch: ElementPatch) {
-    if (selectedEl) propose({ ...selectedEl, ...patch });
+    if (selectedEl) propose({ ...selectedEl, ...patchFor(selectedEl, patch) });
   }
   function onAddElement(type: "text" | "image" | "model3d") {
     if (!slide) return;
@@ -437,6 +443,14 @@ export function SlideEditor({
     edit((c) => addElement(c, slide.id, "text", () => newId));
     setElementId(newId);
     setEditRequest(newId);
+    setTab("format");
+  }
+  /** Shapes, lines and tables go straight onto the slide, selected, with their format open. */
+  function insertKind(type: ElementType, init: ElementPatch) {
+    if (!slide) return;
+    const newId = randomId();
+    edit((c) => addElement(c, slide.id, type, () => newId, init));
+    setElementId(newId);
     setTab("format");
   }
   function openMediaFor(el: SlideElement) {
@@ -781,6 +795,8 @@ export function SlideEditor({
                     <BoxIcon />
                     Mô hình 3D
                   </Button>
+                  <ShapeMenu onInsert={insertKind} />
+                  <TableMenu onInsert={insertKind} />
                   <span className="mx-1 h-6 w-px bg-border" aria-hidden="true" />
                   <Button
                     variant="outline"
@@ -930,6 +946,8 @@ export function SlideEditor({
                       onDelete={() => selectedEl && removeElement(selectedEl.id)}
                       onMedia={() => selectedEl && openMediaFor(selectedEl)}
                       onSolid={() => selectedEl && setSolidFor(selectedEl.id)}
+                      onBackground={(bg) => edit((c) => setSlideBackground(c, slide.id, bg))}
+                      onBackgroundAll={() => edit((c) => setBackgroundEverywhere(c, slide.bg))}
                     />
                   </TabsContent>
                   <TabsContent value="anim" className="mt-3">
@@ -942,6 +960,11 @@ export function SlideEditor({
                       onMove={(from, to) => edit((c) => moveElementInOrder(c, slide.id, from, to))}
                       onReset={() => edit((c) => resetSlideAnimation(c, slide.id))}
                       onPreview={() => setPreviewStep((p) => (p === null ? 0 : null))}
+                      onByParagraph={(id, on) =>
+                        edit((c) =>
+                          updateElement(c, slide.id, id, { byParagraph: on || undefined }),
+                        )
+                      }
                     />
                   </TabsContent>
                 </Tabs>

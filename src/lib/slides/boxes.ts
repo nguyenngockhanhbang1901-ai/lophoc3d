@@ -18,8 +18,10 @@ export function clampBox(box: Box, min = MIN_SIZE): Box {
     h: round(h),
   };
 }
+/** A box's own size floor: moving never makes a thin line or small shape bigger. */
+export const keepMin = (box: Box) => Math.max(0.5, Math.min(MIN_SIZE, box.w, box.h));
 export function moveBox(box: Box, dx: number, dy: number): Box {
-  return clampBox({ ...box, x: box.x + dx, y: box.y + dy });
+  return clampBox({ ...box, x: box.x + dx, y: box.y + dy }, keepMin(box));
 }
 
 export type Handle = "nw" | "n" | "ne" | "e" | "se" | "s" | "sw" | "w";
@@ -112,7 +114,10 @@ export function snapMove(
   const sx = nearest(mine.v, targetsV, threshold);
   const sy = nearest(mine.h, targetsH, threshold);
   if (!sx && !sy) return { box, guides: NO_GUIDES };
-  const snapped = clampBox({ ...box, x: box.x + (sx?.delta ?? 0), y: box.y + (sy?.delta ?? 0) });
+  const snapped = clampBox(
+    { ...box, x: box.x + (sx?.delta ?? 0), y: box.y + (sy?.delta ?? 0) },
+    keepMin(box),
+  );
   return { box: snapped, guides: { vertical: sx ? [sx.at] : [], horizontal: sy ? [sy.at] : [] } };
 }
 
