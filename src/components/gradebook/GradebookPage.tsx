@@ -25,7 +25,12 @@ import {
   type BookData,
   type BookSummary,
 } from "@/lib/gradebook/gradebook.functions";
-import { readSmasSheet, fillSmasSheet, type SmasSheet } from "@/lib/gradebook/smas";
+import {
+  fillSmasSheet,
+  readSmasWorkbook,
+  smasTabsOrError,
+  type SmasTab,
+} from "@/lib/gradebook/smas";
 import { exportFills } from "@/lib/gradebook/smas-plan";
 import { effectiveValues, isNumeric, termAverage, totalBonus } from "@/lib/gradebook/scores";
 import { downloadTable, fileSafe } from "@/components/homeroom/sheets";
@@ -40,7 +45,7 @@ const PICK_KEY = "lhs-so-diem";
 
 type Dialog =
   | { kind: "new" }
-  | { kind: "import"; sheet: SmasSheet; bytes: Uint8Array }
+  | { kind: "import"; tabs: SmasTab[]; bytes: Uint8Array }
   | { kind: "settings" }
   | { kind: "bonus"; student: Student }
   | { kind: "subs"; student: Student; key: string }
@@ -142,7 +147,7 @@ export function GradebookPage() {
     setError("");
     try {
       const bytes = new Uint8Array(await f.arrayBuffer());
-      setDialog({ kind: "import", sheet: readSmasSheet(bytes), bytes });
+      setDialog({ kind: "import", tabs: smasTabsOrError(readSmasWorkbook(bytes)), bytes });
     } catch (e) {
       setError(errorText(e));
     }
@@ -389,7 +394,7 @@ export function GradebookPage() {
       ) : null}
       {dialog?.kind === "import" ? (
         <SmasImportDialog
-          sheet={dialog.sheet}
+          tabs={dialog.tabs}
           bytes={dialog.bytes}
           classes={classes}
           onClose={() => setDialog(null)}

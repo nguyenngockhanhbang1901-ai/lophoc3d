@@ -156,3 +156,64 @@ export function mergeImportedColumns(before: BookColumn[], imported: BookColumn[
   });
   return [...merged, ...own];
 }
+
+export interface ImportColumnRow {
+  /** the column's name in the SMAS file */
+  from: string;
+  /** the book column it goes into */
+  key: string;
+  to: string;
+  /** marks for it in the file */
+  inFile: number;
+  /** what happens to it */
+  note: string;
+  warn: boolean;
+}
+
+/** Where every column of a SMAS tab goes in the book (existing = the book of the same class,
+ * subject and term, or null for a new book), and the book's SMAS columns the file no longer has. */
+export function importColumnPlan(
+  sheet: SmasSheet,
+  imported: BookColumn[],
+  existing: {
+    columns: BookColumn[];
+    filled: Record<string, number>;
+    withSubs: Record<string, number>;
+  } | null,
+  overwrite: boolean,
+): { rows: ImportColumnRow[]; dropped: string[] } {
+  const rows = sheet.columns.map((c, i): ImportColumnRow => {
+    const col = imported[i]!;
+    const inFile = sheet.rows.filter((r) => {
+      const v = r.values[c.col];
+      return v !== null && v !== undefined && v !== "";
+    }).length;
+    const base = { from: c.label, key: col.key, to: col.label, inFile };
+    if (!existing) return { ...base, note: "Cột mới của sổ", warn: false };
+    const was = existing.columns.find((x) => x.key === col.key && x.kind === col.kind);
+    if (!was) return { ...base, note: "Thêm cột mới vào sổ", warn: false };
+    if (was.subs)
+      return {
+        ...base,
+        to: was.label,
+        note: "Cột có điểm phụ: giữ điểm web tính từ điểm phụ, không lấy điểm trong file",
+        warn: inFile > 0,
+      };
+    const has = existing.filled[col.key] ?? 0;
+    if (!has) return { ...base, to: was.label, note: "Cột đang trống", warn: false };
+    return {
+      ...base,
+      to: was.label,
+      note: overwrite
+        ? `Đang có ${has} điểm: điểm trong file ghi đè lên`
+        : `Đang có ${has} điểm: giữ nguyên, chỉ điền ô trống`,
+      warn: overwrite && inFile > 0,
+    };
+  });
+  const dropped = existing
+    ? existing.columns
+        .filter((c) => c.smasCode && !imported.some((x) => x.key === c.key))
+        .map((c) => c.label)
+    : [];
+  return { rows, dropped };
+}

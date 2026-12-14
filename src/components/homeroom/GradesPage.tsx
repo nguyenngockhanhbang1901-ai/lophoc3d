@@ -9,7 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { SmasImportDialog } from "@/components/gradebook/BookDialogs";
 import { listExamClasses, type ExamClassSummary } from "@/lib/exam/classes.functions";
-import { readSmasSheet, type SmasSheet } from "@/lib/gradebook/smas";
+import { readSmasWorkbook, smasTabsOrError, type SmasTab } from "@/lib/gradebook/smas";
 import { formatScore, scoreClass } from "@/lib/gradebook/scores";
 import { attendanceData, type StudentBasic } from "@/lib/homeroom/homeroom.functions";
 import {
@@ -84,7 +84,7 @@ export function GradesPage({ cls }: HomeroomContext) {
   const [events, setEvents] = useState<ClassEvent[]>([]);
   const [batch, setBatch] = useState(false);
   const [importing, setImporting] = useState<{
-    sheet: SmasSheet;
+    tabs: SmasTab[];
     bytes: Uint8Array;
     classes: ExamClassSummary[];
   } | null>(null);
@@ -315,9 +315,9 @@ export function GradesPage({ cls }: HomeroomContext) {
             void (async () => {
               try {
                 const bytes = new Uint8Array(await f.arrayBuffer());
-                const sheet = readSmasSheet(bytes);
+                const tabs = smasTabsOrError(readSmasWorkbook(bytes));
                 const all = await loadClasses();
-                setImporting({ sheet, bytes, classes: all.filter((c) => c.id === cls.id) });
+                setImporting({ tabs, bytes, classes: all.filter((c) => c.id === cls.id) });
               } catch (err) {
                 setError(errorText(err));
               }
@@ -473,7 +473,7 @@ export function GradesPage({ cls }: HomeroomContext) {
       ) : null}
       {importing ? (
         <SmasImportDialog
-          sheet={importing.sheet}
+          tabs={importing.tabs}
           bytes={importing.bytes}
           classes={importing.classes}
           onClose={() => setImporting(null)}

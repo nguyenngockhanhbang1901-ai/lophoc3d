@@ -742,6 +742,51 @@ export const importSmas = createServerFn({ method: "POST" })
     return { bookId, saved, skipped: data.cells.length - cells.length };
   });
 
+/** Before importing a SMAS tab: the book it will go into (same class, subject and term), its
+ * columns and how many marks each already has, so the dialog can say where every column goes. */
+export const smasImportTarget = createServerFn({ method: "POST" })
+  .middleware([requireOwner])
+  .inputValidator(
+    z.object({
+      classId: uuid,
+      subject: z.string().trim().min(1).max(60),
+      semester: z.union([z.literal(1), z.literal(2)]),
+    }),
+  )
+  .handler(async ({ data, context }) => {
+    await owned(context.userId, data.classId);
+    const d = await db();
+    const { data: row } = await d
+      .from("gb_books")
+      .select("id,columns")
+      .eq("class_id", data.classId)
+      .eq("subject", data.subject)
+      .eq("semester", data.semester)
+      .maybeSingle();
+    const book = row as { id: string; columns: BookColumn[] | null } | null;
+    if (!book) return null;
+    const [{ data: cells }, { data: subs }] = await Promise.all([
+      d.from("gb_scores").select("column_key,num,txt").eq("book_id", book.id),
+      d.from("gb_subscores").select("column_key,student_id").eq("book_id", book.id),
+    ]);
+    const filled: Record<string, number> = {};
+    for (const c of (cells ?? []) as {
+      column_key: string;
+      num: number | null;
+      txt: string | null;
+    }[])
+      if (c.num !== null || c.txt) filled[c.column_key] = (filled[c.column_key] ?? 0) + 1;
+    const withSubs: Record<string, number> = {};
+    const seen = new Set<string>();
+    for (const c of (subs ?? []) as { column_key: string; student_id: string }[]) {
+      const k = `${c.column_key}|${c.student_id}`;
+      if (seen.has(k)) continue;
+      seen.add(k);
+      withSubs[c.column_key] = (withSubs[c.column_key] ?? 0) + 1;
+    }
+    return { bookId: book.id, columns: book.columns ?? [], filled, withSubs };
+  });
+
 /** The stored SMAS file and where each student's row is, for exporting back into SMAS. */
 export const smasTemplate = createServerFn({ method: "POST" })
   .middleware([requireOwner])
