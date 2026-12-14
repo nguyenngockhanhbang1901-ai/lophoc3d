@@ -871,13 +871,17 @@ html.presenting .teacher-presentation .goal-results-layout.quiz-results .case-bu
 .paper-pictures { margin-top: 0.5mm; }
 /* a question's figure sits to the right of its text (stem and options) */
 .paper-beside { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 4mm; align-items: start; }
-.paper-beside > .paper-figure { max-width: 52mm; max-height: 34mm; margin: 0; }
+.paper-beside > .paper-figure { max-width: 62mm; max-height: 41mm; margin: 0; }
 /* a question may continue on the next page, but never splits a line, a picture or its stem */
 .paper-stem, .paper-lines > div, .paper-pictures, .paper-figure, .paper-beside { break-inside: avoid; }
 .paper-stem { break-after: avoid; }
 .paper-part { break-after: avoid; }
-.paper-figure { display: block; max-width: 100%; max-height: 40mm; margin: 0.5mm 0; object-fit: contain; border: 0; }
-.paper-figure-small { max-height: 22mm; margin: 0 auto; }
+.paper-figure { display: block; max-width: 100%; max-height: 48mm; margin: 0.5mm 0; object-fit: contain; border: 0; }
+.paper-figure-small { max-height: 28mm; margin: 0 auto; }
+/* sheets drawn before 14/12/2026 keep their first sizes (pictureSizes "v1") */
+.paper-pics-v1 .paper-figure { max-height: 40mm; }
+.paper-pics-v1 .paper-figure-small { max-height: 22mm; }
+.paper-pics-v1 .paper-beside > .paper-figure { max-width: 52mm; max-height: 34mm; }
 .paper-flow { width: 100%; border-collapse: collapse; }
 .paper-flow td { padding: 0; vertical-align: top; }
 .paper-flow thead { display: table-header-group; }

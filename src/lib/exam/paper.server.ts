@@ -167,6 +167,8 @@ export interface PaperSheetView {
   items: DrawnItem[];
   scannedAt: string | null;
   score: number | null;
+  /** when the sheet was drawn: sheets made before the bigger pictures keep the old sizes */
+  createdAt?: string | null;
 }
 
 export interface PaperBundle {
@@ -190,7 +192,7 @@ export async function loadPaperSheets(ownerId: string, assignmentId: string): Pr
     db.from("exam_classes").select("name").eq("id", a.class_id).maybeSingle(),
     db
       .from("exam_paper_sheets")
-      .select("id,student_id,code,items,scanned_at,attempt_id")
+      .select("id,student_id,code,items,scanned_at,attempt_id,created_at")
       .eq("assignment_id", a.id),
     classStudents(a.class_id).then((all) => assignedStudents(readSettings(a.settings), all)),
   ]);
@@ -202,6 +204,7 @@ export async function loadPaperSheets(ownerId: string, assignmentId: string): Pr
     items: DrawnItem[];
     scanned_at: string | null;
     attempt_id: string | null;
+    created_at?: string | null;
   }[];
   const attemptIds = list.flatMap((r) => (r.attempt_id ? [r.attempt_id] : []));
   const scores = new Map<string, number | null>();
@@ -258,6 +261,7 @@ export async function loadPaperSheets(ownerId: string, assignmentId: string): Pr
       items: r.items,
       scannedAt: r.scanned_at,
       score: r.attempt_id ? (scores.get(r.attempt_id) ?? null) : null,
+      createdAt: r.created_at ?? null,
     });
   }
   return {

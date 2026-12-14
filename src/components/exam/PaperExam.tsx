@@ -16,6 +16,7 @@ import {
   cardLayout,
   optionColumns,
   parseQrText,
+  pictureSizes,
   shortTextFits,
   withItemAnswer,
   type CardLayout,
@@ -295,7 +296,11 @@ export function PrintedSheet({ sheet, bundle }: { sheet: PaperSheetView; bundle:
   });
   let part: QuestionKind | null = null;
   return (
-    <section className="paper-sheet">
+    <section
+      className={
+        pictureSizes(sheet.createdAt) === "v1" ? "paper-sheet paper-pics-v1" : "paper-sheet"
+      }
+    >
       {/* a table so the browser repeats the name line at the top of every printed page:
           a page that comes loose from the stapled sheet still says whose it is */}
       <table className="paper-flow">
