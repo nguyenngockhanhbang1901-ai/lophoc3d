@@ -600,6 +600,34 @@ describe("changing points after papers are in, and Lấy điểm", () => {
     ]);
     // (6 + 8 + 10) / 3
     expect(cell()?.["num"]).toBe(8);
+    // the online table of a split column ("O2" = slot 31): the class mark 6 stays, the exam lands
+    // in O2 (14/12/2026 an O-slot link failed to read and nothing was written)
+    db.tables.set("gb_subscores", [
+      { book_id: BOOK, student_id: STUDENT, column_key: "tx1", slot: 0, num: 6, green: false },
+    ]);
+    bookRow["columns"] = [
+      {
+        key: "tx1",
+        kind: "tx",
+        label: "TX1",
+        subs: { labels: ["O1", "O2"], mode: "avg", split: true },
+      },
+    ];
+    assignmentRow["settings"] = {
+      scale: 10,
+      gradebook: { bookId: BOOK, column: "tx1", mode: "replace", base: {}, slot: 31 },
+    };
+    expect(await syncGradebook(a.id)).toBe(1);
+    expect(
+      db
+        .rows("gb_subscores")
+        .map((r) => [r["slot"], r["num"]])
+        .sort((x, y) => Number(x[0]) - Number(y[0])),
+    ).toEqual([
+      [0, 6],
+      [31, 8],
+    ]);
+    expect(cell()?.["num"]).toBe(7);
     db.tables.set("gb_subscores", []);
     bookRow["columns"] = [
       { key: "tx1", kind: "tx", label: "TX1" },
@@ -612,7 +640,7 @@ describe("changing points after papers are in, and Lấy điểm", () => {
     // off: nothing written, the cell keeps its value
     assignmentRow["settings"] = { scale: 20 };
     expect(await syncGradebook(a.id)).toBe(0);
-    expect(cell()?.["num"]).toBe(8);
+    expect(cell()?.["num"]).toBe(7);
   });
 
   it("puts a score out of 10 into the gradebook", async () => {

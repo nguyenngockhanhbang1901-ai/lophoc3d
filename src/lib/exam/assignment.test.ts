@@ -175,3 +175,27 @@ describe("students picked for an assignment", () => {
     expect(() => settingsSchema.parse({ students: [] })).toThrow();
   });
 });
+
+describe("reading an assignment's settings", () => {
+  const book = "33333333-3333-4333-8333-333333333333";
+  it("reads a link to the online table of a split column (slots 30–59)", () => {
+    const s = readSettings({
+      antiCopy: "high",
+      gradebook: { bookId: book, column: "tx1", mode: "replace", slot: 31, base: {} },
+    });
+    expect(s.gradebook?.slot).toBe(31);
+    expect(s.antiCopy).toBe("high");
+  });
+  it("keeps every readable setting when one is unreadable", () => {
+    const s = readSettings({
+      antiCopy: "high",
+      review: "paper",
+      scale: 7,
+      gradebook: { bookId: book, column: "tx1", slot: 99 },
+    });
+    expect(s.antiCopy).toBe("high");
+    expect(s.review).toBe("paper");
+    expect(s.scale).toBe(7);
+    expect(s.gradebook).toBeNull();
+  });
+});
