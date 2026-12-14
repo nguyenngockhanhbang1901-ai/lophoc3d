@@ -305,10 +305,22 @@ function Cell({
   const [text, setText] = useState(initial);
   const [bad, setBad] = useState(false);
   const [saving, setSaving] = useState(false);
+  // the text being saved now: moving on after "53" blurs this box at once, and that blur must
+  // not save a second time (it once saved the stale "5" after 5,3, leaving 5,0)
+  const sending = useRef<string | null>(null);
   useEffect(() => setText(initial), [initial]);
 
   async function done(value = text) {
-    if (value === initial) return;
+    if (value === initial || value === sending.current) return;
+    sending.current = value;
+    try {
+      await save(value);
+    } finally {
+      if (sending.current === value) sending.current = null;
+    }
+  }
+
+  async function save(value: string) {
     const v = isNumeric(col) ? parseScore(value) : null;
     if (v === "invalid") {
       setBad(true);
@@ -363,18 +375,19 @@ function Cell({
             onMove(1, 0);
           }
         }}
-        onBlur={() => void done()}
+        // read the box itself: the blur that a move fires comes before React has the new text
+        onBlur={(e) => void done(e.currentTarget.value)}
         onKeyDown={(e) => {
           if (e.key === "Enter") {
             e.preventDefault();
-            void done();
+            void done(e.currentTarget.value);
             onMove(e.shiftKey ? -1 : 1, 0);
           } else if (e.key === "Escape") {
             setText(initial);
             setBad(false);
           } else if (isNumeric(col) && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
             e.preventDefault();
-            void done();
+            void done(e.currentTarget.value);
             onMove(e.key === "ArrowDown" ? 1 : -1, 0);
           }
         }}
