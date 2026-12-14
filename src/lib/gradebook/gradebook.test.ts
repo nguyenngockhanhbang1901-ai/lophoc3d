@@ -1,9 +1,15 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { unzipSync } from "fflate";
-import { bookColumnsFrom, fillSmasSheet, readSmasSheet } from "./smas";
-import { exportFills, mergeImportedColumns, planImport } from "./smas-plan";
+import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
+import {
+  bookColumnsFrom,
+  fillSmasSheet,
+  readSmasSheet,
+  readSmasWorkbook,
+  smasTabsOrError,
+} from "./smas";
+import { exportFills, importColumnPlan, mergeImportedColumns, planImport } from "./smas-plan";
 import {
   DEFAULT_RULE,
   adjusted,
@@ -294,5 +300,83 @@ describe("vào điểm hàng loạt: bulkCells", () => {
     ];
     expect(bulkCells(col, before, { kind: "slot", slot: 0 }, null)).toEqual([before[1]]);
     expect(bulkCells(col, before, { kind: "slot", slot: 1 }, null)).toEqual(before);
+  });
+});
+
+/** The SMAS fixture with an instructions tab first and the score sheet copied into a second tab. */
+function multiTab(): Uint8Array {
+  const files = unzipSync(fixture());
+  const sheet = strFromU8(files["xl/worksheets/sheet1.xml"]!);
+  files["xl/worksheets/sheet2.xml"] = strToU8(
+    '<?xml version="1.0"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>Hướng dẫn</t></is></c></row></sheetData></worksheet>',
+  );
+  files["xl/worksheets/sheet3.xml"] = strToU8(sheet);
+  files["xl/workbook.xml"] = strToU8(
+    strFromU8(files["xl/workbook.xml"]!).replace(
+      /<sheets>.*<\/sheets>/,
+      '<sheets><sheet name="Hướng dẫn" sheetId="2" r:id="rId9" /><sheet name="Toán 11A1" sheetId="1" r:id="rId1" /><sheet name="Bản sao" sheetId="3" r:id="rId10" state="hidden" /></sheets>',
+    ),
+  );
+  files["xl/_rels/workbook.xml.rels"] = strToU8(
+    strFromU8(files["xl/_rels/workbook.xml.rels"]!).replace(
+      "</Relationships>",
+      '<Relationship Id="rId9" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/><Relationship Id="rId10" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet3.xml"/></Relationships>',
+    ),
+  );
+  return zipSync(files);
+}
+
+describe("SMAS file with several tabs", () => {
+  it("lists every tab and reads the ones that are SMAS score sheets", () => {
+    const tabs = readSmasWorkbook(multiTab());
+    expect(tabs.map((t) => [t.name, !!t.sheet, t.hidden])).toEqual([
+      ["Hướng dẫn", false, false],
+      ["Toán 11A1", true, false],
+      ["Bản sao", true, true],
+    ]);
+    expect(tabs[0]!.error).toMatch(/SMAS/);
+    expect(tabs[2]!.sheet!.sheetPath).toBe("xl/worksheets/sheet3.xml");
+  });
+  it("takes the first visible score sheet when no tab is named", () => {
+    const s = readSmasSheet(multiTab());
+    expect(s.sheetPath).toBe("xl/worksheets/sheet1.xml");
+    expect(s.className).toBe("11A1");
+    expect(readSmasSheet(multiTab(), "xl/worksheets/sheet3.xml").sheetPath).toBe(
+      "xl/worksheets/sheet3.xml",
+    );
+  });
+  it("says so when no tab is a score sheet", () => {
+    const tabs = readSmasWorkbook(multiTab()).map((t) => ({ ...t, sheet: null }));
+    expect(() => smasTabsOrError(tabs)).toThrow(/Không tab nào trong 3 tab/);
+  });
+  it("says which book column every file column goes into", () => {
+    const sheet = readSmasSheet(fixture());
+    const cols = bookColumnsFrom(sheet);
+    const fresh = importColumnPlan(sheet, cols, null, false);
+    expect(fresh.rows.map((r) => r.to)).toEqual(cols.map((c) => c.label));
+    expect(fresh.rows.every((r) => r.note === "Cột mới của sổ")).toBe(true);
+    const tx1 = cols.find((c) => c.kind === "tx")!;
+    const existing = {
+      columns: [
+        { ...tx1, subs: { labels: ["O1"], mode: "avg" as const, split: true } },
+        ...cols.filter((c) => c.key !== tx1.key && c.kind !== "ck"),
+        { key: "old", kind: "tx" as const, label: "TX9", smasCode: "X" },
+      ],
+      filled: { [cols.find((c) => c.kind === "gk")!.key]: 30 },
+      withSubs: {},
+    };
+    const plan = importColumnPlan(sheet, cols, existing, true);
+    const by = (k: string) => plan.rows.find((r) => r.key === k)!;
+    expect(by(tx1.key).note).toMatch(/điểm phụ/);
+    expect(by(cols.find((c) => c.kind === "gk")!.key).note).toMatch(
+      /Đang có 30 điểm: điểm trong file ghi đè/,
+    );
+    expect(by(cols.find((c) => c.kind === "ck")!.key).note).toBe("Thêm cột mới vào sổ");
+    expect(plan.dropped).toEqual(["TX9"]);
+    expect(
+      importColumnPlan(sheet, cols, existing, false).rows.find(
+        (r) => r.key === cols.find((c) => c.kind === "gk")!.key,
+      )!.note,
+    ).toMatch(/giữ nguyên/);
   });
 });

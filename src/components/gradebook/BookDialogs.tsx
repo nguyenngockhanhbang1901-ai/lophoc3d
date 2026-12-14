@@ -14,6 +14,7 @@ import {
   createBook,
   deleteBook,
   importSmas,
+  smasImportTarget,
   saveBonus,
   updateBook,
   type BookData,
@@ -33,8 +34,8 @@ import {
   type BonusRule,
   type BookColumn,
 } from "@/lib/gradebook/scores";
-import { bookColumnsFrom, type SmasSheet } from "@/lib/gradebook/smas";
-import { planImport, type ClassStudent } from "@/lib/gradebook/smas-plan";
+import { bookColumnsFrom, type SmasTab } from "@/lib/gradebook/smas";
+import { importColumnPlan, planImport, type ClassStudent } from "@/lib/gradebook/smas-plan";
 import { nameKey } from "@/lib/exam/accounts";
 import { errorText, toBase64 } from "./files";
 import type { Student } from "./ScoreGrid";
@@ -167,13 +168,14 @@ export function NewBookDialog({
 // ---------- SMAS import ----------
 
 export function SmasImportDialog({
-  sheet,
+  tabs,
   bytes,
   classes,
   onClose,
   onDone,
 }: {
-  sheet: SmasSheet;
+  /** every tab of the file; the teacher picks the one to import when there are several */
+  tabs: SmasTab[];
   bytes: Uint8Array;
   classes: ExamClassSummary[];
   onClose: () => void;
@@ -182,14 +184,25 @@ export function SmasImportDialog({
   const listStudents = useServerFn(listClassStudents);
   const add = useServerFn(addStudents);
   const run = useServerFn(importSmas);
+  const loadTarget = useServerFn(smasImportTarget);
   const active = classes.filter((c) => !c.archived);
-  const guess =
-    active.find(
-      (c) =>
-        nameKey(c.name) === nameKey(sheet.className) &&
-        (!sheet.schoolYear || !c.schoolYear || c.schoolYear === sheet.schoolYear),
-    ) ?? active.find((c) => nameKey(c.name) === nameKey(sheet.className));
-  const [classId, setClassId] = useState(guess?.id ?? (active.length === 1 ? active[0]!.id : ""));
+  const readable = tabs.filter((t) => t.sheet);
+  const [tabPath, setTabPath] = useState(
+    (readable.find((t) => !t.hidden) ?? readable[0] ?? tabs[0])?.path ?? "",
+  );
+  const sheet = (tabs.find((t) => t.path === tabPath) ?? readable[0])!.sheet!;
+  const guessFor = (sh: typeof sheet) =>
+    (
+      active.find(
+        (c) =>
+          nameKey(c.name) === nameKey(sh.className) &&
+          (!sh.schoolYear || !c.schoolYear || c.schoolYear === sh.schoolYear),
+      ) ?? active.find((c) => nameKey(c.name) === nameKey(sh.className))
+    )?.id ?? (active.length === 1 ? active[0]!.id : "");
+  const [classId, setClassId] = useState(() => guessFor(sheet));
+  const [target, setTarget] = useState<Awaited<ReturnType<typeof smasImportTarget>> | undefined>(
+    undefined,
+  );
   const [students, setStudents] = useState<ClassStudent[] | null>(null);
   const [overwrite, setOverwrite] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -210,8 +223,26 @@ export function SmasImportDialog({
   useEffect(() => {
     void load(classId);
   }, [classId]); // eslint-disable-line react-hooks/exhaustive-deps
+  // the book this tab goes into (same class, subject, term), to say where each column lands
+  useEffect(() => {
+    setTarget(undefined);
+    if (!classId) return;
+    let live = true;
+    loadTarget({
+      data: { classId, subject: sheet.subject || "Môn học", semester: sheet.semester },
+    })
+      .then((t) => live && setTarget(t))
+      .catch(() => live && setTarget(null));
+    return () => {
+      live = false;
+    };
+  }, [classId, sheet, loadTarget]);
 
   const columns = useMemo(() => bookColumnsFrom(sheet), [sheet]);
+  const where = useMemo(
+    () => (target === undefined ? null : importColumnPlan(sheet, columns, target, overwrite)),
+    [sheet, columns, target, overwrite],
+  );
   const plan = useMemo(
     () => (students ? planImport(sheet, columns, students) : null),
     [sheet, columns, students],
@@ -289,10 +320,39 @@ export function SmasImportDialog({
         <DialogDescription>
           Môn <b>{sheet.subject}</b> · lớp <b>{sheet.className}</b> · học kỳ{" "}
           {sheet.semester === 1 ? "I" : "II"}
-          {sheet.schoolYear ? ` · ${sheet.schoolYear}` : ""} · {sheet.rows.length} học sinh ·{" "}
-          {sheet.columns.map((c) => c.label).join(", ")}
+          {sheet.schoolYear ? ` · ${sheet.schoolYear}` : ""} · {sheet.rows.length} học sinh
         </DialogDescription>
         <div className="grid gap-3 text-sm">
+          {tabs.length > 1 ? (
+            <div>
+              <Label htmlFor="imp-tab">Trang tính (tab) trong file</Label>
+              <select
+                id="imp-tab"
+                className="h-9 w-full rounded-md border bg-background px-2"
+                value={tabPath}
+                onChange={(e) => {
+                  const next = tabs.find((t) => t.path === e.target.value);
+                  if (!next?.sheet) return;
+                  setTabPath(next.path);
+                  setClassId(guessFor(next.sheet));
+                }}
+              >
+                {tabs.map((t) => (
+                  <option key={t.path} value={t.path} disabled={!t.sheet}>
+                    {t.name}
+                    {t.sheet
+                      ? ` — ${t.sheet.subject || "Môn học"} ${t.sheet.className}, ${t.sheet.rows.length} HS`
+                      : " — không phải sổ điểm SMAS"}
+                    {t.hidden ? " (tab ẩn)" : ""}
+                  </option>
+                ))}
+              </select>
+              <p className="mt-1 text-xs text-muted-foreground">
+                File có {tabs.length} tab, {readable.length} tab là sổ điểm SMAS. Mỗi lần nhập một
+                tab; muốn nhập tab khác thì chọn lại file sau khi nhập xong.
+              </p>
+            </div>
+          ) : null}
           <div>
             <Label htmlFor="imp-class">Lớp trên Lớp Học Số</Label>
             <select
@@ -346,6 +406,44 @@ export function SmasImportDialog({
                 </div>
               ) : null}
             </div>
+          ) : null}
+          {where ? (
+            <div className="rounded-lg border">
+              <p className="border-b bg-muted/40 px-3 py-1.5 font-medium">
+                {target ? "Điểm sẽ vào các cột của sổ đang có" : "Sổ mới sẽ có các cột"}
+              </p>
+              <table className="w-full text-left text-xs">
+                <thead>
+                  <tr className="text-muted-foreground">
+                    <th className="px-3 py-1 font-normal">Cột trong file</th>
+                    <th className="px-2 py-1 font-normal">→ Cột trên sổ</th>
+                    <th className="px-2 py-1 text-right font-normal">Số điểm</th>
+                    <th className="px-3 py-1 font-normal">Ghi chú</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {where.rows.map((r) => (
+                    <tr key={r.key} className="border-t">
+                      <td className="px-3 py-1">{r.from}</td>
+                      <td className="px-2 py-1 font-semibold">{r.to}</td>
+                      <td className="px-2 py-1 text-right">{r.inFile}</td>
+                      <td
+                        className={`px-3 py-1 ${r.warn ? "text-amber-700" : "text-muted-foreground"}`}
+                      >
+                        {r.note}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              {where.dropped.length ? (
+                <p className="border-t px-3 py-1.5 text-xs text-amber-700">
+                  Cột {where.dropped.join(", ")} của sổ không có trong tab này nên sẽ bỏ khỏi sổ.
+                </p>
+              ) : null}
+            </div>
+          ) : classId ? (
+            <p className="text-muted-foreground">Đang xem sổ điểm của lớp…</p>
           ) : null}
           {existingScores ? (
             <label className="flex items-center justify-between gap-3 rounded-lg border px-3 py-2">
