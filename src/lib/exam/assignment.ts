@@ -51,8 +51,9 @@ export const assignmentSettingsSchema = z.object({
       column: z.string().regex(/^[a-z0-9_]{1,20}$/),
       /** a cell that already had a mark: replace it, keep the higher, or average the two */
       mode: z.enum(["replace", "max", "avg"]).default("replace"),
-      /** a TX column with sub-scores: the sub-score slot (1.1 = 0) this exam writes to */
-      slot: z.number().int().min(0).max(29).nullable().default(null),
+      /** a TX column with sub-scores: the sub-score slot (1.1 = 0) this exam writes to; the
+       * online table of a split column ("Điểm kiểm tra online", O1, O2…) is slots 30–59 */
+      slot: z.number().int().min(0).max(59).nullable().default(null),
       /** the column's marks when "Lấy điểm" was turned on (student id → mark), for max/avg */
       base: z.record(z.string(), z.number().min(0).max(10)).default({}),
     })
@@ -64,7 +65,16 @@ export const DEFAULT_SETTINGS: AssignmentSettings = assignmentSettingsSchema.par
 
 export function readSettings(value: unknown): AssignmentSettings {
   const parsed = assignmentSettingsSchema.safeParse(value ?? {});
-  return parsed.success ? parsed.data : DEFAULT_SETTINGS;
+  if (parsed.success) return parsed.data;
+  // one unreadable setting must never wipe the others (a "Lấy điểm" link once did: anti-copy,
+  // review, score rule… all fell back to the defaults): keep every field that still reads
+  const raw = value && typeof value === "object" ? (value as Record<string, unknown>) : {};
+  const out: Record<string, unknown> = {};
+  for (const [key, field] of Object.entries(assignmentSettingsSchema.shape)) {
+    const one = (field as z.ZodTypeAny).safeParse(raw[key]);
+    out[key] = one.success ? one.data : DEFAULT_SETTINGS[key as keyof AssignmentSettings];
+  }
+  return out as AssignmentSettings;
 }
 
 /** Whether a student of the assignment's class is given this assignment. */
