@@ -14,6 +14,7 @@ import {
   createBook,
   deleteBook,
   importSmas,
+  bulkScores,
   smasImportTarget,
   saveBonus,
   updateBook,
@@ -35,7 +36,16 @@ import {
   type BookColumn,
 } from "@/lib/gradebook/scores";
 import { bookColumnsFrom, type SmasTab } from "@/lib/gradebook/smas";
-import { importColumnPlan, planImport, type ClassStudent } from "@/lib/gradebook/smas-plan";
+import {
+  defaultWay,
+  importColumnPlan,
+  planImport,
+  splitImport,
+  type ClassStudent,
+  type ImportColumnRow,
+  type ImportWay,
+} from "@/lib/gradebook/smas-plan";
+import { bulkChoices } from "./BulkEntryDialog";
 import { nameKey } from "@/lib/exam/accounts";
 import { errorText, toBase64 } from "./files";
 import type { Student } from "./ScoreGrid";
@@ -167,6 +177,35 @@ export function NewBookDialog({
 
 // ---------- SMAS import ----------
 
+/** The line under a column's choice: what happens to the marks already there. */
+function rowHint(r: ImportColumnRow, way: ImportWay): { text: string; warn: boolean } | null {
+  if (!r.inFile) return null;
+  const same =
+    r.same > 0
+      ? ` ${r.same}/${r.inFile} điểm trong file giống hệt điểm đang có trên sổ (có thể file được xuất từ web).`
+      : "";
+  if (r.state === "subs") {
+    if (way === "skip")
+      return {
+        text: `Cột ${r.to} có điểm phụ trên web: điểm của cột do web tính.${same}`,
+        warn: false,
+      };
+    return {
+      text:
+        (way.startsWith("slot:")
+          ? "Điểm trong file thay điểm đang có ở cột phụ này (em không có điểm trong file giữ nguyên)."
+          : "Điểm trong file thành một cột phụ mới; điểm phụ đã nhập giữ nguyên.") + same,
+      warn: r.same > 0 || way.startsWith("slot:"),
+    };
+  }
+  if (r.state === "marks") {
+    if (way === "keep") return { text: `Sổ đang có ${r.has} điểm: giữ nguyên.`, warn: false };
+    if (way === "over")
+      return { text: `Sổ đang có ${r.has} điểm: em có điểm trong file sẽ bị thay.`, warn: true };
+  }
+  return null;
+}
+
 export function SmasImportDialog({
   tabs,
   bytes,
@@ -184,6 +223,7 @@ export function SmasImportDialog({
   const listStudents = useServerFn(listClassStudents);
   const add = useServerFn(addStudents);
   const run = useServerFn(importSmas);
+  const bulk = useServerFn(bulkScores);
   const loadTarget = useServerFn(smasImportTarget);
   const active = classes.filter((c) => !c.archived);
   const readable = tabs.filter((t) => t.sheet);
@@ -204,7 +244,7 @@ export function SmasImportDialog({
     undefined,
   );
   const [students, setStudents] = useState<ClassStudent[] | null>(null);
-  const [overwrite, setOverwrite] = useState(false);
+  const [ways, setWays] = useState<Record<string, ImportWay>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -239,20 +279,50 @@ export function SmasImportDialog({
   }, [classId, sheet, loadTarget]);
 
   const columns = useMemo(() => bookColumnsFrom(sheet), [sheet]);
-  const where = useMemo(
-    () => (target === undefined ? null : importColumnPlan(sheet, columns, target, overwrite)),
-    [sheet, columns, target, overwrite],
-  );
   const plan = useMemo(
     () => (students ? planImport(sheet, columns, students) : null),
     [sheet, columns, students],
   );
-  const missing = plan?.matches.filter((m) => !m.studentId) ?? [];
-  const existingScores = sheet.rows.reduce(
-    (n, r) =>
-      n + sheet.columns.filter((c) => r.values[c.col] !== null && r.values[c.col] !== "").length,
-    0,
+  const where = useMemo(
+    () => (target === undefined ? null : importColumnPlan(sheet, columns, target, plan?.cells)),
+    [sheet, columns, target, plan],
   );
+  // another tab or class: every column starts again from its safe default
+  useEffect(() => setWays({}), [sheet, classId]);
+  const wayOf = (r: ImportColumnRow) => ways[r.key] ?? defaultWay(r);
+  /** what a column can do: plain columns fill / keep / replace / skip; a column made of
+   * sub-scores takes the file's marks into one of its sub-score columns (as in "Vào điểm hàng
+   * loạt") or nothing */
+  const optionsOf = (r: ImportColumnRow) => {
+    if (r.state === "subs") {
+      const col = target?.columns.find((c) => c.key === r.key);
+      return [
+        { value: "skip", label: "Không nhập (giữ điểm web tính từ điểm phụ)" },
+        ...(col && r.inFile
+          ? bulkChoices(target!.columns, col).map((c) => ({
+              value: c.value,
+              label:
+                c.target.kind === "slot"
+                  ? `Vào ${c.label.replace(/^Cột /, "cột phụ ").replace(/^Online /, "cột online ")} (thay điểm đang có ở đó)`
+                  : c.target.kind === "class"
+                    ? "Điểm ở lớp: thêm một cột mới cho từng em"
+                    : c.label,
+            }))
+          : []),
+      ];
+    }
+    if (r.state === "marks")
+      return [
+        { value: "keep", label: "Giữ điểm đang có, chỉ điền ô trống" },
+        { value: "over", label: "Ghi đè bằng điểm trong file" },
+        { value: "skip", label: "Không nhập cột này" },
+      ];
+    return [
+      { value: "fill", label: r.state === "new" ? "Nhập (cột mới)" : "Nhập" },
+      { value: "skip", label: "Không nhập cột này" },
+    ];
+  };
+  const missing = plan?.matches.filter((m) => !m.studentId) ?? [];
 
   async function addMissing() {
     setBusy(true);
@@ -275,6 +345,10 @@ export function SmasImportDialog({
 
   async function submit() {
     if (!plan) return;
+    const parts = splitImport(
+      plan.cells,
+      Object.fromEntries((where?.rows ?? []).map((r) => [r.key, wayOf(r)])),
+    );
     setBusy(true);
     setError("");
     try {
@@ -295,17 +369,38 @@ export function SmasImportDialog({
               fullName: m.fullName,
             })),
           },
-          cells: plan.cells,
-          overwrite,
+          cells: [...parts.fill, ...parts.over],
+          overwrite: false,
+          overwriteKeys: [...new Set(parts.over.map((c) => c.key))],
           setCodes: plan.setCodes,
         },
       });
+      // marks for columns made of sub-scores go into the sub-score column the teacher chose
+      const into: string[] = [];
+      for (const part of parts.subs) {
+        const row = where?.rows.find((x) => x.key === part.key);
+        const col = target?.columns.find((c) => c.key === part.key);
+        const choice = col
+          ? bulkChoices(target!.columns, col).find((c) => c.value === part.way)
+          : null;
+        if (!choice || !part.cells.length) continue;
+        const out = await bulk({
+          data: {
+            bookId: r.bookId,
+            key: part.key,
+            target: choice.target,
+            cells: part.cells.map((c) => ({ ...c, txt: null })),
+          },
+        });
+        into.push(
+          `${part.cells.length} điểm vào ${row?.to ?? part.key}${out.label ? ` (${out.label})` : ""}`,
+        );
+      }
       onDone(
         r.bookId,
-        `Đã nhập sổ điểm ${sheet.subject} lớp ${sheet.className}: ${r.saved} ô điểm.` +
-          (r.skipped
-            ? ` Bỏ qua ${r.skipped} ô ở cột có điểm phụ (điểm cột đó do web tính từ điểm phụ).`
-            : ""),
+        `Đã nhập sổ điểm ${sheet.subject} lớp ${sheet.className}: ${r.saved} ô điểm` +
+          (into.length ? `, ${into.join(", ")}` : "") +
+          ".",
       );
     } catch (e) {
       setError(errorText(e));
@@ -315,7 +410,7 @@ export function SmasImportDialog({
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-h-[90vh] max-w-lg overflow-y-auto">
+      <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
         <DialogTitle>Nhập sổ điểm từ SMAS</DialogTitle>
         <DialogDescription>
           Môn <b>{sheet.subject}</b> · lớp <b>{sheet.className}</b> · học kỳ{" "}
@@ -418,22 +513,48 @@ export function SmasImportDialog({
                     <th className="px-3 py-1 font-normal">Cột trong file</th>
                     <th className="px-2 py-1 font-normal">→ Cột trên sổ</th>
                     <th className="px-2 py-1 text-right font-normal">Số điểm</th>
-                    <th className="px-3 py-1 font-normal">Ghi chú</th>
+                    <th className="px-3 py-1 font-normal">Cách nhập</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {where.rows.map((r) => (
-                    <tr key={r.key} className="border-t">
-                      <td className="px-3 py-1">{r.from}</td>
-                      <td className="px-2 py-1 font-semibold">{r.to}</td>
-                      <td className="px-2 py-1 text-right">{r.inFile}</td>
-                      <td
-                        className={`px-3 py-1 ${r.warn ? "text-amber-700" : "text-muted-foreground"}`}
-                      >
-                        {r.note}
-                      </td>
-                    </tr>
-                  ))}
+                  {where.rows.map((r) => {
+                    const way = wayOf(r);
+                    const hint = rowHint(r, way);
+                    return (
+                      <tr key={r.key} className="border-t align-top">
+                        <td className="px-3 py-1.5">{r.from}</td>
+                        <td className="px-2 py-1.5 font-semibold">{r.to}</td>
+                        <td className="px-2 py-1.5 text-right">{r.inFile}</td>
+                        <td className="px-3 py-1">
+                          {r.inFile ? (
+                            <select
+                              aria-label={`Cách nhập cột ${r.to}`}
+                              className="h-8 w-full rounded-md border bg-background px-1 text-xs"
+                              value={way}
+                              onChange={(e) => setWays((w) => ({ ...w, [r.key]: e.target.value }))}
+                            >
+                              {optionsOf(r).map((o) => (
+                                <option key={o.value} value={o.value}>
+                                  {o.label}
+                                </option>
+                              ))}
+                            </select>
+                          ) : (
+                            <span className="text-muted-foreground">
+                              File không có điểm{r.state === "subs" ? " (cột có điểm phụ)" : ""}
+                            </span>
+                          )}
+                          {hint ? (
+                            <span
+                              className={`mt-0.5 block ${hint.warn ? "text-amber-700" : "text-muted-foreground"}`}
+                            >
+                              {hint.text}
+                            </span>
+                          ) : null}
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
               {where.dropped.length ? (
@@ -444,17 +565,6 @@ export function SmasImportDialog({
             </div>
           ) : classId ? (
             <p className="text-muted-foreground">Đang xem sổ điểm của lớp…</p>
-          ) : null}
-          {existingScores ? (
-            <label className="flex items-center justify-between gap-3 rounded-lg border px-3 py-2">
-              <span>
-                File có sẵn {existingScores} ô điểm. Ghi đè điểm đã có trong sổ?
-                <span className="block text-xs text-muted-foreground">
-                  Tắt: chỉ điền vào ô còn trống.
-                </span>
-              </span>
-              <Switch checked={overwrite} onCheckedChange={setOverwrite} />
-            </label>
           ) : null}
           <p className="text-xs text-muted-foreground">
             File gốc được lưu cùng sổ. Khi nhập điểm xong, bấm “Xuất file SMAS” để lấy lại đúng file

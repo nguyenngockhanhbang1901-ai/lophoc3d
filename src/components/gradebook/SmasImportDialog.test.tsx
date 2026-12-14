@@ -1,12 +1,13 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 import { bookColumnsFrom, readSmasSheet, readSmasWorkbook } from "@/lib/gradebook/smas";
 
 const fns = vi.hoisted(() => ({
   importSmas: vi.fn(),
+  bulkScores: vi.fn(),
   smasImportTarget: vi.fn(),
   listClassStudents: vi.fn(),
   addStudents: vi.fn(),
@@ -14,6 +15,8 @@ const fns = vi.hoisted(() => ({
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (f: unknown) => f }));
 vi.mock("@/lib/gradebook/gradebook.functions", () => ({
   importSmas: fns.importSmas,
+  bulkScores: fns.bulkScores,
+  clearScoreColumns: vi.fn(),
   smasImportTarget: fns.smasImportTarget,
   bonusHistory: vi.fn(),
   createBook: vi.fn(),
@@ -54,18 +57,27 @@ function twoTabs(): Uint8Array {
 }
 
 describe("SMAS import dialog", () => {
-  it("picks the score-sheet tab and says which book column each file column goes into", async () => {
+  it("picks the score-sheet tab and lets a column made of sub-scores take the file's marks", async () => {
     const cols = bookColumnsFrom(readSmasSheet(fixture()));
-    const tx1 = cols.find((c) => c.kind === "tx")!;
-    fns.listClassStudents.mockResolvedValue([]);
+    fns.listClassStudents.mockResolvedValue(
+      [1, 2, 3].map((n) => ({
+        id: `s${n}`,
+        fullName: `HS ${n}`,
+        studentCode: `90000000-00-000${n}`,
+      })),
+    );
     fns.smasImportTarget.mockResolvedValue({
       bookId: "b1",
       columns: cols.map((c) =>
-        c.key === tx1.key ? { ...c, subs: { labels: ["O1"], mode: "avg", split: true } } : c,
+        c.key === "tx1" ? { ...c, subs: { labels: ["1.1", "1.2"], mode: "avg" } } : c,
       ),
-      filled: {},
-      withSubs: {},
+      filled: { tx1: 3 },
+      withSubs: { tx1: 3 },
+      marks: {},
     });
+    fns.importSmas.mockResolvedValue({ bookId: "b1", saved: 0, skipped: 0 });
+    fns.bulkScores.mockResolvedValue({ saved: 3, label: "1.3" });
+    const onDone = vi.fn();
     const bytes = twoTabs();
     render(
       <SmasImportDialog
@@ -75,32 +87,45 @@ describe("SMAS import dialog", () => {
           {
             id: "c1",
             name: "11A1",
-            studentCount: 0,
+            studentCount: 3,
             archived: false,
             schoolYear: "2026-2027",
           } as never,
         ]}
         onClose={() => undefined}
-        onDone={() => undefined}
+        onDone={onDone}
       />,
     );
     const tab = screen.getByLabelText("Trang tính (tab) trong file") as HTMLSelectElement;
     expect(tab.value).toBe("xl/worksheets/sheet1.xml");
-    const options = Array.from(tab.options);
-    expect(options.map((o) => [o.text.split(" — ")[0], o.disabled])).toEqual([
+    expect(Array.from(tab.options).map((o) => [o.text.split(" — ")[0], o.disabled])).toEqual([
       ["Hướng dẫn", true],
       ["Toán 11A1", false],
     ]);
-    expect(screen.getByText(/File có 2 tab, 1 tab là sổ điểm SMAS/)).toBeTruthy();
-    await waitFor(() =>
-      expect(screen.getByText("Điểm sẽ vào các cột của sổ đang có")).toBeTruthy(),
-    );
-    expect(fns.smasImportTarget).toHaveBeenCalledWith({
-      data: { classId: "c1", subject: "Toán", semester: 1 },
+    const way = (await screen.findByLabelText("Cách nhập cột TX1")) as HTMLSelectElement;
+    expect(way.value).toBe("skip");
+    expect(Array.from(way.options).map((o) => o.value)).toEqual([
+      "skip",
+      "slot:0",
+      "slot:1",
+      "new",
+    ]);
+    expect(screen.getAllByText("File không có điểm").length).toBe(cols.length - 1);
+    fireEvent.change(way, { target: { value: "new" } });
+    expect(screen.getByText(/thành một cột phụ mới; điểm phụ đã nhập giữ nguyên/)).toBeTruthy();
+    await waitFor(() => expect(screen.getByText(/Khớp/)).toBeTruthy());
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Nhập vào sổ" })));
+    const sent = fns.importSmas.mock.calls[0]![0].data;
+    expect(sent.cells.filter((c: { key: string }) => c.key === "tx1")).toEqual([]);
+    expect(fns.bulkScores).toHaveBeenCalledWith({
+      data: {
+        bookId: "b1",
+        key: "tx1",
+        target: { kind: "new" },
+        cells: expect.arrayContaining([expect.objectContaining({ studentId: "s1", txt: null })]),
+      },
     });
-    expect(screen.getByText(/Cột có điểm phụ: giữ điểm web tính/)).toBeTruthy();
-    expect(screen.getAllByText("Cột đang trống").length).toBe(cols.length - 1);
-    fireEvent.change(tab, { target: { value: "xl/worksheets/sheet2.xml" } });
-    expect(tab.value).toBe("xl/worksheets/sheet1.xml");
+    expect(fns.bulkScores.mock.calls[0]![0].data.cells).toHaveLength(3);
+    expect(onDone.mock.calls[0]![1]).toMatch(/3 điểm vào TX1 \(1\.3\)/);
   });
 });
