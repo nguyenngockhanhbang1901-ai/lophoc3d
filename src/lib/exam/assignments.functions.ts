@@ -7,6 +7,7 @@ import { requireOwner } from "@/lib/owner-middleware";
 import {
   assignmentSettingsSchema,
   chosenScore,
+  assignedStudents,
   readSettings,
   windowState,
   type AttemptStatus,
@@ -308,6 +309,8 @@ export const saveAssignment = createServerFn({ method: "POST" })
         opens_at: string;
         closes_at: string;
       },
+      Date.now(),
+      data.settings.students,
     ).catch(() => undefined);
     return { id: (row as { id: string }).id };
   });
@@ -431,7 +434,10 @@ export const assignmentResults = createServerFn({ method: "POST" })
     for (const r of rows) byStudent.set(r.student_id, [...(byStudent.get(r.student_id) ?? []), r]);
     return {
       serverNow: new Date().toISOString(),
-      students: ((students ?? []) as { id: string; full_name: string; username: string }[])
+      students: assignedStudents(
+        settings,
+        (students ?? []) as { id: string; full_name: string; username: string }[],
+      )
         .slice()
         .sort((a, b) => compareByGivenName(a.full_name, b.full_name))
         .map((s) => {

@@ -130,6 +130,14 @@ describe("paper exams", () => {
     expect(new Set(b.sheets.map((s) => s.code)).size).toBe(2);
   });
 
+  it("prints sheets only for the students the assignment was given to", async () => {
+    const a = db.rows("exam_assignments")[0]!;
+    a["settings"] = { ...(a["settings"] as object), students: [S2] };
+    expect(await preparePaperSheets(OWNER, A)).toBe(1);
+    const b = await loadPaperSheets(OWNER, A);
+    expect(b.sheets.map((s) => s.fullName)).toEqual(["Trần Thị Bình"]);
+  });
+
   it("draws a whole class in a few queries; a code clash falls back to one sheet at a time", async () => {
     for (let i = 0; i < 70; i++)
       db.rows("exam_students").push({

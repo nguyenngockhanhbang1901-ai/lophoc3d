@@ -6,6 +6,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import {
   questionFetchable,
+  assignedTo,
   readSettings,
   studentAnswerSchema,
   studentQuestion,
@@ -106,8 +107,10 @@ async function studentAndAssignment(tokenValue: string, assignmentId: string) {
     .maybeSingle();
   if (!data) throw new Error("Không tìm thấy bài được giao");
   // a paper exam is done on paper in class: it never opens here
-  if (readSettings((data as Assignment).settings).paper)
-    throw new Error("Bài này làm trên giấy tại lớp, không làm trên máy");
+  const settings = readSettings((data as Assignment).settings);
+  // given to some students only: the others never see it
+  if (!assignedTo(settings, student.id)) throw new Error("Không tìm thấy bài được giao");
+  if (settings.paper) throw new Error("Bài này làm trên giấy tại lớp, không làm trên máy");
   return { student, assignment: data as Assignment };
 }
 
@@ -217,7 +220,10 @@ export const myAssignments = createServerFn({ method: "POST" })
         Assignment,
         "id" | "title" | "opens_at" | "closes_at" | "duration_minutes" | "max_attempts" | "settings"
       > & { slots: unknown[] })[]
-    ).filter((a) => !readSettings(a.settings).paper);
+    ).filter((a) => {
+      const st = readSettings(a.settings);
+      return !st.paper && assignedTo(st, student.id);
+    });
     const { data: attempts } = list.length
       ? await db
           .from("exam_attempts")

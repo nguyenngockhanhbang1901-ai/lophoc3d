@@ -28,6 +28,8 @@ import {
   type QuestionScore,
 } from "@/lib/exam/word-points";
 import { WordExams } from "./WordExams";
+import { StudentPicker, type PickedStudent } from "./StudentPicker";
+import { listClassStudents } from "@/lib/exam/classes.functions";
 import { ExamRace } from "./ExamRace";
 import { QuestionStats } from "./QuestionStats";
 // the print view and the camera scanner (QR reader) load only when a paper exam needs them
@@ -299,7 +301,14 @@ export function ExamAssignments({ userId }: { userId: string }) {
                       {a.settings.gradebook && <GradebookTargetLabel assignment={a} />}
                     </label>
                   </td>
-                  <td className="p-2">{a.className}</td>
+                  <td className="p-2">
+                    {a.className}
+                    {a.settings.students && (
+                      <span className="ml-1 whitespace-nowrap rounded bg-blue-50 px-1.5 text-xs text-blue-800">
+                        {a.settings.students.length} HS chọn riêng
+                      </span>
+                    )}
+                  </td>
                   <td className="p-2 whitespace-nowrap">{formatTime(a.opensAt)}</td>
                   <td className="p-2 whitespace-nowrap">{formatTime(a.closesAt)}</td>
                   <td className="p-2">{a.durationMinutes} phút</td>
@@ -452,13 +461,28 @@ export function ExamAssignments({ userId }: { userId: string }) {
               error={error}
               onSubmit={(v) =>
                 run(async () => {
-                  const r = await save({
-                    data: { ...v, ...(editing !== "new" ? { id: editing.id } : {}) },
-                  });
+                  const { groups, ...values } = v;
+                  const targets = groups ?? [{ classId: v.classId, students: null }];
+                  let regraded = 0;
+                  // a pick across classes: the same exam given once per class, each to its own
+                  // students, so scores go to each student's own class and gradebook
+                  for (const t of editing === "new" ? targets : targets.slice(0, 1)) {
+                    const r = await save({
+                      data: {
+                        ...values,
+                        classId: t.classId,
+                        settings: { ...values.settings, students: t.students },
+                        ...(editing !== "new" ? { id: editing.id } : {}),
+                      },
+                    });
+                    if ("regraded" in r && r.regraded) regraded += r.regraded;
+                  }
                   setNotice(
-                    "regraded" in r && r.regraded
-                      ? `Đã lưu và chấm lại ${r.regraded} bài làm theo cách tính điểm mới.`
-                      : "",
+                    regraded
+                      ? `Đã lưu và chấm lại ${regraded} bài làm theo cách tính điểm mới.`
+                      : targets.length > 1 && editing === "new"
+                        ? `Đã giao ${targets.length} bài (mỗi lớp một bài) cho ${targets.reduce((n, t) => n + (t.students?.length ?? 0), 0)} học sinh đã chọn.`
+                        : "",
                   );
                   setEditing(null);
                   await load();
@@ -603,6 +627,8 @@ interface FormValues {
   durationMinutes: number;
   maxAttempts: number;
   settings: AssignmentSettings;
+  /** "Giao cho một số học sinh": one assignment per class, each with its own students */
+  groups?: { classId: string; students: string[] }[];
 }
 
 function NumberField({
@@ -677,6 +703,36 @@ function AssignmentForm({
     },
   }));
   const set = (patch: Partial<FormValues>) => setV((x) => ({ ...x, ...patch }));
+  // who gets it: the whole class, or students picked from one class or several
+  const [target, setTarget] = useState<"class" | "students">(
+    initial?.settings.students ? "students" : "class",
+  );
+  const [picked, setPicked] = useState<PickedStudent[]>([]);
+  // the class list may arrive after the form opened
+  useEffect(() => {
+    if (!v.classId && classes[0]) set({ classId: classes[0].id });
+  }, [classes, v.classId]);
+  const [pickError, setPickError] = useState("");
+  const loadStudents = useServerFn(listClassStudents);
+  useEffect(() => {
+    const ids = initial?.settings.students;
+    if (!ids || !initial) return;
+    const cls = classes.find((c) => c.id === initial.classId);
+    loadStudents({ data: { classId: initial.classId } })
+      .then((rows) =>
+        setPicked(
+          rows
+            .filter((r) => ids.includes(r.id))
+            .map((r) => ({
+              id: r.id,
+              fullName: r.fullName,
+              classId: initial.classId,
+              className: cls?.name ?? "",
+            })),
+        ),
+      )
+      .catch(() => undefined);
+  }, [initial, classes, loadStudents]);
   const setS = (patch: Partial<AssignmentSettings>) =>
     setV((x) => ({ ...x, settings: { ...x.settings, ...patch } }));
   const locked = initial?.locked ?? false;
@@ -708,7 +764,18 @@ function AssignmentForm({
         className="grid gap-3"
         onSubmit={(e) => {
           e.preventDefault();
-          onSubmit(pointsChanged ? { ...v, slotPoints: planScores(plan) } : v);
+          const base = pointsChanged ? { ...v, slotPoints: planScores(plan) } : v;
+          if (target === "class")
+            return onSubmit({ ...base, settings: { ...base.settings, students: null } });
+          // editing keeps the assignment's own class; a new one makes one assignment per class
+          const mine = initial ? picked.filter((p) => p.classId === v.classId) : picked;
+          if (!mine.length) return setPickError("Hãy chọn ít nhất một học sinh.");
+          setPickError("");
+          const groups = [...new Set(mine.map((p) => p.classId))].map((classId) => ({
+            classId,
+            students: mine.filter((p) => p.classId === classId).map((p) => p.id),
+          }));
+          onSubmit({ ...base, classId: groups[0]!.classId, groups });
         }}
       >
         <label className="grid gap-1 text-sm">
@@ -733,8 +800,33 @@ function AssignmentForm({
             bài làm mới hiện trong trang của học sinh. Các mục chống gian lận online không áp dụng.
           </p>
         )}
+        <label className="grid gap-1 text-sm">
+          Giao cho
+          <select
+            className="entry-select"
+            aria-label="Giao cho"
+            value={target}
+            onChange={(e) => setTarget(e.target.value as "class" | "students")}
+          >
+            <option value="class">Cả lớp</option>
+            <option value="students">Một số học sinh do tôi chọn (có thể chọn ở nhiều lớp)</option>
+          </select>
+        </label>
+        {target === "students" && (
+          <>
+            <StudentPicker
+              classes={classes}
+              onlyClass={initial ? v.classId : undefined}
+              picked={initial ? picked.filter((p) => p.classId === v.classId) : picked}
+              onChange={setPicked}
+            />
+            {pickError && <p className="text-sm text-destructive">{pickError}</p>}
+          </>
+        )}
         <div className="grid gap-3 sm:grid-cols-2">
-          <label className="grid gap-1 text-sm">
+          <label
+            className={`grid gap-1 text-sm ${target === "students" && !initial ? "hidden" : ""}`}
+          >
             Lớp
             <select
               className="entry-select"
@@ -1032,7 +1124,14 @@ function AssignmentForm({
             {error}
           </p>
         )}
-        <Button disabled={busy || !v.classId || !v.matrixId || (pointsChanged && planSum <= 0)}>
+        <Button
+          disabled={
+            busy ||
+            (!v.classId && !(target === "students" && !initial)) ||
+            !v.matrixId ||
+            (pointsChanged && planSum <= 0)
+          }
+        >
           {busy ? "Đang lưu…" : initial ? "Lưu" : "Giao bài"}
         </Button>
       </form>
