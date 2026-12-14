@@ -22,11 +22,11 @@ vi.mock("@/lib/exam/assignments.functions", () => ({
   assignmentRace: vi.fn(),
   assignmentQuestionStats: vi.fn(),
 }));
-vi.mock("@/lib/exam/classes.functions", () => ({
-  listExamClasses: vi
-    .fn()
-    .mockResolvedValue([{ id: "c1", name: "11A1", studentCount: 40, archived: false }]),
+const cls = vi.hoisted(() => ({
+  listExamClasses: vi.fn(),
+  listClassStudents: vi.fn(),
 }));
+vi.mock("@/lib/exam/classes.functions", () => cls);
 vi.mock("@/lib/exam/matrix-store", () => ({
   listMatrices: vi.fn().mockResolvedValue([
     { id: "m1", title: "Đề Word", slots: [], purpose: "word_exam" },
@@ -73,6 +73,10 @@ const assignment = {
 };
 
 beforeEach(() => {
+  cls.listExamClasses.mockResolvedValue([
+    { id: "c1", name: "11A1", studentCount: 40, archived: false },
+  ]);
+  cls.listClassStudents.mockResolvedValue([]);
   fns.listAssignments.mockResolvedValue({ serverNow: "", assignments: [assignment] });
   fns.saveAssignment.mockResolvedValue({ id: "a1", regraded: 40 });
   fns.gradebookTargets.mockResolvedValue([
@@ -166,5 +170,63 @@ describe("assignment points and Lấy điểm", () => {
     expect(fns.setGradebookLink).toHaveBeenLastCalledWith({
       data: { id: "a1", target: { bookId: "b1", column: "tx2", mode: "avg", slot: 1 } },
     });
+  });
+
+  it("gives one exam to students picked in two classes as one assignment per class", async () => {
+    cls.listExamClasses.mockResolvedValue([
+      { id: "c2", name: "11A2", studentCount: 3, archived: false },
+      { id: "c3", name: "11A3", studentCount: 3, archived: false },
+    ]);
+    const rosters: Record<string, { id: string; fullName: string }[]> = {
+      c2: [
+        { id: "s21", fullName: "Lê Văn An" },
+        { id: "s22", fullName: "Trần Thị Bình" },
+      ],
+      c3: [
+        { id: "s31", fullName: "Phạm Minh Châu" },
+        { id: "s32", fullName: "Võ Thị Dung" },
+        { id: "s33", fullName: "Đỗ Văn Em" },
+      ],
+    };
+    cls.listClassStudents.mockImplementation(({ data }: { data: { classId: string } }) =>
+      Promise.resolve(rosters[data.classId] ?? []),
+    );
+    window.history.replaceState(null, "", "/giao-bai?taoDe=m2");
+    render(<ExamAssignments userId="t" />);
+    expect(await screen.findByRole("dialog")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText(/^Tổng điểm Phần I –/), { target: { value: "6" } });
+    fireEvent.change(screen.getByLabelText(/^Tổng điểm Phần II/), { target: { value: "4" } });
+    fireEvent.change(screen.getByLabelText("Giao cho"), { target: { value: "students" } });
+    fireEvent.change(screen.getByLabelText("Chọn học sinh của lớp"), { target: { value: "c3" } });
+    fireEvent.click(await screen.findByLabelText("Giao cho Phạm Minh Châu"));
+    fireEvent.click(screen.getByLabelText("Giao cho Đỗ Văn Em"));
+    fireEvent.change(screen.getByLabelText("Chọn học sinh của lớp"), { target: { value: "c2" } });
+    fireEvent.click(await screen.findByLabelText("Giao cho Trần Thị Bình"));
+    expect(screen.getByText(/tạo 2 bài giao/)).toBeTruthy();
+    fns.saveAssignment.mockClear();
+    fns.saveAssignment.mockResolvedValue({ id: "new" });
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Giao bài" })));
+    const sent = fns.saveAssignment.mock.calls.map((c) => c[0].data);
+    expect(sent.map((d) => [d.classId, d.settings.students])).toEqual([
+      ["c3", ["s31", "s33"]],
+      ["c2", ["s22"]],
+    ]);
+    expect(sent.every((d) => d.matrixId === "m2" && !("groups" in d))).toBe(true);
+    expect(
+      await screen.findByText(/Đã giao 2 bài \(mỗi lớp một bài\) cho 3 học sinh/),
+    ).toBeTruthy();
+  });
+
+  it("refuses to hand out to picked students when none is picked", async () => {
+    window.history.replaceState(null, "", "/giao-bai?taoDe=m2");
+    render(<ExamAssignments userId="t" />);
+    expect(await screen.findByRole("dialog")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText(/^Tổng điểm Phần I –/), { target: { value: "6" } });
+    fireEvent.change(screen.getByLabelText(/^Tổng điểm Phần II/), { target: { value: "4" } });
+    fireEvent.change(screen.getByLabelText("Giao cho"), { target: { value: "students" } });
+    fns.saveAssignment.mockClear();
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Giao bài" })));
+    expect(fns.saveAssignment).not.toHaveBeenCalled();
+    expect(screen.getByText("Hãy chọn ít nhất một học sinh.")).toBeTruthy();
   });
 });

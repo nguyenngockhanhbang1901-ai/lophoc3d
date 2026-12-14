@@ -38,6 +38,12 @@ export const assignmentSettingsSchema = z.object({
       slowLimit: z.number().min(0).max(1).default(0.6),
     })
     .default({}),
+  /**
+   * Only these students of the class get the exam (online: only they see it; paper: only they
+   * get a printed exam); null = the whole class. A teacher's pick across several classes is
+   * saved as one assignment per class, each with its own students and its own "Lấy điểm".
+   */
+  students: z.array(z.string().uuid()).min(1).max(200).nullable().default(null),
   /** "Lấy điểm": counted scores are copied to this column of the teacher's own gradebook */
   gradebook: z
     .object({
@@ -59,6 +65,21 @@ export const DEFAULT_SETTINGS: AssignmentSettings = assignmentSettingsSchema.par
 export function readSettings(value: unknown): AssignmentSettings {
   const parsed = assignmentSettingsSchema.safeParse(value ?? {});
   return parsed.success ? parsed.data : DEFAULT_SETTINGS;
+}
+
+/** Whether a student of the assignment's class is given this assignment. */
+export function assignedTo(settings: AssignmentSettings, studentId: string): boolean {
+  return !settings.students || settings.students.includes(studentId);
+}
+
+/** The students of the class given this assignment (all of them without a pick). */
+export function assignedStudents<T extends { id: string }>(
+  settings: AssignmentSettings,
+  students: readonly T[],
+): T[] {
+  return settings.students
+    ? students.filter((s) => settings.students!.includes(s.id))
+    : [...students];
 }
 
 export type WindowState = "scheduled" | "open" | "closed";

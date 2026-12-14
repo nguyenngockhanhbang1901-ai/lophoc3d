@@ -6,7 +6,7 @@
 // of it before the scan.
 import { examDb, passwordKey } from "./db.server";
 import { compareByGivenName } from "./accounts";
-import { readSettings, studentAnswerSchema } from "./assignment";
+import { assignedStudents, readSettings, studentAnswerSchema } from "./assignment";
 import type { StudentAnswer } from "./grading";
 import type { DrawnItem } from "./matrix";
 import { parseQrText, qrText } from "./paper";
@@ -100,7 +100,8 @@ function randomCode(): string {
 export async function preparePaperSheets(ownerId: string, assignmentId: string): Promise<number> {
   const a = await paperAssignment(ownerId, assignmentId);
   const db = examDb();
-  const students = await classStudents(a.class_id);
+  // given to some students only: only they get a printed exam
+  const students = assignedStudents(readSettings(a.settings), await classStudents(a.class_id));
   const { data: existing } = await db
     .from("exam_paper_sheets")
     .select("student_id,code")
@@ -191,7 +192,7 @@ export async function loadPaperSheets(ownerId: string, assignmentId: string): Pr
       .from("exam_paper_sheets")
       .select("id,student_id,code,items,scanned_at,attempt_id")
       .eq("assignment_id", a.id),
-    classStudents(a.class_id),
+    classStudents(a.class_id).then((all) => assignedStudents(readSettings(a.settings), all)),
   ]);
   if (error) throw new Error("Không đọc được đề giấy");
   const list = (rows ?? []) as {
