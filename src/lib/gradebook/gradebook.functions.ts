@@ -666,6 +666,11 @@ export const importSmas = createServerFn({ method: "POST" })
       }),
       cells: z.array(cellSchema).max(3000),
       overwrite: z.boolean(),
+      /** columns whose marks in the file replace the book's (the others only fill empty cells) */
+      overwriteKeys: z
+        .array(z.string().regex(/^[a-z0-9_]{1,20}$/))
+        .max(60)
+        .default([]),
       setCodes: z
         .array(z.object({ studentId: uuid, code: z.string().trim().min(1).max(30) }))
         .max(200),
@@ -737,7 +742,12 @@ export const importSmas = createServerFn({ method: "POST" })
     const book = cols as BookRow | null;
     const subKeys = new Set((book?.columns ?? []).filter((c) => c.subs).map((c) => c.key));
     const cells = data.cells.filter((c) => !subKeys.has(c.key));
-    const saved = await writeCells(bookId, data.classId, cells, !data.overwrite);
+    const over = new Set(data.overwriteKeys);
+    const replace = cells.filter((c) => data.overwrite || over.has(c.key));
+    const fillOnly = cells.filter((c) => !(data.overwrite || over.has(c.key)));
+    const saved =
+      (await writeCells(bookId, data.classId, replace, false)) +
+      (await writeCells(bookId, data.classId, fillOnly, true));
     if (book && subKeys.size) await settle(book);
     return { bookId, saved, skipped: data.cells.length - cells.length };
   });
@@ -766,16 +776,21 @@ export const smasImportTarget = createServerFn({ method: "POST" })
     const book = row as { id: string; columns: BookColumn[] | null } | null;
     if (!book) return null;
     const [{ data: cells }, { data: subs }] = await Promise.all([
-      d.from("gb_scores").select("column_key,num,txt").eq("book_id", book.id),
+      d.from("gb_scores").select("column_key,student_id,num,txt").eq("book_id", book.id),
       d.from("gb_subscores").select("column_key,student_id").eq("book_id", book.id),
     ]);
     const filled: Record<string, number> = {};
+    const marks: Record<string, Record<string, number | string>> = {};
     for (const c of (cells ?? []) as {
       column_key: string;
-      num: number | null;
+      student_id: string;
+      num: number | string | null;
       txt: string | null;
-    }[])
-      if (c.num !== null || c.txt) filled[c.column_key] = (filled[c.column_key] ?? 0) + 1;
+    }[]) {
+      if (c.num === null && !c.txt) continue;
+      filled[c.column_key] = (filled[c.column_key] ?? 0) + 1;
+      (marks[c.column_key] ??= {})[c.student_id] = c.num !== null ? Number(c.num) : c.txt!;
+    }
     const withSubs: Record<string, number> = {};
     const seen = new Set<string>();
     for (const c of (subs ?? []) as { column_key: string; student_id: string }[]) {
@@ -784,7 +799,7 @@ export const smasImportTarget = createServerFn({ method: "POST" })
       seen.add(k);
       withSubs[c.column_key] = (withSubs[c.column_key] ?? 0) + 1;
     }
-    return { bookId: book.id, columns: book.columns ?? [], filled, withSubs };
+    return { bookId: book.id, columns: book.columns ?? [], filled, withSubs, marks };
   });
 
 /** The stored SMAS file and where each student's row is, for exporting back into SMAS. */

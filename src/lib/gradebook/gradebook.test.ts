@@ -9,7 +9,14 @@ import {
   readSmasWorkbook,
   smasTabsOrError,
 } from "./smas";
-import { exportFills, importColumnPlan, mergeImportedColumns, planImport } from "./smas-plan";
+import {
+  defaultWay,
+  exportFills,
+  importColumnPlan,
+  mergeImportedColumns,
+  planImport,
+  splitImport,
+} from "./smas-plan";
 import {
   DEFAULT_RULE,
   adjusted,
@@ -349,34 +356,59 @@ describe("SMAS file with several tabs", () => {
     const tabs = readSmasWorkbook(multiTab()).map((t) => ({ ...t, sheet: null }));
     expect(() => smasTabsOrError(tabs)).toThrow(/Không tab nào trong 3 tab/);
   });
-  it("says which book column every file column goes into", () => {
+  it("says which book column every file column goes into and how it starts", () => {
     const sheet = readSmasSheet(fixture());
     const cols = bookColumnsFrom(sheet);
-    const fresh = importColumnPlan(sheet, cols, null, false);
+    const fresh = importColumnPlan(sheet, cols, null);
     expect(fresh.rows.map((r) => r.to)).toEqual(cols.map((c) => c.label));
-    expect(fresh.rows.every((r) => r.note === "Cột mới của sổ")).toBe(true);
+    expect(fresh.rows.every((r) => r.state === "new" && defaultWay(r) === "fill")).toBe(true);
     const tx1 = cols.find((c) => c.kind === "tx")!;
+    const gk = cols.find((c) => c.kind === "gk")!;
+    const ck = cols.find((c) => c.kind === "ck")!;
     const existing = {
       columns: [
         { ...tx1, subs: { labels: ["O1"], mode: "avg" as const, split: true } },
         ...cols.filter((c) => c.key !== tx1.key && c.kind !== "ck"),
         { key: "old", kind: "tx" as const, label: "TX9", smasCode: "X" },
       ],
-      filled: { [cols.find((c) => c.kind === "gk")!.key]: 30 },
-      withSubs: {},
+      filled: { [gk.key]: 30 },
+      marks: { [tx1.key]: { s1: 8 } },
     };
-    const plan = importColumnPlan(sheet, cols, existing, true);
+    const cells = [
+      { studentId: "s1", key: tx1.key, num: 8, txt: null },
+      { studentId: "s2", key: tx1.key, num: 6, txt: null },
+    ];
+    const plan = importColumnPlan(sheet, cols, existing, cells);
     const by = (k: string) => plan.rows.find((r) => r.key === k)!;
-    expect(by(tx1.key).note).toMatch(/điểm phụ/);
-    expect(by(cols.find((c) => c.kind === "gk")!.key).note).toMatch(
-      /Đang có 30 điểm: điểm trong file ghi đè/,
-    );
-    expect(by(cols.find((c) => c.kind === "ck")!.key).note).toBe("Thêm cột mới vào sổ");
+    expect(by(tx1.key)).toMatchObject({ state: "subs", same: 1 });
+    expect(defaultWay(by(tx1.key))).toBe("skip");
+    expect(by(gk.key)).toMatchObject({ state: "marks", has: 30 });
+    expect(defaultWay(by(gk.key))).toBe("keep");
+    expect(by(ck.key).state).toBe("new");
     expect(plan.dropped).toEqual(["TX9"]);
-    expect(
-      importColumnPlan(sheet, cols, existing, false).rows.find(
-        (r) => r.key === cols.find((c) => c.kind === "gk")!.key,
-      )!.note,
-    ).toMatch(/giữ nguyên/);
+  });
+
+  it("splits the file's marks by the way each column is imported", () => {
+    const cells = [
+      { studentId: "a", key: "tx1", num: 8, txt: null },
+      { studentId: "a", key: "tx2", num: 7, txt: null },
+      { studentId: "b", key: "tx2", num: 5, txt: null },
+      { studentId: "a", key: "gk", num: 9, txt: null },
+      { studentId: "a", key: "ck", num: 6, txt: null },
+      { studentId: "a", key: "nx", num: null, txt: "Tốt" },
+    ];
+    const out = splitImport(cells, { tx1: "keep", tx2: "new", gk: "over", ck: "skip" });
+    expect(out.fill.map((c) => c.key)).toEqual(["tx1", "nx"]);
+    expect(out.over.map((c) => c.key)).toEqual(["gk"]);
+    expect(out.subs).toEqual([
+      {
+        key: "tx2",
+        way: "new",
+        cells: [
+          { studentId: "a", num: 7 },
+          { studentId: "b", num: 5 },
+        ],
+      },
+    ]);
   });
 });
