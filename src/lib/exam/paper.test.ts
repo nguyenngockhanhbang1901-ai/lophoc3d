@@ -8,6 +8,7 @@ import {
   qrText,
   shortTextFits,
   withItemAnswer,
+  pictureSizes,
 } from "./paper";
 import type { QuestionKind } from "./questions";
 
@@ -159,5 +160,16 @@ describe("QR text", () => {
     expect(parseQrText(t)).toEqual({ sheetId: id, signature: "0123456789" });
     expect(parseQrText("https://example.com")).toBeNull();
     expect(parseQrText(t.replace("LH1", "LH2"))).toBeNull();
+  });
+});
+
+describe("picture sizes of a printed sheet", () => {
+  it("keeps the first sizes for sheets drawn before the bigger pictures", () => {
+    expect(pictureSizes("2026-12-10T03:00:00Z")).toBe("v1");
+    expect(pictureSizes("2026-12-14T01:59:59Z")).toBe("v1");
+  });
+  it("prints bigger pictures on sheets drawn from 14/12/2026", () => {
+    expect(pictureSizes("2026-12-14T02:00:00Z")).toBe("v2");
+    expect(pictureSizes(null)).toBe("v2");
   });
 });

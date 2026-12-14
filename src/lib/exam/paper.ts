@@ -455,3 +455,12 @@ export function parseQrText(text: string): { sheetId: string; signature: string 
     signature: m[2]!,
   };
 }
+
+/** Pictures print 20–30 % bigger on sheets drawn from this moment (14/12/2026); sheets drawn
+ * before keep the sizes they were first printed with, so a reprint looks the same. */
+export const BIGGER_PICTURES_FROM = "2026-12-14T02:00:00Z";
+
+/** The picture sizes a sheet prints with: "v1" = the original (smaller) ones. */
+export function pictureSizes(createdAt: string | null | undefined): "v1" | "v2" {
+  return createdAt && Date.parse(createdAt) < Date.parse(BIGGER_PICTURES_FROM) ? "v1" : "v2";
+}
