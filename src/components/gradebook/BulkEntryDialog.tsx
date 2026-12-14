@@ -24,6 +24,7 @@ import {
 } from "@/lib/gradebook/scores";
 import { isActive, STATUS_LABEL } from "@/lib/homeroom/profiles";
 import { sortedStudents } from "./ScoreGrid";
+import { selectOnFocus, typedText } from "./score-typing";
 import { errorText } from "./files";
 
 interface Choice {
@@ -349,8 +350,13 @@ export function BulkEntryDialog({
                       autoComplete="off"
                       aria-label={`Điểm của ${p.s.fullName}`}
                       aria-invalid={p.bad || undefined}
+                      onFocus={numeric ? selectOnFocus : undefined}
                       onChange={(e) => {
-                        const v = e.target.value;
+                        // the first keys in a box that has a mark replace it
+                        const v = numeric
+                          ? typedText(e.currentTarget, p.text, e.target.value)
+                          : e.target.value;
+                        if (v !== e.target.value) e.target.value = v;
                         // a whole mark ("20" = 2,0; "72" = 7,2; "7,25") goes on to the next student
                         const whole = numeric && isWholeMark(v);
                         setTexts((t) => ({

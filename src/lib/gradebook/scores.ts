@@ -61,7 +61,8 @@ export const isNumeric = (c: BookColumn) => c.kind === "tx" || c.kind === "gk" |
  * read with the comma put in: "6" = 6,0, "72" = 7,2, "10" or "100" = 10,0, "725" = 7,25.
  */
 export function parseScore(text: string): number | null | "invalid" {
-  const t = text.trim().replace(",", ".");
+  // "7," (comma typed, no decimals yet) is 7,0
+  const t = text.trim().replace(",", ".").replace(/^(\d{1,2})\.$/, "$1");
   if (!t) return null;
   if (/^\d{2,3}$/.test(t)) {
     if (t === "10" || t === "100") return 10;

@@ -246,6 +246,44 @@ describe("SubScoresDialog", () => {
     expect(document.activeElement).toBe(screen.getByLabelText("Điểm O2"));
   });
 
+  it("keys typed into a box that has a mark replace it, even with the caret at the end", () => {
+    const one: BookData = {
+      ...data,
+      book: {
+        ...data.book,
+        columns: defaultColumns(2).map((c) =>
+          c.key === "tx1" ? { ...c, subs: { labels: ["1.1", "1.2"], mode: "avg" as const } } : c,
+        ),
+      },
+      subs: [
+        { studentId: data.students[0]!.id, key: "tx1", slot: 0, num: 6, green: false },
+        { studentId: data.students[0]!.id, key: "tx1", slot: 1, num: 10, green: false },
+      ],
+      bonus: [],
+    };
+    render(
+      <SubScoresDialog
+        data={one}
+        student={one.students[0]!}
+        columnKey="tx1"
+        onClose={() => {}}
+        onChanged={async () => {}}
+      />,
+    );
+    const first = screen.getByLabelText("Điểm 1.1") as HTMLInputElement;
+    const second = screen.getByLabelText("Điểm 1.2") as HTMLInputElement;
+    expect([first.value, second.value]).toEqual(["6,0", "10,0"]);
+    first.focus();
+    fireEvent.change(first, { target: { value: "6,05" } });
+    expect(first.value).toBe("5");
+    fireEvent.change(first, { target: { value: "53" } });
+    expect(first.value).toBe("5,3");
+    expect(document.activeElement).toBe(second);
+    fireEvent.change(second, { target: { value: "10,08" } });
+    fireEvent.change(second, { target: { value: "85" } });
+    expect(second.value).toBe("8,5");
+  });
+
   it("‹ › go to the next student, saving this one's changes first", async () => {
     fns.saveSub.mockClear();
     const two: BookData = {

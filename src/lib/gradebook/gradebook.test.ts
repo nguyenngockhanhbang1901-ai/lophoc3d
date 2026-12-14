@@ -98,6 +98,9 @@ describe("scores", () => {
     expect(parseScore("8,5")).toBe(8.5);
     expect(parseScore(" 10 ")).toBe(10);
     expect(parseScore("")).toBe(null);
+    expect(parseScore("7,")).toBe(7);
+    expect(parseScore("10.")).toBe(10);
+    expect(parseScore(",5")).toBe("invalid");
     expect(parseScore("10.5")).toBe("invalid");
     expect(parseScore("7.255")).toBe("invalid");
     // digits alone get their comma: 6 = 6,0, 72 = 7,2, 10 = 10,0, 725 = 7,25

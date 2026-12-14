@@ -49,6 +49,7 @@ import {
 } from "@/lib/gradebook/scores";
 import type { Student } from "./ScoreGrid";
 import { errorText } from "./files";
+import { selectOnFocus, typedText } from "./score-typing";
 
 const RANK_STYLE: Record<Rank, string> = {
   tot: "border-emerald-300 bg-emerald-50 text-emerald-700",
@@ -652,8 +653,11 @@ function SheetTable({
                     disabled={busy}
                     title={g ? "Điểm 10 đổi từ điểm cộng" : undefined}
                     data-score-cell={i}
+                    onFocus={selectOnFocus}
                     onChange={(e) => {
-                      const v = e.target.value;
+                      // the first keys in a box that has a mark replace it
+                      const v = typedText(e.currentTarget, t, e.target.value);
+                      if (v !== e.target.value) e.target.value = v;
                       // a whole mark ("20" = 2,0; "72" = 7,2; "7,25") is put in shape and the
                       // next box of this table gets the cursor, as in the main grid
                       if (!isWholeMark(v)) return onText(i, v);
