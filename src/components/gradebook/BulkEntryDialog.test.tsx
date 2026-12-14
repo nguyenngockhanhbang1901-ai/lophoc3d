@@ -171,6 +171,23 @@ describe("Vào điểm hàng loạt", () => {
     expect(binh.value).toBe("7,2");
   });
 
+  it("keys typed into a box that has a mark replace it, even with the caret at the end", () => {
+    render(<BulkEntryDialog data={data} onClose={() => {}} onSaved={() => {}} />);
+    const an = screen.getByLabelText("Điểm của Dương Hoàng An") as HTMLInputElement;
+    const binh = screen.getByLabelText("Điểm của Lê Thị Bình") as HTMLInputElement;
+    an.focus();
+    fireEvent.change(an, { target: { value: "53" } });
+    expect(an.value).toBe("5,3");
+    expect(document.activeElement).toBe(binh);
+    // back to An (5,3): a phone tap leaves the caret after the mark
+    an.focus();
+    fireEvent.change(an, { target: { value: "5,37" } });
+    expect(an.value).toBe("7");
+    fireEvent.change(an, { target: { value: "72" } });
+    expect(an.value).toBe("7,2");
+    expect(document.activeElement).toBe(binh);
+  });
+
   it("shows the next Điểm ở lớp column of each student when adding class marks", () => {
     const split = columns.map((c) =>
       c.key === "tx1" ? { ...c, subs: { labels: ["O1"], mode: "avg" as const, split: true } } : c,

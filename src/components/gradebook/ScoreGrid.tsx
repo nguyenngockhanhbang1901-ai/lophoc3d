@@ -1,6 +1,7 @@
 // The score table of one book: type a score and press Enter (moves down) or Tab; each cell is
 // saved on its own. Bonus/penalty columns open a dialog; the average follows Thông tư 22.
 import { useEffect, useMemo, useRef, useState } from "react";
+import { selectOnFocus, typedText } from "./score-typing";
 import { ChevronDown, Plus } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import { saveScores, type BookData } from "@/lib/gradebook/gradebook.functions";
@@ -364,8 +365,13 @@ function Cell({
         maxLength={isNumeric(col) ? 5 : 255}
         className={`h-8 w-full rounded border px-1 ${isNumeric(col) ? "min-w-[3.5rem] text-center" : ""} ${bad ? "border-red-500 bg-red-50" : "border-transparent hover:border-border focus:border-primary"} ${bad ? "" : tone} ${saving ? "opacity-60" : ""}`}
         value={text}
+        onFocus={isNumeric(col) ? selectOnFocus : undefined}
         onChange={(e) => {
-          const t = e.target.value;
+          // the first keys in a box that has a mark replace it ("6,0" then 7 2 → 7,2)
+          const t = isNumeric(col)
+            ? typedText(e.currentTarget, text, e.target.value)
+            : e.target.value;
+          if (t !== e.target.value) e.target.value = t;
           setText(t);
           setBad(false);
           // two digits ("72" = 7,2, "10" = 10,0) or two decimals ("7,25") are a whole mark:
