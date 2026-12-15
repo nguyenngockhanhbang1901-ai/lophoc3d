@@ -172,7 +172,8 @@ export const BEHAVIOR_LABEL: Record<BehaviorKind, string> = {
   len_bang: "Lên bảng",
   lam_tot: "Làm tốt nhiệm vụ",
   khong_lam_bai: "Không làm bài tập",
-  khong_chuan_bi: "Không chuẩn bị bài",
+  // the key stays (records keep it); shown as "Làm thiếu/chép thiếu bài" since 15/12/2026
+  khong_chuan_bi: "Làm thiếu/chép thiếu bài",
   mat_trat_tu: "Mất trật tự",
 };
 export const BEHAVIOR_POSITIVE: Record<BehaviorKind, boolean> = {
@@ -323,7 +324,7 @@ export const DEFAULT_POINTS: Record<BehaviorKind, number> = {
   len_bang: 1,
   lam_tot: 2,
   khong_lam_bai: -1,
-  khong_chuan_bi: -1,
+  khong_chuan_bi: -0.5,
   mat_trat_tu: -1,
 };
 

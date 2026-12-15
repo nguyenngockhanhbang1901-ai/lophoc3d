@@ -18,8 +18,11 @@ import {
   splitImport,
 } from "./smas-plan";
 import {
+  BEHAVIOR_LABEL,
+  DEFAULT_POINTS,
   DEFAULT_RULE,
   adjusted,
+  autoBonus,
   defaultColumns,
   effectiveValues,
   parseScore,
@@ -413,5 +416,15 @@ describe("SMAS file with several tabs", () => {
         ],
       },
     ]);
+  });
+});
+
+describe("points of the in-class records", () => {
+  it("Không làm bài tập −1, Làm thiếu/chép thiếu bài −0,5", () => {
+    expect(BEHAVIOR_LABEL.khong_lam_bai).toBe("Không làm bài tập");
+    expect(DEFAULT_POINTS.khong_lam_bai).toBe(-1);
+    expect(BEHAVIOR_LABEL.khong_chuan_bi).toBe("Làm thiếu/chép thiếu bài");
+    expect(DEFAULT_POINTS.khong_chuan_bi).toBe(-0.5);
+    expect(autoBonus({ khong_lam_bai: 2, khong_chuan_bi: 3 }, {})).toEqual({ plus: 0, minus: 3.5 });
   });
 });
