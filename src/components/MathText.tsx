@@ -1,4 +1,5 @@
 import katex from 'katex';
+import { katexReady } from '@/lib/katex-text';
 import 'katex/dist/katex.min.css';
 import { Fragment } from 'react';
 
@@ -10,5 +11,5 @@ export function MathText({ text, className }: { text: string; className?: string
   const parts = text.split('$');
   return <span className={className} data-source={text}>{parts.map((part, i) => i % 2 === 0
     ? <Fragment key={i}>{part}</Fragment>
-    : <span key={i} className="math-inline" dangerouslySetInnerHTML={{ __html: katex.renderToString(part, { throwOnError: false, macros: { ...MACROS } }) }} />)}</span>;
+    : <span key={i} className="math-inline" dangerouslySetInnerHTML={{ __html: katex.renderToString(katexReady(part), { throwOnError: false, macros: { ...MACROS } }) }} />)}</span>;
 }

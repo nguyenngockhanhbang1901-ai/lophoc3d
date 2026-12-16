@@ -1,6 +1,7 @@
 // The score table of one book: type a score and press Enter (moves down) or Tab; each cell is
 // saved on its own. Bonus/penalty columns open a dialog; the average follows Thông tư 22.
 import { useEffect, useMemo, useRef, useState } from "react";
+import { selectOnFocus, typedText } from "./score-typing";
 import { ChevronDown, Plus } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import { saveScores, type BookData } from "@/lib/gradebook/gradebook.functions";
@@ -11,6 +12,7 @@ import {
   formatNumber,
   formatScore,
   isNumeric,
+  isWholeMark,
   parseScore,
   scoreClass,
   termAverage,
@@ -284,8 +286,6 @@ export function ScoreGrid({
   );
 }
 
-const AUTO_NEXT = /^(\d\d|\d{1,2}[.,]\d\d)$/;
-
 function Cell({
   col,
   id,
@@ -306,10 +306,22 @@ function Cell({
   const [text, setText] = useState(initial);
   const [bad, setBad] = useState(false);
   const [saving, setSaving] = useState(false);
+  // the text being saved now: moving on after "53" blurs this box at once, and that blur must
+  // not save a second time (it once saved the stale "5" after 5,3, leaving 5,0)
+  const sending = useRef<string | null>(null);
   useEffect(() => setText(initial), [initial]);
 
   async function done(value = text) {
-    if (value === initial) return;
+    if (value === initial || value === sending.current) return;
+    sending.current = value;
+    try {
+      await save(value);
+    } finally {
+      if (sending.current === value) sending.current = null;
+    }
+  }
+
+  async function save(value: string) {
     const v = isNumeric(col) ? parseScore(value) : null;
     if (v === "invalid") {
       setBad(true);
@@ -353,29 +365,35 @@ function Cell({
         maxLength={isNumeric(col) ? 5 : 255}
         className={`h-8 w-full rounded border px-1 ${isNumeric(col) ? "min-w-[3.5rem] text-center" : ""} ${bad ? "border-red-500 bg-red-50" : "border-transparent hover:border-border focus:border-primary"} ${bad ? "" : tone} ${saving ? "opacity-60" : ""}`}
         value={text}
+        onFocus={isNumeric(col) ? selectOnFocus : undefined}
         onChange={(e) => {
-          const t = e.target.value;
+          // the first keys in a box that has a mark replace it ("6,0" then 7 2 → 7,2)
+          const t = isNumeric(col)
+            ? typedText(e.currentTarget, text, e.target.value)
+            : e.target.value;
+          if (t !== e.target.value) e.target.value = t;
           setText(t);
           setBad(false);
           // two digits ("72" = 7,2, "10" = 10,0) or two decimals ("7,25") are a whole mark:
           // save it and go on to the next student
-          if (isNumeric(col) && AUTO_NEXT.test(t.trim()) && parseScore(t) !== "invalid") {
+          if (isNumeric(col) && isWholeMark(t)) {
             void done(t);
             onMove(1, 0);
           }
         }}
-        onBlur={() => void done()}
+        // read the box itself: the blur that a move fires comes before React has the new text
+        onBlur={(e) => void done(e.currentTarget.value)}
         onKeyDown={(e) => {
           if (e.key === "Enter") {
             e.preventDefault();
-            void done();
+            void done(e.currentTarget.value);
             onMove(e.shiftKey ? -1 : 1, 0);
           } else if (e.key === "Escape") {
             setText(initial);
             setBad(false);
           } else if (isNumeric(col) && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
             e.preventDefault();
-            void done();
+            void done(e.currentTarget.value);
             onMove(e.key === "ArrowDown" ? 1 : -1, 0);
           }
         }}

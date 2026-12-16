@@ -156,3 +156,111 @@ export function mergeImportedColumns(before: BookColumn[], imported: BookColumn[
   });
   return [...merged, ...own];
 }
+
+export interface ImportColumnRow {
+  /** the column's name in the SMAS file */
+  from: string;
+  /** the book column it goes into */
+  key: string;
+  to: string;
+  /** marks for it in the file */
+  inFile: number;
+  /** new: the book has no such column (or there is no book yet); empty: no marks yet; marks:
+   * the column has `has` marks; subs: the column is made of sub-scores */
+  state: "new" | "empty" | "marks" | "subs";
+  has: number;
+  /** matched students whose file mark is already the column's mark on the book (a file exported
+   * from the web and imported back) */
+  same: number;
+}
+
+/** What the book of the same class, subject and term holds now (null: no book yet). */
+export interface ImportTarget {
+  columns: BookColumn[];
+  filled: Record<string, number>;
+  /** the column's mark per student (for sub-score columns: the mark worked out from them) */
+  marks?: Record<string, Record<string, number | string>>;
+}
+
+/** Where every column of a SMAS tab goes in the book, and the book's SMAS columns the file no
+ * longer has (they are dropped by mergeImportedColumns). */
+export function importColumnPlan(
+  sheet: SmasSheet,
+  imported: BookColumn[],
+  existing: ImportTarget | null,
+  cells: ImportPlan["cells"] = [],
+): { rows: ImportColumnRow[]; dropped: string[] } {
+  const rows = sheet.columns.map((c, i): ImportColumnRow => {
+    const col = imported[i]!;
+    const inFile = sheet.rows.filter((r) => {
+      const v = r.values[c.col];
+      return v !== null && v !== undefined && v !== "";
+    }).length;
+    const base = { from: c.label, key: col.key, to: col.label, inFile, has: 0, same: 0 };
+    const was = existing?.columns.find((x) => x.key === col.key && x.kind === col.kind);
+    if (!existing || !was) return { ...base, state: "new" };
+    const now = existing.marks?.[col.key] ?? {};
+    const same = cells.filter(
+      (x) =>
+        x.key === col.key &&
+        now[x.studentId] !== undefined &&
+        (x.num !== null ? Number(now[x.studentId]) === x.num : now[x.studentId] === x.txt),
+    ).length;
+    const has = existing.filled[col.key] ?? 0;
+    return {
+      ...base,
+      to: was.label,
+      has,
+      same,
+      state: was.subs ? "subs" : has ? "marks" : "empty",
+    };
+  });
+  const dropped = existing
+    ? existing.columns
+        .filter((c) => c.smasCode && !imported.some((x) => x.key === c.key))
+        .map((c) => c.label)
+    : [];
+  return { rows, dropped };
+}
+
+/**
+ * How one column is imported: "fill" (an empty or new column), "keep" (only empty cells),
+ * "over" (the file's marks replace the book's), "skip", or — for a column made of sub-scores —
+ * a "Vào điểm hàng loạt" choice ("slot:31", "new", "class") the file's marks go into.
+ */
+export type ImportWay = string;
+
+/** The way a column starts with: nothing is lost and nothing is counted twice by default. */
+export function defaultWay(row: ImportColumnRow): ImportWay {
+  if (row.state === "subs") return "skip";
+  if (row.state === "marks") return "keep";
+  return "fill";
+}
+
+/** Split the planned cells by way: plain cells (only empty ones or all), and per sub-score column
+ * the marks to put into the chosen sub-score target. */
+export function splitImport(
+  cells: ImportPlan["cells"],
+  ways: Record<string, ImportWay>,
+): {
+  fill: ImportPlan["cells"];
+  over: ImportPlan["cells"];
+  subs: { key: string; way: string; cells: { studentId: string; num: number }[] }[];
+} {
+  const fill: ImportPlan["cells"] = [];
+  const over: ImportPlan["cells"] = [];
+  const subs = new Map<string, { studentId: string; num: number }[]>();
+  for (const c of cells) {
+    const way = ways[c.key] ?? "fill";
+    if (way === "skip") continue;
+    if (way === "over") over.push(c);
+    else if (way === "fill" || way === "keep") fill.push(c);
+    else if (c.num !== null)
+      subs.set(c.key, [...(subs.get(c.key) ?? []), { studentId: c.studentId, num: c.num }]);
+  }
+  return {
+    fill,
+    over,
+    subs: [...subs].map(([key, list]) => ({ key, way: ways[key]!, cells: list })),
+  };
+}

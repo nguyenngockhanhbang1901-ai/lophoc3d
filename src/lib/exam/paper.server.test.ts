@@ -6,8 +6,14 @@ import type { StudentAnswer } from "./grading";
 let db: FakeDb;
 vi.mock("./db.server", () => ({ examDb: () => db, passwordKey: () => "test-key" }));
 
-const { preparePaperSheets, loadPaperSheets, savePaperScan, clearUnscannedSheets, scanPhotoUrl } =
-  await import("./paper.server");
+const {
+  preparePaperSheets,
+  loadPaperSheets,
+  savePaperScan,
+  clearUnscannedSheets,
+  scanPhotoUrl,
+  correctPaperAnswer,
+} = await import("./paper.server");
 const { studentHistory } = await import("./review.server");
 
 const OWNER = "aaaaaaaa-0000-4000-8000-000000000000";
@@ -124,6 +130,14 @@ describe("paper exams", () => {
     expect(new Set(b.sheets.map((s) => s.code)).size).toBe(2);
   });
 
+  it("prints sheets only for the students the assignment was given to", async () => {
+    const a = db.rows("exam_assignments")[0]!;
+    a["settings"] = { ...(a["settings"] as object), students: [S2] };
+    expect(await preparePaperSheets(OWNER, A)).toBe(1);
+    const b = await loadPaperSheets(OWNER, A);
+    expect(b.sheets.map((s) => s.fullName)).toEqual(["Trần Thị Bình"]);
+  });
+
   it("draws a whole class in a few queries; a code clash falls back to one sheet at a time", async () => {
     for (let i = 0; i < 70; i++)
       db.rows("exam_students").push({
@@ -213,6 +227,58 @@ describe("paper exams", () => {
       db.rows("exam_attempts").filter((x) => x["student_id"] === sheet.studentId),
     ).toHaveLength(1);
     expect((await loadPaperSheets(OWNER, A)).sheets[0]!.score).toBe(8);
+  });
+
+  it("lets the teacher correct an answer read wrong from the card: the paper is graded again", async () => {
+    await preparePaperSheets(OWNER, A);
+    const sheet = (await loadPaperSheets(OWNER, A)).sheets[0]!;
+    const right = rightAnswers(sheet.items as never);
+    // the card was read with the first answer blank
+    await savePaperScan(OWNER, {
+      assignmentId: A,
+      qr: sheet.qr,
+      answers: [null, ...right.slice(1)],
+    });
+    const attempt = db.rows("exam_attempts").find((x) => x["student_id"] === sheet.studentId)!;
+    expect(attempt["score"]).toBe(8);
+
+    const fixed = await correctPaperAnswer(OWNER, {
+      attemptId: attempt["id"] as string,
+      index: 0,
+      answer: right[0]!,
+    });
+    expect(fixed).toEqual({ score: 10, correctCount: 3 });
+    expect(db.rows("exam_attempts").find((x) => x["id"] === attempt["id"])).toMatchObject({
+      score: 10,
+      correct_count: 3,
+    });
+    expect(
+      (db.rows("exam_paper_sheets").find((x) => x["id"] === sheet.id)!["marks"] as unknown[])[0],
+    ).toEqual(right[0]);
+    expect((await loadPaperSheets(OWNER, A)).sheets[0]!.score).toBe(10);
+
+    // back to blank, a wrong kind, another teacher
+    expect(
+      await correctPaperAnswer(OWNER, {
+        attemptId: attempt["id"] as string,
+        index: 0,
+        answer: null,
+      }),
+    ).toMatchObject({ score: 8 });
+    await expect(
+      correctPaperAnswer(OWNER, {
+        attemptId: attempt["id"] as string,
+        index: 0,
+        answer: { kind: "short", text: "1" },
+      }),
+    ).rejects.toThrow("Đáp án không hợp lệ");
+    await expect(
+      correctPaperAnswer("99999999-9999-4999-8999-999999999999", {
+        attemptId: attempt["id"] as string,
+        index: 0,
+        answer: null,
+      }),
+    ).rejects.toThrow("Không tìm thấy bài làm");
   });
 
   it("keeps the earlier graded paper when a rescan cannot be saved", async () => {

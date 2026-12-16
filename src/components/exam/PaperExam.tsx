@@ -16,17 +16,26 @@ import {
   cardLayout,
   optionColumns,
   parseQrText,
+  pictureSizes,
   shortTextFits,
   withItemAnswer,
   type CardLayout,
   type SheetIssue,
 } from "@/lib/exam/paper";
-import { readAnyCard, toGray, warpCard, type Point } from "@/lib/exam/omr";
+import {
+  mergeReadings,
+  readAnyCard,
+  toGray,
+  warpCard,
+  type CardReading,
+  type Point,
+} from "@/lib/exam/omr";
 import { printedCardLayouts } from "@/lib/exam/paper-layout-v1";
 import { scoreAttempt, studentQuestion, type StudentQuestion } from "@/lib/exam/assignment";
 import { OPTION_LETTERS, STATEMENT_LETTERS, type QuestionKind } from "@/lib/exam/questions";
 import type { StudentAnswer } from "@/lib/exam/grading";
 import { ExamMath } from "./ExamMath";
+import { ItemEditor } from "./PaperAnswerEditor";
 
 function message(e: unknown): string {
   return e instanceof Error ? e.message : "Có lỗi, hãy thử lại";
@@ -98,18 +107,33 @@ export function AnswerCard({
         <rect key={i} x={cx - f / 2} y={cy - f / 2} width={f} height={f} fill="#000" />
       ))}
       <QrPath text={qr} x={layout.qr.x} y={layout.qr.y} size={layout.qr.size} />
-      {lines.map((t, i) => (
-        <text
-          key={i}
-          x={layout.header.x}
-          y={layout.header.y + i * 4.6}
-          fontSize={i === 0 ? 3.6 : 3}
-          fontWeight={i === 0 ? 700 : 400}
-          fill="#000"
-        >
-          {t}
-        </text>
-      ))}
+      {layout.header.compact ? (
+        // two lines across the card: name + class and code, then the instruction
+        <>
+          <text x={layout.header.x} y={layout.header.y} fontSize={3.6} fill="#000">
+            <tspan fontWeight={700}>{lines[0]}</tspan>
+            <tspan fontSize={3} dx={6}>
+              {lines[1]}
+            </tspan>
+          </text>
+          <text x={layout.header.x} y={layout.header.y + 4.6} fontSize={2.9} fill="#000">
+            {lines[3]}
+          </text>
+        </>
+      ) : (
+        lines.map((t, i) => (
+          <text
+            key={i}
+            x={layout.header.x}
+            y={layout.header.y + i * 4.6}
+            fontSize={i === 0 ? 3.6 : 3}
+            fontWeight={i === 0 ? 700 : 400}
+            fill="#000"
+          >
+            {t}
+          </text>
+        ))
+      )}
       {layout.texts.map((t, i) => (
         <text
           key={i}
@@ -200,19 +224,22 @@ function PrintedQuestion({ n, q }: { n: number; q: StudentQuestion }) {
     q.kind === "mcq" ? OPTION_LETTERS.map((l) => `${l}.`) : STATEMENT_LETTERS.map((l) => `${l})`);
   const media = q.kind === "short" ? undefined : q.optionMedia;
   const pictures = media?.some(Boolean) ? media : null;
-  const columns = q.kind === "mcq" ? optionColumns(q.options, false) : 1;
-  return (
-    <div className="paper-question">
+  // a figure goes to the right of the question's text, as in a printed exam, not under it
+  const beside = q.media?.kind === "image";
+  const columns =
+    q.kind === "short" || !lines.length ? 1 : optionColumns(lines, false, beside ? 0.6 : 1, q.kind);
+  const text = (
+    <>
       <div className="paper-stem flex gap-1.5">
         <b className="shrink-0">Câu {n}.</b>
         <div className="min-w-0 flex-1">
           <ExamMath text={q.stem} />
-          <PrintedPicture media={q.media} kind="stem" />
+          {!beside && <PrintedPicture media={q.media} kind="stem" />}
         </div>
       </div>
       {lines.length > 0 && (
         <div
-          className={`paper-lines mt-0.5 grid gap-x-4 pl-6 ${
+          className={`paper-lines grid gap-x-4 pl-6 ${
             { 1: "grid-cols-1", 2: "grid-cols-2", 4: "grid-cols-4" }[columns]
           }`}
         >
@@ -226,13 +253,25 @@ function PrintedQuestion({ n, q }: { n: number; q: StudentQuestion }) {
           ))}
         </div>
       )}
+    </>
+  );
+  return (
+    <div className="paper-question">
+      {beside ? (
+        <div className="paper-beside">
+          <div className="min-w-0">{text}</div>
+          <PrintedPicture media={q.media} kind="stem" />
+        </div>
+      ) : (
+        text
+      )}
       {pictures && (
-        <div className="paper-pictures mt-1 grid grid-cols-4 gap-2 pl-6">
+        <div className="paper-pictures grid grid-cols-4 gap-2 pl-6">
           {pictures.map((m, i) =>
             m ? (
               <figure key={i} className="m-0 text-center">
                 <PrintedPicture media={m} kind="option" />
-                <figcaption className="text-[10pt] font-bold">
+                <figcaption className="text-[9.5pt] font-bold leading-tight">
                   {q.kind === "mcq"
                     ? `Hình ${OPTION_LETTERS[i]}`
                     : `Hình ý ${STATEMENT_LETTERS[i]})`}
@@ -257,7 +296,11 @@ export function PrintedSheet({ sheet, bundle }: { sheet: PaperSheetView; bundle:
   });
   let part: QuestionKind | null = null;
   return (
-    <section className="paper-sheet">
+    <section
+      className={
+        pictureSizes(sheet.createdAt) === "v1" ? "paper-sheet paper-pics-v1" : "paper-sheet"
+      }
+    >
       {/* a table so the browser repeats the name line at the top of every printed page:
           a page that comes loose from the stapled sheet still says whose it is */}
       <table className="paper-flow">
@@ -272,13 +315,14 @@ export function PrintedSheet({ sheet, bundle }: { sheet: PaperSheetView; bundle:
           <tr>
             <td>
               <AnswerCard layout={layout} qr={sheet.qr} lines={cardLines(sheet, bundle)} />
-              <h2 className="mt-3 text-center text-[13pt] font-bold uppercase">
-                {bundle.assignment.title}
+              {/* one line: class and sheet code are on the card already */}
+              <h2 className="paper-title">
+                <span className="uppercase">{bundle.assignment.title}</span>
+                <span className="paper-title-time">
+                  {" "}
+                  · Thời gian làm bài: {bundle.assignment.durationMinutes} phút
+                </span>
               </h2>
-              <p className="mb-2 text-center text-[10pt] italic">
-                Lớp {bundle.assignment.className} · Thời gian làm bài:{" "}
-                {bundle.assignment.durationMinutes} phút · Mã phiếu {sheet.code}
-              </p>
             </td>
           </tr>
           {questions.map((q, i) => {
@@ -494,147 +538,6 @@ function cardPhoto(
   return null;
 }
 
-const answerText = (a: StudentAnswer | null | undefined): string => {
-  if (!a) return "bỏ trống";
-  if (a.kind === "mcq") return a.choice === null ? "bỏ trống" : OPTION_LETTERS[a.choice]!;
-  if (a.kind === "tf")
-    return a.choices
-      .map((c, i) => `${STATEMENT_LETTERS[i]}) ${c === null ? "–" : c ? "Đ" : "S"}`)
-      .join("  ");
-  return a.text || "bỏ trống";
-};
-
-/** One question of the "Sửa câu" list: what the machine read, and buttons to set the answer. */
-function ItemEditor({
-  item,
-  kind,
-  answer,
-  issue,
-  confirmed,
-  onSet,
-  onConfirm,
-}: {
-  item: number;
-  kind: QuestionKind;
-  answer: StudentAnswer | null;
-  issue: string | null;
-  confirmed: boolean;
-  onSet: (a: StudentAnswer | null) => void;
-  onConfirm: () => void;
-}) {
-  const [text, setText] = useState(answer?.kind === "short" ? answer.text : "");
-  useEffect(() => setText(answer?.kind === "short" ? answer.text : ""), [answer]);
-  const pick = "h-8 min-w-8 rounded border px-2 text-sm font-semibold";
-  const on = "border-blue-700 bg-blue-700 text-white";
-  const off = "border-neutral-300 bg-white text-neutral-800 hover:bg-neutral-100";
-  return (
-    <li className="rounded border border-neutral-200 p-2">
-      <div className="flex flex-wrap items-baseline gap-x-2 text-sm">
-        <b>Câu {item + 1}</b>
-        <span>
-          Đang lấy: <b>{answerText(answer)}</b>
-        </span>
-        {issue && <span className="text-amber-800">({issue})</span>}
-        {confirmed && !issue && <span className="text-green-700">✓ đã xác nhận</span>}
-        {issue && (
-          <Button size="sm" variant="outline" className="ml-auto h-7" onClick={onConfirm}>
-            <Check /> Đúng như vậy
-          </Button>
-        )}
-      </div>
-      <div className="mt-1 flex flex-wrap items-center gap-1">
-        {kind === "mcq" && (
-          <>
-            {OPTION_LETTERS.slice(0, 4).map((l, c) => (
-              <button
-                key={l}
-                type="button"
-                className={`${pick} ${answer?.kind === "mcq" && answer.choice === c ? on : off}`}
-                onClick={() => onSet({ kind: "mcq", choice: c })}
-              >
-                {l}
-              </button>
-            ))}
-            <button
-              type="button"
-              className={`${pick} ${!answer || (answer.kind === "mcq" && answer.choice === null) ? on : off}`}
-              onClick={() => onSet(null)}
-            >
-              Bỏ trống
-            </button>
-          </>
-        )}
-        {kind === "tf" &&
-          STATEMENT_LETTERS.slice(0, 4).map((l, st) => {
-            const cur = answer?.kind === "tf" ? (answer.choices[st] ?? null) : null;
-            const set = (v: boolean | null) => {
-              const choices = [0, 1, 2, 3].map((k) =>
-                k === st ? v : answer?.kind === "tf" ? (answer.choices[k] ?? null) : null,
-              );
-              onSet(choices.some((x) => x !== null) ? { kind: "tf", choices } : null);
-            };
-            return (
-              <span key={l} className="mr-2 inline-flex items-center gap-1 text-sm">
-                {l})
-                <button
-                  type="button"
-                  className={`${pick} ${cur === true ? on : off}`}
-                  onClick={() => set(true)}
-                >
-                  Đ
-                </button>
-                <button
-                  type="button"
-                  className={`${pick} ${cur === false ? on : off}`}
-                  onClick={() => set(false)}
-                >
-                  S
-                </button>
-                <button
-                  type="button"
-                  className={`${pick} ${cur === null ? on : off}`}
-                  onClick={() => set(null)}
-                >
-                  –
-                </button>
-              </span>
-            );
-          })}
-        {kind === "short" && (
-          <form
-            className="flex items-center gap-1"
-            onSubmit={(e) => {
-              e.preventDefault();
-              const t = text.trim().replace(".", ",");
-              if (shortTextFits(t)) onSet(t ? { kind: "short", text: t } : null);
-            }}
-          >
-            <input
-              className="h-8 w-28 rounded border border-neutral-300 px-2 font-mono"
-              aria-label={`Đáp án câu ${item + 1}`}
-              inputMode="decimal"
-              value={text}
-              maxLength={4}
-              onChange={(e) => setText(e.target.value)}
-            />
-            <Button
-              size="sm"
-              type="submit"
-              className="h-8"
-              disabled={!shortTextFits(text.trim().replace(".", ","))}
-            >
-              Đặt
-            </Button>
-            <span className="text-xs text-neutral-500">
-              tối đa 4 ký tự: dấu - đầu, dấu phẩy, chữ số
-            </span>
-          </form>
-        )}
-      </div>
-    </li>
-  );
-}
-
 /**
  * "Sửa câu": the questions the machine was unsure of (and any the teacher adds), each with the
  * answer being taken and buttons to confirm it or set another — no need to scan again.
@@ -745,7 +648,12 @@ export function PaperScanner({
   pendingRef.current = pending;
   /** sheets saved in this session: ignored while they stay in front of the camera */
   const seen = useRef(new Map<string, number>());
-  const last = useRef<{ id: string; key: string } | null>(null);
+  /** the QR code's text and corners last seen in the picture, and when */
+  const lastQr = useRef<{ data: string; corners: Point[]; at: number } | null>(null);
+  /** the previous frame's reading of the card in view, and how many frames it has disagreed */
+  const last = useRef<{ id: string; layout: number; reading: CardReading; tries: number } | null>(
+    null,
+  );
   /** picture size the QR code was last found at, and how many ticks found nothing */
   const qrSize = useRef(900);
   const missStreak = useRef(0);
@@ -863,12 +771,28 @@ export function PaperScanner({
         if (missStreak.current % 2 === 0)
           qrSize.current = sides[(sides.indexOf(qrSize.current) + 1) % sides.length]!;
       } else missStreak.current = 0;
-      const code = hit?.found ?? null;
-      if (!hit || !code) {
+      // Where the QR code is in the picture. A frame that misses it (dark filled bubbles beside
+      // it, a moment's blur) keeps the last place seen for a second, so the frames read so far are
+      // not thrown away; if the card has moved, the corner squares no longer fit and it is
+      // simply not read.
+      const t = Date.now();
+      let qrSeen: { data: string; corners: Point[] } | null = null;
+      if (hit) {
+        const L = hit.found.location;
+        qrSeen = {
+          data: hit.found.data,
+          corners: [L.topLeftCorner, L.topRightCorner, L.bottomRightCorner, L.bottomLeftCorner].map(
+            hit.toPicture,
+          ),
+        };
+        lastQr.current = { ...qrSeen, at: t };
+      } else if (lastQr.current && t - lastQr.current.at < 1200) qrSeen = lastQr.current;
+      if (!qrSeen) {
         last.current = null;
         setStatus("Đưa cả phiếu (đủ 4 ô vuông đen) vào khung hình");
         return;
       }
+      const code = qrSeen;
       const parsed = parseQrText(code.data);
       const sheet = parsed ? sheets.get(parsed.sheetId) : undefined;
       if (!sheet) {
@@ -889,27 +813,37 @@ export function PaperScanner({
       fctx.drawImage(v, 0, 0, W, H);
       const rgba = fctx.getImageData(0, 0, W, H).data;
       const gray = toGray(rgba, W, H);
-      const L = code.location;
-      const corners: Point[] = [
-        L.topLeftCorner,
-        L.topRightCorner,
-        L.bottomRightCorner,
-        L.bottomLeftCorner,
-      ].map(hit.toPicture);
+      const corners = code.corners;
       const found = readAnyCard(gray, layoutsOf(sheet), corners);
       if (!found) {
         last.current = null;
         setStatus(`Thấy phiếu của ${sheet.fullName}: đưa đủ 4 ô vuông đen vào khung, giữ yên máy`);
         return;
       }
-      const { layout, reading } = found;
-      // the same reading twice in a row: the picture is steady
-      const key = `${layoutsOf(sheet).indexOf(layout)}:${reading.filled.map((f) => (f ? 1 : 0)).join("")}`;
-      if (!last.current || last.current.id !== sheet.id || last.current.key !== key) {
-        last.current = { id: sheet.id, key };
+      const { layout } = found;
+      // Two frames in a row must agree (the picture is steady). A light or rubbed-out mark right
+      // at the threshold flickers between frames: it doesn't block agreement, it is only marked
+      // unsure; and after a few frames that still disagree, their average is taken, with every
+      // flickering bubble marked unsure for the teacher to look at, so no card waits forever.
+      const li = layoutsOf(sheet).indexOf(layout);
+      const prev = last.current;
+      if (!prev || prev.id !== sheet.id || prev.layout !== li) {
+        last.current = { id: sheet.id, layout: li, reading: found.reading, tries: 0 };
         setStatus(`Đang đọc phiếu của ${sheet.fullName}…`);
         return;
       }
+      const merged = mergeReadings(prev.reading, found.reading);
+      // a few flickering bubbles: a borderline mark; many: the card is still moving
+      if (!merged.agree && (prev.tries < 3 || merged.flickering > 4)) {
+        last.current = {
+          ...prev,
+          reading: found.reading,
+          tries: merged.flickering > 4 ? 0 : prev.tries + 1,
+        };
+        setStatus(`Đang đọc phiếu của ${sheet.fullName}… giữ yên máy`);
+        return;
+      }
+      const reading = merged.reading;
       last.current = null;
       const base = {
         sheet,

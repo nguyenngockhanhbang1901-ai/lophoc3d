@@ -27,7 +27,11 @@ type Drag = {
   startY: number;
   start: Box;
   keepRatio: boolean;
+  /** lines may be as thin as 0.5 % */
+  thin: boolean;
 };
+/** Text boxes and drawn shapes take typing in place. */
+const typable = (el: SlideElement) => isTextElement(el) || el.type === "shape";
 const NO_GUIDES: Guides = { vertical: [], horizontal: [] };
 const boxStyle = (b: Box): CSSProperties => ({
   left: `${b.x}%`,
@@ -87,7 +91,7 @@ export function SlideStage({
 
   useEffect(() => {
     const el = editRequest ? slide.elements.find((e) => e.id === editRequest) : undefined;
-    if (el && isTextElement(el)) setEditing({ id: el.id, text: el.text });
+    if (el && typable(el)) setEditing({ id: el.id, text: el.text });
     // only when a new request arrives
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editRequest]);
@@ -115,7 +119,14 @@ export function SlideStage({
       const others = slide.elements.filter((o) => o.id !== d.id).map(pick);
       let next: { box: Box; guides: Guides };
       if (d.handle) {
-        const raw = resizeBox(d.start, d.handle, dx, dy, d.keepRatio || e.shiftKey);
+        const raw = resizeBox(
+          d.start,
+          d.handle,
+          dx,
+          dy,
+          d.keepRatio || e.shiftKey,
+          d.thin ? 0.5 : undefined,
+        );
         next =
           e.altKey || d.keepRatio || e.shiftKey
             ? { box: raw, guides: NO_GUIDES }
@@ -177,12 +188,15 @@ export function SlideStage({
       startX: e.clientX,
       startY: e.clientY,
       start: pick(el),
-      keepRatio: Boolean(handle && handle.length === 2 && !isTextElement(el)),
+      keepRatio: Boolean(
+        handle && handle.length === 2 && (el.type === "image" || el.type === "model3d"),
+      ),
+      thin: el.type === "line",
     };
   }
 
   function startEditing(el: SlideElement) {
-    if (isTextElement(el)) setEditing({ id: el.id, text: el.text });
+    if (typable(el)) setEditing({ id: el.id, text: el.text });
     else onActivate(el);
   }
   function commitEditing() {
@@ -193,8 +207,19 @@ export function SlideStage({
   }
 
   function onKeyDown(e: KeyboardEvent<HTMLDivElement>) {
-    if (editing || !selected) return;
+    if (editing) return;
     if ((e.target as HTMLElement).closest(".slide-inline-editor")) return;
+    // Tab / Shift+Tab walk through the slide's elements, as in PowerPoint (reaches boxes hidden
+    // under others)
+    if (e.key === "Tab" && slide.elements.length) {
+      e.preventDefault();
+      const i = selected ? slide.elements.findIndex((x) => x.id === selected.id) : -1;
+      const n = slide.elements.length;
+      const next = e.shiftKey ? (i <= 0 ? n - 1 : i - 1) : (i + 1) % n;
+      onSelect(slide.elements[next]!.id);
+      return;
+    }
+    if (!selected) return;
     const step = e.shiftKey ? 5 : 0.5;
     const moves: Record<string, [number, number]> = {
       ArrowLeft: [-step, 0],

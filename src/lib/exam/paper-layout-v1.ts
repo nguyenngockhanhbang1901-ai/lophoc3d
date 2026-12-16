@@ -11,6 +11,7 @@ import {
   type CardLayout,
   type CardText,
 } from "./paper";
+import { cardLayoutV2 } from "./paper-layout-v2";
 import type { QuestionKind } from "./questions";
 
 /**
@@ -183,10 +184,14 @@ export function cardLayoutV1(kinds: readonly QuestionKind[]): CardLayout {
  * scanner reads with the one that fits (sheets printed before a layout change still scan).
  */
 export function printedCardLayouts(kinds: readonly QuestionKind[]): CardLayout[] {
-  const now = cardLayout(kinds);
-  const old = cardLayoutV1(kinds);
-  const same =
-    JSON.stringify(old.fiducials) === JSON.stringify(now.fiducials) &&
-    JSON.stringify(old.bubbles) === JSON.stringify(now.bubbles);
-  return same ? [now] : [now, old];
+  const out: CardLayout[] = [];
+  for (const lay of [cardLayout(kinds), cardLayoutV2(kinds), cardLayoutV1(kinds)]) {
+    const same = out.some(
+      (o) =>
+        JSON.stringify(o.fiducials) === JSON.stringify(lay.fiducials) &&
+        JSON.stringify(o.bubbles) === JSON.stringify(lay.bubbles),
+    );
+    if (!same) out.push(lay);
+  }
+  return out;
 }

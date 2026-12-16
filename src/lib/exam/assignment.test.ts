@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   DEFAULT_SETTINGS,
+  assignedStudents,
+  assignedTo,
+  assignmentSettingsSchema as settingsSchema,
   answerComplete,
   chosenScore,
   kindNumbering,
@@ -148,5 +151,51 @@ describe("questionFetchable", () => {
     expect(questionFetchable(9, 9, 10)).toBe(true);
     expect(questionFetchable(10, 9, 10)).toBe(false);
     expect(questionFetchable(-1, 3, 10)).toBe(false);
+  });
+});
+
+const UUID_A = "11111111-1111-4111-8111-111111111111";
+const UUID_B = "22222222-2222-4222-8222-222222222222";
+
+describe("students picked for an assignment", () => {
+  const everyone = [{ id: "a" }, { id: "b" }, { id: "c" }];
+  it("gives a whole-class assignment to every student", () => {
+    const s = settingsSchema.parse({});
+    expect(s.students).toBeNull();
+    expect(assignedTo(s, "b")).toBe(true);
+    expect(assignedStudents(s, everyone)).toEqual(everyone);
+  });
+  it("gives a picked assignment only to the picked students", () => {
+    const s = settingsSchema.parse({ students: [UUID_A] });
+    expect(assignedTo(s, UUID_A)).toBe(true);
+    expect(assignedTo(s, UUID_B)).toBe(false);
+    expect(assignedStudents(s, [{ id: UUID_A }, { id: UUID_B }])).toEqual([{ id: UUID_A }]);
+  });
+  it("refuses an empty pick", () => {
+    expect(() => settingsSchema.parse({ students: [] })).toThrow();
+  });
+});
+
+describe("reading an assignment's settings", () => {
+  const book = "33333333-3333-4333-8333-333333333333";
+  it("reads a link to the online table of a split column (slots 30–59)", () => {
+    const s = readSettings({
+      antiCopy: "high",
+      gradebook: { bookId: book, column: "tx1", mode: "replace", slot: 31, base: {} },
+    });
+    expect(s.gradebook?.slot).toBe(31);
+    expect(s.antiCopy).toBe("high");
+  });
+  it("keeps every readable setting when one is unreadable", () => {
+    const s = readSettings({
+      antiCopy: "high",
+      review: "paper",
+      scale: 7,
+      gradebook: { bookId: book, column: "tx1", slot: 99 },
+    });
+    expect(s.antiCopy).toBe("high");
+    expect(s.review).toBe("paper");
+    expect(s.scale).toBe(7);
+    expect(s.gradebook).toBeNull();
   });
 });

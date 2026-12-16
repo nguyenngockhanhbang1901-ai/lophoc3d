@@ -36,29 +36,45 @@ export async function regradeAssignment(assignmentId: string): Promise<number> {
   ]);
   let count = 0;
   for (const attempt of finished) {
-    const items = withSlotPoints(attempt.items, slots);
-    const answers = await loadAnswers(attempt.id, items.length);
-    const graded = scoreAttempt(
-      items,
-      items.map((i) => bodies.get(i.questionId) ?? null),
-      answers,
-      settings.scale,
-    );
-    const cancelled = CANCELLED.includes(attempt.status);
-    const { error } = await db
-      .from("exam_attempts")
-      .update({
-        items,
-        results: graded.results,
-        score: cancelled ? null : graded.score,
-        correct_count: cancelled ? null : graded.correctCount,
-      })
-      .eq("id", attempt.id);
-    if (error) throw new Error("Không chấm lại được bài làm");
+    await regradeAttempt(attempt, slots, settings.scale, bodies);
     count += 1;
   }
   await syncGradebook(assignmentId);
   return count;
+}
+
+/** Grade one finished paper again from its saved answers (points from the assignment's slots). */
+export async function regradeAttempt(
+  attempt: AttemptRow,
+  slots: unknown,
+  scale: number,
+  known?: Map<string, import("./questions").QuestionBody | null>,
+): Promise<{ score: number | null; correctCount: number | null }> {
+  const items = withSlotPoints(attempt.items, slots);
+  const bodies = known ?? (await loadBodies([...new Set(items.map((i) => i.questionId))]));
+  const answers = await loadAnswers(attempt.id, items.length);
+  const graded = scoreAttempt(
+    items,
+    items.map((i) => bodies.get(i.questionId) ?? null),
+    answers,
+    scale,
+  );
+  const cancelled = CANCELLED.includes(attempt.status);
+  const out = {
+    score: cancelled ? null : graded.score,
+    correctCount: cancelled ? null : graded.correctCount,
+  };
+  const { error } = await examDb()
+    .from("exam_attempts")
+    .update({
+      items,
+      results: graded.results,
+      score: out.score,
+      correct_count: out.correctCount,
+    })
+    .eq("id", attempt.id);
+  if (error) throw new Error("Không chấm lại được bài làm");
+  return out;
 }
 
 /**

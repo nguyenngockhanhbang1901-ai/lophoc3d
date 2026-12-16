@@ -203,6 +203,87 @@ describe("SubScoresDialog", () => {
     });
     ask.mockRestore();
   });
+  it("a whole mark typed in a box (20 → 2,0) is put in shape and the next box gets the cursor", () => {
+    const split: BookData = {
+      ...data,
+      book: {
+        ...data.book,
+        columns: defaultColumns(2).map((c) =>
+          c.key === "tx1"
+            ? { ...c, subs: { labels: ["O1", "O2"], mode: "avg" as const, split: true } }
+            : c,
+        ),
+      },
+      subs: [],
+      bonus: [],
+    };
+    render(
+      <SubScoresDialog
+        data={split}
+        student={split.students[0]!}
+        columnKey="tx1"
+        onClose={() => {}}
+        onChanged={async () => {}}
+      />,
+    );
+    // Điểm ở lớp: two new boxes
+    fireEvent.click(screen.getAllByRole("button", { name: /Thêm cột/ })[0]!);
+    fireEvent.click(screen.getAllByRole("button", { name: /Thêm cột/ })[0]!);
+    const first = screen.getByLabelText("Điểm 1.1") as HTMLInputElement;
+    first.focus();
+    fireEvent.change(first, { target: { value: "20" } });
+    expect(first.value).toBe("2,0");
+    expect(document.activeElement).toBe(screen.getByLabelText("Điểm 1.2"));
+    // one digit waits (it may be 7,5 next), two decimals move on
+    const second = screen.getByLabelText("Điểm 1.2") as HTMLInputElement;
+    fireEvent.change(second, { target: { value: "7" } });
+    expect(second.value).toBe("7");
+    // online columns too
+    const o1 = screen.getByLabelText("Điểm O1") as HTMLInputElement;
+    o1.focus();
+    fireEvent.change(o1, { target: { value: "7,25" } });
+    expect(o1.value).toBe("7,25");
+    expect(document.activeElement).toBe(screen.getByLabelText("Điểm O2"));
+  });
+
+  it("keys typed into a box that has a mark replace it, even with the caret at the end", () => {
+    const one: BookData = {
+      ...data,
+      book: {
+        ...data.book,
+        columns: defaultColumns(2).map((c) =>
+          c.key === "tx1" ? { ...c, subs: { labels: ["1.1", "1.2"], mode: "avg" as const } } : c,
+        ),
+      },
+      subs: [
+        { studentId: data.students[0]!.id, key: "tx1", slot: 0, num: 6, green: false },
+        { studentId: data.students[0]!.id, key: "tx1", slot: 1, num: 10, green: false },
+      ],
+      bonus: [],
+    };
+    render(
+      <SubScoresDialog
+        data={one}
+        student={one.students[0]!}
+        columnKey="tx1"
+        onClose={() => {}}
+        onChanged={async () => {}}
+      />,
+    );
+    const first = screen.getByLabelText("Điểm 1.1") as HTMLInputElement;
+    const second = screen.getByLabelText("Điểm 1.2") as HTMLInputElement;
+    expect([first.value, second.value]).toEqual(["6,0", "10,0"]);
+    first.focus();
+    fireEvent.change(first, { target: { value: "6,05" } });
+    expect(first.value).toBe("5");
+    fireEvent.change(first, { target: { value: "53" } });
+    expect(first.value).toBe("5,3");
+    expect(document.activeElement).toBe(second);
+    fireEvent.change(second, { target: { value: "10,08" } });
+    fireEvent.change(second, { target: { value: "85" } });
+    expect(second.value).toBe("8,5");
+  });
+
   it("‹ › go to the next student, saving this one's changes first", async () => {
     fns.saveSub.mockClear();
     const two: BookData = {

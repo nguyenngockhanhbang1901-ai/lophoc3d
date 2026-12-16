@@ -565,7 +565,9 @@ describe("SlideEditor Hiệu ứng tab", () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
       await openEditor();
-      fireEvent.click(screen.getByRole("button", { name: "Xem thử" }));
+      fireEvent.click(screen.getByRole("tab", { name: "Hoạt hình" }));
+      // the ribbon's button (the Hiệu ứng pane has the same one)
+      fireEvent.click(screen.getAllByRole("button", { name: "Xem thử" })[0]!);
       const hidden = () =>
         [...document.querySelectorAll(".slide-preview [data-el-id]")].map((e) =>
           e.getAttribute("data-hidden"),

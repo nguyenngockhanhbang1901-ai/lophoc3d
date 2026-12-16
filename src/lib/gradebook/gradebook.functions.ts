@@ -7,6 +7,7 @@ import { z } from "zod";
 import { requireOwner } from "@/lib/owner-middleware";
 import {
   BEHAVIOR_KINDS,
+  isNumeric,
   bonusRuleSchema,
   shownBonus,
   columnsSchema,
@@ -665,6 +666,11 @@ export const importSmas = createServerFn({ method: "POST" })
       }),
       cells: z.array(cellSchema).max(3000),
       overwrite: z.boolean(),
+      /** columns whose marks in the file replace the book's (the others only fill empty cells) */
+      overwriteKeys: z
+        .array(z.string().regex(/^[a-z0-9_]{1,20}$/))
+        .max(60)
+        .default([]),
       setCodes: z
         .array(z.object({ studentId: uuid, code: z.string().trim().min(1).max(30) }))
         .max(200),
@@ -736,9 +742,64 @@ export const importSmas = createServerFn({ method: "POST" })
     const book = cols as BookRow | null;
     const subKeys = new Set((book?.columns ?? []).filter((c) => c.subs).map((c) => c.key));
     const cells = data.cells.filter((c) => !subKeys.has(c.key));
-    const saved = await writeCells(bookId, data.classId, cells, !data.overwrite);
+    const over = new Set(data.overwriteKeys);
+    const replace = cells.filter((c) => data.overwrite || over.has(c.key));
+    const fillOnly = cells.filter((c) => !(data.overwrite || over.has(c.key)));
+    const saved =
+      (await writeCells(bookId, data.classId, replace, false)) +
+      (await writeCells(bookId, data.classId, fillOnly, true));
     if (book && subKeys.size) await settle(book);
     return { bookId, saved, skipped: data.cells.length - cells.length };
+  });
+
+/** Before importing a SMAS tab: the book it will go into (same class, subject and term), its
+ * columns and how many marks each already has, so the dialog can say where every column goes. */
+export const smasImportTarget = createServerFn({ method: "POST" })
+  .middleware([requireOwner])
+  .inputValidator(
+    z.object({
+      classId: uuid,
+      subject: z.string().trim().min(1).max(60),
+      semester: z.union([z.literal(1), z.literal(2)]),
+    }),
+  )
+  .handler(async ({ data, context }) => {
+    await owned(context.userId, data.classId);
+    const d = await db();
+    const { data: row } = await d
+      .from("gb_books")
+      .select("id,columns")
+      .eq("class_id", data.classId)
+      .eq("subject", data.subject)
+      .eq("semester", data.semester)
+      .maybeSingle();
+    const book = row as { id: string; columns: BookColumn[] | null } | null;
+    if (!book) return null;
+    const [{ data: cells }, { data: subs }] = await Promise.all([
+      d.from("gb_scores").select("column_key,student_id,num,txt").eq("book_id", book.id),
+      d.from("gb_subscores").select("column_key,student_id").eq("book_id", book.id),
+    ]);
+    const filled: Record<string, number> = {};
+    const marks: Record<string, Record<string, number | string>> = {};
+    for (const c of (cells ?? []) as {
+      column_key: string;
+      student_id: string;
+      num: number | string | null;
+      txt: string | null;
+    }[]) {
+      if (c.num === null && !c.txt) continue;
+      filled[c.column_key] = (filled[c.column_key] ?? 0) + 1;
+      (marks[c.column_key] ??= {})[c.student_id] = c.num !== null ? Number(c.num) : c.txt!;
+    }
+    const withSubs: Record<string, number> = {};
+    const seen = new Set<string>();
+    for (const c of (subs ?? []) as { column_key: string; student_id: string }[]) {
+      const k = `${c.column_key}|${c.student_id}`;
+      if (seen.has(k)) continue;
+      seen.add(k);
+      withSubs[c.column_key] = (withSubs[c.column_key] ?? 0) + 1;
+    }
+    return { bookId: book.id, columns: book.columns ?? [], filled, withSubs, marks };
   });
 
 /** The stored SMAS file and where each student's row is, for exporting back into SMAS. */
@@ -943,4 +1004,99 @@ export const deleteSubColumn = createServerFn({ method: "POST" })
     const removed = await removeSubColumn(book, context.userId, data.key, data.slot);
     await settle(book);
     return { removed };
+  });
+
+/**
+ * "Vào điểm hàng loạt": one column typed for the whole class in one go. A column without
+ * sub-scores (or the target "column") is replaced outright (a blank clears the student's mark);
+ * a named sub-score column likewise; "new" adds the next named sub-score column (turning
+ * sub-scores on for a plain TX column, its marks becoming the first one); "class" adds one more
+ * "Điểm ở lớp" mark to a split column for the students who have one typed.
+ */
+export const bulkScores = createServerFn({ method: "POST" })
+  .middleware([requireOwner])
+  .inputValidator(
+    z.object({
+      bookId: uuid,
+      key: z.string().regex(/^[a-z0-9_]{1,20}$/),
+      target: z.discriminatedUnion("kind", [
+        z.object({ kind: z.literal("column") }),
+        z.object({ kind: z.literal("slot"), slot: z.number().int().min(0).max(59) }),
+        z.object({ kind: z.literal("new") }),
+        z.object({ kind: z.literal("class") }),
+      ]),
+      cells: z
+        .array(
+          z.object({
+            studentId: uuid,
+            num: z.number().min(0).max(10).nullable(),
+            txt: z.string().trim().max(255).nullable(),
+          }),
+        )
+        .min(1)
+        .max(200),
+    }),
+  )
+  .handler(async ({ data, context }) => {
+    const book = await ownedBook(context.userId, data.bookId);
+    const col = book.columns.find((c) => c.key === data.key);
+    if (!col) throw new Error("Cột điểm không có trong sổ");
+    const { studentsInClass } = await import("@/lib/exam/db.server");
+    const valid = new Set(
+      await studentsInClass(book.class_id, [...new Set(data.cells.map((c) => c.studentId))]),
+    );
+    const cells = data.cells.filter((c) => valid.has(c.studentId));
+    if (data.target.kind === "column") {
+      if (col.subs) throw new Error("Cột này có điểm phụ: hãy chọn cột phụ để vào điểm");
+      const numeric = isNumeric(col);
+      const saved = await writeCells(
+        book.id,
+        book.class_id,
+        cells.map((c) => ({
+          studentId: c.studentId,
+          key: col.key,
+          num: numeric ? c.num : null,
+          txt: numeric ? null : c.txt || null,
+        })),
+      );
+      await settle(
+        book,
+        cells.map((c) => c.studentId),
+      );
+      return { saved, slot: null, label: col.label };
+    }
+    const { setBulkSubs } = await import("./subscores.server");
+    const out = await setBulkSubs(
+      book,
+      col.key,
+      data.target,
+      cells.map((c) => ({ studentId: c.studentId, num: c.num })),
+    );
+    await settle(book);
+    return { saved: cells.length, ...out };
+  });
+
+/** "Xóa điểm nhiều cột": the chosen columns (or sub-score columns) emptied for the class. */
+export const clearScoreColumns = createServerFn({ method: "POST" })
+  .middleware([requireOwner])
+  .inputValidator(
+    z.object({
+      bookId: uuid,
+      targets: z
+        .array(
+          z.object({
+            key: z.string().regex(/^[a-z0-9_]{1,20}$/),
+            slots: z.array(z.number().int().min(0).max(59)).max(60).optional(),
+          }),
+        )
+        .min(1)
+        .max(40),
+    }),
+  )
+  .handler(async ({ data, context }) => {
+    const book = await ownedBook(context.userId, data.bookId);
+    const { clearColumns } = await import("./subscores.server");
+    await clearColumns(book, data.targets);
+    await settle(book);
+    return { cleared: data.targets.length };
   });

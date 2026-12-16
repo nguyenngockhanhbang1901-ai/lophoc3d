@@ -1,6 +1,6 @@
 // The teacher's live ranking of one assignment, and handing an assignment out early.
 import type { AttemptStatus } from "./assignment";
-import { windowState } from "./assignment";
+import { assignedStudents, readSettings, windowState } from "./assignment";
 import { GRACE_MS, finishIfExpired } from "./attempt.server";
 import { examDb } from "./db.server";
 import { RACE_TOP, raceMode, standings, toLane, type RaceLane, type RaceMode } from "./exam-race";
@@ -43,12 +43,18 @@ export async function teacherRace(
   const db = examDb();
   const { data: a } = await db
     .from("exam_assignments")
-    .select("id,class_id,opens_at,closes_at")
+    .select("id,class_id,opens_at,closes_at,settings")
     .eq("id", assignmentId)
     .eq("owner_id", ownerId)
     .maybeSingle();
   if (!a) throw new Error("Không tìm thấy bài giao");
-  const assignment = a as { id: string; class_id: string; opens_at: string; closes_at: string };
+  const assignment = a as {
+    id: string;
+    class_id: string;
+    opens_at: string;
+    closes_at: string;
+    settings: unknown;
+  };
   const [{ data: students }, { data: rows }] = await Promise.all([
     db.from("exam_students").select("id,full_name").eq("class_id", assignment.class_id),
     db
@@ -59,7 +65,10 @@ export async function teacherRace(
       .eq("assignment_id", assignment.id),
   ]);
   const names = new Map(
-    ((students ?? []) as { id: string; full_name: string }[]).map((s) => [s.id, s.full_name]),
+    assignedStudents(
+      readSettings(assignment.settings),
+      (students ?? []) as { id: string; full_name: string }[],
+    ).map((s) => [s.id, s.full_name]),
   );
   let attempts = (rows ?? []) as Row[];
   // papers past their time are collected here too, so the board never waits on them

@@ -92,7 +92,7 @@ export interface Blob {
  * Solid dark squares of about `side` pixels: connected dark regions whose bounding box is
  * square-ish and mostly filled (a QR finder ring or a round bubble is not).
  */
-export function findSquares(g: Gray, side: number): Blob[] {
+export function findSquares(g: Gray, side: number, darkRatio = 0.55): Blob[] {
   const { width: W, height: H, data } = g;
   // dark = clearly below the local brightness (a coarse 32-px grid of means)
   const cell = 32;
@@ -127,7 +127,7 @@ export function findSquares(g: Gray, side: number): Blob[] {
   };
   const dark = new Uint8Array(W * H);
   for (let y = 0; y < H; y++)
-    for (let x = 0; x < W; x++) if (data[y * W + x]! < local(x, y) * 0.55) dark[y * W + x] = 1;
+    for (let x = 0; x < W; x++) if (data[y * W + x]! < local(x, y) * darkRatio) dark[y * W + x] = 1;
 
   const seen = new Uint8Array(W * H);
   const out: Blob[] = [];
@@ -214,11 +214,29 @@ export function readCard(g: Gray, layout: CardLayout, qrCorners: Point[]): CardR
   // look for the corner squares on a smaller picture (faster), then refine on the full one
   const factor = Math.max(1, Math.floor(ppm / 3));
   const small = factor > 1 ? shrink(g, factor) : g;
-  const squares = findSquares(small, (CARD.fiducial * ppm) / factor).map((s) => ({
-    ...s,
-    cx: (s.cx + 0.5) * factor - 0.5,
-    cy: (s.cy + 0.5) * factor - 0.5,
-  }));
+  // A corner square that touches a pencil line, a shadow edge or a dark table beside the paper
+  // can merge into one big blob at the usual darkness cut, and a pale print or glare can break it
+  // up: a second, stricter cut separates the first case, a looser one joins the second.
+  for (const darkRatio of [0.55, 0.42, 0.7]) {
+    const squares = findSquares(small, (CARD.fiducial * ppm) / factor, darkRatio).map((s) => ({
+      ...s,
+      cx: (s.cx + 0.5) * factor - 0.5,
+      cy: (s.cy + 0.5) * factor - 0.5,
+    }));
+    const fit = fitCorners(squares, layout, qrCorners, qrMm, ppm);
+    if (fit) return readBubbles(g, layout, fit.H, fit.off / ppm);
+  }
+  return null;
+}
+
+/** The four corner squares among the dark square marks found: their homography, or null. */
+function fitCorners(
+  squares: Blob[],
+  layout: CardLayout,
+  qrCorners: Point[],
+  qrMm: Point[],
+  ppm: number,
+): { H: number[]; off: number } | null {
   // The QR code alone places the far corners only roughly (a small code, extrapolated across
   // the card), but well enough to say where each mark lies on the card: the corner squares are
   // the marks furthest towards each corner, beyond every bubble and letter.
@@ -237,7 +255,7 @@ export function readCard(g: Gray, layout: CardLayout, qrCorners: Point[]): CardR
   ];
   // The few marks furthest towards each corner are the candidates; the four that put the QR
   // code exactly where it was seen win (a smudge or the paper's edge beyond the card loses).
-  const K = 4;
+  const K = 5;
   const candidates = score.map((sc) => [...marks].sort((a, b) => sc(b.mm) - sc(a.mm)).slice(0, K));
   if (candidates.some((c) => !c.length)) return null;
   const offOf = (H: number[]) =>
@@ -265,7 +283,46 @@ export function readCard(g: Gray, layout: CardLayout, qrCorners: Point[]): CardR
   // the corners found must put the QR code where it was seen (else a corner is hidden and
   // something else was taken for it)
   if (!H || bestOff > ppm * 3) return null;
+  return { H, off: bestOff };
+}
 
+/**
+ * Each bubble's contrast against the paper → 0 (like the card's empty bubbles) … 1 (like its
+ * filled ones). An empty bubble is not white: its printed ring and letter, blurred in a phone
+ * picture, give it some contrast (0.3–0.45 of a filled one on real photos), so the scale is set
+ * by the card itself: the bubbles split into a light and a dark group where the split separates
+ * them best (Otsu), the light group's mean is 0 and the dark group's 1. A card with no real marks
+ * (dark group under 0.3 contrast, or the groups too close) reads as empty.
+ */
+export function markScale(contrast: number[]): number[] {
+  const sorted = [...contrast].sort((a, b) => a - b);
+  const n = sorted.length;
+  if (!n) return [];
+  const prefix = [0];
+  for (const v of sorted) prefix.push(prefix[prefix.length - 1]! + v);
+  let best = -1;
+  let lo = sorted[0]!;
+  let hi = sorted[n - 1]!;
+  for (let k = 1; k < n; k++) {
+    const m0 = prefix[k]! / k;
+    const m1 = (prefix[n]! - prefix[k]!) / (n - k);
+    const between = k * (n - k) * (m1 - m0) ** 2;
+    if (between > best) {
+      best = between;
+      lo = m0;
+      hi = m1;
+    }
+  }
+  // no clear marks: measure against a full 60 % contrast, as an empty card's letters are faint
+  if (hi < 0.3 || hi - lo < 0.15) {
+    const ink = Math.max(0.6, sorted[n - 1]!);
+    return contrast.map((c) => Math.max(0, Math.min(1, c / ink)));
+  }
+  return contrast.map((c) => Math.max(0, Math.min(1, (c - lo) / (hi - lo))));
+}
+
+/** Darkness of every bubble once the card is placed (H: card mm → picture pixels). */
+function readBubbles(g: Gray, layout: CardLayout, H: number[], misfit: number): CardReading {
   const means = layout.bubbles.map((b) => sampleDisc(g, H, b));
   // Each bubble is compared with the paper right around it (a ring just outside its printed
   // circle), so a shadow or uneven light over part of the card darkens both alike and cancels
@@ -276,13 +333,9 @@ export function readCard(g: Gray, layout: CardLayout, qrCorners: Point[]): CardR
     const paper = sampleRing(g, H, b) ?? global;
     return Math.max(0, 1 - means[i]! / Math.max(1, paper));
   });
-  // full darkness = the darkest mark on the card, but at least a clear 60 % contrast, so an
-  // empty card (no marks at all) never makes its printed letters look filled in
-  const ink = Math.max(0.6, ...contrast);
-  const darkness = contrast.map((c) => Math.max(0, Math.min(1, c / ink)));
-  const filled = darkness.map((d) => d >= 0.5);
-  const unsure = darkness.map((d) => d >= 0.3 && d < 0.6);
-  return { filled, unsure, darkness, toImage: H, misfit: bestOff / ppm };
+  const darkness = markScale(contrast);
+  const { filled, unsure } = pickMarks(layout.bubbles, darkness);
+  return { filled, unsure, darkness, toImage: H, misfit };
 }
 
 /**
@@ -308,12 +361,15 @@ function sampleRing(g: Gray, H: number[], b: Bubble): number | null {
   return vals[Math.floor(vals.length * 0.75)]!;
 }
 
-/** Mean brightness inside 60 % of a bubble's radius (the printed ring stays outside). */
+/**
+ * Brightness inside 70 % of a bubble's radius (the printed ring stays outside): the mean of the
+ * darkest 60 % of the samples, so a bubble filled only in part (a stroke, a half-filled circle)
+ * still reads dark, while an empty bubble's small grey letter hardly counts.
+ */
 function sampleDisc(g: Gray, H: number[], b: Bubble): number {
-  const r = b.r * 0.6;
-  let s = 0;
-  let n = 0;
-  const steps = 5;
+  const r = b.r * 0.7;
+  const vals: number[] = [];
+  const steps = 6;
   for (let i = -steps; i <= steps; i++)
     for (let j = -steps; j <= steps; j++) {
       const dx = (i / steps) * r;
@@ -323,10 +379,73 @@ function sampleDisc(g: Gray, H: number[], b: Bubble): number {
       const xi = Math.round(x);
       const yi = Math.round(y);
       if (xi < 0 || yi < 0 || xi >= g.width || yi >= g.height) continue;
-      s += g.data[yi * g.width + xi]!;
-      n++;
+      vals.push(g.data[yi * g.width + xi]!);
     }
-  return n ? s / n : 255;
+  if (!vals.length) return 255;
+  vals.sort((a, c) => a - c);
+  const k = Math.max(1, Math.round(vals.length * 0.6));
+  let s = 0;
+  for (let i = 0; i < k; i++) s += vals[i]!;
+  return s / k;
+}
+
+/** The bubbles that answer one choice together: a question's A–D, one ý's Đ/S, one column. */
+function groupKey(b: Bubble): string {
+  const v = b.value;
+  if (v.kind === "mcq") return `${b.item}`;
+  if (v.kind === "tf") return `${b.item}.${v.statement}`;
+  return `${b.item}:${v.column}`;
+}
+
+/**
+ * Which bubbles count as filled, decided within each group (a question's A–D, one ý's Đ/S, one
+ * column of Phần III) rather than bubble by bubble, so the darkest mark wins:
+ * - two or more look filled but one is clearly darker (≥ 0.25 more: a mark rubbed out and filled
+ *   again elsewhere, a smudge or spill from the filled bubble, a shadow) → only the darkest
+ *   counts; unsure when the lead is under 0.4, so the teacher sees it;
+ * - nothing reaches 0.5 but one bubble stands out (≥ 0.3 and ≥ 0.2 above the rest: filled only in
+ *   part, or very lightly) → it counts, marked unsure;
+ * - marks about equally dark (a real double answer) stay as they are, for answersFromMarks to
+ *   raise; a lone filled bubble is unsure when it is pale (under 0.65) or another one in the group
+ *   comes close (within 0.4).
+ */
+export function pickMarks(
+  bubbles: readonly Bubble[],
+  darkness: readonly number[],
+): { filled: boolean[]; unsure: boolean[] } {
+  const filled = darkness.map((d) => d >= 0.5);
+  const unsure = darkness.map(() => false);
+  const groups = new Map<string, number[]>();
+  bubbles.forEach((b, i) => {
+    const k = groupKey(b);
+    const list = groups.get(k);
+    if (list) list.push(i);
+    else groups.set(k, [i]);
+  });
+  for (const idx of groups.values()) {
+    const order = [...idx].sort((a, b) => darkness[b]! - darkness[a]!);
+    const top = order[0]!;
+    const d1 = darkness[top]!;
+    const d2 = order.length > 1 ? darkness[order[1]!]! : 0;
+    const lead = d1 - d2;
+    if (d1 < 0.3) continue;
+    if (d1 < 0.5) {
+      if (lead >= 0.2) {
+        filled[top] = true;
+        unsure[top] = true;
+      } else for (const i of idx) if (darkness[i]! >= 0.3) unsure[i] = true;
+      continue;
+    }
+    if (d2 >= 0.5) {
+      if (lead >= 0.25) {
+        for (const i of order.slice(1)) filled[i] = false;
+        if (lead < 0.4) unsure[top] = true;
+      } else for (const i of idx) if (darkness[i]! >= 0.5) unsure[i] = true;
+      continue;
+    }
+    if (d1 < 0.65 || (d2 >= 0.3 && lead < 0.4)) unsure[top] = true;
+  }
+  return { filled, unsure };
 }
 
 /**
@@ -379,4 +498,32 @@ export function warpCard(
       out[o + 3] = 255;
     }
   return { width: w, height: h, data: out };
+}
+
+/**
+ * Two readings of the same card from consecutive frames. They agree when every bubble that is
+ * clearly filled or clearly empty in both is the same; an unsure bubble (a light or rubbed-out
+ * mark right at the threshold, which flickers from frame to frame) never blocks agreement. The
+ * merged reading decides each bubble on the mean darkness of the frames and keeps it unsure when
+ * the frames disagreed, so the teacher looks at it before saving.
+ */
+export function mergeReadings(
+  a: CardReading,
+  b: CardReading,
+): { agree: boolean; flickering: number; reading: CardReading } {
+  let agree = a.filled.length === b.filled.length;
+  const darkness = b.darkness.map((d, i) => (d + (a.darkness[i] ?? d)) / 2);
+  const flicker = b.filled.map((f, i) => f !== a.filled[i]);
+  for (let i = 0; i < flicker.length; i++)
+    if (flicker[i] && !a.unsure[i] && !b.unsure[i]) agree = false;
+  return {
+    agree,
+    flickering: flicker.filter(Boolean).length,
+    reading: {
+      ...b,
+      darkness,
+      filled: darkness.map((d) => d >= 0.5),
+      unsure: darkness.map((d, i) => flicker[i] || (d >= 0.3 && d < 0.6)),
+    },
+  };
 }

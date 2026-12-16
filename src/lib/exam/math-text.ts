@@ -72,3 +72,12 @@ export function insertSnippet(
   const caretInPiece = (wrap ? 1 : 0) + (slot >= 0 ? slot + 1 + selected.length : filled.length);
   return { text: source.slice(0, start) + piece + source.slice(end), caret: start + caretInPiece };
 }
+
+/**
+ * An inline formula with a limit, sum or integral is set in display style, as Word and printed
+ * exams do: "n → +∞" goes under "lim" and the fraction after it keeps full size.
+ */
+export function inlineTex(tex: string): string {
+  if (/\\displaystyle/.test(tex)) return tex;
+  return /\\(lim|sum|prod|int|oint)(?![a-zA-Z])/.test(tex) ? `\\displaystyle ${tex}` : tex;
+}

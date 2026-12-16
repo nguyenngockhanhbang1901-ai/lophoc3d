@@ -145,6 +145,8 @@ export async function grantsByStudent(
 export async function notifyNewAssignment(
   assignment: AssignmentLite & { opens_at: string; closes_at: string },
   now = Date.now(),
+  /** given to some students only: only they are told */
+  only: string[] | null = null,
 ) {
   const db = examDb();
   const { data } = await db
@@ -152,7 +154,9 @@ export async function notifyNewAssignment(
     .select("id")
     .eq("class_id", assignment.class_id)
     .eq("locked", false);
-  const ids = ((data ?? []) as { id: string }[]).map((s) => s.id);
+  const ids = ((data ?? []) as { id: string }[])
+    .map((s) => s.id)
+    .filter((id) => !only || only.includes(id));
   if (!ids.length) return;
   const body = `Bài mới "${assignment.title}": mở ${noticeTime(assignment.opens_at)}, đóng ${noticeTime(assignment.closes_at)}.`;
   const at = new Date(now).toISOString();

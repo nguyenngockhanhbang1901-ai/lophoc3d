@@ -124,3 +124,50 @@ describe("ImportWord for an exam", () => {
     expect(onSave).toHaveBeenCalledWith(expect.any(Array), "kiem-tra.docx");
   });
 });
+
+describe("ImportWord for a slide activity or homework", () => {
+  it("takes questions without options or key as essays, with nothing to fix", async () => {
+    const { zipSync, strToU8 } = await import("fflate");
+    const p = (t: string) => `<w:p><w:r><w:t xml:space="preserve">${t}</w:t></w:r></w:p>`;
+    const docXml = `<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${[
+      p("I - TỰ LUẬN"),
+      p("Câu hỏi: Tính các giới hạn sau"),
+      p("Câu 1. Tính giới hạn lim (3n+1)/(n+2)"),
+      p("Câu 2. Tính giới hạn lim (2n)/(n+5)"),
+    ].join("")}</w:body></w:document>`;
+    const docx = zipSync({
+      "[Content_Types].xml": strToU8(
+        '<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"/>',
+      ),
+      "word/document.xml": strToU8(docXml),
+    });
+    const onSave = vi.fn();
+    render(
+      <Dialog open>
+        <DialogContent>
+          <ImportWord
+            mode="slide"
+            userId="u"
+            bankTitle=""
+            defaultTopic=""
+            busy={false}
+            onSave={onSave}
+            onClose={() => undefined}
+          />
+        </DialogContent>
+      </Dialog>,
+    );
+    const file = new File([docx], "btvn.docx");
+    Object.defineProperty(file, "arrayBuffer", {
+      value: () => Promise.resolve(docx.buffer.slice(0)),
+    });
+    const input = document.querySelector('input[type="file"]') as HTMLInputElement;
+    fireEvent.change(input, { target: { files: [file] } });
+    await waitFor(() => expect(document.body.textContent).toContain("Tách được 2 câu"));
+    expect(document.body.textContent).toContain("0 trả lời ngắn, 2 tự luận");
+    expect(document.body.textContent).toContain("Không có câu nào cần xem lại");
+    expect(screen.getAllByText("Tự luận")).toHaveLength(2);
+    fireEvent.click(screen.getByText("Thêm 2 câu vào bài tập"));
+    expect(onSave).toHaveBeenCalledTimes(1);
+  });
+});

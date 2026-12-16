@@ -1,7 +1,8 @@
 import katex from "katex";
+import { katexReady } from "@/lib/katex-text";
 import "katex/dist/katex.min.css";
 import { Fragment, lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
-import { mathLines, insertSnippet } from "@/lib/exam/math-text";
+import { mathLines, insertSnippet, inlineTex } from "@/lib/exam/math-text";
 import {
   optionMediaOf,
   OPTION_LETTERS,
@@ -15,7 +16,11 @@ import { Textarea } from "@/components/ui/textarea";
 const MACROS = { "\\ss": "\\mathrel{/\\mkern-5mu/}" };
 
 function tex(source: string, displayMode: boolean): string {
-  return katex.renderToString(source, { throwOnError: false, displayMode, macros: { ...MACROS } });
+  return katex.renderToString(katexReady(displayMode ? source : inlineTex(source)), {
+    throwOnError: false,
+    displayMode,
+    macros: { ...MACROS },
+  });
 }
 
 /** Text with $inline$ and $$display$$ formulas, keeping the teacher's line breaks. */

@@ -6,7 +6,7 @@
 // of it before the scan.
 import { examDb, passwordKey } from "./db.server";
 import { compareByGivenName } from "./accounts";
-import { readSettings, studentAnswerSchema } from "./assignment";
+import { assignedStudents, readSettings, studentAnswerSchema } from "./assignment";
 import type { StudentAnswer } from "./grading";
 import type { DrawnItem } from "./matrix";
 import { parseQrText, qrText } from "./paper";
@@ -100,7 +100,8 @@ function randomCode(): string {
 export async function preparePaperSheets(ownerId: string, assignmentId: string): Promise<number> {
   const a = await paperAssignment(ownerId, assignmentId);
   const db = examDb();
-  const students = await classStudents(a.class_id);
+  // given to some students only: only they get a printed exam
+  const students = assignedStudents(readSettings(a.settings), await classStudents(a.class_id));
   const { data: existing } = await db
     .from("exam_paper_sheets")
     .select("student_id,code")
@@ -166,6 +167,8 @@ export interface PaperSheetView {
   items: DrawnItem[];
   scannedAt: string | null;
   score: number | null;
+  /** when the sheet was drawn: sheets made before the bigger pictures keep the old sizes */
+  createdAt?: string | null;
 }
 
 export interface PaperBundle {
@@ -189,9 +192,9 @@ export async function loadPaperSheets(ownerId: string, assignmentId: string): Pr
     db.from("exam_classes").select("name").eq("id", a.class_id).maybeSingle(),
     db
       .from("exam_paper_sheets")
-      .select("id,student_id,code,items,scanned_at,attempt_id")
+      .select("id,student_id,code,items,scanned_at,attempt_id,created_at")
       .eq("assignment_id", a.id),
-    classStudents(a.class_id),
+    classStudents(a.class_id).then((all) => assignedStudents(readSettings(a.settings), all)),
   ]);
   if (error) throw new Error("Không đọc được đề giấy");
   const list = (rows ?? []) as {
@@ -201,6 +204,7 @@ export async function loadPaperSheets(ownerId: string, assignmentId: string): Pr
     items: DrawnItem[];
     scanned_at: string | null;
     attempt_id: string | null;
+    created_at?: string | null;
   }[];
   const attemptIds = list.flatMap((r) => (r.attempt_id ? [r.attempt_id] : []));
   const scores = new Map<string, number | null>();
@@ -257,6 +261,7 @@ export async function loadPaperSheets(ownerId: string, assignmentId: string): Pr
       items: r.items,
       scannedAt: r.scanned_at,
       score: r.attempt_id ? (scores.get(r.attempt_id) ?? null) : null,
+      createdAt: r.created_at ?? null,
     });
   }
   return {
@@ -521,6 +526,73 @@ export async function savePaperScan(
     replaced,
     photoSaved: await keepScanPhoto(ownerId, sheet.id, input.photo),
   };
+}
+
+/**
+ * The teacher corrects one answer of a scanned paper (a bubble read wrong): the answer is
+ * replaced, the paper graded again with the assignment's points, the sheet's marks kept in step
+ * and "Lấy điểm" synced. Only papers that came from a scan, and only the owner's.
+ */
+export async function correctPaperAnswer(
+  ownerId: string,
+  input: { attemptId: string; index: number; answer: StudentAnswer | null },
+): Promise<{ score: number | null; correctCount: number | null }> {
+  const db = examDb();
+  const { data: row } = await db
+    .from("exam_attempts")
+    .select("*")
+    .eq("id", input.attemptId)
+    .eq("owner_id", ownerId)
+    .maybeSingle();
+  const attempt = row as import("./attempt.server").AttemptRow | null;
+  if (!attempt) throw new Error("Không tìm thấy bài làm");
+  const { data: sheetRow } = await db
+    .from("exam_paper_sheets")
+    .select("id,marks")
+    .eq("attempt_id", attempt.id)
+    .maybeSingle();
+  const sheet = sheetRow as { id: string; marks: unknown } | null;
+  if (!sheet) throw new Error("Chỉ sửa được đáp án của bài làm trên giấy đã quét");
+  if (attempt.status === "in_progress") throw new Error("Bài làm chưa được chấm");
+  const item = attempt.items[input.index];
+  if (!item) throw new Error("Không có câu này trong bài");
+  let answer: StudentAnswer | null = null;
+  if (input.answer) {
+    const p = studentAnswerSchema.safeParse(input.answer);
+    if (!p.success || p.data.kind !== item.kind) throw new Error("Đáp án không hợp lệ");
+    answer = p.data;
+  }
+
+  const now = new Date().toISOString();
+  const { error: delErr } = await db
+    .from("exam_answers")
+    .delete()
+    .eq("attempt_id", attempt.id)
+    .eq("item_index", input.index);
+  if (delErr) throw new Error("Không sửa được đáp án");
+  if (answer) {
+    const { error } = await db.from("exam_answers").insert({
+      attempt_id: attempt.id,
+      item_index: input.index,
+      answer: answer as never,
+      updated_at: now,
+    });
+    if (error) throw new Error("Không sửa được đáp án");
+  }
+  const marks = Array.isArray(sheet.marks) ? [...(sheet.marks as unknown[])] : [];
+  while (marks.length < attempt.items.length) marks.push(null);
+  marks[input.index] = answer;
+  await db
+    .from("exam_paper_sheets")
+    .update({ marks: marks as never })
+    .eq("id", sheet.id);
+
+  const a = await paperAssignment(ownerId, attempt.assignment_id);
+  const { regradeAttempt, syncGradebook } = await import("./regrade.server");
+  const graded = await regradeAttempt(attempt, a.slots, readSettings(a.settings).scale);
+  if (readSettings(a.settings).gradebook)
+    await syncGradebook(a.id, attempt.student_id).catch(() => undefined);
+  return graded;
 }
 
 /** Delete every sheet not yet scanned (to draw new exams); scanned ones stay. */

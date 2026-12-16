@@ -2156,6 +2156,189 @@ export type Database = {
           },
         ]
       }
+      hw_assignments: {
+        Row: {
+          class_id: string
+          closes_at: string
+          created_at: string
+          id: string
+          note: string
+          opens_at: string
+          owner_id: string
+          questions: NonNullable<Json>
+          show_key: string
+          target_all: boolean
+          title: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          class_id: string
+          closes_at: string
+          created_at?: string
+          id?: string
+          note?: string
+          opens_at?: string
+          owner_id: string
+          questions: NonNullable<Json>
+          show_key?: string
+          target_all?: boolean
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          class_id?: string
+          closes_at?: string
+          created_at?: string
+          id?: string
+          note?: string
+          opens_at?: string
+          owner_id?: string
+          questions?: NonNullable<Json>
+          show_key?: string
+          target_all?: boolean
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "hw_assignments_class_id_fkey"
+            columns: ["class_id"]
+            isOneToOne: false
+            referencedRelation: "exam_classes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      hw_photos: {
+        Row: {
+          assignment_id: string
+          created_at: string
+          id: string
+          owner_id: string
+          path: string
+          question_id: string
+          student_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          assignment_id: string
+          created_at?: string
+          id?: string
+          owner_id: string
+          path: string
+          question_id: string
+          student_id: string
+        }
+        Update: {
+          assignment_id?: string
+          created_at?: string
+          id?: string
+          owner_id?: string
+          path?: string
+          question_id?: string
+          student_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "hw_photos_assignment_id_fkey"
+            columns: ["assignment_id"]
+            isOneToOne: false
+            referencedRelation: "hw_assignments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hw_photos_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "exam_students"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      hw_submissions: {
+        Row: {
+          answers: NonNullable<Json>
+          assignment_id: string
+          id: string
+          objective_score: number | null
+          owner_id: string
+          student_id: string
+          teacher_note: string
+          teacher_score: number | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          answers?: NonNullable<Json>
+          assignment_id: string
+          id?: string
+          objective_score?: number | null
+          owner_id: string
+          student_id: string
+          teacher_note?: string
+          teacher_score?: number | null
+          updated_at?: string
+        }
+        Update: {
+          answers?: NonNullable<Json>
+          assignment_id?: string
+          id?: string
+          objective_score?: number | null
+          owner_id?: string
+          student_id?: string
+          teacher_note?: string
+          teacher_score?: number | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "hw_submissions_assignment_id_fkey"
+            columns: ["assignment_id"]
+            isOneToOne: false
+            referencedRelation: "hw_assignments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hw_submissions_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "exam_students"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      hw_targets: {
+        Row: {
+          assignment_id: string
+          student_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          assignment_id: string
+          student_id: string
+        }
+        Update: {
+          assignment_id?: string
+          student_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "hw_targets_assignment_id_fkey"
+            columns: ["assignment_id"]
+            isOneToOne: false
+            referencedRelation: "hw_assignments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hw_targets_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "exam_students"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       lesson_ai_prepared: {
         Row: {
           answer: string
@@ -2277,6 +2460,106 @@ export type Database = {
           title?: string
         }
         Relationships: []
+      }
+      offline_test_papers: {
+        Row: {
+          bytes: number | null
+          created_at: string
+          id: string
+          owner_id: string
+          pages: number
+          path: string | null
+          score: number | null
+          student_id: string
+          test_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          bytes?: number | null
+          created_at?: string
+          id?: string
+          owner_id: string
+          pages?: number
+          path?: string | null
+          score?: number | null
+          student_id: string
+          test_id: string
+          updated_at?: string
+        }
+        Update: {
+          bytes?: number | null
+          created_at?: string
+          id?: string
+          owner_id?: string
+          pages?: number
+          path?: string | null
+          score?: number | null
+          student_id?: string
+          test_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "offline_test_papers_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "exam_students"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "offline_test_papers_test_id_fkey"
+            columns: ["test_id"]
+            isOneToOne: false
+            referencedRelation: "offline_tests"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      offline_tests: {
+        Row: {
+          class_id: string
+          created_at: string
+          id: string
+          owner_id: string
+          released_at: string | null
+          subject: string
+          test_date: string
+          title: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          class_id: string
+          created_at?: string
+          id?: string
+          owner_id: string
+          released_at?: string | null
+          subject?: string
+          test_date?: string
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          class_id?: string
+          created_at?: string
+          id?: string
+          owner_id?: string
+          released_at?: string | null
+          subject?: string
+          test_date?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "offline_tests_class_id_fkey"
+            columns: ["class_id"]
+            isOneToOne: false
+            referencedRelation: "exam_classes"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       slide_game_photos: {
         Row: {

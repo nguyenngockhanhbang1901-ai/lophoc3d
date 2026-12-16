@@ -28,7 +28,7 @@ const SHORT: Record<BehaviorKind, string> = {
   len_bang: "Lên bảng",
   lam_tot: "Làm tốt",
   khong_lam_bai: "Không làm BT",
-  khong_chuan_bi: "Không chuẩn bị",
+  khong_chuan_bi: "Làm thiếu/chép thiếu",
   mat_trat_tu: "Mất trật tự",
 };
 

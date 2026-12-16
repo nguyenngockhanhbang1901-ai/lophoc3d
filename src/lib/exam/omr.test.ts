@@ -1,6 +1,19 @@
 import { describe, expect, it } from "vitest";
-import { apply, homography, readAnyCard, readCard, warpCard, type Gray, type Point } from "./omr";
+import {
+  apply,
+  homography,
+  markScale,
+  mergeReadings,
+  pickMarks,
+  readAnyCard,
+  readCard,
+  warpCard,
+  type CardReading,
+  type Gray,
+  type Point,
+} from "./omr";
 import { cardLayoutV1, printedCardLayouts } from "./paper-layout-v1";
+import { cardLayoutV2 } from "./paper-layout-v2";
 import { answersFromMarks, cardLayout, CARD, type CardLayout } from "./paper";
 import type { QuestionKind } from "./questions";
 
@@ -11,6 +24,8 @@ const kinds: QuestionKind[] = [
 ];
 const layout = cardLayout(kinds);
 
+type Paint = (dx: number, dy: number, r: number) => number | null;
+
 /** A photo of the card: card mm → pixels by `toPx`, some bubbles filled, a little noise. */
 function photo(
   toPx: number[],
@@ -19,6 +34,8 @@ function photo(
   height = 1000,
   faint = new Set<number>(),
   lay: CardLayout = layout,
+  /** a hand-drawn mark for some bubbles: brightness at (dx, dy) mm from the centre, or null */
+  paint = new Map<number, (dx: number, dy: number, r: number) => number | null>(),
 ): Gray {
   const fromPx = homography(
     [
@@ -69,7 +86,9 @@ function photo(
         const [mx, my] = apply(fromPx, [x, y]);
         const d = Math.hypot(mx - b.x, my - b.y);
         let v: number | null = null;
-        if (d <= b.r && filled.has(i)) v = 45;
+        const drawn = paint.get(i)?.(mx - b.x, my - b.y, b.r) ?? null;
+        if (drawn !== null) v = drawn;
+        else if (d <= b.r && filled.has(i)) v = 45;
         else if (d <= b.r && faint.has(i)) v = 160;
         else if (Math.abs(d - b.r) < 0.12)
           v = 90; // printed ring
@@ -206,12 +225,14 @@ describe("readCard", { timeout: 30_000 }, () => {
 
   it("still reads sheets printed with the earlier card layout, each with its own layout", () => {
     const old = cardLayoutV1(kinds);
+    const v2 = cardLayoutV2(kinds);
     const both = printedCardLayouts(kinds);
-    expect(both).toHaveLength(2);
+    expect(both).toHaveLength(3);
     // the same sheet, in each layout: Phần I answers A B C D A…, Phần III "1,25"
     for (const [lay, which] of [
       [layout, 0],
-      [old, 1],
+      [v2, 1],
+      [old, 2],
     ] as const) {
       const toPx = homography(
         [
@@ -262,5 +283,176 @@ describe("readCard", { timeout: 30_000 }, () => {
     for (let y = Math.round(cy - 40); y < cy + 40; y++)
       for (let x = Math.round(cx - 40); x < cx + 40; x++) g.data[y * g.width + x] = 200;
     expect(readCard(g, layout, qrCorners(tilted))).toBeNull();
+  });
+
+  it("finds a corner square that a pencil stroke runs into (a stricter darkness cut)", () => {
+    const g = photo(tilted, new Set([0]));
+    // a student's pencil line from the bottom-left square across the card's foot
+    const fromPx = homography(
+      [
+        [0, 0],
+        [layout.width, 0],
+        [layout.width, layout.height],
+        [0, layout.height],
+      ].map((p) => apply(tilted, p as Point)),
+      [
+        [0, 0],
+        [layout.width, 0],
+        [layout.width, layout.height],
+        [0, layout.height],
+      ],
+    )!;
+    const [fx, fy] = layout.fiducials[3]!;
+    for (let y = 0; y < g.height; y++)
+      for (let x = 0; x < g.width; x++) {
+        const [mx, my] = apply(fromPx, [x, y]);
+        if (Math.abs(my - fy) < 0.5 && mx > fx && mx < fx + 60) g.data[y * g.width + x] = 115;
+      }
+    const reading = readCard(g, layout, qrCorners(tilted));
+    expect(reading).not.toBeNull();
+    expect(reading!.filled[0]).toBe(true);
+    expect(reading!.filled.filter(Boolean)).toHaveLength(1);
+  });
+});
+
+describe("mergeReadings", () => {
+  const r = (darkness: number[]): CardReading => ({
+    darkness,
+    filled: darkness.map((d) => d >= 0.5),
+    unsure: darkness.map((d) => d >= 0.3 && d < 0.6),
+    toImage: [],
+    misfit: 0,
+  });
+
+  it("a mark flickering at the threshold does not stop two frames agreeing; it stays unsure", () => {
+    const m = mergeReadings(r([1, 0, 0.48]), r([1, 0, 0.53]));
+    expect(m.agree).toBe(true);
+    expect(m.flickering).toBe(1);
+    expect(m.reading.filled).toEqual([true, false, true]);
+    expect(m.reading.unsure).toEqual([false, false, true]);
+  });
+
+  it("a clear mark that changes between frames is a disagreement (the card moved)", () => {
+    const m = mergeReadings(r([1, 0, 0]), r([0, 1, 0]));
+    expect(m.agree).toBe(false);
+    expect(m.flickering).toBe(2);
+    expect(m.reading.unsure).toEqual([true, true, false]);
+  });
+});
+
+describe("markScale", () => {
+  it("a phone photo's empty bubbles (ring and letter, 0.3–0.46 of a filled one) read as empty", () => {
+    // contrast of a real 15-minute test card photographed on 08/12/2026: 8 filled, 32 empty
+    const filled = [0.62, 0.65, 0.64, 0.67, 0.64, 0.65, 0.68, 0.7];
+    const empty = [0.22, 0.27, 0.21, 0.28, 0.24, 0.19, 0.27, 0.3, 0.32, 0.25, 0.2, 0.35];
+    const d = markScale([...filled, ...empty, ...empty, ...empty.slice(0, 8)]);
+    expect(d.slice(0, 8).every((x) => x >= 0.65)).toBe(true);
+    expect(d.slice(8).every((x) => x < 0.3)).toBe(true);
+  });
+
+  it("a card with no marks stays empty (its printed letters are faint)", () => {
+    expect(markScale([0.1, 0.12, 0.15, 0.11, 0.2]).every((x) => x < 0.5)).toBe(true);
+  });
+});
+
+describe("hand-filled marks that are not clean", { timeout: 30_000 }, () => {
+  const at = (item: number, choice: number) =>
+    layout.bubbles.findIndex(
+      (b) => b.item === item && b.value.kind === "mcq" && b.value.choice === choice,
+    );
+  const tfAt = (item: number, statement: number, value: boolean) =>
+    layout.bubbles.findIndex(
+      (b) =>
+        b.item === item &&
+        b.value.kind === "tf" &&
+        b.value.statement === statement &&
+        b.value.value === value,
+    );
+  const firstTf = kinds.indexOf("tf");
+  /** answers of the first questions as read from a photo */
+  function read(filled: Set<number>, paint: Map<number, Paint>) {
+    const reading = readCard(
+      photo(tilted, filled, 1400, 1000, new Set(), layout, paint),
+      layout,
+      qrCorners(tilted),
+    )!;
+    expect(reading).not.toBeNull();
+    return { reading, ...answersFromMarks(kinds, layout.bubbles, reading.filled) };
+  }
+
+  it("a mark rubbed out and filled again elsewhere: the darker one is the answer", () => {
+    // Câu 1: B rubbed out (grey), C filled; ý a of the first đúng/sai: Đ rubbed out, S filled
+    const { answers, issues } = read(
+      new Set([at(0, 2), tfAt(firstTf, 0, false)]),
+      new Map<number, Paint>([
+        [at(0, 1), (dx, dy, r) => (Math.hypot(dx, dy) <= r ? 140 : null)],
+        [tfAt(firstTf, 0, true), (dx, dy, r) => (Math.hypot(dx, dy) <= r ? 140 : null)],
+      ]),
+    );
+    expect(answers[0]).toEqual({ kind: "mcq", choice: 2 });
+    expect(answers[firstTf]).toMatchObject({ kind: "tf", choices: [false, null, null, null] });
+    expect(issues.filter((i) => i.item === 0 || i.item === firstTf)).toEqual([]);
+  });
+
+  it("a bubble filled only in part (half the circle, a thick stroke) is still read", () => {
+    const { reading, answers } = read(
+      new Set(),
+      new Map<number, Paint>([
+        // Câu 1: the left half of A
+        [at(0, 0), (dx, dy, r) => (Math.hypot(dx, dy) <= r && dx < 0.2 ? 50 : null)],
+        // Câu 2: a thick stroke across D
+        [at(1, 3), (dx, dy, r) => (Math.hypot(dx, dy) <= r && Math.abs(dy) < r * 0.45 ? 55 : null)],
+      ]),
+    );
+    expect(answers[0]).toEqual({ kind: "mcq", choice: 0 });
+    expect(answers[1]).toEqual({ kind: "mcq", choice: 3 });
+    expect(reading.filled.filter(Boolean)).toHaveLength(2);
+  });
+
+  it("filling that spills over the circle, onto the next bubble's edge, keeps one answer", () => {
+    // Câu 3: B filled past its circle towards C; C gets a dark rim on its near side
+    const b = layout.bubbles[at(2, 1)]!;
+    const c = layout.bubbles[at(2, 2)]!;
+    const dir = Math.sign(c.x - b.x || c.y - b.y);
+    const alongX = c.x !== b.x;
+    const { answers, issues } = read(
+      new Set([at(2, 1)]),
+      new Map<number, Paint>([
+        [
+          at(2, 2),
+          (dx, dy, r) =>
+            Math.hypot(dx, dy) <= r && (alongX ? dx * dir : dy * dir) < -r * 0.35 ? 60 : null,
+        ],
+      ]),
+    );
+    expect(answers[2]).toEqual({ kind: "mcq", choice: 1 });
+    expect(issues.filter((i) => i.item === 2)).toEqual([]);
+  });
+
+  it("two marks equally dark are still a double answer for the teacher", () => {
+    const { answers, issues } = read(new Set([at(3, 0), at(3, 2)]), new Map<number, Paint>());
+    expect(answers[3]).toBeNull();
+    expect(issues).toContainEqual({ item: 3, text: "tô nhiều hơn một đáp án" });
+  });
+});
+
+describe("pickMarks", () => {
+  const bubbles = [0, 1, 2, 3].map((choice) => ({
+    item: 0,
+    value: { kind: "mcq" as const, choice },
+    x: 0,
+    y: 0,
+    r: 2,
+    label: "",
+  }));
+  it("keeps only a clearly darker mark, flags a close or pale one", () => {
+    expect(pickMarks(bubbles, [0.05, 0.55, 1, 0.1])).toEqual({
+      filled: [false, false, true, false],
+      unsure: [false, false, false, false],
+    });
+    expect(pickMarks(bubbles, [0.05, 0.7, 1, 0.1]).unsure[2]).toBe(true);
+    expect(pickMarks(bubbles, [0.05, 0.4, 0.05, 0]).filled).toEqual([false, true, false, false]);
+    expect(pickMarks(bubbles, [0.05, 0.4, 0.05, 0]).unsure[1]).toBe(true);
+    expect(pickMarks(bubbles, [0.9, 1, 0, 0]).filled).toEqual([true, true, false, false]);
   });
 });

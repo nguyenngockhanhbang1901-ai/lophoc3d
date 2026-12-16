@@ -114,6 +114,20 @@ describe("ScoreGrid", () => {
     );
     await waitFor(() => expect(cell.value).toBe("7,2"));
   });
+
+  it("saves 5,3 and never the first digit when 5 then 3 are typed (phone, 14/12/2026)", async () => {
+    fns.saveScores.mockClear();
+    render(<ScoreGrid data={data} onChanged={() => {}} onBonus={() => {}} onSubs={() => {}} />);
+    const cell = screen.getByLabelText("GK – Nguyễn Thị An") as HTMLInputElement;
+    cell.focus();
+    fireEvent.change(cell, { target: { value: "5" } });
+    fireEvent.change(cell, { target: { value: "53" } });
+    // the move went on to the next student (Bình), blurring An's box
+    expect(document.activeElement).toBe(screen.getByLabelText("GK – Trần Văn Bình"));
+    await waitFor(() => expect(cell.value).toBe("5,3"));
+    const sent = fns.saveScores.mock.calls.map((c) => c[0].data.cells[0].num);
+    expect(sent).toEqual([5.3]);
+  });
 });
 
 describe("matchesName", () => {

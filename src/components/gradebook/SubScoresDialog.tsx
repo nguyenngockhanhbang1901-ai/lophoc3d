@@ -38,6 +38,7 @@ import {
   formatNumber,
   formatScore,
   markRank,
+  isWholeMark,
   parseScore,
   shownBonus,
   subLabels,
@@ -48,6 +49,7 @@ import {
 } from "@/lib/gradebook/scores";
 import type { Student } from "./ScoreGrid";
 import { errorText } from "./files";
+import { selectOnFocus, typedText } from "./score-typing";
 
 const RANK_STYLE: Record<Rank, string> = {
   tot: "border-emerald-300 bg-emerald-50 text-emerald-700",
@@ -650,7 +652,27 @@ function SheetTable({
                     value={t}
                     disabled={busy}
                     title={g ? "Điểm 10 đổi từ điểm cộng" : undefined}
-                    onChange={(e) => onText(i, e.target.value)}
+                    data-score-cell={i}
+                    onFocus={selectOnFocus}
+                    onChange={(e) => {
+                      // the first keys in a box that has a mark replace it
+                      const v = typedText(e.currentTarget, t, e.target.value);
+                      if (v !== e.target.value) e.target.value = v;
+                      // a whole mark ("20" = 2,0; "72" = 7,2; "7,25") is put in shape and the
+                      // next box of this table gets the cursor, as in the main grid
+                      if (!isWholeMark(v)) return onText(i, v);
+                      onText(i, formatScore(parseScore(v) as number));
+                      const next = e.currentTarget
+                        .closest("tr")
+                        ?.querySelector<HTMLInputElement>(`[data-score-cell="${i + 1}"]`);
+                      next?.focus();
+                      next?.select();
+                    }}
+                    onBlur={(e) => {
+                      const n = parseScore(e.currentTarget.value);
+                      if (typeof n === "number" && formatScore(n) !== e.currentTarget.value)
+                        onText(i, formatScore(n));
+                    }}
                     className={`h-10 w-full rounded-lg border px-2 text-center text-base shadow-sm outline-none focus:border-blue-500 ${
                       p === "invalid"
                         ? "border-red-500"

@@ -55,22 +55,46 @@ function parseXml(text: string): Document {
   return doc;
 }
 
-function sheetPathOf(files: Record<string, Uint8Array>): string {
+export interface WorkbookTab {
+  /** the tab's name as Excel shows it */
+  name: string;
+  /** its part in the package, e.g. "xl/worksheets/sheet2.xml" */
+  path: string;
+  hidden: boolean;
+}
+
+/** Every tab of the workbook, in Excel's order. */
+export function workbookTabs(files: Record<string, Uint8Array>): WorkbookTab[] {
   const wb = files["xl/workbook.xml"];
   const rels = files["xl/_rels/workbook.xml.rels"];
+  const out: WorkbookTab[] = [];
   if (wb && rels) {
-    const first = parseXml(strFromU8(wb)).getElementsByTagNameNS(NS, "sheet")[0];
-    const rid = first?.getAttributeNS(
-      "http://schemas.openxmlformats.org/officeDocument/2006/relationships",
-      "id",
+    const targets = new Map(
+      Array.from(parseXml(strFromU8(rels)).getElementsByTagName("Relationship")).map((r) => [
+        r.getAttribute("Id"),
+        r.getAttribute("Target") ?? "",
+      ]),
     );
-    const rel = Array.from(parseXml(strFromU8(rels)).getElementsByTagName("Relationship")).find(
-      (r) => r.getAttribute("Id") === rid,
-    );
-    const target = rel?.getAttribute("Target");
-    if (target) return target.startsWith("/") ? target.slice(1) : `xl/${target}`;
+    for (const sh of Array.from(parseXml(strFromU8(wb)).getElementsByTagNameNS(NS, "sheet"))) {
+      const rid = sh.getAttributeNS(
+        "http://schemas.openxmlformats.org/officeDocument/2006/relationships",
+        "id",
+      );
+      const target = targets.get(rid);
+      if (!target) continue;
+      const path = target.startsWith("/") ? target.slice(1) : `xl/${target.replace(/^\.\//, "")}`;
+      // chart sheets and the like are not worksheets
+      if (!files[path] || !path.includes("worksheets/")) continue;
+      out.push({
+        name: sh.getAttribute("name") ?? path,
+        path,
+        hidden: (sh.getAttribute("state") ?? "visible") !== "visible",
+      });
+    }
   }
-  return "xl/worksheets/sheet1.xml";
+  if (!out.length && files["xl/worksheets/sheet1.xml"])
+    out.push({ name: "Sheet1", path: "xl/worksheets/sheet1.xml", hidden: false });
+  return out;
 }
 
 function sharedStrings(files: Record<string, Uint8Array>): string[] {
@@ -141,12 +165,59 @@ export function unzipXlsx(bytes: Uint8Array): Record<string, Uint8Array> {
   }
 }
 
-export function readSmasSheet(bytes: Uint8Array): SmasSheet {
+export interface SmasTab extends WorkbookTab {
+  /** the tab read as a SMAS score sheet, or why it is not one */
+  sheet: SmasSheet | null;
+  error: string | null;
+}
+
+/** Every tab of the file, each read as a SMAS score sheet when it is one (a file may hold
+ * several classes or subjects, or extra tabs such as instructions). */
+export function readSmasWorkbook(bytes: Uint8Array): SmasTab[] {
   const files = unzipXlsx(bytes);
-  const sheetPath = sheetPathOf(files);
+  const shared = sharedStrings(files);
+  const tabs = workbookTabs(files);
+  if (!tabs.length) throw new Error("File không có trang tính");
+  return tabs.map((t) => {
+    try {
+      return { ...t, sheet: readTab(files, t.path, shared), error: null };
+    } catch (e) {
+      return { ...t, sheet: null, error: e instanceof Error ? e.message : "Không đọc được" };
+    }
+  });
+}
+
+/** The tabs, or the reason when none of them is a SMAS score sheet. */
+export function smasTabsOrError(tabs: SmasTab[]): SmasTab[] {
+  if (tabs.some((t) => t.sheet)) return tabs;
+  throw new Error(
+    tabs.length > 1
+      ? `Không tab nào trong ${tabs.length} tab của file là sổ điểm SMAS. Hãy dùng file Excel tải từ SMAS (Sổ điểm → Xuất Excel).`
+      : (tabs[0]?.error ?? "File không có trang tính"),
+  );
+}
+
+/** The first tab that is a SMAS score sheet (or the given tab). */
+export function readSmasSheet(bytes: Uint8Array, sheetPath?: string): SmasSheet {
+  const tabs = readSmasWorkbook(bytes);
+  const pick = sheetPath
+    ? tabs.find((t) => t.path === sheetPath)
+    : (tabs.find((t) => t.sheet && !t.hidden) ?? tabs.find((t) => t.sheet));
+  if (pick?.sheet) return pick.sheet;
+  throw new Error(
+    pick?.error ??
+      tabs[0]?.error ??
+      "Không nhận ra cột điểm. Hãy dùng file Excel tải từ SMAS (Sổ điểm → Xuất Excel).",
+  );
+}
+
+function readTab(
+  files: Record<string, Uint8Array>,
+  sheetPath: string,
+  shared: string[],
+): SmasSheet {
   const sheetFile = files[sheetPath];
   if (!sheetFile) throw new Error("File không có trang tính");
-  const shared = sharedStrings(files);
   const rows = readRows(parseXml(strFromU8(sheetFile)));
   const val = (r: number, c: string) => {
     const cell = rows.get(r)?.get(c);
@@ -209,7 +280,7 @@ export function readSmasSheet(bytes: Uint8Array): SmasSheet {
   }
 
   const out: SmasRow[] = [];
-  const last = Math.max(...rows.keys());
+  const last = rows.size ? Math.max(...rows.keys()) : 0;
   for (let n = headerRow + 1; n <= last; n++) {
     const name = String(val(n, nameCol) ?? "").trim();
     const smasId = String(val(n, idCol) ?? "").trim();

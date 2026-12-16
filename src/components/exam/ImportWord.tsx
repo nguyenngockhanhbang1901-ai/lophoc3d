@@ -39,6 +39,16 @@ export interface ImportedForSave {
  * "Nhập từ Word": read the file in the browser, split it into questions, let the teacher review
  * each one next to what the file said, fix any of them in the normal editor, then save.
  */
+/** A question with no options and no key: in slide/homework mode it is an essay (tự luận). */
+function isEssayBody(body: QuestionBody): boolean {
+  return body.data.kind === "short" && !body.data.answers.some((a) => a.trim());
+}
+const NO_KEY_ISSUE = /^Không thấy phương án A–D/;
+/** The file's problems with a question; "no key" is no problem for an essay. */
+function openIssues(q: { body: QuestionBody; issues: string[] }, slide: boolean): string[] {
+  return slide && isEssayBody(q.body) ? q.issues.filter((i) => !NO_KEY_ISSUE.test(i)) : q.issues;
+}
+
 export function ImportWord({
   userId,
   bankTitle,
@@ -137,19 +147,23 @@ export function ImportWord({
   const stats = useMemo(() => {
     const list = items ?? [];
     const count = (k: string) => list.filter((q) => q.body.data.kind === k).length;
+    const essays = slide ? list.filter((q) => isEssayBody(q.body)).length : 0;
     return {
       total: list.length,
       mcq: count("mcq"),
       tf: count("tf"),
-      short: count("short"),
-      issues: list.filter((q) => q.issues.length && !q.edited).length,
+      short: count("short") - essays,
+      essay: essays,
+      issues: list.filter((q) => openIssues(q, slide).length && !q.edited).length,
       chosen: list.filter((q) => q.include).length,
     };
-  }, [items]);
+  }, [items, slide]);
 
   const update = (key: number, patch: Partial<Item>) =>
     setItems((list) => list?.map((q) => (q.key === key ? { ...q, ...patch } : q)) ?? null);
-  const shown = (items ?? []).filter((q) => !onlyIssues || (q.issues.length && !q.edited));
+  const shown = (items ?? []).filter(
+    (q) => !onlyIssues || (openIssues(q, slide).length && !q.edited),
+  );
   /** what still has to be fixed (exam mode): kept questions with an open problem */
   const blocking = (items ?? []).filter(
     (q) => q.include && (questionGaps(q.body).length > 0 || (!q.edited && q.issues.length > 0)),
@@ -211,7 +225,8 @@ export function ImportWord({
           <div className="flex flex-wrap items-center gap-3 rounded-md bg-muted p-2 text-sm">
             <span>
               Tách được <strong>{stats.total}</strong> câu: {stats.mcq} trắc nghiệm, {stats.tf}{" "}
-              đúng/sai, {stats.short} trả lời ngắn.
+              đúng/sai, {stats.short} trả lời ngắn
+              {slide ? `, ${stats.essay} tự luận` : ""}.
             </span>
             {stats.issues > 0 ? (
               <span className="text-amber-800">
@@ -264,7 +279,10 @@ export function ImportWord({
 
           <ol className="grid max-h-[55vh] gap-3 overflow-y-auto pr-1">
             {shown.map((q) => {
-              const pending = q.edited ? questionGaps(q.body) : q.issues;
+              const essay = slide && isEssayBody(q.body);
+              const pending = q.edited
+                ? questionGaps(q.body).filter(() => !essay)
+                : openIssues(q, slide);
               return (
                 <li
                   key={q.key}
@@ -280,7 +298,7 @@ export function ImportWord({
                       Câu {q.number ?? q.key + 1}
                     </label>
                     <span className="rounded bg-muted px-1.5 py-0.5">
-                      {KIND_LABEL[q.body.data.kind]}
+                      {essay ? "Tự luận" : KIND_LABEL[q.body.data.kind]}
                     </span>
                     <select
                       className="rounded border bg-background px-1 py-0.5"
@@ -320,7 +338,12 @@ export function ImportWord({
                       <div className="mb-1 text-xs font-medium text-muted-foreground">
                         Web nhận được (đáp án tô xanh)
                       </div>
-                      <QuestionView body={q.body} showAnswer />
+                      <QuestionView body={q.body} showAnswer={!essay} />
+                      {essay && (
+                        <p className="mt-1 text-xs text-emerald-700">
+                          Câu tự luận: học sinh làm ra giấy, chụp ảnh gửi lên.
+                        </p>
+                      )}
                     </div>
                     <div>
                       <div className="mb-1 text-xs font-medium text-muted-foreground">

@@ -1,12 +1,28 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { unzipSync } from "fflate";
-import { bookColumnsFrom, fillSmasSheet, readSmasSheet } from "./smas";
-import { exportFills, mergeImportedColumns, planImport } from "./smas-plan";
+import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 import {
+  bookColumnsFrom,
+  fillSmasSheet,
+  readSmasSheet,
+  readSmasWorkbook,
+  smasTabsOrError,
+} from "./smas";
+import {
+  defaultWay,
+  exportFills,
+  importColumnPlan,
+  mergeImportedColumns,
+  planImport,
+  splitImport,
+} from "./smas-plan";
+import {
+  BEHAVIOR_LABEL,
+  DEFAULT_POINTS,
   DEFAULT_RULE,
   adjusted,
+  autoBonus,
   defaultColumns,
   effectiveValues,
   parseScore,
@@ -85,6 +101,9 @@ describe("scores", () => {
     expect(parseScore("8,5")).toBe(8.5);
     expect(parseScore(" 10 ")).toBe(10);
     expect(parseScore("")).toBe(null);
+    expect(parseScore("7,")).toBe(7);
+    expect(parseScore("10.")).toBe(10);
+    expect(parseScore(",5")).toBe("invalid");
     expect(parseScore("10.5")).toBe("invalid");
     expect(parseScore("7.255")).toBe("invalid");
     // digits alone get their comma: 6 = 6,0, 72 = 7,2, 10 = 10,0, 725 = 7,25
@@ -276,5 +295,136 @@ describe("điểm phụ và cộng/trừ tự động", () => {
       provisional: 7.5,
     });
     expect(termAverage(cols, { tx1: 7, gk: 8 }).provisional).toBe(7.7);
+  });
+});
+
+describe("vào điểm hàng loạt: bulkCells", () => {
+  it("a blank clears the typed mark of a named column but keeps a green 10", async () => {
+    const { bulkCells } = await import("./scores");
+    const col = {
+      key: "tx1",
+      kind: "tx" as const,
+      label: "TX1",
+      subs: { labels: ["1.1", "1.2"], mode: "avg" as const },
+    };
+    const before = [
+      { slot: 0, num: 8, green: false },
+      { slot: 1, num: 10, green: true },
+    ];
+    expect(bulkCells(col, before, { kind: "slot", slot: 0 }, null)).toEqual([before[1]]);
+    expect(bulkCells(col, before, { kind: "slot", slot: 1 }, null)).toEqual(before);
+  });
+});
+
+/** The SMAS fixture with an instructions tab first and the score sheet copied into a second tab. */
+function multiTab(): Uint8Array {
+  const files = unzipSync(fixture());
+  const sheet = strFromU8(files["xl/worksheets/sheet1.xml"]!);
+  files["xl/worksheets/sheet2.xml"] = strToU8(
+    '<?xml version="1.0"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>Hướng dẫn</t></is></c></row></sheetData></worksheet>',
+  );
+  files["xl/worksheets/sheet3.xml"] = strToU8(sheet);
+  files["xl/workbook.xml"] = strToU8(
+    strFromU8(files["xl/workbook.xml"]!).replace(
+      /<sheets>.*<\/sheets>/,
+      '<sheets><sheet name="Hướng dẫn" sheetId="2" r:id="rId9" /><sheet name="Toán 11A1" sheetId="1" r:id="rId1" /><sheet name="Bản sao" sheetId="3" r:id="rId10" state="hidden" /></sheets>',
+    ),
+  );
+  files["xl/_rels/workbook.xml.rels"] = strToU8(
+    strFromU8(files["xl/_rels/workbook.xml.rels"]!).replace(
+      "</Relationships>",
+      '<Relationship Id="rId9" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/><Relationship Id="rId10" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet3.xml"/></Relationships>',
+    ),
+  );
+  return zipSync(files);
+}
+
+describe("SMAS file with several tabs", () => {
+  it("lists every tab and reads the ones that are SMAS score sheets", () => {
+    const tabs = readSmasWorkbook(multiTab());
+    expect(tabs.map((t) => [t.name, !!t.sheet, t.hidden])).toEqual([
+      ["Hướng dẫn", false, false],
+      ["Toán 11A1", true, false],
+      ["Bản sao", true, true],
+    ]);
+    expect(tabs[0]!.error).toMatch(/SMAS/);
+    expect(tabs[2]!.sheet!.sheetPath).toBe("xl/worksheets/sheet3.xml");
+  });
+  it("takes the first visible score sheet when no tab is named", () => {
+    const s = readSmasSheet(multiTab());
+    expect(s.sheetPath).toBe("xl/worksheets/sheet1.xml");
+    expect(s.className).toBe("11A1");
+    expect(readSmasSheet(multiTab(), "xl/worksheets/sheet3.xml").sheetPath).toBe(
+      "xl/worksheets/sheet3.xml",
+    );
+  });
+  it("says so when no tab is a score sheet", () => {
+    const tabs = readSmasWorkbook(multiTab()).map((t) => ({ ...t, sheet: null }));
+    expect(() => smasTabsOrError(tabs)).toThrow(/Không tab nào trong 3 tab/);
+  });
+  it("says which book column every file column goes into and how it starts", () => {
+    const sheet = readSmasSheet(fixture());
+    const cols = bookColumnsFrom(sheet);
+    const fresh = importColumnPlan(sheet, cols, null);
+    expect(fresh.rows.map((r) => r.to)).toEqual(cols.map((c) => c.label));
+    expect(fresh.rows.every((r) => r.state === "new" && defaultWay(r) === "fill")).toBe(true);
+    const tx1 = cols.find((c) => c.kind === "tx")!;
+    const gk = cols.find((c) => c.kind === "gk")!;
+    const ck = cols.find((c) => c.kind === "ck")!;
+    const existing = {
+      columns: [
+        { ...tx1, subs: { labels: ["O1"], mode: "avg" as const, split: true } },
+        ...cols.filter((c) => c.key !== tx1.key && c.kind !== "ck"),
+        { key: "old", kind: "tx" as const, label: "TX9", smasCode: "X" },
+      ],
+      filled: { [gk.key]: 30 },
+      marks: { [tx1.key]: { s1: 8 } },
+    };
+    const cells = [
+      { studentId: "s1", key: tx1.key, num: 8, txt: null },
+      { studentId: "s2", key: tx1.key, num: 6, txt: null },
+    ];
+    const plan = importColumnPlan(sheet, cols, existing, cells);
+    const by = (k: string) => plan.rows.find((r) => r.key === k)!;
+    expect(by(tx1.key)).toMatchObject({ state: "subs", same: 1 });
+    expect(defaultWay(by(tx1.key))).toBe("skip");
+    expect(by(gk.key)).toMatchObject({ state: "marks", has: 30 });
+    expect(defaultWay(by(gk.key))).toBe("keep");
+    expect(by(ck.key).state).toBe("new");
+    expect(plan.dropped).toEqual(["TX9"]);
+  });
+
+  it("splits the file's marks by the way each column is imported", () => {
+    const cells = [
+      { studentId: "a", key: "tx1", num: 8, txt: null },
+      { studentId: "a", key: "tx2", num: 7, txt: null },
+      { studentId: "b", key: "tx2", num: 5, txt: null },
+      { studentId: "a", key: "gk", num: 9, txt: null },
+      { studentId: "a", key: "ck", num: 6, txt: null },
+      { studentId: "a", key: "nx", num: null, txt: "Tốt" },
+    ];
+    const out = splitImport(cells, { tx1: "keep", tx2: "new", gk: "over", ck: "skip" });
+    expect(out.fill.map((c) => c.key)).toEqual(["tx1", "nx"]);
+    expect(out.over.map((c) => c.key)).toEqual(["gk"]);
+    expect(out.subs).toEqual([
+      {
+        key: "tx2",
+        way: "new",
+        cells: [
+          { studentId: "a", num: 7 },
+          { studentId: "b", num: 5 },
+        ],
+      },
+    ]);
+  });
+});
+
+describe("points of the in-class records", () => {
+  it("Không làm bài tập −1, Làm thiếu/chép thiếu bài −0,5", () => {
+    expect(BEHAVIOR_LABEL.khong_lam_bai).toBe("Không làm bài tập");
+    expect(DEFAULT_POINTS.khong_lam_bai).toBe(-1);
+    expect(BEHAVIOR_LABEL.khong_chuan_bi).toBe("Làm thiếu/chép thiếu bài");
+    expect(DEFAULT_POINTS.khong_chuan_bi).toBe(-0.5);
+    expect(autoBonus({ khong_lam_bai: 2, khong_chuan_bi: 3 }, {})).toEqual({ plus: 0, minus: 3.5 });
   });
 });

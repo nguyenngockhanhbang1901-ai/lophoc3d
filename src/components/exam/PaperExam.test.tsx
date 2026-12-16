@@ -142,6 +142,22 @@ describe("optionColumns", () => {
     ).toBe(1);
     expect(optionColumns(["a", "b", "c", "d"], true)).toBe(2);
   });
+
+  it("beside a figure (60 % of the line) fewer fit; đúng/sai statements go at most two a line", async () => {
+    const { optionColumns } = await import("@/lib/exam/paper");
+    const nps = ["giao điểm của $NP$ và $CD$", "giao điểm của $NP$ và $DA$", "b", "c"];
+    expect(optionColumns(nps, false, 0.6)).toBe(2);
+    expect(optionColumns(["$B'C$", "$B'C'$", "$BC$", "$AB$"], false, 0.6)).toBe(4);
+    expect(optionColumns(["Đúng.", "Sai.", "Có.", "Không."], false, 1, "tf")).toBe(2);
+    expect(
+      optionColumns(
+        ["Gọi $O$ là giao điểm của $AB'$ và $A'B$. Giao tuyến của hai mặt phẳng là $C'O$.", "a"],
+        false,
+        1,
+        "tf",
+      ),
+    ).toBe(1);
+  });
 });
 
 describe("EditList (scanner corrections)", () => {

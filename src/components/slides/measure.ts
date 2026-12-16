@@ -1,27 +1,10 @@
-import katex from "katex";
+import { mathHtml, richHtml } from "./rich";
 import { REFERENCE_WIDTH, type SlideElement } from "@/lib/slides/types";
 import type { Measure } from "@/lib/slides/fit";
 import { textSizeCqw } from "./SlideCanvas";
 
 const REFERENCE_HEIGHT = (REFERENCE_WIDTH * 9) / 16;
-const MACROS = { "\\ss": "\\mathrel{/\\mkern-5mu/}" };
-const escape = (s: string) =>
-  s.replace(
-    /[&<>"]/g,
-    (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c] as string,
-  );
-
-/** Same markup MathText draws, as a string, so the probe measures what the slide will show. */
-export function mathHtml(text: string): string {
-  return text
-    .split("$")
-    .map((part, i) =>
-      i % 2 === 0
-        ? escape(part)
-        : `<span class="math-inline">${katex.renderToString(part, { throwOnError: false, macros: { ...MACROS } })}</span>`,
-    )
-    .join("");
-}
+export { mathHtml };
 
 let probe: HTMLDivElement | null = null;
 /**
@@ -51,6 +34,6 @@ export const domMeasure: Measure = (el: SlideElement) => {
   probe.style.fontSize = `${(textSizeCqw(el) * REFERENCE_WIDTH) / 100}px`;
   probe.style.fontWeight = (el.bold ?? el.type === "title") ? "700" : "400";
   probe.style.fontStyle = el.italic ? "italic" : "normal";
-  probe.innerHTML = mathHtml(el.text || " ");
+  probe.innerHTML = el.rich ? richHtml(el.rich, el.fit ?? 1) : mathHtml(el.text || " ");
   return (probe.scrollHeight / REFERENCE_HEIGHT) * 100;
 };

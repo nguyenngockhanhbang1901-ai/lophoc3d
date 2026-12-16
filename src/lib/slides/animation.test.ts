@@ -135,3 +135,42 @@ describe("lesson timeline (Enter forward, Backspace back)", () => {
     expect(t[5]).toMatchObject({ slideIndex: 2, activityIndex: 1, steps: 0 });
   });
 });
+
+describe("Từng đoạn (paragraph by paragraph)", () => {
+  it("gives each later paragraph with text its own Enter and pushes what follows", async () => {
+    const { appearances, stepCount, shownParagraphs, visibleIds } = await import("./animation");
+    const el = (id: string, extra: object) => ({
+      id,
+      type: "text" as const,
+      x: 0,
+      y: 0,
+      w: 10,
+      h: 10,
+      text: "",
+      anim: "enter" as const,
+      ...extra,
+    });
+    const slide = {
+      id: "s",
+      layout: "blank",
+      order: ["t", "list", "after"],
+      elements: [
+        el("t", { type: "title", text: "Tiêu đề", anim: "immediate" }),
+        el("list", { text: "Một\n\nHai\nBa", byParagraph: true }),
+        el("after", { text: "Sau" }),
+      ],
+    };
+    expect(appearances(slide).map((a) => [a.id, a.step, a.last])).toEqual([
+      ["t", 0, 0],
+      ["list", 1, 3],
+      ["after", 4, 4],
+    ]);
+    expect(stepCount(slide)).toBe(4);
+    expect(visibleIds(slide, 1).has("list")).toBe(true);
+    // the empty line comes with "Một"
+    expect(shownParagraphs(slide, 1).get("list")).toBe(2);
+    expect(shownParagraphs(slide, 2).get("list")).toBe(3);
+    expect(shownParagraphs(slide, 3).has("list")).toBe(false);
+    expect(shownParagraphs(slide, 0).has("list")).toBe(false);
+  });
+});

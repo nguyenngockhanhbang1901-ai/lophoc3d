@@ -1,4 +1,9 @@
 import { MAX_IMAGE_SRC_LENGTH } from "@/lib/slides/types";
+import {
+  LESSON_MEDIA_BUCKET,
+  type LessonMediaType,
+  type MediaUploadSlot,
+} from "@/lib/slides/media-store";
 
 /** Pictures and models are kept inside the lesson itself, so uploads must stay small. */
 export const MAX_INLINE_LENGTH = MAX_IMAGE_SRC_LENGTH - 1000;
@@ -95,3 +100,32 @@ export async function imageThumb(src: string): Promise<string> {
 }
 /** File name without its extension, as a starting name for the library. */
 export const baseName = (name: string) => name.replace(/\.[^.]+$/, "").slice(0, 150);
+
+/**
+ * Sends pictures to the lessons' picture store (lesson-media) and gives their addresses, in the
+ * same order. `slots` is the lessonMediaUploads server function (signed upload links).
+ */
+export async function uploadLessonImages(
+  blobs: Blob[],
+  slots: (files: { type: LessonMediaType; size: number }[]) => Promise<MediaUploadSlot[]>,
+  onProgress?: (done: number, total: number) => void,
+): Promise<string[]> {
+  const out: string[] = [];
+  const { supabase } = await import("@/integrations/supabase/client");
+  for (let start = 0; start < blobs.length; start += 200) {
+    const batch = blobs.slice(start, start + 200);
+    const links = await slots(
+      batch.map((b) => ({ type: (b.type || "image/png") as LessonMediaType, size: b.size })),
+    );
+    for (let i = 0; i < batch.length; i++) {
+      const link = links[i]!;
+      const { error } = await supabase.storage
+        .from(LESSON_MEDIA_BUCKET)
+        .uploadToSignedUrl(link.path, link.token, batch[i]!, { contentType: batch[i]!.type });
+      if (error) throw new Error("Không gửi được ảnh lên kho ảnh");
+      out.push(link.url);
+      onProgress?.(out.length, blobs.length);
+    }
+  }
+  return out;
+}

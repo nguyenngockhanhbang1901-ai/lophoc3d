@@ -61,7 +61,8 @@ export const isNumeric = (c: BookColumn) => c.kind === "tx" || c.kind === "gk" |
  * read with the comma put in: "6" = 6,0, "72" = 7,2, "10" or "100" = 10,0, "725" = 7,25.
  */
 export function parseScore(text: string): number | null | "invalid" {
-  const t = text.trim().replace(",", ".");
+  // "7," (comma typed, no decimals yet) is 7,0
+  const t = text.trim().replace(",", ".").replace(/^(\d{1,2})\.$/, "$1");
   if (!t) return null;
   if (/^\d{2,3}$/.test(t)) {
     if (t === "10" || t === "100") return 10;
@@ -171,7 +172,8 @@ export const BEHAVIOR_LABEL: Record<BehaviorKind, string> = {
   len_bang: "Lên bảng",
   lam_tot: "Làm tốt nhiệm vụ",
   khong_lam_bai: "Không làm bài tập",
-  khong_chuan_bi: "Không chuẩn bị bài",
+  // the key stays (records keep it); shown as "Làm thiếu/chép thiếu bài" since 15/12/2026
+  khong_chuan_bi: "Làm thiếu/chép thiếu bài",
   mat_trat_tu: "Mất trật tự",
 };
 export const BEHAVIOR_POSITIVE: Record<BehaviorKind, boolean> = {
@@ -322,7 +324,7 @@ export const DEFAULT_POINTS: Record<BehaviorKind, number> = {
   len_bang: 1,
   lam_tot: 2,
   khong_lam_bai: -1,
-  khong_chuan_bi: -1,
+  khong_chuan_bi: -0.5,
   mat_trat_tu: -1,
 };
 
@@ -457,4 +459,63 @@ export function markRank(v: number): Rank {
   if (v >= 6.5) return "kha";
   if (v >= 5) return "dat";
   return "chua_dat";
+}
+
+// ---- "Vào điểm hàng loạt": one column (or one sub-score column) typed for the whole class ----
+
+/**
+ * Where a bulk entry goes: the column's own mark (a column without sub-scores), one named
+ * sub-score column (its slot), a new named sub-score column, or one more "Điểm ở lớp" mark of
+ * a split column (each student's next free place).
+ */
+export type BulkTarget =
+  { kind: "column" } | { kind: "slot"; slot: number } | { kind: "new" } | { kind: "class" };
+
+/** The slot a bulk entry writes (null for "column" and "class", which have none shared). */
+export function bulkSlot(col: BookColumn, target: BulkTarget): number | null {
+  if (target.kind === "slot") {
+    const i = col.subs ? labelIndex(col, target.slot) : null;
+    if (i === null || i >= (col.subs?.labels.length ?? 0))
+      throw new Error("Không có cột điểm phụ này");
+    return target.slot;
+  }
+  if (target.kind === "new") {
+    const n = col.subs?.labels.length ?? 0;
+    if (n >= MAX_SUBS) throw new Error(`Cột ${col.label} đã đủ ${MAX_SUBS} điểm phụ`);
+    return subSlot(col, n);
+  }
+  return null;
+}
+
+/**
+ * One student's sub-scores after a bulk entry: a blank clears a named slot (green 10s from the
+ * bonus are kept), and adds nothing elsewhere.
+ */
+export function bulkCells(
+  col: BookColumn,
+  before: SubCell[],
+  target: BulkTarget,
+  num: number | null,
+): SubCell[] {
+  if (target.kind === "class") {
+    if (!col.subs?.split) throw new Error("Cột này không có Điểm ở lớp");
+    if (num === null) return before;
+    const slot = firstFreeSlot(classCells(before));
+    if (slot >= ONLINE_BASE) throw new Error(`Đã đủ ${ONLINE_BASE} điểm ở lớp`);
+    return [...before, { slot, num, green: false }].sort((a, b) => a.slot - b.slot);
+  }
+  const slot = bulkSlot(col, target);
+  if (slot === null) return before;
+  // a blank (or "Xóa điểm") removes the typed mark; a green 10 from the bonus stays
+  return num === null
+    ? before.filter((c) => c.slot !== slot || c.green)
+    : placeSub(before, slot, num);
+}
+
+/**
+ * A typed mark that is complete as it stands: two digits ("72" = 7,2; "10" = 10,0) or two
+ * decimals ("7,25"). Typing one moves on to the next student by itself.
+ */
+export function isWholeMark(text: string): boolean {
+  return /^(\d\d|\d{1,2}[.,]\d\d)$/.test(text.trim()) && parseScore(text) !== "invalid";
 }

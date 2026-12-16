@@ -1,6 +1,7 @@
 // Teacher: per-question analysis of an assignment, and closing an assignment early.
 import {
   chosenScore,
+  assignedStudents,
   readSettings,
   scoreAttempt,
   studentAnswerSchema,
@@ -50,7 +51,10 @@ export async function questionAnalysis(
     db.from("exam_attempts").select("*").eq("assignment_id", assignment.id),
   ]);
   const names = new Map(
-    ((students ?? []) as { id: string; full_name: string }[]).map((s) => [s.id, s.full_name]),
+    assignedStudents(settings, (students ?? []) as { id: string; full_name: string }[]).map((s) => [
+      s.id,
+      s.full_name,
+    ]),
   );
   const attempts = (rows ?? []) as AttemptRow[];
   // the paper that counts for each student, by the assignment's score rule

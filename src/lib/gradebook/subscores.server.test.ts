@@ -12,6 +12,8 @@ const {
   splitColumn,
   mergeColumn,
   setClassSubs,
+  setBulkSubs,
+  clearColumns,
 } = await import("./subscores.server");
 
 const BOOK = "b0000000-0000-4000-8000-000000000000";
@@ -249,5 +251,98 @@ describe("điểm phụ on the server", () => {
     await removeSubColumn(b, "t", "tx1", 30);
     const cols = db.rows("gb_books")[0]!["columns"] as { subs: { labels: string[] } }[];
     expect(cols[0]!.subs.labels).toEqual([]);
+  });
+
+  it("vào điểm hàng loạt: replaces a named column, adds a new one, turns sub-scores on", async () => {
+    const BINH = "b1000000-0000-4000-8000-000000000000";
+    db.rows("exam_students").push({ id: BINH, class_id: CLASS, full_name: "Bình" });
+    const b = book([tx("tx1", "TX1", { labels: ["1.1", "1.2"], mode: "avg" }), tx("tx2", "TX2")]);
+    await setSub(b, AN, "tx1", 1, 4);
+    await setSub(b, BINH, "tx1", 1, 6);
+    // column 1.2 replaced as a whole: An gets 9, Bình's blank clears her 6
+    expect(
+      await setBulkSubs(b, "tx1", { kind: "slot", slot: 1 }, [
+        { studentId: AN, num: 9 },
+        { studentId: BINH, num: null },
+      ]),
+    ).toEqual({ slot: 1, label: "1.2" });
+    expect(subs()).toEqual([[1, 9, false]]);
+    expect(db.rows("gb_subscores").some((r) => r["student_id"] === BINH)).toBe(false);
+    // a new column 1.3 for the class
+    expect(
+      await setBulkSubs(b, "tx1", { kind: "new" }, [
+        { studentId: AN, num: 7 },
+        { studentId: BINH, num: 8 },
+      ]),
+    ).toEqual({ slot: 2, label: "1.3" });
+    expect(subs()).toEqual([
+      [1, 9, false],
+      [2, 7, false],
+    ]);
+    const labels = () =>
+      (db.rows("gb_books")[0]!["columns"] as { key: string; subs?: { labels: string[] } }[]).map(
+        (c) => c.subs?.labels ?? null,
+      );
+    expect(labels()).toEqual([["1.1", "1.2", "1.3"], null]);
+    // a plain TX column with marks: they become 2.1, the bulk marks 2.2
+    db.rows("gb_scores").push({ book_id: BOOK, student_id: AN, column_key: "tx2", num: 5 });
+    expect(
+      await setBulkSubs(b, "tx2", { kind: "new" }, [
+        { studentId: AN, num: 6 },
+        { studentId: BINH, num: null },
+      ]),
+    ).toEqual({ slot: 1, label: "2.2" });
+    expect(labels()[1]).toEqual(["2.1", "2.2"]);
+    await expect(
+      setBulkSubs(b, "tx1", { kind: "slot", slot: 7 }, [{ studentId: AN, num: 1 }]),
+    ).rejects.toThrow("Không có cột điểm phụ này");
+    await expect(
+      setBulkSubs(b, "tx1", { kind: "new" }, [{ studentId: AN, num: null }]),
+    ).rejects.toThrow("Chưa nhập điểm nào");
+  });
+
+  it("vào điểm hàng loạt: one more Điểm ở lớp mark, or an online column, of a split column", async () => {
+    const b = book([tx("tx1", "TX1", { labels: ["O1"], mode: "avg", split: true })]);
+    await setSub(b, AN, "tx1", 0, 8);
+    await setSub(b, AN, "tx1", 30, 5);
+    expect(await setBulkSubs(b, "tx1", { kind: "class" }, [{ studentId: AN, num: 6 }])).toEqual({
+      slot: null,
+      label: null,
+    });
+    expect(await setBulkSubs(b, "tx1", { kind: "new" }, [{ studentId: AN, num: 9 }])).toEqual({
+      slot: 31,
+      label: "O2",
+    });
+    expect(subs()).toEqual([
+      [0, 8, false],
+      [1, 6, false],
+      [30, 5, false],
+      [31, 9, false],
+    ]);
+  });
+
+  it("xóa điểm nhiều cột: empties plain cells and typed sub-scores, keeps green 10s", async () => {
+    const b = book([tx("tx1", "TX1", { labels: ["1.1", "1.2"], mode: "avg" }), tx("tx2", "TX2")]);
+    await setSub(b, AN, "tx1", 0, 4);
+    db.rows("gb_subscores").push({
+      book_id: BOOK,
+      student_id: AN,
+      column_key: "tx1",
+      slot: 1,
+      num: 10,
+      green: true,
+    });
+    db.rows("gb_scores").push({ book_id: BOOK, student_id: AN, column_key: "tx2", num: 5 });
+    await setSub(b, AN, "tx1", 2, 7);
+    // only column 1.3 first, then the whole of TX1 with TX2
+    await clearColumns(b, [{ key: "tx1", slots: [2] }]);
+    expect(subs()).toEqual([
+      [0, 4, false],
+      [1, 10, true],
+    ]);
+    await clearColumns(b, [{ key: "tx1" }, { key: "tx2" }]);
+    expect(subs()).toEqual([[1, 10, true]]);
+    expect(db.rows("gb_scores").some((r) => r["column_key"] === "tx2")).toBe(false);
+    await expect(clearColumns(b, [{ key: "zz" }])).rejects.toThrow("Chưa chọn cột điểm nào");
   });
 });

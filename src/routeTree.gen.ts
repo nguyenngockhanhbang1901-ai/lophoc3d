@@ -12,6 +12,8 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as Activity1RouteImport } from './routes/activity-1'
 import { Route as AuthRouteImport } from './routes/auth'
+import { Route as BaiTapVeNhaRouteImport } from './routes/bai-tap-ve-nha'
+import { Route as ChamDiemTraBaiRouteImport } from './routes/cham-diem-tra-bai'
 import { Route as GiaoBaiRouteImport } from './routes/giao-bai'
 import { Route as HocSinhRouteImport } from './routes/hoc-sinh'
 import { Route as LopThiRouteImport } from './routes/lop-thi'
@@ -44,6 +46,16 @@ const Activity1Route = Activity1RouteImport.update({
 const AuthRoute = AuthRouteImport.update({
   id: '/auth',
   path: '/auth',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BaiTapVeNhaRoute = BaiTapVeNhaRouteImport.update({
+  id: '/bai-tap-ve-nha',
+  path: '/bai-tap-ve-nha',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ChamDiemTraBaiRoute = ChamDiemTraBaiRouteImport.update({
+  id: '/cham-diem-tra-bai',
+  path: '/cham-diem-tra-bai',
   getParentRoute: () => rootRouteImport,
 } as any)
 const GiaoBaiRoute = GiaoBaiRouteImport.update({
@@ -141,6 +153,8 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/activity-1': typeof Activity1Route
   '/auth': typeof AuthRoute
+  '/bai-tap-ve-nha': typeof BaiTapVeNhaRoute
+  '/cham-diem-tra-bai': typeof ChamDiemTraBaiRoute
   '/giao-bai': typeof GiaoBaiRoute
   '/hoc-sinh': typeof HocSinhRoute
   '/lop-thi': typeof LopThiRoute
@@ -164,6 +178,8 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/activity-1': typeof Activity1Route
   '/auth': typeof AuthRoute
+  '/bai-tap-ve-nha': typeof BaiTapVeNhaRoute
+  '/cham-diem-tra-bai': typeof ChamDiemTraBaiRoute
   '/giao-bai': typeof GiaoBaiRoute
   '/hoc-sinh': typeof HocSinhRoute
   '/lop-thi': typeof LopThiRoute
@@ -188,6 +204,8 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/activity-1': typeof Activity1Route
   '/auth': typeof AuthRoute
+  '/bai-tap-ve-nha': typeof BaiTapVeNhaRoute
+  '/cham-diem-tra-bai': typeof ChamDiemTraBaiRoute
   '/giao-bai': typeof GiaoBaiRoute
   '/hoc-sinh': typeof HocSinhRoute
   '/lop-thi': typeof LopThiRoute
@@ -213,6 +231,8 @@ export interface FileRouteTypes {
     | '/'
     | '/activity-1'
     | '/auth'
+    | '/bai-tap-ve-nha'
+    | '/cham-diem-tra-bai'
     | '/giao-bai'
     | '/hoc-sinh'
     | '/lop-thi'
@@ -236,6 +256,8 @@ export interface FileRouteTypes {
     | '/'
     | '/activity-1'
     | '/auth'
+    | '/bai-tap-ve-nha'
+    | '/cham-diem-tra-bai'
     | '/giao-bai'
     | '/hoc-sinh'
     | '/lop-thi'
@@ -259,6 +281,8 @@ export interface FileRouteTypes {
     | '/'
     | '/activity-1'
     | '/auth'
+    | '/bai-tap-ve-nha'
+    | '/cham-diem-tra-bai'
     | '/giao-bai'
     | '/hoc-sinh'
     | '/lop-thi'
@@ -283,6 +307,8 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   Activity1Route: typeof Activity1Route
   AuthRoute: typeof AuthRoute
+  BaiTapVeNhaRoute: typeof BaiTapVeNhaRoute
+  ChamDiemTraBaiRoute: typeof ChamDiemTraBaiRoute
   GiaoBaiRoute: typeof GiaoBaiRoute
   HocSinhRoute: typeof HocSinhRoute
   LopThiRoute: typeof LopThiRoute
@@ -324,6 +350,20 @@ declare module '@tanstack/react-router' {
       path: '/auth'
       fullPath: '/auth'
       preLoaderRoute: typeof AuthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/bai-tap-ve-nha': {
+      id: '/bai-tap-ve-nha'
+      path: '/bai-tap-ve-nha'
+      fullPath: '/bai-tap-ve-nha'
+      preLoaderRoute: typeof BaiTapVeNhaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/cham-diem-tra-bai': {
+      id: '/cham-diem-tra-bai'
+      path: '/cham-diem-tra-bai'
+      fullPath: '/cham-diem-tra-bai'
+      preLoaderRoute: typeof ChamDiemTraBaiRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/giao-bai': {
@@ -459,6 +499,8 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   Activity1Route: Activity1Route,
   AuthRoute: AuthRoute,
+  BaiTapVeNhaRoute: BaiTapVeNhaRoute,
+  ChamDiemTraBaiRoute: ChamDiemTraBaiRoute,
   GiaoBaiRoute: GiaoBaiRoute,
   HocSinhRoute: HocSinhRoute,
   LopThiRoute: LopThiRoute,
