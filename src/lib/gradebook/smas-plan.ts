@@ -1,7 +1,7 @@
 // Pure planning between a SMAS sheet and a book: which sheet row is which student, which
 // cells to import, and which cells to write back when exporting.
 import { nameKey, personKey } from "@/lib/exam/accounts";
-import type { BookColumn, Bonus } from "./scores";
+import type { BookColumn, Bonus, ColumnKind } from "./scores";
 import { effectiveValues, isNumeric } from "./scores";
 import type { Fill, SmasSheet } from "./smas";
 
@@ -109,10 +109,16 @@ export interface ExportSource {
   bonus: { studentId: string; plus: number; minus: number }[];
 }
 
-/** Cells to write into the SMAS file: effective scores (bonus applied) and texts, blanks cleared. */
+/** Cells to write into the SMAS file: effective scores (bonus applied) and texts, blanks cleared.
+ * `blank` lists sheet columns to clear on every matched row (a SMAS column the teacher left
+ * without a book column). */
 export function exportFills(
   src: ExportSource,
-  map: { columns: Record<string, string>; rows: { row: number; studentId: string | null }[] },
+  map: {
+    columns: Record<string, string>;
+    rows: { row: number; studentId: string | null }[];
+    blank?: string[];
+  },
 ): Fill[] {
   const byStudent = new Map<
     string,
@@ -139,8 +145,91 @@ export function exportFills(
         value: isNumeric(c) ? (eff[c.key] ?? null) : (e.txt[c.key] ?? null),
       });
     }
+    for (const col of map.blank ?? []) fills.push({ row: r.row, col, value: null });
   }
   return fills;
+}
+
+// ---------- choosing columns for the SMAS file ----------
+
+/** One column of the SMAS file, and the book column it was made from. */
+export interface ExportSlot {
+  /** sheet column letter */
+  letter: string;
+  /** the book column made from it on import */
+  key: string;
+  kind: ColumnKind;
+  label: string;
+}
+
+/** The SMAS file's columns, left to right. */
+export function exportSlots(
+  columns: BookColumn[],
+  mapColumns: Record<string, string>,
+): ExportSlot[] {
+  const byLetter = (a: string, b: string) => a.length - b.length || (a < b ? -1 : a > b ? 1 : 0);
+  return Object.entries(mapColumns)
+    .flatMap(([key, letter]) => {
+      const c = columns.find((x) => x.key === key);
+      return c ? [{ letter, key, kind: c.kind, label: c.label }] : [];
+    })
+    .sort((a, b) => byLetter(a.letter, b.letter));
+}
+
+/** Book columns that may go into a slot: the same kind (a TX column into a TX column…). */
+export function slotChoices(columns: BookColumn[], slot: ExportSlot): BookColumn[] {
+  return columns.filter((c) => c.kind === slot.kind);
+}
+
+/** The book has more score columns (TX, GK, CK) of a kind than the SMAS file: the teacher picks. */
+export function needsExportChoice(columns: BookColumn[], slots: ExportSlot[]): boolean {
+  return (["tx", "gk", "ck"] as const).some((kind) => {
+    const have = columns.filter((c) => c.kind === kind).length;
+    const room = slots.filter((x) => x.kind === kind).length;
+    return room > 0 && have > room;
+  });
+}
+
+/** Sheet column → book column key (null: left blank). */
+export type ExportPick = Record<string, string | null>;
+
+/** Each SMAS column takes the book column made from it; a remembered pick wins while it still
+ * fits (the column exists, the same kind, not used twice). */
+export function defaultPick(
+  columns: BookColumn[],
+  slots: ExportSlot[],
+  saved?: ExportPick | null,
+): ExportPick {
+  const pick: ExportPick = {};
+  const used = new Set<string>();
+  for (const slot of slots) {
+    const s = saved?.[slot.letter];
+    const ok =
+      s === null ||
+      (s !== undefined && !used.has(s) && slotChoices(columns, slot).some((c) => c.key === s));
+    pick[slot.letter] = ok ? s : slot.key;
+    if (pick[slot.letter]) used.add(pick[slot.letter]!);
+  }
+  return pick;
+}
+
+/** Book columns chosen for more than one SMAS column. */
+export function pickClashes(pick: ExportPick): string[] {
+  const seen = new Set<string>();
+  const twice = new Set<string>();
+  for (const k of Object.values(pick)) if (k) (seen.has(k) ? twice : seen).add(k);
+  return [...twice];
+}
+
+/** The pick as exportFills wants it: book key → sheet column, and the columns to clear. */
+export function pickedMap(pick: ExportPick): { columns: Record<string, string>; blank: string[] } {
+  const columns: Record<string, string> = {};
+  const blank: string[] = [];
+  for (const [letter, key] of Object.entries(pick)) {
+    if (key && !(key in columns)) columns[key] = letter;
+    else blank.push(letter);
+  }
+  return { columns, blank };
 }
 
 /**

@@ -11,7 +11,12 @@ import {
 } from "./smas";
 import {
   defaultWay,
+  defaultPick,
   exportFills,
+  exportSlots,
+  needsExportChoice,
+  pickClashes,
+  pickedMap,
   importColumnPlan,
   mergeImportedColumns,
   planImport,
@@ -192,6 +197,73 @@ describe("SMAS import/export plan", () => {
       { row: 14, col: "F", value: 7.5 },
       { row: 14, col: "I", value: null },
       { row: 14, col: "L", value: "Tốt" },
+    ]);
+  });
+});
+
+describe("choosing the book's columns for the SMAS file", () => {
+  // SMAS has TX1, TX2, GK, NX; the teacher added TX3 and "Miệng" on the web
+  const cols = [
+    { key: "tx1", kind: "tx" as const, label: "TX1", smasCode: "TX1" },
+    { key: "tx2", kind: "tx" as const, label: "TX2", smasCode: "TX2" },
+    { key: "gk", kind: "gk" as const, label: "GK", smasCode: "DDGgk" },
+    { key: "nx", kind: "nx" as const, label: "NX", smasCode: "NX" },
+    { key: "tx3", kind: "tx" as const, label: "TX3" },
+    { key: "tx4", kind: "tx" as const, label: "Miệng" },
+  ];
+  const map = { tx2: "F", tx1: "E", nx: "L", gk: "I" };
+
+  it("asks only when the book has more score columns of a kind than the file", () => {
+    const slots = exportSlots(cols, map);
+    expect(slots.map((x) => `${x.letter}:${x.key}`)).toEqual(["E:tx1", "F:tx2", "I:gk", "L:nx"]);
+    expect(needsExportChoice(cols, slots)).toBe(true);
+    expect(needsExportChoice(cols.slice(0, 4), exportSlots(cols.slice(0, 4), map))).toBe(false);
+  });
+
+  it("starts from the columns made from the file, keeps a remembered pick that still fits", () => {
+    const slots = exportSlots(cols, map);
+    expect(defaultPick(cols, slots)).toEqual({ E: "tx1", F: "tx2", I: "gk", L: "nx" });
+    expect(defaultPick(cols, slots, { E: "tx3", F: "tx4", I: null, L: "nx" })).toEqual({
+      E: "tx3",
+      F: "tx4",
+      I: null,
+      L: "nx",
+    });
+    // a column gone, a GK column put into a TX slot, the same column twice: back to the default
+    expect(defaultPick(cols, slots, { E: "tx9", F: "gk", I: "gk", L: "nx" })).toEqual({
+      E: "tx1",
+      F: "tx2",
+      I: "gk",
+      L: "nx",
+    });
+    expect(defaultPick(cols, slots, { E: "tx3", F: "tx3" })).toMatchObject({ E: "tx3", F: "tx2" });
+  });
+
+  it("writes the chosen columns into the file's columns and clears a column left blank", () => {
+    const pick = { E: "tx4", F: "tx3", I: null, L: "nx" };
+    expect(pickClashes(pick)).toEqual([]);
+    expect(pickClashes({ E: "tx3", F: "tx3" })).toEqual(["tx3"]);
+    const chosen = pickedMap(pick);
+    expect(chosen).toEqual({ columns: { tx4: "E", tx3: "F", nx: "L" }, blank: ["I"] });
+    const fills = exportFills(
+      {
+        columns: cols,
+        bonusTarget: "tx3",
+        scores: [
+          { studentId: "a", key: "tx1", num: 8, txt: null },
+          { studentId: "a", key: "tx3", num: 6, txt: null },
+          { studentId: "a", key: "tx4", num: 9, txt: null },
+          { studentId: "a", key: "gk", num: 7, txt: null },
+        ],
+        bonus: [{ studentId: "a", plus: 1, minus: 0 }],
+      },
+      { rows: [{ row: 14, studentId: "a" }], ...chosen },
+    );
+    expect(fills).toEqual([
+      { row: 14, col: "L", value: null },
+      { row: 14, col: "F", value: 7 }, // TX3 with its bonus
+      { row: 14, col: "E", value: 9 },
+      { row: 14, col: "I", value: null }, // GK left blank on purpose
     ]);
   });
 });

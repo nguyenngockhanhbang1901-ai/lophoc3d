@@ -24,6 +24,7 @@ import {
   smasTemplate,
   type BookData,
   type BookSummary,
+  type SmasMap,
 } from "@/lib/gradebook/gradebook.functions";
 import {
   fillSmasSheet,
@@ -31,7 +32,16 @@ import {
   smasTabsOrError,
   type SmasTab,
 } from "@/lib/gradebook/smas";
-import { exportFills } from "@/lib/gradebook/smas-plan";
+import {
+  defaultPick,
+  exportFills,
+  exportSlots,
+  needsExportChoice,
+  pickedMap,
+  type ExportPick,
+  type ExportSlot,
+} from "@/lib/gradebook/smas-plan";
+import { SmasExportDialog } from "./SmasExportDialog";
 import { effectiveValues, isNumeric, termAverage, totalBonus } from "@/lib/gradebook/scores";
 import { downloadTable, fileSafe } from "@/components/homeroom/sheets";
 import { BonusDialog, BookSettingsDialog, NewBookDialog, SmasImportDialog } from "./BookDialogs";
@@ -50,7 +60,16 @@ type Dialog =
   | { kind: "bonus"; student: Student }
   | { kind: "subs"; student: Student; key: string }
   | { kind: "bulk" }
+  | {
+      kind: "export";
+      template: { template: string; map: SmasMap };
+      slots: ExportSlot[];
+      pick: ExportPick;
+    }
   | null;
+
+/** the teacher's last choice of columns for the SMAS file, per book */
+const EXPORT_PICK_KEY = "so-diem.xuat-smas.";
 
 const term = (n: 1 | 2) => (n === 1 ? "HK I" : "HK II");
 
@@ -157,7 +176,34 @@ export function GradebookPage() {
     if (!data) return;
     try {
       const t = await template({ data: { bookId: data.book.id } });
+      const slots = exportSlots(data.book.columns, t.map.columns);
+      if (!needsExportChoice(data.book.columns, slots)) {
+        writeSmas(t, null);
+        return;
+      }
+      let saved: ExportPick | null = null;
+      try {
+        saved = JSON.parse(localStorage.getItem(EXPORT_PICK_KEY + data.book.id) ?? "null");
+      } catch {
+        /* nothing remembered */
+      }
+      setDialog({
+        kind: "export",
+        template: t,
+        slots,
+        pick: defaultPick(data.book.columns, slots, saved),
+      });
+    } catch (e) {
+      setError(errorText(e));
+    }
+  }
+
+  /** Fill the SMAS file (with the teacher's choice of columns, if any) and download it. */
+  function writeSmas(t: { template: string; map: SmasMap }, pick: ExportPick | null) {
+    if (!data) return;
+    try {
       const bytes = fromBase64(t.template);
+      const chosen = pick ? pickedMap(pick) : { columns: t.map.columns, blank: [] };
       const out = fillSmasSheet(
         bytes,
         t.map.sheetPath,
@@ -168,13 +214,19 @@ export function GradebookPage() {
             scores: data.scores,
             bonus: data.bonus.map((b) => ({ studentId: b.studentId, ...totalBonus(b)! })),
           },
-          t.map,
+          { rows: t.map.rows, ...chosen },
         ),
       );
       downloadBytes(
         out,
         `SDGHS_${fileSafe(data.book.className)}_${data.book.schoolYear || "nam-hoc"}_${data.book.semester}.xlsx`,
       );
+      if (pick)
+        try {
+          localStorage.setItem(EXPORT_PICK_KEY + data.book.id, JSON.stringify(pick));
+        } catch {
+          /* private mode */
+        }
       const unmatched = t.map.rows.filter((r) => !r.studentId).length;
       setNotice(
         `Đã tạo file SMAS. Vào SMAS → Sổ điểm → Nhập từ Excel và chọn file vừa tải.${unmatched ? ` ${unmatched} dòng trong file không khớp học sinh nên giữ nguyên.` : ""}`,
@@ -439,6 +491,23 @@ export function GradebookPage() {
             setDialog(null);
             setNotice(message);
             await refreshBook();
+          }}
+        />
+      ) : null}
+      {dialog?.kind === "export" && data ? (
+        <SmasExportDialog
+          columns={data.book.columns}
+          slots={dialog.slots}
+          filled={data.scores.reduce<Record<string, number>>((n, x) => {
+            if (x.num !== null || x.txt) n[x.key] = (n[x.key] ?? 0) + 1;
+            return n;
+          }, {})}
+          initial={dialog.pick}
+          onClose={() => setDialog(null)}
+          onExport={(pick) => {
+            const t = dialog.template;
+            setDialog(null);
+            writeSmas(t, pick);
           }}
         />
       ) : null}
