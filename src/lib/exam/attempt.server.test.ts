@@ -13,6 +13,7 @@ const {
   touchAttempt,
   reportViolation,
   GRACE_MS,
+  stationReached,
 } = await import("./attempt.server");
 const { teacherAttemptDetail, teacherAssignmentReport, studentHistory, studentReview } =
   await import("./review.server");
@@ -262,7 +263,8 @@ describe("anti-cheat", () => {
     expect(r.drop?.outcome).toBe("new_exam");
     expect(r.attempt.status).toBe("cancelled_network");
     expect(r.attempt.counts_toward_attempts).toBe(false);
-    expect(r.attempt.score).toBeNull();
+    // graded on the answers it saved (none here), the teacher decides whether it counts
+    expect(Number(r.attempt.score)).toBe(0);
     // a fresh paper is allowed even though max_attempts is 1
     const next = await beginAttempt(STUDENT, a, "", T0 + 5 * 60_000 + 1000, DEV);
     expect(next).not.toBe(id);
@@ -661,5 +663,99 @@ describe("changing points after papers are in, and Lấy điểm", () => {
       { slot: 0, points: 2, questionId: "q" },
     ]);
     expect(withSlotPoints(items as never, null)).toBe(items);
+  });
+});
+
+describe("chạy trạm", () => {
+  let a: AssignmentRow;
+  const DEV = "device-1";
+  beforeEach(() => {
+    a = seed();
+    // mcq 10 s, statements 5 s each except d of the tf question (8 s), short 20 s
+    a.settings = {
+      scale: 10,
+      station: { enabled: true, mcq: 10, tf: 5, short: 20, perSlot: { "2": [5, 5, 5, 8] } },
+    };
+    a.shuffle_options = false;
+    db.rows("exam_assignments")[0]!["settings"] = a.settings;
+  });
+
+  it("gives every question its own time and sets the deadline to the end of the last one", async () => {
+    const id = await beginAttempt(STUDENT, a, "", T0, DEV);
+    const row = attempt(id);
+    expect(row.items.map((i) => i.stationSeconds)).toEqual([[10], [10], [5, 5, 5, 8], [20]]);
+    expect(new Date(row.deadline_at).getTime() - T0).toBe((10 + 10 + 23 + 20) * 1000);
+  });
+
+  it("opens questions by the clock and refuses answers once a question's time is over", async () => {
+    const id = await beginAttempt(STUDENT, a, "", T0, DEV);
+    expect(stationReached(attempt(id), T0 + 1000)).toBe(0);
+    // question 1 is answered in time; question 2 opens after 10 s whether or not it was answered
+    await recordAnswer(attempt(id), 0, { kind: "mcq", choice: 1 }, T0 + 3000);
+    expect(stationReached(attempt(id), T0 + 10_500)).toBe(1);
+    // changing question 1 after its time (and the short grace) is refused
+    await expect(
+      recordAnswer(attempt(id), 0, { kind: "mcq", choice: 2 }, T0 + 12_000),
+    ).rejects.toThrow("hết thời gian");
+    // the next question cannot be answered before its time
+    await expect(
+      recordAnswer(attempt(id), 2, { kind: "tf", choices: [true, null, null, null] }, T0 + 12_000),
+    ).rejects.toThrow("chưa mở");
+    // đúng/sai: statement a at 20–25 s, b at 25–30 s; a change to a during b is not kept
+    await recordAnswer(
+      attempt(id),
+      2,
+      { kind: "tf", choices: [true, null, null, null] },
+      T0 + 21_000,
+    );
+    const r = await recordAnswer(
+      attempt(id),
+      2,
+      { kind: "tf", choices: [false, true, null, null] },
+      T0 + 27_000,
+    );
+    expect(r.reachedIndex).toBe(2);
+    expect(db.rows("exam_answers").find((x) => x["item_index"] === 2)?.["answer"]).toEqual({
+      kind: "tf",
+      choices: [true, true, null, null],
+    });
+    // the paper is graded on what was kept: question 1 right (choice b), tf 2 of 4 right
+    const done = await finishAttempt(attempt(id), "submitted", { now: T0 + 63_000 });
+    expect(done?.correct_count).toBe(1);
+  });
+});
+
+describe("papers cancelled because the connection was lost", () => {
+  it("keeps their score and lets the teacher count it, taking the higher score", async () => {
+    const a = seed();
+    a.shuffle_options = false;
+    db.rows("exam_assignments")[0]!["shuffle_options"] = false;
+    const DEV = "device-1";
+    const first = await beginAttempt(STUDENT, a, "", T0, DEV);
+    await recordAnswer(attempt(first), 0, { kind: "mcq", choice: 1 }, T0 + 1000);
+    await recordAnswer(attempt(first), 1, { kind: "mcq", choice: 1 }, T0 + 2000);
+    // 4 minutes without a signal: cancelled, a new exam, not counted
+    const r = await touchAttempt(attempt(first), DEV, T0 + 2000 + 4 * 60_000);
+    expect(r.attempt.status).toBe("cancelled_network");
+    expect(Number(r.attempt.score)).toBe(2.5); // 0,5 of 2 points on a scale of 10
+    const second = await beginAttempt(STUDENT, a, "", T0 + 5 * 60_000, DEV);
+    await finishAttempt(attempt(second), "submitted", { now: T0 + 6 * 60_000 });
+    const { countedAttempt, readSettings } = await import("./assignment");
+    const rows = db.rows("exam_attempts").map((x) => ({
+      id: x["id"] as string,
+      status: x["status"] as import("./assignment").AttemptStatus,
+      score: x["score"] === null ? null : Number(x["score"]),
+      attempt_no: x["attempt_no"] as number,
+      counts: true,
+    }));
+    // by default the cancelled paper counts and is the higher one
+    expect(countedAttempt(rows, readSettings({}))?.id).toBe(first);
+    // the teacher unticks it: the new paper (0 points) counts
+    expect(
+      countedAttempt(rows, readSettings({ cancelledScore: { picks: { [first]: false } } }))?.id,
+    ).toBe(second);
+    expect(countedAttempt(rows, readSettings({ cancelledScore: { mode: "drop" } }))?.id).toBe(
+      second,
+    );
   });
 });

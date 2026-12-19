@@ -1,6 +1,6 @@
 // Teacher: per-question analysis of an assignment, and closing an assignment early.
 import {
-  chosenScore,
+  countedAttempt,
   assignedStudents,
   readSettings,
   scoreAttempt,
@@ -60,14 +60,17 @@ export async function questionAnalysis(
   // the paper that counts for each student, by the assignment's score rule
   const chosen: AttemptRow[] = [];
   for (const id of names.keys()) {
-    const own = attempts.filter((r) => r.student_id === id && FINISHED.includes(r.status));
-    const pick = chosenScore(
+    const own = attempts.filter(
+      (r) =>
+        r.student_id === id && (FINISHED.includes(r.status) || r.status === "cancelled_network"),
+    );
+    const pick = countedAttempt(
       own.map((r) => ({
         ...r,
         score: r.score === null ? null : Number(r.score),
         counts: r.counts_toward_attempts,
       })),
-      settings.scoreRule,
+      settings,
     );
     if (pick) chosen.push(own.find((r) => r.id === pick.id)!);
   }

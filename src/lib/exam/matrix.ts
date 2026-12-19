@@ -320,6 +320,11 @@ export interface DrawnItem {
   statementOrder?: number[] | null;
   /** đúng/sai scored per statement (copied from the slot); absent = THPT rule */
   statementPoints?: number[] | null;
+  /**
+   * "Chạy trạm": seconds of each step, set when the attempt starts (one for mcq/short, four for
+   * tf in the order the student sees the statements); absent = an ordinary timed exam
+   */
+  stationSeconds?: number[] | null;
 }
 
 export interface DrawnExam {

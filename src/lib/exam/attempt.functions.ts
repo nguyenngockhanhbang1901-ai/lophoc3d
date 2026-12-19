@@ -17,6 +17,7 @@ import {
   type WindowState,
 } from "./assignment";
 import { retakeState, type ViolationKind } from "./anticheat";
+import { stationTotalSeconds } from "./station";
 import type { StudentAnswer } from "./grading";
 import type { QuestionKind } from "./questions";
 
@@ -31,6 +32,8 @@ export interface MyAssignment {
   opensAt: string;
   closesAt: string;
   durationMinutes: number;
+  /** "chạy trạm": the whole exam in seconds; null for an ordinary exam */
+  stationSeconds: number | null;
   questionCount: number;
   state: WindowState;
   maxAttempts: number;
@@ -52,6 +55,8 @@ export interface AssignmentRules {
   opensAt: string;
   closesAt: string;
   durationMinutes: number;
+  /** "chạy trạm": the whole exam in seconds; null for an ordinary exam */
+  stationSeconds: number | null;
   questionCount: number;
   partCounts: Record<QuestionKind, number>;
   state: WindowState;
@@ -92,6 +97,11 @@ export interface AttemptView {
   settings: AssignmentSettings;
   score: number | null;
   correctCount: number | null;
+  /**
+   * "Chạy trạm": seconds of each question's steps (tf: statements in shown order) and when the
+   * clock started; null for an ordinary exam
+   */
+  station: { seconds: number[][]; startedAt: string } | null;
 }
 
 type Assignment = import("./attempt.server").AssignmentRow;
@@ -198,6 +208,13 @@ async function retakeFor(studentId: string, assignmentId: string) {
   };
 }
 
+/** Total seconds of a "chạy trạm" assignment, or null when it is an ordinary timed exam. */
+function stationTotalOf(rawSettings: unknown, slots: unknown): number | null {
+  const { station } = readSettings(rawSettings);
+  if (!station.enabled || !Array.isArray(slots)) return null;
+  return stationTotalSeconds(station, slots as { kind: QuestionKind }[]);
+}
+
 function attemptsUsedOf(rows: { counts_toward_attempts: boolean }[]): number {
   return rows.filter((r) => r.counts_toward_attempts).length;
 }
@@ -277,6 +294,7 @@ export const myAssignments = createServerFn({ method: "POST" })
           opensAt: a.opens_at,
           closesAt: a.closes_at,
           durationMinutes: a.duration_minutes,
+          stationSeconds: stationTotalOf(a.settings, a.slots),
           questionCount: Array.isArray(a.slots) ? a.slots.length : 0,
           state: windowState(a.opens_at, a.closes_at, now),
           maxAttempts: a.max_attempts,
@@ -356,6 +374,7 @@ export const assignmentRules = createServerFn({ method: "POST" })
       opensAt: assignment.opens_at,
       closesAt: assignment.closes_at,
       durationMinutes: assignment.duration_minutes,
+      stationSeconds: stationTotalOf(settings, slots),
       questionCount: slots.length,
       partCounts,
       state,
@@ -392,8 +411,11 @@ export const attemptView = createServerFn({ method: "POST" })
   .inputValidator(z.object({ token, attemptId: uuid, device }))
   .handler(async ({ data }): Promise<AttemptView> => {
     const { examDb } = await import("./db.server");
-    const { loadAnswers } = await import("./attempt.server");
-    const { attempt, drop, student } = await ownAttempt(data.token, data.attemptId, data.device);
+    const { loadAnswers, syncStation } = await import("./attempt.server");
+    const { isStationAttempt } = await import("./station");
+    const own = await ownAttempt(data.token, data.attemptId, data.device);
+    const { drop, student } = own;
+    const attempt = await syncStation(own.attempt);
     const { data: a } = await examDb()
       .from("exam_assignments")
       .select("title,settings")
@@ -423,6 +445,12 @@ export const attemptView = createServerFn({ method: "POST" })
       settings: readSettings(assignment?.settings),
       score: attempt.score === null ? null : Number(attempt.score),
       correctCount: attempt.correct_count,
+      station: isStationAttempt(attempt.items)
+        ? {
+            seconds: attempt.items.map((i) => i.stationSeconds ?? []),
+            startedAt: attempt.started_at,
+          }
+        : null,
     };
   });
 
@@ -435,10 +463,10 @@ export const attemptQuestion = createServerFn({ method: "POST" })
     z.object({ token, attemptId: uuid, index: z.number().int().min(0).max(199), device }),
   )
   .handler(async ({ data }): Promise<StudentQuestion> => {
-    const { loadBodies } = await import("./attempt.server");
+    const { loadBodies, stationReached } = await import("./attempt.server");
     const { attempt } = await ownAttempt(data.token, data.attemptId, data.device);
     if (attempt.status !== "in_progress") throw new Error("Bài làm đã kết thúc");
-    if (!questionFetchable(data.index, attempt.reached_index, attempt.items.length))
+    if (!questionFetchable(data.index, stationReached(attempt), attempt.items.length))
       throw new Error("Câu này chưa mở");
     const item = attempt.items[data.index]!;
     const body = (await loadBodies([item.questionId])).get(item.questionId);
@@ -488,6 +516,9 @@ export const attemptPulse = createServerFn({ method: "POST" })
       data,
     }): Promise<{ status: AttemptStatus; serverNow: string; drop: DropInfo | null }> => {
       const { attempt, drop } = await ownAttempt(data.token, data.attemptId, data.device);
+      // "chạy trạm": the teacher's live table follows the clock even when nobody answers
+      const { syncStation } = await import("./attempt.server");
+      await syncStation(attempt).catch(() => undefined);
       return { status: attempt.status, serverNow: new Date().toISOString(), drop };
     },
   );

@@ -6,9 +6,12 @@ import { z } from "zod";
 import { requireOwner } from "@/lib/owner-middleware";
 import {
   assignmentSettingsSchema,
-  chosenScore,
+  answerComplete,
+  cancelledCounts,
+  countedAttempt,
   assignedStudents,
   readSettings,
+  studentAnswerSchema,
   windowState,
   type AttemptStatus,
   type WindowState,
@@ -219,6 +222,14 @@ export const saveAssignment = createServerFn({ method: "POST" })
     const analysis = analyzeMatrix(slots, pool, titles, data.settings.scale);
     const blocking = analysis.problems.find((p) => p.severity === "error");
     if (blocking) throw new Error(`Ma trận chưa dùng được: ${blocking.message}`);
+    // "chạy trạm": the length of the exam is the sum of the questions' times (online only)
+    if (data.settings.paper) data.settings.station = { ...data.settings.station, enabled: false };
+    if (data.settings.station.enabled) {
+      const { stationTotalSeconds } = await import("./station");
+      const seconds = stationTotalSeconds(data.settings.station, slots);
+      if (seconds / 60 > 300) throw new Error("Tổng thời gian chạy trạm dài quá 300 phút");
+      data.durationMinutes = Math.min(300, Math.max(1, Math.ceil(seconds / 60)));
+    }
 
     const common = {
       title: data.title,
@@ -260,6 +271,21 @@ export const saveAssignment = createServerFn({ method: "POST" })
         duration_minutes: number;
         settings: unknown;
       };
+      const before = readSettings(c.settings);
+      // single-paper choices for cancelled papers are made in the results table, not here
+      data.settings.cancelledScore = {
+        mode: data.settings.cancelledScore.mode,
+        picks: before.cancelledScore.picks,
+      };
+      common.settings = data.settings;
+      if (
+        started &&
+        (before.station.enabled || data.settings.station.enabled) &&
+        JSON.stringify(before.station) !== JSON.stringify(data.settings.station)
+      )
+        throw new Error(
+          "Đã có học sinh làm bài: không đổi được chạy trạm (bật/tắt hay thời gian từng câu). Hãy giao một bài mới.",
+        );
       if ((sheets ?? 0) > 0 && !data.settings.paper)
         throw new Error("Đã bốc đề giấy cho học sinh: không đổi sang thi online được.");
       if (
@@ -359,7 +385,15 @@ export interface StudentResult {
     reachedIndex: number;
     deadlineAt: string;
     lastSeenAt: string | null;
+    /** a paper cancelled because the connection was lost: the drop that cancelled it */
+    drop: { at: string; durationMs: number; dropNumber: number } | null;
+    /** a paper cancelled because the connection was lost: may its score count? */
+    scoreCounts: boolean;
+    /** questions answered (a paper cancelled for a lost connection is graded on these) */
+    answeredCount: number;
   }[];
+  /** the attempt whose score counts, or null */
+  countedAttemptId: string | null;
 }
 
 export const assignmentResults = createServerFn({ method: "POST" })
@@ -432,6 +466,39 @@ export const assignmentResults = createServerFn({ method: "POST" })
     }
     const byStudent = new Map<string, Row[]>();
     for (const r of rows) byStudent.set(r.student_id, [...(byStudent.get(r.student_id) ?? []), r]);
+    // papers cancelled for a lost connection: the drop that cancelled each, and how many
+    // questions it had answered (the note the teacher sees next to its score)
+    const cancelledIds = rows.filter((r) => r.status === "cancelled_network").map((r) => r.id);
+    const dropOf = new Map<string, { at: string; durationMs: number; dropNumber: number }>();
+    const answeredOf = new Map<string, number>();
+    for (let i = 0; i < cancelledIds.length; i += 100) {
+      const chunk = cancelledIds.slice(i, i + 100);
+      const [{ data: drops }, { data: answered }] = await Promise.all([
+        db
+          .from("exam_connection_events")
+          .select("attempt_id,started_at,duration_ms,drop_number,outcome")
+          .in("attempt_id", chunk),
+        db.from("exam_answers").select("attempt_id,answer").in("attempt_id", chunk),
+      ]);
+      for (const d of (drops ?? []) as {
+        attempt_id: string;
+        started_at: string;
+        duration_ms: number;
+        drop_number: number;
+        outcome: string;
+      }[])
+        if (d.outcome !== "continue")
+          dropOf.set(d.attempt_id, {
+            at: d.started_at,
+            durationMs: d.duration_ms,
+            dropNumber: d.drop_number,
+          });
+      for (const a of (answered ?? []) as { attempt_id: string; answer: unknown }[]) {
+        const parsed = studentAnswerSchema.safeParse(a.answer);
+        if (parsed.success && answerComplete(parsed.data))
+          answeredOf.set(a.attempt_id, (answeredOf.get(a.attempt_id) ?? 0) + 1);
+      }
+    }
     return {
       serverNow: new Date().toISOString(),
       students: assignedStudents(
@@ -442,13 +509,13 @@ export const assignmentResults = createServerFn({ method: "POST" })
         .sort((a, b) => compareByGivenName(a.full_name, b.full_name))
         .map((s) => {
           const list = byStudent.get(s.id) ?? [];
-          const chosen = chosenScore(
+          const chosen = countedAttempt(
             list.map((r) => ({
               ...r,
               score: r.score === null ? null : Number(r.score),
-              counts: r.status !== "cancelled_network" && r.status !== "cancelled_edit",
+              counts: true,
             })),
-            settings.scoreRule,
+            settings,
           );
           const g = grants.get(s.id);
           const retake = retakeState(list, assignment.max_attempts, settings.autoRetakes, window);
@@ -457,6 +524,7 @@ export const assignmentResults = createServerFn({ method: "POST" })
             fullName: s.full_name,
             username: s.username,
             score: chosen?.score ?? null,
+            countedAttemptId: chosen?.id ?? null,
             waiting: list.some((r) => r.status === "in_progress")
               ? null
               : retake.kind === "wait_teacher"
@@ -485,10 +553,56 @@ export const assignmentResults = createServerFn({ method: "POST" })
               reachedIndex: r.reached_index,
               deadlineAt: r.deadline_at,
               lastSeenAt: r.last_heartbeat_at,
+              drop: dropOf.get(r.id) ?? null,
+              scoreCounts: r.status === "cancelled_network" && cancelledCounts(settings, r.id),
+              answeredCount: answeredOf.get(r.id) ?? 0,
             })),
           };
         }),
     };
+  });
+
+/**
+ * The teacher's choice for one paper cancelled because the connection was lost: count its score
+ * (true), never count it (false) or follow the assignment's rule (null). The gradebook follows.
+ */
+export const setCancelledScore = createServerFn({ method: "POST" })
+  .middleware([requireOwner])
+  .inputValidator(z.object({ assignmentId: uuid, attemptId: uuid, counts: z.boolean().nullable() }))
+  .handler(async ({ data, context }) => {
+    const { examDb } = await import("./db.server");
+    const db = examDb();
+    const { data: row } = await db
+      .from("exam_assignments")
+      .select("id,settings")
+      .eq("id", data.assignmentId)
+      .eq("owner_id", context.userId)
+      .maybeSingle();
+    if (!row) throw new Error("Không tìm thấy bài giao");
+    const { data: attempt } = await db
+      .from("exam_attempts")
+      .select("id,status")
+      .eq("id", data.attemptId)
+      .eq("assignment_id", data.assignmentId)
+      .maybeSingle();
+    if ((attempt as { status?: string } | null)?.status !== "cancelled_network")
+      throw new Error("Chỉ chọn được cho bài bị hủy do mất mạng");
+    const settings = readSettings((row as { settings: unknown }).settings);
+    const picks = { ...settings.cancelledScore.picks };
+    if (data.counts === null) delete picks[data.attemptId];
+    else picks[data.attemptId] = data.counts;
+    const { error } = await db
+      .from("exam_assignments")
+      .update({
+        settings: { ...settings, cancelledScore: { ...settings.cancelledScore, picks } },
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", data.assignmentId)
+      .eq("owner_id", context.userId);
+    if (error) throw new Error("Không lưu được lựa chọn");
+    const { syncGradebook } = await import("./regrade.server");
+    await syncGradebook(data.assignmentId).catch(() => undefined);
+    return { ok: true };
   });
 
 export const grantRetake = createServerFn({ method: "POST" })

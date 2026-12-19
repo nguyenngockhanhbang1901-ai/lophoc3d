@@ -153,6 +153,7 @@ export async function teacherAttemptDetail(
 }
 
 export interface ReportAttempt {
+  id: string;
   studentId: string;
   attemptNo: number;
   status: AttemptStatus;
@@ -174,6 +175,7 @@ export interface AssignmentReport {
   paper: boolean;
   scale: number;
   scoreRule: string;
+  cancelledScore: import("./assignment").AssignmentSettings["cancelledScore"];
   students: { id: string; fullName: string; username: string; studentCode: string | null }[];
   attempts: ReportAttempt[];
   edits: {
@@ -289,6 +291,7 @@ export async function teacherAssignmentReport(
     paper: !!settings.paper,
     scale: settings.scale,
     scoreRule: settings.scoreRule,
+    cancelledScore: settings.cancelledScore,
     students: assignedStudents(
       settings,
       (students ?? []) as {
@@ -306,6 +309,7 @@ export async function teacherAssignmentReport(
       }))
       .sort(byGivenName),
     attempts: attempts.map((x) => ({
+      id: x.id,
       studentId: x.student_id,
       attemptNo: x.attempt_no,
       status: x.status,

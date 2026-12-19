@@ -53,6 +53,7 @@ import type { StudentAnswer } from "@/lib/exam/grading";
 import { OPTION_LETTERS, STATEMENT_LETTERS } from "@/lib/exam/questions";
 import { formatPoints } from "@/lib/exam/matrix";
 import { OptionMediaView, ProtectedMath, QuestionMediaView } from "./ExamMath";
+import { formatSeconds, stationPosition, type StationItem } from "@/lib/exam/station";
 
 const TZ = "Asia/Ho_Chi_Minh";
 function formatTime(iso: string): string {
@@ -194,8 +195,11 @@ export function AssignedList({
             <div className="min-w-0 flex-1">
               <div className="font-semibold">{a.title}</div>
               <div className="text-sm text-muted-foreground">
-                {a.questionCount} câu · {a.durationMinutes} phút · mở {formatTime(a.opensAt)} · đóng{" "}
-                {formatTime(a.closesAt)}
+                {a.questionCount} câu ·{" "}
+                {a.stationSeconds != null
+                  ? `chạy trạm ${formatSeconds(a.stationSeconds)}`
+                  : `${a.durationMinutes} phút`}{" "}
+                · mở {formatTime(a.opensAt)} · đóng {formatTime(a.closesAt)}
               </div>
               <div className="mt-1 text-sm">
                 <span className="mr-2 rounded bg-muted px-1.5 py-0.5 text-xs font-semibold">
@@ -353,8 +357,14 @@ function RulesScreen({
       : []),
     "Phải làm bài ở chế độ toàn màn hình; thoát toàn màn hình là một lần cảnh báo.",
     `Không chuyển tab, không mở ứng dụng khác; mỗi lần là một cảnh báo. Quá ${s.maxWarnings} lần cảnh báo thì bị tự động thu bài.`,
-    "Làm lần lượt từng câu, không được bỏ qua câu. Câu đã làm quay lại sửa được, câu chưa tới không xem trước được.",
-    ...(e.enabled
+    ...(rules.stationSeconds != null
+      ? [
+          `Bài làm theo kiểu chạy trạm: mỗi câu (câu đúng/sai: mỗi ý) có thời gian riêng, đồng hồ của câu hiện ở góc trên. Hết giờ của câu thì bài tự chuyển sang câu (ý) tiếp theo và câu đã qua không sửa lại được. Tổng thời gian ${formatSeconds(rules.stationSeconds)}; hết câu cuối bài tự nộp.`,
+        ]
+      : [
+          "Làm lần lượt từng câu, không được bỏ qua câu. Câu đã làm quay lại sửa được, câu chưa tới không xem trước được.",
+        ]),
+    ...(e.enabled && rules.stationSeconds == null
       ? [
           `Làm xong quá nhanh (dưới ${pct(e.fastShare)} thời gian) rồi sửa đáp án trên ${pct(e.fastLimit)} số câu, hoặc sửa trên ${pct(e.slowLimit)} số câu, bị coi là gian lận: hệ thống nhắc “Bài thi có dấu hiệu gian lận” một lần, sửa tiếp thì lượt làm bị hủy và phải làm lại đề mới.`,
         ]
@@ -394,8 +404,11 @@ function RulesScreen({
         <h1 className="text-xl font-semibold">{rules.title}</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           {rules.className && `Lớp ${rules.className} · `}
-          {rules.questionCount} câu ({parts.join(", ")}) · {rules.durationMinutes} phút · mở{" "}
-          {formatTime(rules.opensAt)} · đóng {formatTime(rules.closesAt)} · đã làm{" "}
+          {rules.questionCount} câu ({parts.join(", ")}) ·{" "}
+          {rules.stationSeconds != null
+            ? `chạy trạm ${formatSeconds(rules.stationSeconds)}`
+            : `${rules.durationMinutes} phút`}{" "}
+          · mở {formatTime(rules.opensAt)} · đóng {formatTime(rules.closesAt)} · đã làm{" "}
           {rules.attemptsUsed}/{rules.maxAttempts} lần
         </p>
         {rules.state === "scheduled" && opensIn > 0 && (
@@ -587,6 +600,29 @@ function ExamRunner({
   const now = useServerClock(view?.serverNow);
   const left = view ? new Date(view.deadlineAt).getTime() - now : 0;
   const total = view?.kinds.length ?? 0;
+  // "chạy trạm": the clock decides which question (and đúng/sai statement) is open
+  const stationItems = useMemo<StationItem[] | null>(
+    () =>
+      view?.station
+        ? view.kinds.map((kind, i) => ({ kind, stationSeconds: view.station!.seconds[i] ?? [] }))
+        : null,
+    [view?.station, view?.kinds],
+  );
+  const station =
+    stationItems && view?.station
+      ? stationPosition(stationItems, new Date(view.station.startedAt).getTime(), now)
+      : null;
+  const stationIndex = station ? Math.min(station.reachedIndex, Math.max(0, total - 1)) : -1;
+  const stationStatement = station?.step?.statement ?? null;
+  useEffect(() => {
+    if (stationIndex < 0) return;
+    setIndex(stationIndex);
+    setOpened((x) => Math.max(x, stationIndex));
+    setReached((x) => Math.max(x, stationIndex));
+  }, [stationIndex]);
+  useEffect(() => {
+    if (stationStatement !== null) setTfStep(stationStatement);
+  }, [stationStatement, stationIndex]);
   const numbers = useMemo(() => kindNumbering(view?.kinds ?? []), [view?.kinds]);
   const highCopy = view?.settings.antiCopy === "high";
 
@@ -613,11 +649,13 @@ function ExamRunner({
   }, [index, answers]);
 
   // opening a question shows its first unanswered statement (or a when all are answered)
+  const stationMode = !!view?.station;
   useEffect(() => {
+    if (stationMode) return;
     const a = answersNow.current[index];
     const first = a?.kind === "tf" ? a.choices.findIndex((c) => c === null) : 0;
     setTfStep(first < 0 ? 0 : first);
-  }, [index]);
+  }, [index, stationMode]);
 
   const finishRef = useRef<() => Promise<void>>(async () => undefined);
   const finish = useCallback(async () => {
@@ -681,6 +719,11 @@ function ExamRunner({
               if (r.editWarning) setEditWarning(true);
             } catch (e) {
               const text = message(e);
+              if (/hết thời gian của câu/i.test(text)) {
+                // "chạy trạm": the step closed before this answer arrived; it is not kept
+                if (pending.current.get(i) === latest) pending.current.delete(i);
+                continue;
+              }
               if (/hết giờ|kết thúc/i.test(text)) {
                 void finishRef.current();
                 return;
@@ -824,6 +867,7 @@ function ExamRunner({
   }
 
   function answer(a: StudentAnswer) {
+    if (station && (station.done || index !== stationIndex)) return;
     setAnswers((list) => {
       const next = [...list];
       next[index] = a;
@@ -1010,11 +1054,24 @@ function ExamRunner({
               ? "Đang lưu…"
               : "Đã lưu · kết nối ổn định"}
         </span>
+        {station && !station.done && (
+          <div
+            className={`flex items-center gap-1.5 rounded-lg border px-3 py-1 font-mono text-lg font-semibold ${station.leftMs < 5_000 ? "border-red-200 bg-red-50 text-red-700" : "border-amber-300 bg-amber-50 text-amber-800"}`}
+            aria-live="polite"
+            title="Thời gian còn lại của câu (ý) này"
+          >
+            <span className="font-sans text-xs font-medium">
+              {stationStatement !== null ? `Ý ${STATEMENT_LETTERS[stationStatement]}` : "Câu này"}
+            </span>
+            {clock(station.leftMs)}
+          </div>
+        )}
         <div
-          className={`flex items-center gap-1.5 rounded-lg border px-3 py-1 font-mono text-lg font-semibold ${lowTime ? "border-red-200 bg-red-50 text-red-700" : "border-primary/30 text-primary"}`}
+          className={`flex items-center gap-1.5 rounded-lg border px-3 py-1 font-mono text-lg font-semibold ${lowTime && !station ? "border-red-200 bg-red-50 text-red-700" : "border-primary/30 text-primary"} ${station ? "text-sm" : ""}`}
           aria-live="polite"
+          title={station ? "Thời gian còn lại của cả bài" : undefined}
         >
-          <Clock size={17} />
+          <Clock size={station ? 14 : 17} />
           {clock(left)}
         </div>
       </header>
@@ -1032,7 +1089,7 @@ function ExamRunner({
           <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
             <nav aria-label="Các câu" className="flex flex-wrap gap-1.5">
               {view.kinds.map((k, i) => {
-                const locked = i > reached;
+                const locked = i > reached || (stationMode && i !== index);
                 return (
                   <button
                     key={i}
@@ -1095,7 +1152,10 @@ function ExamRunner({
                   const choices =
                     current?.kind === "tf" ? current.choices : [null, null, null, null];
                   // a statement opens once every statement before it has an answer
-                  const opened = (i: number) => choices.slice(0, i).every((c) => c !== null);
+                  const opened = (i: number) =>
+                    stationMode
+                      ? i === stationStatement && index === stationIndex
+                      : choices.slice(0, i).every((c) => c !== null);
                   const step = Math.min(tfStep, q.statements.length - 1);
                   const st = q.statements[step] ?? "";
                   return (
@@ -1134,7 +1194,7 @@ function ExamRunner({
                                 const next = [...choices];
                                 next[step] = v;
                                 answer({ kind: "tf", choices: next });
-                                if (step < q.statements.length - 1)
+                                if (!stationMode && step < q.statements.length - 1)
                                   window.setTimeout(() => setTfStep(step + 1), 250);
                               }}
                               className={`rounded-md border px-3 py-1 text-sm ${choices[step] === v ? (v ? "border-green-600 bg-green-600 text-white" : "border-red-600 bg-red-600 text-white") : "hover:bg-muted"}`}
@@ -1145,8 +1205,9 @@ function ExamRunner({
                         </div>
                       </div>
                       <p className="text-xs text-muted-foreground">
-                        Các ý hiện lần lượt a, b, c, d: chọn Đúng hoặc Sai để mở ý tiếp theo. Bấm
-                        vào chữ cái để xem lại ý đã làm.
+                        {stationMode
+                          ? "Mỗi ý có thời gian riêng: hết giờ của ý, bài tự chuyển sang ý tiếp theo và ý đã qua không sửa lại được."
+                          : "Các ý hiện lần lượt a, b, c, d: chọn Đúng hoặc Sai để mở ý tiếp theo. Bấm vào chữ cái để xem lại ý đã làm."}
                       </p>
                     </div>
                   );
@@ -1193,40 +1254,54 @@ function ExamRunner({
           )}
           <p className="mt-4 flex items-center gap-2 rounded-lg bg-muted/60 px-3 py-2 text-[11px] text-muted-foreground">
             <LockKeyhole size={12} />
-            Làm lần lượt từng câu, không bỏ qua câu hỏi.
+            {stationMode
+              ? "Chạy trạm: hết giờ của câu, bài tự chuyển sang câu tiếp theo; câu đã qua không sửa lại được."
+              : "Làm lần lượt từng câu, không bỏ qua câu hỏi."}
           </p>
         </article>
       </div>
 
-      <div className="flex items-center gap-3 rounded-[14px] border bg-card p-3 shadow-sm">
-        <Button variant="outline" disabled={index === 0} onClick={() => setIndex(index - 1)}>
-          <ArrowLeft />
-          Quay lại
-        </Button>
-        <div className="h-2 flex-1 overflow-hidden rounded-full bg-muted" aria-hidden>
-          <div
-            className="h-full rounded-full bg-primary transition-all"
-            style={{
-              width: `${Math.round((answers.filter((a) => answerComplete(a)).length / Math.max(1, total)) * 100)}%`,
-            }}
-          />
+      {stationMode ? (
+        <div className="flex items-center gap-3 rounded-[14px] border bg-card p-3 text-sm shadow-sm">
+          <Clock size={16} className="shrink-0 text-amber-700" />
+          <span className="min-w-0 flex-1">
+            {station && !station.done
+              ? `Câu ${index + 1}/${total}${stationStatement !== null ? `, ý ${STATEMENT_LETTERS[stationStatement]}` : ""}: tự chuyển sau ${clock(station.leftMs)}.`
+              : "Đã hết các câu, bài đang được nộp…"}{" "}
+            {index === total - 1 && "Đây là câu cuối, hết giờ bài tự nộp."}
+          </span>
         </div>
-        {index < total - 1 ? (
-          <Button
-            disabled={!canNext}
-            onClick={() => setIndex(index + 1)}
-            title={canNext ? "" : "Trả lời câu này để sang câu tiếp"}
-          >
-            Câu tiếp theo
-            <ArrowRight />
+      ) : (
+        <div className="flex items-center gap-3 rounded-[14px] border bg-card p-3 shadow-sm">
+          <Button variant="outline" disabled={index === 0} onClick={() => setIndex(index - 1)}>
+            <ArrowLeft />
+            Quay lại
           </Button>
-        ) : (
-          <Button disabled={!done(index)} onClick={() => setConfirmSubmit(true)}>
-            <Send />
-            Nộp bài
-          </Button>
-        )}
-      </div>
+          <div className="h-2 flex-1 overflow-hidden rounded-full bg-muted" aria-hidden>
+            <div
+              className="h-full rounded-full bg-primary transition-all"
+              style={{
+                width: `${Math.round((answers.filter((a) => answerComplete(a)).length / Math.max(1, total)) * 100)}%`,
+              }}
+            />
+          </div>
+          {index < total - 1 ? (
+            <Button
+              disabled={!canNext}
+              onClick={() => setIndex(index + 1)}
+              title={canNext ? "" : "Trả lời câu này để sang câu tiếp"}
+            >
+              Câu tiếp theo
+              <ArrowRight />
+            </Button>
+          ) : (
+            <Button disabled={!done(index)} onClick={() => setConfirmSubmit(true)}>
+              <Send />
+              Nộp bài
+            </Button>
+          )}
+        </div>
+      )}
       {error && <p className="error-note">{error}</p>}
 
       <Dialog open={editWarning} onOpenChange={setEditWarning}>
