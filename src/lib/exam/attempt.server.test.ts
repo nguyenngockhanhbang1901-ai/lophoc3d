@@ -14,6 +14,7 @@ const {
   reportViolation,
   GRACE_MS,
   stationReached,
+  skipStation,
 } = await import("./attempt.server");
 const { teacherAttemptDetail, teacherAssignmentReport, studentHistory, studentReview } =
   await import("./review.server");
@@ -722,6 +723,32 @@ describe("chạy trạm", () => {
     // the paper is graded on what was kept: question 1 right (choice b), tf 2 of 4 right
     const done = await finishAttempt(attempt(id), "submitted", { now: T0 + 63_000 });
     expect(done?.correct_count).toBe(1);
+  });
+});
+
+describe("chạy trạm: Sang câu tiếp", () => {
+  it("ends the step early once answered, moves the rest up and never reopens it", async () => {
+    const a = seed();
+    a.settings = { scale: 10, station: { enabled: true, mcq: 10, tf: 5, short: 20 } };
+    db.rows("exam_assignments")[0]!["settings"] = a.settings;
+    const id = await beginAttempt(STUDENT, a, "", T0, "device-1");
+    const deadline = new Date(attempt(id).deadline_at).getTime();
+    // not answered yet: no moving on
+    await expect(skipStation(attempt(id), 0, T0 + 2000)).rejects.toThrow("trả lời");
+    await recordAnswer(attempt(id), 0, { kind: "mcq", choice: 1 }, T0 + 3000);
+    const moved = await skipStation(attempt(id), 0, T0 + 4000);
+    expect(moved.reached_index).toBe(1);
+    expect(new Date(moved.deadline_at).getTime()).toBe(deadline - 6000);
+    expect(moved.items[0]!.stationSeconds).toEqual([4]);
+    // the skipped question takes no more answers, not even within the usual grace
+    await expect(
+      recordAnswer(attempt(id), 0, { kind: "mcq", choice: 2 }, T0 + 4500),
+    ).rejects.toThrow("hết thời gian");
+    // question 2 is open at once with its full 10 s
+    await recordAnswer(attempt(id), 1, { kind: "mcq", choice: 1 }, T0 + 13_000);
+    // a second tap naming the step already skipped changes nothing
+    const again = await skipStation(attempt(id), 0, T0 + 13_500);
+    expect(again.deadline_at).toBe(moved.deadline_at);
   });
 });
 

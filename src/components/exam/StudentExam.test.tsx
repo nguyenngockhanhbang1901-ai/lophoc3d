@@ -16,6 +16,7 @@ const fns = vi.hoisted(() => ({
   myAssignments: vi.fn(),
   attemptPulse: vi.fn(),
   reportLeave: vi.fn(),
+  skipStationStep: vi.fn(),
 }));
 vi.mock("@/lib/exam/attempt.functions", () => fns);
 
@@ -602,6 +603,8 @@ describe("student exam screens", () => {
     expect(screen.queryByRole("button", { name: /Quay lại/ })).toBeNull();
     // statement b is not open yet
     expect((screen.getByRole("button", { name: "b" }) as HTMLButtonElement).disabled).toBe(true);
+    const skip = screen.getByRole("button", { name: /Sang ý tiếp/ }) as HTMLButtonElement;
+    expect(skip.disabled).toBe(true);
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Đúng" })));
     expect(fns.saveAnswer).toHaveBeenCalledWith({
       data: expect.objectContaining({
@@ -609,5 +612,20 @@ describe("student exam screens", () => {
         answer: { kind: "tf", choices: [true, null, null, null] },
       }),
     });
+    // answered: the student may move on to statement b at once
+    fns.skipStationStep.mockResolvedValue({
+      status: "in_progress",
+      serverNow: new Date().toISOString(),
+      deadlineAt: new Date(Date.now() + 15_000).toISOString(),
+      reachedIndex: 1,
+      station: { seconds: [[10], [2, 5, 5, 5]], startedAt: start },
+    });
+    await waitFor(() => expect(skip.disabled).toBe(false));
+    await act(async () => fireEvent.click(skip));
+    expect(fns.skipStationStep).toHaveBeenCalledWith({
+      data: expect.objectContaining({ attemptId: "t2", stepNo: 1 }),
+    });
+    await screen.findByText(/Câu 2\/2, ý b: tự chuyển sau/);
+    expect(screen.getByText("S2")).toBeTruthy();
   });
 });

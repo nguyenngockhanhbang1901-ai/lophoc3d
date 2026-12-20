@@ -508,6 +508,38 @@ export const saveAnswer = createServerFn({ method: "POST" })
     },
   );
 
+/** "Chạy trạm": end the open question (or đúng/sai statement) now and open the next one. */
+export const skipStationStep = createServerFn({ method: "POST" })
+  .inputValidator(
+    z.object({ token, attemptId: uuid, device, stepNo: z.number().int().min(0).max(800) }),
+  )
+  .handler(
+    async ({
+      data,
+    }): Promise<{
+      status: AttemptStatus;
+      serverNow: string;
+      deadlineAt: string;
+      reachedIndex: number;
+      station: { seconds: number[][]; startedAt: string } | null;
+    }> => {
+      const { skipStation } = await import("./attempt.server");
+      const { attempt } = await ownAttempt(data.token, data.attemptId, data.device);
+      const row =
+        attempt.status === "in_progress" ? await skipStation(attempt, data.stepNo) : attempt;
+      return {
+        status: row.status,
+        serverNow: new Date().toISOString(),
+        deadlineAt: row.deadline_at,
+        reachedIndex: row.reached_index,
+        station: {
+          seconds: row.items.map((i) => i.stationSeconds ?? []),
+          startedAt: row.started_at,
+        },
+      };
+    },
+  );
+
 /** The exam screen's "still here" signal; also how a lost connection is noticed. */
 export const attemptPulse = createServerFn({ method: "POST" })
   .inputValidator(z.object({ token, attemptId: uuid, device }))

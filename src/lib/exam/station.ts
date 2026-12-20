@@ -81,6 +81,8 @@ export interface StationStep {
 export interface StationItem {
   kind: QuestionKind;
   stationSeconds?: number[] | null;
+  /** steps the student ended early ("Sang câu tiếp"): no grace after them */
+  stationSkipped?: boolean[] | null;
 }
 
 /** Whether the attempt runs in station mode (its questions carry their own times). */
@@ -152,9 +154,11 @@ export function openStatements(
   const elapsed = now - startedAt;
   const statements = [false, false, false, false];
   let question = false;
+  const skipped = items[index]?.stationSkipped ?? [];
   for (const s of stationSteps(items)) {
     if (s.index !== index) continue;
-    if (elapsed >= s.startMs && elapsed < s.endMs + STATION_GRACE_MS) {
+    const grace = skipped[s.statement ?? 0] ? 0 : STATION_GRACE_MS;
+    if (elapsed >= s.startMs && elapsed < s.endMs + grace) {
       question = true;
       if (s.statement !== null) statements[s.statement] = true;
     }
@@ -192,4 +196,36 @@ export function formatSeconds(s: number): string {
   const m = Math.floor(s / 60);
   const r = s % 60;
   return r ? `${m} phút ${r} giây` : `${m} phút`;
+}
+
+/**
+ * "Sang câu tiếp": the open step ends now. Its time is cut to what was used, so every later
+ * step starts at once with its full time and the closed step can no longer be changed.
+ * Returns the new seconds of every question, or null when no step is open.
+ */
+export function skipStationStep(
+  items: readonly StationItem[],
+  startedAt: number,
+  now: number,
+): number[][] | null {
+  const pos = stationPosition(items, startedAt, now);
+  if (!pos.step) return null;
+  const { index, statement } = pos.step;
+  const used = Math.max(0, now - startedAt - pos.step.startMs) / 1000;
+  return items.map((item, i) => {
+    const secs = [...(item.stationSeconds ?? [])];
+    if (i === index) secs[statement ?? 0] = Math.round(used * 1000) / 1000;
+    return secs;
+  });
+}
+
+/** Has the open step of a station question been answered (so the student may move on)? */
+export function stepAnswered(
+  answer: StudentAnswer | null | undefined,
+  statement: number | null,
+): boolean {
+  if (!answer) return false;
+  if (answer.kind === "tf") return statement !== null && answer.choices[statement] != null;
+  if (answer.kind === "mcq") return answer.choice !== null;
+  return answer.text.trim().length > 0;
 }

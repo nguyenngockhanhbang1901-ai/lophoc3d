@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  skipStationStep,
   itemStationSeconds,
   stationAnswer,
   stationPosition,
@@ -70,5 +71,16 @@ describe("counted paper with papers cancelled for a lost connection", () => {
   it("never lets a lower cancelled score replace a better paper", () => {
     const lower = rows.map((r) => (r.id === "a" ? { ...r, score: 3 } : r));
     expect(countedAttempt(lower, readSettings({}))?.id).toBe("b");
+  });
+});
+
+describe("Sang câu tiếp", () => {
+  it("cuts the open step to the time used", () => {
+    const items = [
+      { kind: "mcq" as const, stationSeconds: [10] },
+      { kind: "tf" as const, stationSeconds: [4, 5, 6, 7] },
+    ];
+    expect(skipStationStep(items, 0, 15_500)).toEqual([[10], [4, 1.5, 6, 7]]);
+    expect(skipStationStep(items, 0, 40_000)).toBeNull();
   });
 });

@@ -29,9 +29,11 @@ import { questionBodySchema, type QuestionBody } from "./questions";
 import {
   isStationAttempt,
   itemStationSeconds,
+  skipStationStep,
   stationAnswer,
   stationPosition,
   stationTotalMs,
+  stepAnswered,
 } from "./station";
 
 /** Seconds of network delay tolerated after the deadline for answers already on their way. */
@@ -471,6 +473,57 @@ export async function syncStation(attempt: AttemptRow, now = Date.now()): Promis
     .eq("status", "in_progress")
     .lt("reached_index", reached);
   return { ...attempt, reached_index: reached, reached_at: at };
+}
+
+/**
+ * "Chạy trạm", "Sang câu tiếp": the student ends the open step early (only once it has an
+ * answer). The step's time is cut to what was used, later steps move up and the deadline moves
+ * with them; the step just closed can no longer be changed. stepNo names the step the screen
+ * shows, so a repeated tap never skips the next step too.
+ */
+export async function skipStation(
+  attempt: AttemptRow,
+  stepNo: number,
+  now = Date.now(),
+): Promise<AttemptRow> {
+  if (attempt.status !== "in_progress") throw new Error("Bài làm đã kết thúc");
+  if (!isStationAttempt(attempt.items)) throw new Error("Bài này không làm theo kiểu chạy trạm");
+  const startedAt = new Date(attempt.started_at).getTime();
+  const pos = stationPosition(attempt.items, startedAt, now);
+  if (!pos.step || pos.stepNo !== stepNo) return syncStation(attempt, now);
+  const db = examDb();
+  const { data: row } = await db
+    .from("exam_answers")
+    .select("answer")
+    .eq("attempt_id", attempt.id)
+    .eq("item_index", pos.step.index)
+    .maybeSingle();
+  const parsed = studentAnswerSchema.safeParse((row as { answer: unknown } | null)?.answer);
+  if (!stepAnswered(parsed.success ? parsed.data : null, pos.step.statement))
+    throw new Error("Em trả lời câu (ý) này rồi mới sang câu tiếp được");
+  const seconds = skipStationStep(attempt.items, startedAt, now)!;
+  const step = pos.step;
+  const items = attempt.items.map((it, i) => {
+    if (i !== step.index) return { ...it, stationSeconds: seconds[i] ?? [] };
+    const skipped = [...(it.stationSkipped ?? [])];
+    skipped[step.statement ?? 0] = true;
+    return { ...it, stationSeconds: seconds[i] ?? [], stationSkipped: skipped };
+  });
+  const deadline = new Date(startedAt + stationTotalMs(items)).toISOString();
+  const { data: moved } = await db
+    .from("exam_attempts")
+    .update({ items, deadline_at: deadline })
+    .eq("id", attempt.id)
+    .eq("status", "in_progress")
+    .eq("deadline_at", attempt.deadline_at)
+    .select("*")
+    .maybeSingle();
+  if (!moved) {
+    // another tap got there first: carry on from what is stored
+    const { data } = await db.from("exam_attempts").select("*").eq("id", attempt.id).maybeSingle();
+    return syncStation((data as AttemptRow | null) ?? attempt, now);
+  }
+  return syncStation(moved as AttemptRow, now);
 }
 
 /**

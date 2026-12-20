@@ -26,6 +26,7 @@ import {
   myAssignments,
   reportLeave,
   saveAnswer,
+  skipStationStep,
   startAttempt,
   submitAttempt,
   type AssignmentRules,
@@ -53,7 +54,13 @@ import type { StudentAnswer } from "@/lib/exam/grading";
 import { OPTION_LETTERS, STATEMENT_LETTERS } from "@/lib/exam/questions";
 import { formatPoints } from "@/lib/exam/matrix";
 import { OptionMediaView, ProtectedMath, QuestionMediaView } from "./ExamMath";
-import { formatSeconds, stationPosition, type StationItem } from "@/lib/exam/station";
+import {
+  formatSeconds,
+  stationPosition,
+  stationSteps,
+  stepAnswered,
+  type StationItem,
+} from "@/lib/exam/station";
 
 const TZ = "Asia/Ho_Chi_Minh";
 function formatTime(iso: string): string {
@@ -359,7 +366,7 @@ function RulesScreen({
     `Không chuyển tab, không mở ứng dụng khác; mỗi lần là một cảnh báo. Quá ${s.maxWarnings} lần cảnh báo thì bị tự động thu bài.`,
     ...(rules.stationSeconds != null
       ? [
-          `Bài làm theo kiểu chạy trạm: mỗi câu (câu đúng/sai: mỗi ý) có thời gian riêng, đồng hồ của câu hiện ở góc trên. Hết giờ của câu thì bài tự chuyển sang câu (ý) tiếp theo và câu đã qua không sửa lại được. Tổng thời gian ${formatSeconds(rules.stationSeconds)}; hết câu cuối bài tự nộp.`,
+          `Bài làm theo kiểu chạy trạm: mỗi câu (câu đúng/sai: mỗi ý) có thời gian riêng, đồng hồ của câu hiện ở góc trên. Hết giờ của câu thì bài tự chuyển sang câu (ý) tiếp theo; làm xong sớm thì em bấm “Sang câu tiếp”. Câu đã qua không sửa lại được. Tổng thời gian tối đa ${formatSeconds(rules.stationSeconds)}; hết câu cuối bài tự nộp.`,
         ]
       : [
           "Làm lần lượt từng câu, không được bỏ qua câu. Câu đã làm quay lại sửa được, câu chưa tới không xem trước được.",
@@ -533,6 +540,8 @@ function ExamRunner({
   const pulseFn = useServerFn(attemptPulse);
   const leaveFn = useServerFn(reportLeave);
   const startFn = useServerFn(startAttempt);
+  const skipFn = useServerFn(skipStationStep);
+  const [skipping, setSkipping] = useState(false);
   const device = useMemo(() => examDeviceKey(), []);
   const [offlineSince, setOfflineSince] = useState<number | null>(null);
   const [dropNotice, setDropNotice] = useState<DropInfo | null>(null);
@@ -613,6 +622,10 @@ function ExamRunner({
       ? stationPosition(stationItems, new Date(view.station.startedAt).getTime(), now)
       : null;
   const stationIndex = station ? Math.min(station.reachedIndex, Math.max(0, total - 1)) : -1;
+  const stationStepCount = useMemo(
+    () => (stationItems ? stationSteps(stationItems).length : 0),
+    [stationItems],
+  );
   const stationStatement = station?.step?.statement ?? null;
   useEffect(() => {
     if (stationIndex < 0) return;
@@ -863,6 +876,26 @@ function ExamRunner({
     } catch (e) {
       setError(message(e));
       setRestarting(false);
+    }
+  }
+
+  /** "Sang câu tiếp": end the open step now (after its answer is saved) */
+  async function skipStep() {
+    if (!station?.step || skipping) return;
+    setSkipping(true);
+    setError("");
+    try {
+      // the answer on its way goes first, or the server would think the step unanswered
+      await inflight.current.get(station.step.index);
+      const r = await skipFn({ data: { token, attemptId, device, stepNo: station.stepNo } });
+      setView((v) =>
+        v ? { ...v, station: r.station, deadlineAt: r.deadlineAt, serverNow: r.serverNow } : v,
+      );
+      if (r.status !== "in_progress") closedByServer();
+    } catch (e) {
+      setError(message(e));
+    } finally {
+      setSkipping(false);
     }
   }
 
@@ -1270,6 +1303,31 @@ function ExamRunner({
               : "Đã hết các câu, bài đang được nộp…"}{" "}
             {index === total - 1 && "Đây là câu cuối, hết giờ bài tự nộp."}
           </span>
+          {station && !station.done && (
+            <Button
+              disabled={skipping || !stepAnswered(answers[stationIndex], stationStatement)}
+              title={
+                stepAnswered(answers[stationIndex], stationStatement)
+                  ? "Sang câu (ý) sau ngay; câu (ý) này không quay lại sửa được nữa"
+                  : "Trả lời câu (ý) này rồi mới sang tiếp được"
+              }
+              onClick={() => void skipStep()}
+            >
+              {station.stepNo >= stationStepCount - 1 ? (
+                <>
+                  <Send />
+                  Nộp bài
+                </>
+              ) : (
+                <>
+                  {stationStatement !== null && stationStatement < 3
+                    ? "Sang ý tiếp"
+                    : "Sang câu tiếp"}
+                  <ArrowRight />
+                </>
+              )}
+            </Button>
+          )}
         </div>
       ) : (
         <div className="flex items-center gap-3 rounded-[14px] border bg-card p-3 shadow-sm">

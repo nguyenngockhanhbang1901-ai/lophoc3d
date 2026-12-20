@@ -325,6 +325,8 @@ export interface DrawnItem {
    * tf in the order the student sees the statements); absent = an ordinary timed exam
    */
   stationSeconds?: number[] | null;
+  /** "chạy trạm": steps the student ended early with "Sang câu tiếp" */
+  stationSkipped?: boolean[] | null;
 }
 
 export interface DrawnExam {
