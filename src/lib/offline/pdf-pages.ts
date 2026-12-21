@@ -19,6 +19,8 @@ export interface PageInfo {
   printed: string[];
   /** grey levels of the top 18 % of the page, 24 × 6 cells, for spotting first pages */
   top: number[];
+  /** the top of the page (the whole page when it was scanned sideways) as base64 JPEG, for reading a handwritten mark */
+  mark: string;
 }
 
 // The legacy build carries polyfills (Uint8Array.prototype.toHex…) that the modern build expects
@@ -85,6 +87,19 @@ function topFingerprint(ctx: CanvasRenderingContext2D, w: number, h: number): nu
   return out;
 }
 
+/** Top 24 % of a page (all of it when scanned sideways), at most ~1000 px across, as base64 JPEG. */
+function markPicture(canvas: HTMLCanvasElement): string {
+  const sideways = canvas.width > canvas.height;
+  const srcH = sideways ? canvas.height : Math.max(1, Math.round(canvas.height * 0.24));
+  const w = Math.min(canvas.width, sideways ? 1100 : 1000);
+  const out = canvasOf(w, (srcH * w) / canvas.width);
+  const ctx = out.getContext("2d")!;
+  ctx.fillStyle = "#fff";
+  ctx.fillRect(0, 0, out.width, out.height);
+  ctx.drawImage(canvas, 0, 0, canvas.width, srcH, 0, 0, out.width, out.height);
+  return out.toDataURL("image/jpeg", 0.85).split(",")[1] ?? "";
+}
+
 function findQr(ctx: CanvasRenderingContext2D, w: number, h: number): string | null {
   const tryArea = (x: number, y: number, aw: number, ah: number) => {
     const img = ctx.getImageData(x, y, aw, ah);
@@ -136,6 +151,7 @@ export async function readPdfPages(
           t.str && t.str.trim() ? [t.str.trim()] : [],
         ),
         top: topFingerprint(ctx, canvas.width, canvas.height),
+        mark: markPicture(canvas),
       });
       page.cleanup();
       onPage?.(i, doc.numPages);

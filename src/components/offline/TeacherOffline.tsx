@@ -15,6 +15,7 @@ import {
   Printer,
   QrCode,
   Send,
+  Sparkles,
   Trash2,
   TriangleAlert,
   Undo2,
@@ -51,6 +52,14 @@ import type { PageInfo } from "@/lib/offline/pdf-pages";
 import { formatScore, parseScore } from "@/lib/gradebook/scores";
 import { bookData, listBooks, type BookData } from "@/lib/gradebook/gradebook.functions";
 import { BulkEntryDialog } from "@/components/gradebook/BulkEntryDialog";
+import { AiKeyField, useHomeroomAi } from "@/components/homeroom/AiDraft";
+import { readHandwrittenMarks } from "@/lib/offline/handwriting.functions";
+import {
+  batches,
+  handwrittenMark,
+  requestHandwriting,
+  type HandwritingResult,
+} from "@/lib/offline/handwriting";
 
 const BUCKET = "offline-tests";
 
@@ -129,8 +138,9 @@ export function TeacherOffline() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
         <p className="mr-auto max-w-2xl text-sm text-muted-foreground">
-          Gửi file PDF bài kiểm tra trên giấy của cả lớp (đã chấm, đã gõ điểm vào bài): web tách bài
-          từng em, đọc điểm, ghi vào sổ điểm và trả đúng bài cho từng học sinh.
+          Gửi file PDF bài kiểm tra trên giấy của cả lớp (đã chấm: gõ điểm vào bài, hoặc viết tay để
+          AI đọc): web tách bài từng em, đọc điểm, ghi vào sổ điểm và trả đúng bài cho từng học
+          sinh.
         </p>
         <Button variant="outline" onClick={() => setView({ kind: "qr" })}>
           <QrCode /> In mã QR học sinh
@@ -287,6 +297,8 @@ interface Paper {
   text: string;
   /** the mark was read from what the teacher typed on the paper */
   read: boolean;
+  /** the mark was read by AI from the teacher's handwriting (to be checked) */
+  ai: boolean;
 }
 
 function papersFrom(
@@ -294,6 +306,7 @@ function papersFrom(
   firsts: boolean[],
   roster: string[],
   keep?: Paper[],
+  hand?: readonly (number | null)[],
 ): Paper[] {
   const groups = groupPages(firsts);
   const owners = assignPapers(
@@ -308,11 +321,14 @@ function papersFrom(
       pp.flatMap((p) => p.added),
       pp.flatMap((p) => p.printed),
     );
+    const h = m.score === null && hand ? handwrittenMark(hand, g.start, g.count) : null;
+    const score = m.score ?? h;
     return {
       group: g,
       studentId: old?.studentId ?? owners[i] ?? null,
-      text: old?.text ?? (m.score === null ? "" : formatScore(m.score)),
+      text: old?.text ?? (score === null ? "" : formatScore(score)),
       read: old?.read ?? m.score !== null,
+      ai: old?.ai ?? h !== null,
     };
   });
 }
@@ -344,6 +360,11 @@ function NewOfflineTest({
   const [error, setError] = useState("");
   const [release, setRelease] = useState(true);
   const [zoom, setZoom] = useState<{ index: number; url: string | null } | null>(null);
+  // handwritten marks read by AI (one slot per page), see handwriting.ts
+  const ai = useHomeroomAi();
+  const relayMarks = useServerFn(readHandwrittenMarks);
+  const [hand, setHand] = useState<(number | null)[] | null>(null);
+  const [handNote, setHandNote] = useState("");
 
   // the roster belongs to the class it was loaded for: a slow answer for a class chosen earlier
   // must never replace the list of the class now chosen (11A1's names shown for 11A3)
@@ -401,7 +422,60 @@ function NewOfflineTest({
     if (!pages || i === 0) return;
     const f = firsts.map((v, k) => (k === i ? !v : v));
     setFirsts(f);
-    setPapers((old) => papersFrom(pages, f, rosterIds, old));
+    setPapers((old) => papersFrom(pages, f, rosterIds, old, hand ?? undefined));
+  }
+
+  // Read the red handwritten mark at the top of every page with Gemini (teacher's own key). With
+  // no QR codes, pages that carry a mark start a paper, as for typed marks.
+  async function readHandwriting() {
+    if (!pages) return;
+    const key = ai.apiKey.trim();
+    if (!key) return setError("Hãy nhập API key Gemini trước.");
+    setBusy(true);
+    setError("");
+    setHandNote("");
+    const marks: (number | null)[] = pages.map(() => null);
+    let failed = "";
+    try {
+      const pictures = pages.filter((p) => p.mark).map((p) => ({ id: p.index, data: p.mark }));
+      let done = 0;
+      for (const group of batches(pictures)) {
+        setProgress(`Đang đọc điểm viết tay: ${done}/${pictures.length} trang…`);
+        let r = await relayMarks({ data: { apiKey: key, images: group } }).catch(
+          (): HandwritingResult => ({ marks: {}, error: "Không gửi được yêu cầu. Hãy thử lại." }),
+        );
+        if (r.locationBlocked) r = await requestHandwriting(key, group);
+        for (const g of group) marks[g.id] = r.marks[g.id] ?? null;
+        if (r.error) {
+          failed = r.error;
+          break;
+        }
+        done += group.length;
+      }
+      const typed = pages.map((p) => typedMark(p.added, p.printed).score !== null);
+      const f = withQr
+        ? firsts
+        : (firstPagesFromMarks(pages.map((_, i) => typed[i]! || marks[i] !== null)) ?? firsts);
+      setHand(marks);
+      setFirsts(f);
+      setPapers((old) =>
+        papersFrom(
+          pages,
+          f,
+          rosterIds,
+          old.filter((p) => p.text !== "" && !p.ai),
+          marks,
+        ),
+      );
+      const found = marks.filter((m) => m !== null).length;
+      setHandNote(
+        `AI đọc được điểm viết tay ở ${found}/${pages.length} trang. Ô viền tím là điểm do AI đọc: hãy soát lại trước khi lưu.`,
+      );
+      if (failed) setError(failed);
+    } finally {
+      setProgress("");
+      setBusy(false);
+    }
   }
 
   async function openZoom(index: number) {
@@ -542,6 +616,8 @@ function NewOfflineTest({
                 setFile(e.target.files?.[0] ?? null);
                 setPages(null);
                 setPapers([]);
+                setHand(null);
+                setHandNote("");
               }}
               className="sr-only"
             />
@@ -585,9 +661,22 @@ function NewOfflineTest({
           <section className="space-y-2">
             <h3 className="font-semibold">2. Kiểm tra tên và điểm từng bài</h3>
             <p className="text-sm text-muted-foreground">
-              Điểm đọc từ chữ thầy/cô gõ vào bài có viền xanh; ô vàng là chưa có điểm, gõ vào (85 →
-              8,5). Bấm vào ảnh trang để xem lớn.
+              Điểm đọc từ chữ thầy/cô gõ vào bài có viền xanh, điểm AI đọc từ chữ viết tay có viền
+              tím; ô vàng là chưa có điểm, gõ vào (85 → 8,5). Bấm vào ảnh trang để xem lớn.
             </p>
+            <div className="grid gap-2 rounded-lg border p-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <Button variant="secondary" onClick={() => void readHandwriting()} disabled={busy}>
+                  <Sparkles /> Đọc điểm viết tay bằng AI
+                </Button>
+                <span className="text-xs text-muted-foreground">
+                  Dùng cho bài chấm bằng bút đỏ trên giấy: AI (Gemini, khóa của thầy/cô) đọc điểm ở
+                  đầu mỗi trang. Chỉ ảnh phần đầu trang được gửi đi, không gửi tên học sinh.
+                </span>
+              </div>
+              <AiKeyField ai={ai} />
+              {handNote && <p className="text-sm text-violet-800">{handNote}</p>}
+            </div>
             <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
               {papers.map((p, i) => {
                 const v = parsed[i];
@@ -629,7 +718,7 @@ function NewOfflineTest({
                         onChange={(e) =>
                           setPapers((all) =>
                             all.map((x, k) =>
-                              k === i ? { ...x, text: e.target.value, read: false } : x,
+                              k === i ? { ...x, text: e.target.value, read: false, ai: false } : x,
                             ),
                           )
                         }
@@ -647,7 +736,9 @@ function NewOfflineTest({
                               ? "border-amber-400 bg-amber-50"
                               : p.read
                                 ? "border-sky-400 bg-sky-50"
-                                : ""
+                                : p.ai
+                                  ? "border-violet-400 bg-violet-50"
+                                  : ""
                         }`}
                       />
                     </div>
