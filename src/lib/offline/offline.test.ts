@@ -94,4 +94,18 @@ describe("firstPagesFromMarks", () => {
     expect(firstPagesFromMarks([true, false, false])).toBeNull();
     expect(firstPagesFromMarks([false, false])).toBeNull();
   });
+
+  it("without QR codes the papers skip absent students and move up to the next one", () => {
+    const roster = ["s1", "s2", "s3", "s4"];
+    const groups = [0, 1, 2].map((start) => ({ start, count: 1 }));
+    const none = [null, null, null];
+    expect(assignPapers(groups, none, roster)).toEqual(["s1", "s2", "s3"]);
+    expect(
+      assignPapers(
+        groups,
+        none,
+        roster.filter((id) => id !== "s2"),
+      ),
+    ).toEqual(["s1", "s3", "s4"]);
+  });
 });

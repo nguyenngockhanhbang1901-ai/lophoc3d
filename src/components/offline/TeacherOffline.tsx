@@ -299,20 +299,26 @@ interface Paper {
   read: boolean;
   /** the mark was read by AI from the teacher's handwriting (to be checked) */
   ai: boolean;
+  /** the teacher picked this paper's student by hand: kept when the absent list changes */
+  manual: boolean;
 }
 
 function papersFrom(
   pages: PageInfo[],
   firsts: boolean[],
   roster: string[],
+  absent: ReadonlySet<string>,
   keep?: Paper[],
   hand?: readonly (number | null)[],
 ): Paper[] {
   const groups = groupPages(firsts);
+  // Without QR codes papers go to the class list in order, skipping the students marked absent
+  // (so papers move up to the next student); with QR codes the code decides and absence is moot.
+  const anyQr = pages.some((p) => p.studentId);
   const owners = assignPapers(
     groups,
     groups.map((g) => pages[g.start]?.studentId ?? null),
-    roster,
+    anyQr ? roster : roster.filter((id) => !absent.has(id)),
   );
   return groups.map((g, i) => {
     const old = keep?.find((p) => p.group.start === g.start);
@@ -325,10 +331,11 @@ function papersFrom(
     const score = m.score ?? h;
     return {
       group: g,
-      studentId: old?.studentId ?? owners[i] ?? null,
+      studentId: old?.manual ? old.studentId : (owners[i] ?? null),
       text: old?.text ?? (score === null ? "" : formatScore(score)),
       read: old?.read ?? m.score !== null,
       ai: old?.ai ?? h !== null,
+      manual: old?.manual ?? false,
     };
   });
 }
@@ -369,11 +376,14 @@ function NewOfflineTest({
   // the roster belongs to the class it was loaded for: a slow answer for a class chosen earlier
   // must never replace the list of the class now chosen (11A1's names shown for 11A3)
   const [rosterClass, setRosterClass] = useState("");
+  // students who did not take the test: their place in the class list is skipped
+  const [absent, setAbsent] = useState<ReadonlySet<string>>(new Set());
   useEffect(() => {
     if (!classId) return;
     let current = true;
     setRoster([]);
     setRosterClass("");
+    setAbsent(new Set());
     loadRoster({ data: { classId } })
       .then((r) => {
         if (!current) return;
@@ -408,7 +418,7 @@ function NewOfflineTest({
       if (anyQr && !f[0]) f[0] = true;
       setPages(got);
       setFirsts(f);
-      setPapers(papersFrom(got, f, rosterIds));
+      setPapers(papersFrom(got, f, rosterIds, absent));
       setProgress("");
     } catch (e) {
       setError(`Không đọc được file PDF: ${message(e)}`);
@@ -422,7 +432,7 @@ function NewOfflineTest({
     if (!pages || i === 0) return;
     const f = firsts.map((v, k) => (k === i ? !v : v));
     setFirsts(f);
-    setPapers((old) => papersFrom(pages, f, rosterIds, old, hand ?? undefined));
+    setPapers((old) => papersFrom(pages, f, rosterIds, absent, old, hand ?? undefined));
   }
 
   // Read the red handwritten mark at the top of every page with Gemini (teacher's own key). With
@@ -463,6 +473,7 @@ function NewOfflineTest({
           pages,
           f,
           rosterIds,
+          absent,
           old.filter((p) => p.text !== "" && !p.ai),
           marks,
         ),
@@ -492,7 +503,16 @@ function NewOfflineTest({
   const unassigned = papers.filter((p) => !p.studentId).length;
   const badScores = parsed.filter((v) => v === "invalid").length;
   const noScore = parsed.filter((v) => v === null).length;
-  const missing = roster.filter((s) => !owners.includes(s.id));
+  const missing = roster.filter((s) => !owners.includes(s.id) && (withQr || !absent.has(s.id)));
+  const absentCount = withQr ? 0 : absent.size;
+
+  function toggleAbsent(id: string) {
+    if (!pages) return;
+    const next = new Set(absent);
+    if (!next.delete(id)) next.add(id);
+    setAbsent(next);
+    setPapers((old) => papersFrom(pages, firsts, rosterIds, next, old, hand ?? undefined));
+  }
 
   async function save() {
     if (!pages || !bytes.current) return;
@@ -642,12 +662,13 @@ function NewOfflineTest({
             </p>
             <div
               className={`rounded-md border p-2 text-sm ${
-                papers.length === roster.length && !unassigned && !dup.size
+                papers.length === roster.length - absentCount && !unassigned && !dup.size
                   ? "border-emerald-300 bg-emerald-50 text-emerald-800"
                   : "border-amber-300 bg-amber-50 text-amber-900"
               }`}
             >
               {pages.length} trang → {papers.length} bài · lớp có {roster.length} em
+              {absentCount > 0 && ` (vắng ${absentCount})`}
               {unassigned > 0 && ` · ${unassigned} bài chưa có tên`}
               {dup.size > 0 && ` · ${dup.size} em bị gán hai bài`}
               {missing.length > 0 &&
@@ -656,6 +677,33 @@ function NewOfflineTest({
                   .map((s) => s.fullName)
                   .join(", ")}${missing.length > 8 ? "…" : ""}`}
             </div>
+            {!withQr && (
+              <details className="rounded-md border p-2 text-sm" open={absent.size > 0}>
+                <summary className="cursor-pointer font-medium">
+                  Học sinh vắng{absent.size > 0 ? ` (${absent.size})` : ""}: tích em không có bài
+                </summary>
+                <p className="my-1 text-xs text-muted-foreground">
+                  Bài được gán theo thứ tự danh sách lớp. Em nào vắng thì tích vào, các bài sau sẽ
+                  tự nhảy sang em kế tiếp.
+                </p>
+                <div className="grid gap-x-3 gap-y-1 sm:grid-cols-2 lg:grid-cols-3">
+                  {roster.map((s, k) => (
+                    <label key={s.id} className="flex items-center gap-2">
+                      <input
+                        type="checkbox"
+                        checked={absent.has(s.id)}
+                        onChange={() => toggleAbsent(s.id)}
+                      />
+                      <span
+                        className={absent.has(s.id) ? "text-muted-foreground line-through" : ""}
+                      >
+                        {k + 1}. {s.fullName}
+                      </span>
+                    </label>
+                  ))}
+                </div>
+              </details>
+            )}
           </section>
 
           <section className="space-y-2">
@@ -698,7 +746,9 @@ function NewOfflineTest({
                         onChange={(e) =>
                           setPapers((all) =>
                             all.map((x, k) =>
-                              k === i ? { ...x, studentId: e.target.value || null } : x,
+                              k === i
+                                ? { ...x, studentId: e.target.value || null, manual: true }
+                                : x,
                             ),
                           )
                         }
