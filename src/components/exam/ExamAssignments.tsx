@@ -8,6 +8,7 @@ import {
   Lock,
   PlayCircle,
   Printer,
+  ImageDown,
   ScanLine,
   Trophy,
   Pencil,
@@ -36,6 +37,7 @@ import { ExamRace } from "./ExamRace";
 import { QuestionStats } from "./QuestionStats";
 // the print view and the camera scanner (QR reader) load only when a paper exam needs them
 const PaperPrint = lazy(() => import("./PaperExam").then((m) => ({ default: m.PaperPrint })));
+const ScanPhotos = lazy(() => import("./ScanPhotos").then((m) => ({ default: m.ScanPhotos })));
 const PaperScanner = lazy(() => import("./PaperExam").then((m) => ({ default: m.PaperScanner })));
 
 /** Per-question statistics open once the whole class has handed in or the assignment closed. */
@@ -143,7 +145,10 @@ export function ExamAssignments({ userId }: { userId: string }) {
   const [busy, setBusy] = useState(false);
   const [linking, setLinking] = useState<AssignmentSummary | null>(null);
   /** Thi trên giấy: the print view or the scanner of this assignment */
-  const [paper, setPaper] = useState<{ a: AssignmentSummary; mode: "print" | "scan" } | null>(null);
+  const [paper, setPaper] = useState<{
+    a: AssignmentSummary;
+    mode: "print" | "scan" | "photos";
+  } | null>(null);
   const linkFn = useServerFn(setGradebookLink);
 
   const load = useCallback(async () => {
@@ -357,6 +362,16 @@ export function ExamAssignments({ userId }: { userId: string }) {
                           <ScanLine />
                           Quét bài
                         </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="mr-1"
+                          title="Tải ảnh các phiếu đã quét về máy, rồi xóa ảnh khỏi máy chủ (không xóa bài làm)"
+                          onClick={() => setPaper({ a, mode: "photos" })}
+                        >
+                          <ImageDown />
+                          Ảnh phiếu
+                        </Button>
                       </>
                     )}
                     <Button size="sm" variant="outline" onClick={() => setResults(a)}>
@@ -440,6 +455,13 @@ export function ExamAssignments({ userId }: { userId: string }) {
       <Suspense fallback={null}>
         {paper?.mode === "print" && (
           <PaperPrint assignmentId={paper.a.id} onClose={() => setPaper(null)} />
+        )}
+        {paper?.mode === "photos" && (
+          <ScanPhotos
+            assignmentId={paper.a.id}
+            title={paper.a.title}
+            onClose={() => setPaper(null)}
+          />
         )}
         {paper?.mode === "scan" && (
           <PaperScanner

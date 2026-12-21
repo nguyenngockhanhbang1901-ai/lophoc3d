@@ -12,6 +12,9 @@ const {
   savePaperScan,
   clearUnscannedSheets,
   scanPhotoUrl,
+  scanPhotoSlot,
+  listScanPhotos,
+  deleteScanPhotos,
   correctPaperAnswer,
 } = await import("./paper.server");
 const { studentHistory } = await import("./review.server");
@@ -366,6 +369,52 @@ describe("paper exams", () => {
     });
     expect(again.photoSaved).toBe(false);
     expect(files.has(path)).toBe(false);
+  });
+
+  it("sends the photo straight to Storage, and the teacher can list and delete the photos only", async () => {
+    const files = new Map<string, Uint8Array>();
+    (db as unknown as { storage: unknown }).storage = {
+      getBucket: async () => ({ data: {} }),
+      createBucket: async () => ({ error: null }),
+      from: () => ({
+        upload: async (path: string, body: Uint8Array) => (files.set(path, body), { error: null }),
+        remove: async (paths: string[]) => ({
+          data: paths.filter((p) => files.delete(p)).map((name) => ({ name })),
+        }),
+        createSignedUrl: async () => ({ data: null }),
+        createSignedUrls: async (paths: string[]) => ({
+          data: paths
+            .filter((p) => files.has(p))
+            .map((path) => ({ path, signedUrl: `https://signed/${path}` })),
+        }),
+        createSignedUploadUrl: async (path: string) => ({
+          data: { token: `tok-${path}` },
+          error: null,
+        }),
+      }),
+    };
+    await preparePaperSheets(OWNER, A);
+    const sheet = (await loadPaperSheets(OWNER, A)).sheets[0]!;
+    const path = `${OWNER}/${sheet.id}.jpg`;
+    expect(await scanPhotoSlot(OWNER, sheet.id)).toEqual({ path, token: `tok-${path}` });
+    await expect(scanPhotoSlot("ffffffff-0000-4000-8000-000000000000", sheet.id)).rejects.toThrow();
+
+    // the save carries no photo; the browser then puts the picture at the path it was given
+    const r = await savePaperScan(OWNER, {
+      assignmentId: A,
+      qr: sheet.qr,
+      answers: [null, null, null],
+    });
+    expect(r.photoSaved).toBe(false);
+    files.set(path, new Uint8Array([1]));
+    expect((await listScanPhotos(OWNER, A)).map((x) => x.url)).toEqual([`https://signed/${path}`]);
+
+    const attempts = db.rows("exam_attempts").length;
+    expect(await deleteScanPhotos(OWNER, A)).toEqual({ removed: 1 });
+    expect(files.size).toBe(0);
+    expect(await listScanPhotos(OWNER, A)).toEqual([]);
+    // the paper itself is untouched
+    expect(db.rows("exam_attempts")).toHaveLength(attempts);
   });
 
   it("refuses a forged or foreign QR code and answers that do not fit the sheet", async () => {

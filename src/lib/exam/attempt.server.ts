@@ -173,8 +173,10 @@ export async function finishAttempt(
   const settings = readSettings((a as { settings: unknown } | null)?.settings);
   // points as the assignment gives them now (the teacher may have changed them)
   const items = withSlotPoints(attempt.items, (a as { slots?: unknown } | null)?.slots);
-  const bodies = await loadBodies(items.map((i) => i.questionId));
-  const answers = await loadAnswers(attempt.id, items.length);
+  const [bodies, answers] = await Promise.all([
+    loadBodies(items.map((i) => i.questionId)),
+    loadAnswers(attempt.id, items.length),
+  ]);
   const graded = scoreAttempt(
     items,
     items.map((i) => bodies.get(i.questionId) ?? null),

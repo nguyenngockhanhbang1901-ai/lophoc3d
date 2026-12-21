@@ -8,7 +8,12 @@ import QRCode from "qrcode";
 import jsQR from "jsqr";
 import { Camera, Check, Printer, RefreshCw, SkipForward, Undo2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { paperSheets, redrawPaperSheets, savePaperScan } from "@/lib/exam/paper.functions";
+import {
+  paperScanUpload,
+  paperSheets,
+  redrawPaperSheets,
+  savePaperScan,
+} from "@/lib/exam/paper.functions";
 import type { PaperBundle, PaperSheetView, SavedScan } from "@/lib/exam/paper.server";
 import {
   PART_TITLE,
@@ -632,6 +637,7 @@ export function PaperScanner({
 }) {
   const load = useServerFn(paperSheets);
   const save = useServerFn(savePaperScan);
+  const photoSlot = useServerFn(paperScanUpload);
   const [bundle, setBundle] = useState<PaperBundle | null>(null);
   const [error, setError] = useState("");
   const [status, setStatus] = useState("Đang mở camera…");
@@ -885,6 +891,25 @@ export function PaperScanner({
     return { answers, graded };
   }, [pending, bundle]);
 
+  const sendPhoto = useCallback(
+    async (sheetId: string, photo: string) => {
+      try {
+        const slot = await photoSlot({ data: { sheetId } });
+        if (!slot) return;
+        const blob = await (await fetch(photo)).blob();
+        const { supabase } = await import("@/integrations/supabase/client");
+        const { error: upErr } = await supabase.storage
+          .from("exam-paper-scans")
+          .uploadToSignedUrl(slot.path, slot.token, blob, { contentType: "image/jpeg" });
+        if (!upErr)
+          setDone((d) => d.map((x) => (x.sheetId === sheetId ? { ...x, photoSaved: true } : x)));
+      } catch {
+        // the photo is optional: the paper is saved all the same
+      }
+    },
+    [photoSlot],
+  );
+
   // one save at a time: the countdown and a tap on Lưu can land together
   const savingRef = useRef(false);
   const commit = useCallback(async () => {
@@ -899,9 +924,11 @@ export function PaperScanner({
           assignmentId,
           qr: p.qr,
           answers: preview.answers as (StudentAnswer | null)[],
-          ...(p.photo ? { photo: p.photo } : {}),
         },
       });
+      // The photo goes straight to Storage in the background: the next card can be scanned
+      // without waiting for a picture of up to 0.8 MB to cross this server and be stored.
+      if (p.photo) void sendPhoto(r.sheetId, p.photo);
       seen.current.set(p.sheet.id, Date.now());
       setScanned((x) => new Set(x).add(p.sheet.id));
       setDone((d) => [r, ...d.filter((x) => x.sheetId !== r.sheetId)]);
@@ -913,7 +940,7 @@ export function PaperScanner({
       savingRef.current = false;
       setSaving(false);
     }
-  }, [assignmentId, preview, save, onSaved]);
+  }, [assignmentId, preview, save, onSaved, sendPhoto]);
 
   // automatic save after the chosen delay (only a clean, unchanged, first reading)
   useEffect(() => {

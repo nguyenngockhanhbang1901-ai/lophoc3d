@@ -144,10 +144,10 @@ export async function syncGradebook(assignmentId: string, studentId?: string): P
       },
     ]);
   }
-  const { data: students } = await db
-    .from("exam_students")
-    .select("id")
-    .eq("class_id", assignment.class_id);
+  // one student's sync only needs to know whether that student is in the class
+  let classQuery = db.from("exam_students").select("id").eq("class_id", assignment.class_id);
+  if (studentId) classQuery = classQuery.eq("id", studentId);
+  const { data: students } = await classQuery;
   const inClass = new Set(((students ?? []) as { id: string }[]).map((s) => s.id));
   const now = new Date().toISOString();
   let written = 0;
@@ -157,7 +157,7 @@ export async function syncGradebook(assignmentId: string, studentId?: string): P
       await import("@/lib/gradebook/subscores.server");
     const { placeSub } = await import("@/lib/gradebook/scores");
     const touched: string[] = [];
-    const subs = await loadSubs(target.bookId);
+    const subs = await loadSubs(target.bookId, studentId ? [studentId] : undefined);
     for (const [id, list] of byStudent) {
       if (!inClass.has(id)) continue;
       const pick = countedAttempt(list, settings);
