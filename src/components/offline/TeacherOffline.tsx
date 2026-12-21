@@ -10,6 +10,7 @@ import QRCode from "qrcode";
 import {
   ArrowLeft,
   BookCheck,
+  Download,
   Eye,
   FileUp,
   Printer,
@@ -43,6 +44,7 @@ import type {
 import {
   assignPapers,
   groupPages,
+  inParallel,
   firstPagesFromMarks,
   guessFirstPages,
   typedMark,
@@ -366,6 +368,7 @@ function NewOfflineTest({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [release, setRelease] = useState(true);
+  const [keepCopy, setKeepCopy] = useState(true);
   const [zoom, setZoom] = useState<{ index: number; url: string | null } | null>(null);
   // handwritten marks read by AI (one slot per page), see handwriting.ts
   const ai = useHomeroomAi();
@@ -538,26 +541,42 @@ function NewOfflineTest({
           })),
         },
       });
-      setProgress("Đang tách bài từng em…");
-      const { splitPdf } = await import("@/lib/offline/pdf-pages");
-      const files = await splitPdf(
-        bytes.current,
-        papers.map((p) => p.group),
-      );
+      setProgress("Đang mở file…");
+      const { openSplitter } = await import("@/lib/offline/pdf-pages");
+      const cut = await openSplitter(bytes.current);
       const { supabase } = await import("@/integrations/supabase/client");
       const done: { studentId: string; bytes: number }[] = [];
-      for (let i = 0; i < papers.length; i++) {
-        const p = papers[i]!;
+      const copies: Uint8Array[] = [];
+      let sent = 0;
+      // Cutting a paper is work for this tab, sending it is waiting for the network: a few papers
+      // at a time lets one go up while the next is cut (a class used to go up one by one).
+      await inParallel(papers, 4, async (p, i) => {
+        const data = await cut(p.group);
+        if (keepCopy) copies[i] = data;
         const slot = uploads.find((u) => u.studentId === p.studentId)!;
-        setProgress(`Đang gửi bài ${i + 1}/${papers.length}…`);
-        const blob = new Blob([files[i]! as BlobPart], { type: "application/pdf" });
-        const { error: upErr } = await supabase.storage
-          .from(BUCKET)
-          .uploadToSignedUrl(slot.path, slot.token, blob, { contentType: "application/pdf" });
-        if (upErr) throw new Error(`Không gửi được bài của ${nameOf.get(p.studentId!) ?? ""}`);
+        const blob = new Blob([data as BlobPart], { type: "application/pdf" });
+        let failed = true;
+        for (let attempt = 0; attempt < 3 && failed; attempt++) {
+          if (attempt) await new Promise((r) => setTimeout(r, 800 * attempt));
+          const { error: upErr } = await supabase.storage
+            .from(BUCKET)
+            .uploadToSignedUrl(slot.path, slot.token, blob, { contentType: "application/pdf" });
+          failed = !!upErr;
+        }
+        if (failed) throw new Error(`Không gửi được bài của ${nameOf.get(p.studentId!) ?? ""}`);
         done.push({ studentId: p.studentId!, bytes: blob.size });
-      }
+        setProgress(`Đang gửi bài ${++sent}/${papers.length}…`);
+      });
       await markUploaded({ data: { testId, files: done } });
+      if (keepCopy) {
+        // the pieces are already in this browser: a copy for the teacher costs the server nothing
+        setProgress("Đang tạo file bản sao…");
+        const { paperFileNames, safeFileName, saveBlob, zipPapers } =
+          await import("@/lib/offline/download");
+        const names = paperFileNames(papers.map((p) => nameOf.get(p.studentId!) ?? ""));
+        const zip = zipPapers(names.map((name, i) => ({ name, bytes: copies[i]! })));
+        saveBlob(zip as BlobPart, `${safeFileName(title)}.zip`, "application/zip");
+      }
       setProgress("");
       onSaved(testId);
     } catch (e) {
@@ -847,6 +866,14 @@ function NewOfflineTest({
               />
               Trả bài cho học sinh ngay sau khi lưu
             </label>
+            <label className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={keepCopy}
+                onChange={(e) => setKeepCopy(e.target.checked)}
+              />
+              Tải một bản sao (.zip) về máy khi lưu
+            </label>
             {noScore > 0 && (
               <span className="text-sm text-amber-800">
                 <TriangleAlert className="inline size-4" /> {noScore} bài chưa có điểm (vẫn lưu và
@@ -895,6 +922,53 @@ function OfflineDetail({ id, onBack }: { id: string; onBack: () => void }) {
   const [books, setBooks] = useState<{ id: string; label: string }[] | null>(null);
   const [book, setBook] = useState<BookData | null>(null);
   const [texts, setTexts] = useState<Record<string, string>>({});
+  const [saving, setSaving] = useState("");
+
+  // Download from the signed links straight to this computer (the files come from Storage, the
+  // app's server only made the links), zipped here: one archive, or one paper.
+  async function downloadAll() {
+    if (!d) return;
+    const rows = d.list.filter((p) => p.url);
+    if (!rows.length) return setError("Chưa có bài nào để tải.");
+    setError("");
+    try {
+      const { inParallel } = await import("@/lib/offline/offline");
+      const { paperFileNames, safeFileName, saveBlob, zipPapers } =
+        await import("@/lib/offline/download");
+      const names = paperFileNames(rows.map((p) => p.fullName));
+      let got = 0;
+      setSaving(`Đang tải 0/${rows.length}…`);
+      const files = await inParallel(rows, 4, async (p, i) => {
+        const res = await fetch(p.url!);
+        if (!res.ok) throw new Error(`Không tải được bài của ${p.fullName}`);
+        const bytes = new Uint8Array(await res.arrayBuffer());
+        setSaving(`Đang tải ${++got}/${rows.length}…`);
+        return { name: names[i]!, bytes };
+      });
+      saveBlob(
+        zipPapers(files) as BlobPart,
+        `${safeFileName(d.title)} - ${d.className}.zip`,
+        "application/zip",
+      );
+      setNotice("Đã tải bài cả lớp về máy (file .zip).");
+    } catch (e) {
+      setError(message(e));
+    } finally {
+      setSaving("");
+    }
+  }
+
+  async function downloadOne(p: { fullName: string; url: string | null }) {
+    if (!p.url) return;
+    try {
+      const res = await fetch(p.url);
+      if (!res.ok) throw new Error("Không tải được bài");
+      const { saveBlob, safeFileName } = await import("@/lib/offline/download");
+      saveBlob(await res.blob(), `${safeFileName(p.fullName)}.pdf`, "application/pdf");
+    } catch (e) {
+      setError(message(e));
+    }
+  }
 
   const refresh = useCallback(async () => {
     try {
@@ -1003,6 +1077,13 @@ function OfflineDetail({ id, onBack }: { id: string; onBack: () => void }) {
             <Send /> Trả bài ngay
           </Button>
         )}
+        <Button
+          variant="outline"
+          onClick={() => void downloadAll()}
+          disabled={!!saving || !d.list.some((p) => p.url)}
+        >
+          <Download /> {saving || "Tải bài cả lớp về máy"}
+        </Button>
         <Button variant="outline" onClick={() => void chooseBook()}>
           <BookCheck /> Ghi điểm vào sổ
         </Button>
@@ -1056,14 +1137,23 @@ function OfflineDetail({ id, onBack }: { id: string; onBack: () => void }) {
                 </td>
                 <td className="p-2">
                   {p.url ? (
-                    <a
-                      href={p.url}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="text-primary hover:underline"
-                    >
-                      Xem bài
-                    </a>
+                    <span className="flex gap-3">
+                      <a
+                        href={p.url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-primary hover:underline"
+                      >
+                        Xem bài
+                      </a>
+                      <button
+                        type="button"
+                        className="text-primary hover:underline"
+                        onClick={() => void downloadOne(p)}
+                      >
+                        Tải về
+                      </button>
+                    </span>
                   ) : (
                     <span className="text-muted-foreground">
                       {p.uploaded ? "" : "chưa gửi được"}

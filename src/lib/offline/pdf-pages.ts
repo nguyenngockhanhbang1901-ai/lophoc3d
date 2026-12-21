@@ -182,19 +182,32 @@ export async function pagePicture(bytes: Uint8Array, index: number, width = 1000
   }
 }
 
-/** One PDF per paper: the paper's pages copied from the original (typed marks included). */
-export async function splitPdf(bytes: Uint8Array, groups: PageGroup[]): Promise<Uint8Array[]> {
+/**
+ * Opens the class PDF once and returns a function that cuts one paper out of it (its pages
+ * copied as they are). Cutting papers one at a time lets the caller upload a paper while the
+ * next one is being cut, and keeps only a few of them in memory.
+ */
+export async function openSplitter(
+  bytes: Uint8Array,
+): Promise<(g: PageGroup) => Promise<Uint8Array>> {
   const { PDFDocument } = await import("pdf-lib");
   const src = await PDFDocument.load(bytes, { ignoreEncryption: true });
-  const out: Uint8Array[] = [];
-  for (const g of groups) {
+  return async (g) => {
     const doc = await PDFDocument.create();
     const pages = await doc.copyPages(
       src,
       Array.from({ length: g.count }, (_, k) => g.start + k),
     );
     for (const p of pages) doc.addPage(p);
-    out.push(await doc.save());
-  }
+    // no object streams: saving is noticeably faster and the pictures are already compressed
+    return doc.save({ useObjectStreams: false });
+  };
+}
+
+/** One PDF per paper: the paper's pages copied from the original (typed marks included). */
+export async function splitPdf(bytes: Uint8Array, groups: PageGroup[]): Promise<Uint8Array[]> {
+  const cut = await openSplitter(bytes);
+  const out: Uint8Array[] = [];
+  for (const g of groups) out.push(await cut(g));
   return out;
 }

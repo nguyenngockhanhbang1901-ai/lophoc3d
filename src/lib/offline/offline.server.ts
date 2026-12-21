@@ -6,7 +6,7 @@
 // reading is only ever through short-lived signed links.
 import { examDb } from "@/lib/exam/db.server";
 import { compareByGivenName } from "@/lib/exam/accounts";
-import { paperPath, studentQrText } from "./offline";
+import { inParallel, paperPath, studentQrText } from "./offline";
 
 export const OFFLINE_BUCKET = "offline-tests";
 const MAX_FILE_BYTES = 25 * 1024 * 1024;
@@ -223,15 +223,15 @@ export async function createOfflineTest(
     }
   }
   const s = await storage();
-  const uploads: UploadSlot[] = [];
-  for (const p of input.papers) {
+  // one signed link per student, several at a time (a class used to wait for 40 round trips)
+  const uploads = await inParallel(input.papers, 8, async (p): Promise<UploadSlot> => {
     const path = paperPath(ownerId, testId, p.studentId);
     const { data, error: uErr } = await s
       .from(OFFLINE_BUCKET)
       .createSignedUploadUrl(path, { upsert: true });
     if (uErr || !data) throw new Error("Không tạo được đường gửi bài");
-    uploads.push({ studentId: p.studentId, path, token: data.token });
-  }
+    return { studentId: p.studentId, path, token: data.token };
+  });
   return { testId, uploads };
 }
 
@@ -243,14 +243,15 @@ export async function markUploaded(
 ): Promise<void> {
   await ownedTest(ownerId, testId);
   const db = examDb();
-  for (const f of files) {
+  const now = new Date().toISOString();
+  await inParallel(files, 8, async (f) => {
     const { error } = await db
       .from("offline_test_papers")
-      .update({ bytes: f.bytes, updated_at: new Date().toISOString() })
+      .update({ bytes: f.bytes, updated_at: now })
       .eq("test_id", testId)
       .eq("student_id", f.studentId);
     if (error) throw new Error("Không lưu được bài của học sinh");
-  }
+  });
 }
 
 export interface OfflinePaperView {
