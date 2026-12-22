@@ -750,6 +750,21 @@ describe("chạy trạm: Sang câu tiếp", () => {
     const again = await skipStation(attempt(id), 0, T0 + 13_500);
     expect(again.deadline_at).toBe(moved.deadline_at);
   });
+
+  it("takes the answer sent along when its own save never arrived", async () => {
+    const a = seed();
+    a.settings = { scale: 10, station: { enabled: true, mcq: 10, tf: 5, short: 20 } };
+    db.rows("exam_assignments")[0]!["settings"] = a.settings;
+    const id = await beginAttempt(STUDENT, a, "", T0, "device-1");
+    const moved = await skipStation(attempt(id), 0, T0 + 4000, { kind: "mcq", choice: 2 });
+    expect(moved.reached_index).toBe(1);
+    const saved = () => db.rows("exam_answers").filter((x) => x["attempt_id"] === id);
+    expect(saved().map((x) => x["answer"])).toEqual([{ kind: "mcq", choice: 2 }]);
+    // sent again for the step already over: the next question is not touched
+    await skipStation(attempt(id), 0, T0 + 5000, { kind: "mcq", choice: 3 });
+    expect(saved()).toHaveLength(1);
+    expect(attempt(id).reached_index).toBe(1);
+  });
 });
 
 describe("papers cancelled because the connection was lost", () => {

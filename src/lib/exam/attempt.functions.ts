@@ -511,7 +511,14 @@ export const saveAnswer = createServerFn({ method: "POST" })
 /** "Chạy trạm": end the open question (or đúng/sai statement) now and open the next one. */
 export const skipStationStep = createServerFn({ method: "POST" })
   .inputValidator(
-    z.object({ token, attemptId: uuid, device, stepNo: z.number().int().min(0).max(800) }),
+    z.object({
+      token,
+      attemptId: uuid,
+      device,
+      stepNo: z.number().int().min(0).max(800),
+      /** the answer on screen (absent on pages opened before this existed) */
+      answer: studentAnswerSchema.nullable().optional(),
+    }),
   )
   .handler(
     async ({
@@ -526,7 +533,14 @@ export const skipStationStep = createServerFn({ method: "POST" })
       const { skipStation } = await import("./attempt.server");
       const { attempt } = await ownAttempt(data.token, data.attemptId, data.device);
       const row =
-        attempt.status === "in_progress" ? await skipStation(attempt, data.stepNo) : attempt;
+        attempt.status === "in_progress"
+          ? await skipStation(
+              attempt,
+              data.stepNo,
+              Date.now(),
+              (data.answer as StudentAnswer | null | undefined) ?? null,
+            )
+          : attempt;
       return {
         status: row.status,
         serverNow: new Date().toISOString(),

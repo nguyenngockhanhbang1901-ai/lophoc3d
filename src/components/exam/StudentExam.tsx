@@ -37,6 +37,7 @@ import {
 import { ReviewView } from "./StudentHistory";
 import {
   DROP_OUTCOME_LABEL,
+  DROP_THRESHOLD_MS,
   HEARTBEAT_MS,
   isMobileUserAgent,
   isPhoneUserAgent,
@@ -51,6 +52,7 @@ import {
   type StudentQuestion,
 } from "@/lib/exam/assignment";
 import type { StudentAnswer } from "@/lib/exam/grading";
+import { isNetworkError, withTimeout } from "@/lib/exam/request";
 import { OPTION_LETTERS, STATEMENT_LETTERS } from "@/lib/exam/questions";
 import { formatPoints } from "@/lib/exam/matrix";
 import { OptionMediaView, ProtectedMath, QuestionMediaView } from "./ExamMath";
@@ -72,6 +74,10 @@ function formatTime(iso: string): string {
     month: "2-digit",
   });
 }
+/** longest wait for one request before it is tried again (hand-in: grading takes longer) */
+const REQUEST_MS = 8_000;
+const SUBMIT_MS = 25_000;
+
 function message(e: unknown): string {
   return e instanceof Error ? e.message : "Có lỗi, hãy thử lại";
 }
@@ -541,7 +547,10 @@ function ExamRunner({
   const leaveFn = useServerFn(reportLeave);
   const startFn = useServerFn(startAttempt);
   const skipFn = useServerFn(skipStationStep);
-  const [skipping, setSkipping] = useState(false);
+  /** the step being ended by "Sang câu tiếp"; never blocks the button of a later step */
+  const [skipping, setSkipping] = useState<number | null>(null);
+  const [skipSlow, setSkipSlow] = useState(false);
+  const [questionTry, setQuestionTry] = useState(0);
   const device = useMemo(() => examDeviceKey(), []);
   const [offlineSince, setOfflineSince] = useState<number | null>(null);
   const [dropNotice, setDropNotice] = useState<DropInfo | null>(null);
@@ -627,6 +636,8 @@ function ExamRunner({
     [stationItems],
   );
   const stationStatement = station?.step?.statement ?? null;
+  const stationAt = useRef(-1);
+  stationAt.current = stationIndex;
   useEffect(() => {
     if (stationIndex < 0) return;
     setIndex(stationIndex);
@@ -647,14 +658,15 @@ function ExamRunner({
     for (const i of [index, opened, opened + 1]) {
       if (!questionFetchable(i, opened, view.kinds.length) || requested.current.has(i)) continue;
       requested.current.add(i);
-      questionFn({ data: { token, attemptId, index: i, device } })
+      withTimeout(questionFn({ data: { token, attemptId, index: i, device } }), REQUEST_MS)
         .then((q) => setQuestions((m) => new Map(m).set(i, q)))
         .catch((e) => {
           requested.current.delete(i);
-          if (i === index) setError(message(e));
+          if (isNetworkError(e)) window.setTimeout(() => setQuestionTry((n) => n + 1), 1500);
+          else if (i === index) setError(message(e));
         });
     }
-  }, [view, index, opened, questionFn, token, attemptId, result, device]);
+  }, [view, index, opened, questionFn, token, attemptId, result, device, questionTry]);
 
   useEffect(() => {
     const a = answers[index];
@@ -678,10 +690,13 @@ function ExamRunner({
       // answers still on their way go first, in order, so the paper graded is the one on screen
       await Promise.all([...inflight.current.values()]);
       for (const [i, a] of [...pending.current])
-        await saveFn({ data: { token, attemptId, index: i, answer: a, device } })
+        await withTimeout(
+          saveFn({ data: { token, attemptId, index: i, answer: a, device } }),
+          REQUEST_MS,
+        )
           .then(() => pending.current.get(i) === a && pending.current.delete(i))
           .catch(() => undefined);
-      const r = await submitFn({ data: { token, attemptId, device } });
+      const r = await withTimeout(submitFn({ data: { token, attemptId, device } }), SUBMIT_MS);
       if (r.status === "submitted" || r.status === "timeout") {
         setResult(r);
         if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
@@ -706,7 +721,8 @@ function ExamRunner({
       pending.current.set(i, a);
       if (inflight.current.has(i)) return inflight.current.get(i)!;
       // the answer that opens this question goes first, or the server would refuse this one
-      const before = inflight.current.get(i - 1);
+      // ("chạy trạm": the clock opens questions, so nothing waits for an earlier one)
+      const before = stationMode ? undefined : inflight.current.get(i - 1);
       const run = (async () => {
         setSaving((n) => n + 1);
         try {
@@ -715,9 +731,10 @@ function ExamRunner({
             const latest = pending.current.get(i);
             if (!latest) return;
             try {
-              const r = await saveFn({
-                data: { token, attemptId, index: i, answer: latest, device },
-              });
+              const r = await withTimeout(
+                saveFn({ data: { token, attemptId, index: i, answer: latest, device } }),
+                REQUEST_MS,
+              );
               if (pending.current.get(i) === latest) pending.current.delete(i);
               setOffline(false);
               setOfflineSince(null);
@@ -736,6 +753,11 @@ function ExamRunner({
                 // "chạy trạm": the step closed before this answer arrived; it is not kept
                 if (pending.current.get(i) === latest) pending.current.delete(i);
                 continue;
+              }
+              if (stationMode && i < stationAt.current) {
+                // the question is over on the clock: nothing left to save for it
+                pending.current.delete(i);
+                return;
               }
               if (/hết giờ|kết thúc/i.test(text)) {
                 void finishRef.current();
@@ -759,7 +781,7 @@ function ExamRunner({
       inflight.current.set(i, run);
       return run;
     },
-    [saveFn, token, attemptId, device, closedByServer],
+    [saveFn, token, attemptId, device, closedByServer, stationMode],
   );
 
   // heartbeat: tells the server the screen is still here; a gap is a lost connection
@@ -768,7 +790,7 @@ function ExamRunner({
     if (!active) return;
     let stopped = false;
     const beat = () => {
-      pulseFn({ data: { token, attemptId, device } })
+      withTimeout(pulseFn({ data: { token, attemptId, device } }), REQUEST_MS)
         .then((r) => {
           if (stopped) return;
           setOffline(false);
@@ -879,23 +901,50 @@ function ExamRunner({
     }
   }
 
-  /** "Sang câu tiếp": end the open step now (after its answer is saved) */
+  /**
+   * "Sang câu tiếp": end the open step now. The answer on screen goes with the request, and a
+   * request that gets lost is sent again while the step is still open.
+   */
+  const stepNow = useRef(-1);
+  stepNow.current = station?.step ? station.stepNo : -1;
   async function skipStep() {
-    if (!station?.step || skipping) return;
-    setSkipping(true);
+    if (!station?.step || skipping === station.stepNo) return;
+    const { stepNo } = station;
+    const at = station.step.index;
+    setSkipping(stepNo);
+    setSkipSlow(false);
     setError("");
     try {
-      // the answer on its way goes first, or the server would think the step unanswered
-      await inflight.current.get(station.step.index);
-      const r = await skipFn({ data: { token, attemptId, device, stepNo: station.stepNo } });
-      setView((v) =>
-        v ? { ...v, station: r.station, deadlineAt: r.deadlineAt, serverNow: r.serverNow } : v,
-      );
-      if (r.status !== "in_progress") closedByServer();
+      // a save on its way normally arrives first; a stuck one is not waited for
+      const saved = inflight.current.get(at);
+      if (saved) await Promise.race([saved, new Promise((res) => window.setTimeout(res, 1500))]);
+      while (stepNow.current === stepNo) {
+        try {
+          const sent = answersNow.current[at] ?? null;
+          const r = await withTimeout(
+            skipFn({ data: { token, attemptId, device, stepNo, answer: sent } }),
+            REQUEST_MS,
+          );
+          // recorded with the step: a save still trying to get through has nothing more to do
+          if (pending.current.get(at) === sent) pending.current.delete(at);
+          setOffline(false);
+          setOfflineSince(null);
+          setView((v) =>
+            v ? { ...v, station: r.station, deadlineAt: r.deadlineAt, serverNow: r.serverNow } : v,
+          );
+          if (r.status !== "in_progress") closedByServer();
+          return;
+        } catch (e) {
+          if (!isNetworkError(e)) throw e;
+          setSkipSlow(true);
+          await new Promise((res) => window.setTimeout(res, 1000));
+        }
+      }
     } catch (e) {
       setError(message(e));
     } finally {
-      setSkipping(false);
+      setSkipping((x) => (x === stepNo ? null : x));
+      setSkipSlow(false);
     }
   }
 
@@ -995,6 +1044,9 @@ function ExamRunner({
   const done = (i: number) => answerComplete(answers[i]);
   const canNext = index < total - 1 && index + 1 <= reached;
   const lowTime = left < 60_000;
+  // the paper is hidden only once the silence counts as a lost connection for the server too: one
+  // slow request must not take the question away while its clock is running
+  const lost = offline && offlineSince !== null && Date.now() - offlineSince >= DROP_THRESHOLD_MS;
 
   return (
     <div
@@ -1005,7 +1057,12 @@ function ExamRunner({
       onDragStart={(e) => e.preventDefault()}
     >
       <style>{"@media print { body { display: none !important; } }"}</style>
-      {offline && (
+      {offline && !lost && (
+        <div className="fixed inset-x-0 top-2 z-40 mx-auto w-fit rounded-full border border-amber-300 bg-amber-50 px-3 py-1 text-xs font-medium text-amber-900 shadow">
+          Mạng yếu, đang kết nối lại… Em cứ làm bài tiếp.
+        </div>
+      )}
+      {lost && (
         <Cover>
           <WifiOff className="mx-auto text-destructive" size={44} />
           <h2 className="text-xl font-semibold">Mất kết nối mạng</h2>
@@ -1019,7 +1076,7 @@ function ExamRunner({
           </p>
         </Cover>
       )}
-      {!offline && away && (
+      {!lost && away && (
         <Cover>
           <ShieldAlert className="mx-auto text-destructive" size={44} />
           <h2 className="text-xl font-semibold">Em đã rời khỏi bài thi</h2>
@@ -1037,7 +1094,7 @@ function ExamRunner({
           </Button>
         </Cover>
       )}
-      {!offline && !away && needFullscreen && (
+      {!lost && !away && needFullscreen && (
         <Cover>
           <Maximize className="mx-auto" size={44} />
           <h2 className="text-xl font-semibold">Bật toàn màn hình để làm bài</h2>
@@ -1303,10 +1360,27 @@ function ExamRunner({
               ? `Câu ${index + 1}/${total}${stationStatement !== null ? `, ý ${STATEMENT_LETTERS[stationStatement]}` : ""}: tự chuyển sau ${clock(station.leftMs)}.`
               : "Đã hết các câu, bài đang được nộp…"}{" "}
             {index === total - 1 && "Đây là câu cuối, hết giờ bài tự nộp."}
+            {/* why the button does not work: a phone shows no tooltip */}
+            {station && !station.done && (
+              <span className="block text-xs text-muted-foreground" aria-live="polite">
+                {skipping === station.stepNo
+                  ? skipSlow
+                    ? "Mạng chậm, đang thử chuyển lại…"
+                    : "Đang chuyển…"
+                  : !stepAnswered(answers[stationIndex], stationStatement)
+                    ? q?.kind === "short"
+                      ? "Nhập đáp án rồi bấm Xác nhận để sang tiếp."
+                      : "Chọn đáp án để sang tiếp."
+                    : "Bấm nút bên cạnh để sang tiếp ngay."}
+              </span>
+            )}
           </span>
           {station && !station.done && (
             <Button
-              disabled={skipping || !stepAnswered(answers[stationIndex], stationStatement)}
+              disabled={
+                skipping === station.stepNo ||
+                !stepAnswered(answers[stationIndex], stationStatement)
+              }
               title={
                 stepAnswered(answers[stationIndex], stationStatement)
                   ? "Sang câu (ý) sau ngay; câu (ý) này không quay lại sửa được nữa"

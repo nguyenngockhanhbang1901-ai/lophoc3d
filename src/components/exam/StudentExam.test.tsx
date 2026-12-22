@@ -627,5 +627,28 @@ describe("student exam screens", () => {
     });
     await screen.findByText(/Câu 2\/2, ý b: tự chuyển sau/);
     expect(screen.getByText("S2")).toBeTruthy();
+
+    // a save that never comes back (phone network) does not lock the button: the answer goes
+    // with the request to move on, which is sent again when it gets lost
+    fns.saveAnswer.mockImplementation(() => new Promise(() => undefined));
+    fns.skipStationStep.mockReset();
+    fns.skipStationStep.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    fns.skipStationStep.mockResolvedValue({
+      status: "in_progress",
+      serverNow: new Date().toISOString(),
+      deadlineAt: new Date(Date.now() + 10_000).toISOString(),
+      reachedIndex: 1,
+      station: { seconds: [[10], [2, 0.5, 5, 5]], startedAt: start },
+    });
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Sai" })));
+    fireEvent.click(screen.getByRole("button", { name: /Sang ý tiếp/ }));
+    await screen.findByText(/Câu 2\/2, ý c: tự chuyển sau/, {}, { timeout: 4500 });
+    expect(fns.skipStationStep).toHaveBeenCalledTimes(2);
+    expect(fns.skipStationStep).toHaveBeenLastCalledWith({
+      data: expect.objectContaining({
+        stepNo: 2,
+        answer: { kind: "tf", choices: [true, false, null, null] },
+      }),
+    });
   });
 });

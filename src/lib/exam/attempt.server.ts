@@ -481,18 +481,22 @@ export async function syncStation(attempt: AttemptRow, now = Date.now()): Promis
  * "Chạy trạm", "Sang câu tiếp": the student ends the open step early (only once it has an
  * answer). The step's time is cut to what was used, later steps move up and the deadline moves
  * with them; the step just closed can no longer be changed. stepNo names the step the screen
- * shows, so a repeated tap never skips the next step too.
+ * shows, so a repeated tap never skips the next step too. The screen sends its answer along, so
+ * moving on never depends on an earlier save having arrived (slow phone networks).
  */
 export async function skipStation(
   attempt: AttemptRow,
   stepNo: number,
   now = Date.now(),
+  answer: StudentAnswer | null = null,
 ): Promise<AttemptRow> {
   if (attempt.status !== "in_progress") throw new Error("Bài làm đã kết thúc");
   if (!isStationAttempt(attempt.items)) throw new Error("Bài này không làm theo kiểu chạy trạm");
   const startedAt = new Date(attempt.started_at).getTime();
   const pos = stationPosition(attempt.items, startedAt, now);
   if (!pos.step || pos.stepNo !== stepNo) return syncStation(attempt, now);
+  if (stepAnswered(answer, pos.step.statement))
+    await recordStationAnswer(attempt, pos.step.index, answer!, now);
   const db = examDb();
   const { data: row } = await db
     .from("exam_answers")
