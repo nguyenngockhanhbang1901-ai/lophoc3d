@@ -47,6 +47,42 @@ function pushInline(out: MathPiece[], text: string) {
   });
 }
 
+export type SetPiece = MathPiece & { before?: string; after?: string };
+
+/**
+ * Brackets and punctuation touching an inline formula go with it, so a line never starts with
+ * a lone "." or ends with a lone "(".
+ */
+export function withPunctuation(line: MathPiece[]): SetPiece[] {
+  const out: SetPiece[] = line.map((p) => ({ ...p }));
+  out.forEach((p, i) => {
+    if (p.type !== "inline") return;
+    const prev = out[i - 1];
+    if (prev?.type === "text") {
+      const open = /[([{“"]+$/.exec(prev.value)?.[0];
+      if (open) {
+        p.before = open;
+        prev.value = prev.value.slice(0, -open.length);
+      }
+    }
+    const next = out[i + 1];
+    if (next?.type === "text") {
+      const close = /^[.,;:!?)\]}”"]+/.exec(next.value)?.[0];
+      if (close) {
+        p.after = close;
+        next.value = next.value.slice(close.length);
+      }
+    }
+  });
+  return out.filter((p) => p.type !== "text" || p.value);
+}
+
+/** Size (percent) at which a formula part this wide fits the room, never below half size. */
+export function fitPercent(width: number, room: number): number {
+  if (room <= 0 || width <= room) return 100;
+  return Math.max(50, Math.floor((room / width) * 98));
+}
+
 /** True when the caret at `index` sits inside a $...$ formula. */
 export function insideFormula(source: string, index: number): boolean {
   const before = source.slice(0, index).replace(/\$\$/g, "");

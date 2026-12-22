@@ -475,6 +475,11 @@
 .activity3-proof li { display: flex; flex-direction: column; font-size: 15px; line-height: 1.6; animation: activity3-in 0.35s ease-out; }
 .activity3-proof-line.continued { padding-left: 1.5em; }
 .math-inline .katex { font-size: 1.12em; line-height: 1; white-space: nowrap; }
+/* exam text: a formula stays in one piece while it fits on a line, and only a longer one breaks */
+.exam-math { overflow-wrap: break-word; }
+.exam-math .math-inline { white-space: nowrap; }
+.exam-math .math-inline .math-fit { display: inline-block; max-width: 100%; vertical-align: baseline; white-space: normal; }
+.exam-math .math-inline .katex { line-height: 1.2; white-space: inherit; }
 .activity3-rule { display: inline-block; vertical-align: middle; margin-left: 0.3em; }
 .activity3-review { --activity3-text-size: 14px; }
 .activity3-text h3, .activity3-panel .activity3-answer, .activity3-proof li { font-size: var(--activity3-text-size); line-height: 1.6; }

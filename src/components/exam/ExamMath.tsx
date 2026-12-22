@@ -1,8 +1,23 @@
 import katex from "katex";
 import { katexReady } from "@/lib/katex-text";
 import "katex/dist/katex.min.css";
-import { Fragment, lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
-import { mathLines, insertSnippet, inlineTex } from "@/lib/exam/math-text";
+import {
+  Fragment,
+  lazy,
+  Suspense,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import {
+  fitPercent,
+  insertSnippet,
+  inlineTex,
+  mathLines,
+  withPunctuation,
+} from "@/lib/exam/math-text";
 import {
   optionMediaOf,
   OPTION_LETTERS,
@@ -19,30 +34,97 @@ function tex(source: string, displayMode: boolean): string {
   return katex.renderToString(katexReady(displayMode ? source : inlineTex(source)), {
     throwOnError: false,
     displayMode,
-    macros: { ...MACROS },
+    macros: {
+      ...MACROS,
+      // fractions on the lines of a function given by cases must not touch each other
+      ...(/\\begin\{(cases|array|aligned|matrix)/.test(source) && /\\[dt]?frac/.test(source)
+        ? { "\\arraystretch": "1.5" }
+        : {}),
+    },
   });
 }
 
+/** A formula this much wider than the line is made a little smaller rather than broken in two. */
+const SQUEEZE = 1.15;
+
+/**
+ * No formula may run past the edge of a narrow screen (a phone): a slightly long one is set a
+ * little smaller, a longer one breaks between its parts (.exam-math in styles.css), and one
+ * whose single part (a wide fraction, a function given by cases) is still wider than the line
+ * is set smaller until it fits.
+ */
+function fitFormulas(root: HTMLElement) {
+  for (const el of root.querySelectorAll<HTMLElement>(".math-fit")) {
+    el.style.fontSize = "";
+    const room = el.closest<HTMLElement>(".math-line")?.clientWidth ?? 0;
+    if (!room) continue;
+    // its width on one line
+    el.style.whiteSpace = "nowrap";
+    el.style.maxWidth = "none";
+    const whole = el.offsetWidth;
+    el.style.whiteSpace = "";
+    el.style.maxWidth = "";
+    let widest = 0;
+    if (whole > room && whole <= room * SQUEEZE) widest = whole;
+    else
+      for (const part of el.querySelectorAll<HTMLElement>(".base"))
+        widest = Math.max(widest, part.offsetWidth);
+    const percent = fitPercent(widest, room);
+    if (percent < 100) el.style.fontSize = `${percent}%`;
+  }
+}
+
+const useBeforePaint = typeof window === "undefined" ? useEffect : useLayoutEffect;
+
 /** Text with $inline$ and $$display$$ formulas, keeping the teacher's line breaks. */
 export function ExamMath({ text, className }: { text: string; className?: string }) {
-  const lines = useMemo(() => mathLines(text), [text]);
+  const lines = useMemo(() => mathLines(text).map(withPunctuation), [text]);
+  const root = useRef<HTMLDivElement>(null);
+  useBeforePaint(() => {
+    const node = root.current;
+    if (!node) return;
+    let live = true;
+    const fit = () => {
+      if (live) fitFormulas(node);
+    };
+    fit();
+    // widths change when the formula fonts arrive and when the phone is turned
+    void document.fonts?.ready.then(fit);
+    if (typeof ResizeObserver === "undefined")
+      return () => {
+        live = false;
+      };
+    let width = node.clientWidth;
+    const watch = new ResizeObserver(() => {
+      if (node.clientWidth === width) return;
+      width = node.clientWidth;
+      fit();
+    });
+    watch.observe(node);
+    return () => {
+      live = false;
+      watch.disconnect();
+    };
+  }, [lines]);
   return (
-    <div className={className}>
+    <div ref={root} className={`exam-math ${className ?? ""}`}>
       {lines.map((line, i) => (
-        <div key={i} className="min-h-[1.2em]">
+        <div key={i} className="math-line min-h-[1.2em]">
           {line.map((p, j) =>
             p.type === "text" ? (
               <Fragment key={j}>{p.value}</Fragment>
             ) : p.type === "inline" ? (
-              <span
-                key={j}
-                className="math-inline"
-                dangerouslySetInnerHTML={{ __html: tex(p.tex, false) }}
-              />
+              <span key={j} className="math-inline">
+                <span className="math-fit">
+                  {p.before}
+                  <span dangerouslySetInnerHTML={{ __html: tex(p.tex, false) }} />
+                  {p.after}
+                </span>
+              </span>
             ) : (
               <div
                 key={j}
-                className="my-1 overflow-x-auto"
+                className="math-fit my-1 overflow-x-auto overflow-y-hidden"
                 dangerouslySetInnerHTML={{ __html: tex(p.tex, true) }}
               />
             ),
@@ -294,9 +376,20 @@ function firstSourceOnly(css: string): string {
 }
 
 /**
+ * Safari and every browser on iPhone/iPad draw such pictures with the wrong fonts until the
+ * fonts are warm: lines then break elsewhere and the bottom of the question is cut off.
+ */
+function drawsTextReliably(): boolean {
+  return !(
+    /Apple/.test(navigator.vendor) && /iPhone|iPad|iPod|Version\//.test(navigator.userAgent)
+  );
+}
+
+/**
  * High anti-copy mode: the text is typeset as usual, then drawn into a picture (fonts
  * embedded, twice the screen resolution) and only the picture stays on the page, so it cannot
- * be selected, searched or copied. If drawing fails the typeset text stays, still unselectable.
+ * be selected, searched or copied. If drawing fails, or could lose part of the text (no fonts to
+ * embed, Safari), the typeset text stays, still unselectable: a readable question comes first.
  */
 export function ProtectedMath({
   text,
@@ -310,24 +403,35 @@ export function ProtectedMath({
   const source = useRef<HTMLDivElement>(null);
   const [picture, setPicture] = useState<{ text: string; src: string; width: number } | null>(null);
   useEffect(() => {
-    if (!protect) return;
+    if (!protect || !drawsTextReliably()) return;
     const node = source.current;
     if (!node) return;
     let cancelled = false;
     void (async () => {
       try {
         const { toPng, getFontEmbedCSS } = await import("html-to-image");
+        // measured only once the fonts are in, so the picture breaks lines where the page does
+        await document.fonts?.ready;
+        if (cancelled) return;
         const key = familiesOf(node);
         let css = fontCss.get(key);
         if (!css) {
           css = getFontEmbedCSS(node).then(firstSourceOnly, () => "");
           fontCss.set(key, css);
         }
-        const width = node.offsetWidth;
+        const fonts = await css;
+        if (cancelled) return;
+        if (!fonts) {
+          fontCss.delete(key);
+          return;
+        }
+        // never narrower than the text (offsetWidth rounds down, which can push a word down)
+        const box = node.getBoundingClientRect();
+        const width = Math.max(node.offsetWidth, Math.ceil(box.width));
         const src = await toPng(node, {
-          fontEmbedCSS: await css,
+          fontEmbedCSS: fonts,
           width,
-          height: node.offsetHeight,
+          height: Math.max(node.offsetHeight, Math.ceil(box.height)) + 2,
           pixelRatio: Math.max(2, window.devicePixelRatio || 1),
           style: { opacity: "1" },
         });

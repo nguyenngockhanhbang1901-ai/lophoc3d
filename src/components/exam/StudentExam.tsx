@@ -1213,11 +1213,12 @@ function ExamRunner({
                         className="flex flex-wrap items-start gap-2 rounded-md border p-3"
                       >
                         <span className="font-semibold">{STATEMENT_LETTERS[step]})</span>
-                        <div className="min-w-0 flex-1">
+                        {/* on a phone the statement has the whole width, the buttons go below */}
+                        <div className="min-w-0 grow basis-[calc(100%-2.25rem)] sm:basis-0">
                           <ProtectedMath text={st} protect={highCopy} />
                           <OptionMediaView media={q.optionMedia?.[step]} />
                         </div>
-                        <div className="flex gap-1">
+                        <div className="flex w-full gap-2 sm:w-auto sm:gap-1">
                           {[true, false].map((v) => (
                             <button
                               key={String(v)}
@@ -1230,7 +1231,7 @@ function ExamRunner({
                                 if (!stationMode && step < q.statements.length - 1)
                                   window.setTimeout(() => setTfStep(step + 1), 250);
                               }}
-                              className={`rounded-md border px-3 py-1 text-sm ${choices[step] === v ? (v ? "border-green-600 bg-green-600 text-white" : "border-red-600 bg-red-600 text-white") : "hover:bg-muted"}`}
+                              className={`flex-1 rounded-md border px-3 py-2 text-sm sm:flex-none sm:py-1 ${choices[step] === v ? (v ? "border-green-600 bg-green-600 text-white" : "border-red-600 bg-red-600 text-white") : "hover:bg-muted"}`}
                             >
                               {v ? "Đúng" : "Sai"}
                             </button>

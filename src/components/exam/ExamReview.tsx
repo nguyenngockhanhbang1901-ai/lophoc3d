@@ -82,13 +82,13 @@ export function ReviewQuestionCard({
         </ol>
       )}
       {q.correct.kind === "tf" && (
-        <table className="text-sm">
+        <table className="w-full table-fixed text-sm">
           <thead>
             <tr className="text-left text-xs text-muted-foreground">
-              <th className="p-1" />
+              <th className="w-7 p-1" />
               <th className="p-1">Mệnh đề</th>
-              <th className="p-1">Em chọn</th>
-              <th className="p-1">Đáp án</th>
+              <th className="w-[4.75rem] p-1">Em chọn</th>
+              <th className="w-16 p-1">Đáp án</th>
             </tr>
           </thead>
           <tbody>
@@ -176,12 +176,12 @@ function PaperQuestionCard({ label, q }: { label: string; q: ReviewQuestion }) {
         </ol>
       )}
       {q.kind === "tf" && (
-        <table className="text-sm">
+        <table className="w-full table-fixed text-sm">
           <thead>
             <tr className="text-left text-xs text-muted-foreground">
-              <th className="p-1" />
+              <th className="w-7 p-1" />
               <th className="p-1">Mệnh đề</th>
-              <th className="p-1">Em chọn</th>
+              <th className="w-[4.75rem] p-1">Em chọn</th>
             </tr>
           </thead>
           <tbody>
