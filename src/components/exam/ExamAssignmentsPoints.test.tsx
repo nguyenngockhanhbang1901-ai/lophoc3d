@@ -135,7 +135,7 @@ describe("assignment points and Lấy điểm", () => {
     await waitFor(() => expect(screen.getByText("Toán · HKI · 2026-2027")).toBeTruthy());
     fireEvent.click(screen.getByLabelText(/Đổi thành điểm cộng/));
     expect(screen.queryByLabelText("Cột điểm")).toBeNull();
-    fireEvent.change(screen.getByLabelText("Mức 1: số điểm"), { target: { value: "1.5" } });
+    fireEvent.change(screen.getByLabelText("Khoảng 1: số điểm"), { target: { value: "1.5" } });
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Lưu cộng/trừ" })));
     const sent = fns.setGradebookLink.mock.calls.at(-1)![0].data;
     expect(sent.target).toBeNull();

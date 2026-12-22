@@ -7,11 +7,24 @@ import type { QuestionBody, QuestionKind, QuestionMedia } from "./questions";
 import { optionMediaOf } from "./questions";
 import { stationSettingsSchema } from "./station";
 
-/** One step of "điểm cộng / trừ": scores from `from` up earn `points` (below 0: taken off). */
-export const bonusTierSchema = z.object({
-  from: z.number().min(0).max(100),
-  points: z.number().min(-10).max(10),
-});
+/**
+ * One range of "điểm cộng / trừ": counted scores from `from` up to `to` (that score included) or
+ * below `under`, or without an end, earn `points` (below 0: taken off). Scores in no range change
+ * nothing. Ranges saved before `to`/`under` existed have only `from`: the highest one reached counts.
+ */
+export const bonusTierSchema = z
+  .object({
+    from: z.number().min(0).max(100),
+    to: z.number().min(0).max(100).optional(),
+    under: z.number().min(0).max(100).optional(),
+    points: z.number().min(-10).max(10),
+  })
+  .refine(
+    (t) => (t.to === undefined || t.to >= t.from) && (t.under === undefined || t.under > t.from),
+    {
+      message: "Khoảng điểm phải từ nhỏ đến lớn",
+    },
+  );
 export type BonusTier = z.infer<typeof bonusTierSchema>;
 export const bonusTiersSchema = z
   .array(bonusTierSchema)
@@ -382,32 +395,57 @@ export function withSlotPoints<T extends Pick<DrawnItem, "slot" | "points" | "st
 }
 
 /**
- * The points a score earns: those of the highest step it reaches ("từ 5 điểm: +1, từ 0: −1"),
- * 0 below every step.
+ * Where a range ends (not included). "Đến 4,9" is meant in tenths: 4,93 is still in it and only
+ * 5 is out, so no score falls between "đến 4,9" and "từ 5".
  */
+export function tierEnd(t: BonusTier): number {
+  if (t.under !== undefined) return t.under;
+  if (t.to === undefined) return Infinity;
+  const tenths = Math.abs(t.to * 10 - Math.round(t.to * 10)) < 1e-6;
+  return Math.round((t.to + (tenths ? 0.1 : 0.01)) * 100) / 100;
+}
+
+/** The points a score earns: those of its range (the highest one if several hold it), else 0. */
 export function tierPoints(score: number, tiers: BonusTier[]): number {
   let best: BonusTier | null = null;
   for (const t of tiers)
-    if (score + 1e-9 >= t.from && (best === null || t.from > best.from)) best = t;
+    if (score + 1e-9 >= t.from && score < tierEnd(t) - 1e-9 && (!best || t.from > best.from))
+      best = t;
   return best?.points ?? 0;
 }
 
-/** The steps in words, highest first: "từ 8: +2 · từ 5 đến dưới 8: +1 · dưới 5: −1". */
-export function tiersText(tiers: BonusTier[]): string {
-  const n = (x: number) => String(x).replace(".", ",");
+/**
+ * Ranges saved as steps ("từ 5: +1, từ 0: −1") as ranges with an end, highest first; those that
+ * change nothing are left out.
+ */
+export function closedTiers(tiers: BonusTier[]): BonusTier[] {
   const sorted = [...tiers].sort((a, b) => b.from - a.from);
   return sorted
     .map((t, i) => {
       const above = sorted[i - 1];
-      const range = !above
-        ? `từ ${n(t.from)}`
-        : t.from === 0
-          ? `dưới ${n(above.from)}`
-          : `từ ${n(t.from)} đến dưới ${n(above.from)}`;
-      const points = t.points > 0 ? `+${n(t.points)}` : t.points < 0 ? `−${n(-t.points)}` : "0";
-      return `${range}: ${points}`;
+      return above && t.to === undefined && t.under === undefined ? { ...t, under: above.from } : t;
     })
-    .join(" · ");
+    .filter((t) => t.points !== 0);
+}
+
+/** In words, highest first: "từ 9 đến 10: +2 · dưới 3,5: −2 · còn lại: giữ nguyên". */
+export function tiersText(tiers: BonusTier[], scale = 10): string {
+  const n = (x: number) => String(x).replace(".", ",");
+  const list = closedTiers(tiers);
+  const parts = list.map((t) => {
+    const range =
+      t.under !== undefined
+        ? t.from === 0
+          ? `dưới ${n(t.under)}`
+          : `từ ${n(t.from)} đến dưới ${n(t.under)}`
+        : t.to !== undefined
+          ? `từ ${n(t.from)} đến ${n(t.to)}`
+          : `từ ${n(t.from)} trở lên`;
+    return `${range}: ${t.points > 0 ? "+" : "−"}${n(Math.abs(t.points))}`;
+  });
+  let covered = 0;
+  for (const t of [...list].reverse()) if (t.from <= covered + 1e-9) covered = tierEnd(t);
+  return [...parts, ...(covered > scale ? [] : ["còn lại: giữ nguyên"])].join(" · ");
 }
 
 /** A score on the assignment's scale as a gradebook mark out of 10, to hundredths. */

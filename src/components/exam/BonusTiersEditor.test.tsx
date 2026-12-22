@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { describe, expect, it } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
-import { BonusTiersEditor, defaultTiers, tiersProblem } from "./BonusTiersEditor";
+import { BonusTiersEditor, defaultTiers, editableTiers, tiersProblem } from "./BonusTiersEditor";
 import { tierPoints, tiersText, type BonusTier } from "@/lib/exam/assignment";
 
 let last: BonusTier[] = [];
@@ -10,33 +10,65 @@ function Harness() {
   last = tiers;
   return <BonusTiersEditor tiers={tiers} scale={10} onChange={setTiers} />;
 }
+const set = (label: string, value: string) =>
+  fireEvent.change(screen.getByLabelText(label), { target: { value } });
 
-describe("các mức cộng / trừ", () => {
-  it("starts with two steps, takes more, and changes or removes them", () => {
+/** the teacher's example */
+const ASKED: BonusTier[] = [
+  { from: 9, to: 10, points: 2 },
+  { from: 0, under: 3.5, points: -2 },
+  { from: 3.5, to: 4.9, points: -1 },
+];
+
+describe("các khoảng cộng / trừ", () => {
+  it("sets the teacher's ranges, everything else left alone", () => {
     render(<Harness />);
-    expect(screen.getByText("Áp dụng: từ 5: +1 · dưới 5: −1")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Thêm mức" }));
-    fireEvent.change(screen.getByLabelText("Mức 1: từ điểm"), { target: { value: "8" } });
-    expect(screen.getByText("Áp dụng: từ 8: +2 · từ 5 đến dưới 8: +1 · dưới 5: −1")).toBeTruthy();
-    fireEvent.change(screen.getByLabelText("Còn lại: số điểm"), { target: { value: "0.5" } });
-    expect(last.at(-1)).toEqual({ from: 0, points: -0.5 });
-    fireEvent.change(screen.getByLabelText("Còn lại: cộng hay trừ"), { target: { value: "none" } });
-    expect(last.at(-1)).toEqual({ from: 0, points: 0 });
-    fireEvent.click(screen.getByRole("button", { name: "Bỏ mức 1" }));
-    expect(last).toHaveLength(2);
-    fireEvent.change(screen.getByLabelText("Mức 1: từ điểm"), { target: { value: "12" } });
+    expect(screen.getByText("Áp dụng: từ 5 trở lên: +1 · dưới 5: −1")).toBeTruthy();
+    set("Khoảng 1: kiểu", "range");
+    set("Khoảng 1: từ điểm", "9");
+    set("Khoảng 1: số điểm", "2");
+    set("Khoảng 2: dưới điểm", "3.5");
+    set("Khoảng 2: số điểm", "2");
+    fireEvent.click(screen.getByRole("button", { name: "Thêm khoảng" }));
+    expect(last[2]).toEqual({ from: 3.5, to: 8.9, points: 1 }); // the scores still free
+    set("Khoảng 3: đến điểm", "4.9");
+    set("Khoảng 3: cộng hay trừ", "minus");
+    expect(last).toEqual(ASKED);
+    expect(
+      screen.getByText(
+        "Áp dụng: từ 9 đến 10: +2 · từ 3,5 đến 4,9: −1 · dưới 3,5: −2 · còn lại: giữ nguyên",
+      ),
+    ).toBeTruthy();
+    set("Khoảng 3: đến điểm", "9.5");
+    expect(screen.getByText(/trùng nhau ở điểm 9/)).toBeTruthy();
+    set("Khoảng 3: đến điểm", "12");
     expect(screen.getByText(/không được lớn hơn 10/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Bỏ khoảng 3" }));
+    expect(last).toHaveLength(2);
   });
 
-  it("gives the points of the highest step reached, in any order", () => {
-    const tiers = [
+  it("gives each score the points of its range, with no hole between 4,9 and 5", () => {
+    const at = (s: number) => tierPoints(s, ASKED);
+    expect([0, 3.47, 3.5, 4.9, 4.93, 4.99].map(at)).toEqual([-2, -2, -1, -1, -1, -1]);
+    expect([5, 7, 8.99, 9, 10].map(at)).toEqual([0, 0, 0, 2, 2]);
+    expect(tiersProblem(ASKED, 10)).toBeNull();
+    expect(tiersProblem([{ from: 6, to: 5, points: 1 }], 10)).toMatch("điểm nhỏ đến điểm lớn");
+  });
+
+  it("reads the steps saved before as the same ranges", () => {
+    const old = [
+      { from: 8.5, points: 2 },
+      { from: 7, points: 1 },
       { from: 0, points: -1 },
-      { from: 8, points: 2 },
-      { from: 5, points: 1 },
     ];
-    expect([0, 4.99, 5, 7.9, 8, 10].map((s) => tierPoints(s, tiers))).toEqual([-1, -1, 1, 1, 2, 2]);
-    expect(tierPoints(3, [{ from: 5, points: 1 }])).toBe(0);
-    expect(tiersText([{ from: 2.5, points: 0 }])).toBe("từ 2,5: 0");
-    expect(tiersProblem([...tiers, { from: 5, points: 3 }], 10)).toMatch("cùng một điểm");
+    const rows = editableTiers(old, 10);
+    expect(rows).toEqual([
+      { from: 8.5, points: 2 },
+      { from: 7, to: 8.4, points: 1 },
+      { from: 0, under: 7, points: -1 },
+    ]);
+    for (const s of [0, 6.99, 7, 8.49, 8.5, 10])
+      expect(tierPoints(s, rows)).toBe(tierPoints(s, old));
+    expect(tiersText(old)).toBe("từ 8,5 trở lên: +2 · từ 7 đến dưới 8,5: +1 · dưới 7: −1");
   });
 });

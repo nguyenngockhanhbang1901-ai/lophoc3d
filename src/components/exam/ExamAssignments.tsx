@@ -21,7 +21,7 @@ import { ReviewQuestionCard } from "./ExamReview";
 import { PointsEditor } from "./PointsEditor";
 import { NumberInput } from "./NumberInput";
 import { StationEditor } from "./StationEditor";
-import { BonusTiersEditor, defaultTiers, tiersProblem } from "./BonusTiersEditor";
+import { BonusTiersEditor, defaultTiers, editableTiers, tiersProblem } from "./BonusTiersEditor";
 import { getSlotQuestions } from "@/lib/exam/word-exam.functions";
 import type { QuestionBody } from "@/lib/exam/questions";
 import { stationTotalSeconds } from "@/lib/exam/station";
@@ -469,7 +469,7 @@ export function ExamAssignments({ userId }: { userId: string }) {
                   });
                   setNotice(
                     bonus
-                      ? `Đã bật cộng/trừ điểm theo bài “${linking.title}”: ${tiersText(bonus.tiers)}. Đã tính cho ${r.written} em có điểm; bài nộp sau và mỗi lần chấm lại sẽ tự cập nhật.`
+                      ? `Đã bật cộng/trừ điểm theo bài “${linking.title}”: ${tiersText(bonus.tiers, linking.settings.scale)}. Đã tính cho ${r.written} em có điểm; bài nộp sau và mỗi lần chấm lại sẽ tự cập nhật.`
                       : `Đã bật lấy điểm bài “${linking.title}” vào cột ${r.column ?? ""}${r.addedColumn ? " (cột mới vừa thêm vào sổ)" : ""}: ghi ${r.written} điểm. Bài nộp sau và mỗi lần chấm lại sẽ tự cập nhật.`,
                   );
                   setLinking(null);
@@ -1974,7 +1974,11 @@ function GradebookTargetLabel({ assignment }: { assignment: AssignmentSummary })
       .then((books) => {
         if (bonus) {
           const b = books.find((x) => x.id === bonus.bookId);
-          setText(b ? `→ ${b.label} · cộng/trừ (${tiersText(bonus.tiers)})` : "→ (sổ không còn)");
+          setText(
+            b
+              ? `→ ${b.label} · cộng/trừ (${tiersText(bonus.tiers, assignment.settings.scale)})`
+              : "→ (sổ không còn)",
+          );
           return;
         }
         if (!g) return;
@@ -2121,8 +2125,9 @@ function GradebookLinkForm({
             <>
               <BonusTiersEditor tiers={tiers} scale={scale} onChange={setTiers} />
               <p className="text-xs text-muted-foreground">
-                Em chưa làm bài không bị cộng hay trừ. Điểm này cộng chung với Ghi nhận trong tiết
-                và áp vào cột nhận điểm cộng của sổ; tắt “Lấy điểm” thì được gỡ ra.
+                Em chưa làm bài, hoặc có điểm nằm ngoài các khoảng trên, giữ nguyên. Điểm này cộng
+                chung với Ghi nhận trong tiết và áp vào cột nhận điểm cộng của sổ; tắt “Lấy điểm”
+                thì được gỡ ra.
               </p>
             </>
           ) : (
