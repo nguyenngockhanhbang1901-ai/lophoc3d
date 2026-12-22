@@ -5,6 +5,7 @@ import {
   firstPagesFromMarks,
   groupPages,
   guessFirstPages,
+  inParallel,
   marksIn,
   parseStudentQr,
   studentQrText,
@@ -93,5 +94,40 @@ describe("firstPagesFromMarks", () => {
   it("leaves the decision to the page tops when marks are too few", () => {
     expect(firstPagesFromMarks([true, false, false])).toBeNull();
     expect(firstPagesFromMarks([false, false])).toBeNull();
+  });
+
+  it("without QR codes the papers skip absent students and move up to the next one", () => {
+    const roster = ["s1", "s2", "s3", "s4"];
+    const groups = [0, 1, 2].map((start) => ({ start, count: 1 }));
+    const none = [null, null, null];
+    expect(assignPapers(groups, none, roster)).toEqual(["s1", "s2", "s3"]);
+    expect(
+      assignPapers(
+        groups,
+        none,
+        roster.filter((id) => id !== "s2"),
+      ),
+    ).toEqual(["s1", "s3", "s4"]);
+  });
+
+  it("runs at most `width` jobs at a time and keeps the results in order", async () => {
+    let running = 0;
+    let peak = 0;
+    const out = await inParallel([5, 1, 4, 2, 3, 6], 2, async (n) => {
+      running++;
+      peak = Math.max(peak, running);
+      await new Promise((r) => setTimeout(r, n));
+      running--;
+      return n * 10;
+    });
+    expect(out).toEqual([50, 10, 40, 20, 30, 60]);
+    expect(peak).toBe(2);
+    await expect(
+      inParallel([1, 2, 3], 2, async (n) => {
+        if (n === 2) throw new Error("x");
+        return n;
+      }),
+    ).rejects.toThrow("x");
+    expect(await inParallel([], 4, async () => 1)).toEqual([]);
   });
 });

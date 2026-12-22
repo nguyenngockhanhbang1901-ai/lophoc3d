@@ -19,6 +19,8 @@ export interface PageInfo {
   printed: string[];
   /** grey levels of the top 18 % of the page, 24 × 6 cells, for spotting first pages */
   top: number[];
+  /** the top of the page (the whole page when it was scanned sideways) as base64 JPEG, for reading a handwritten mark */
+  mark: string;
 }
 
 // The legacy build carries polyfills (Uint8Array.prototype.toHex…) that the modern build expects
@@ -85,6 +87,19 @@ function topFingerprint(ctx: CanvasRenderingContext2D, w: number, h: number): nu
   return out;
 }
 
+/** Top 24 % of a page (all of it when scanned sideways), at most ~1000 px across, as base64 JPEG. */
+function markPicture(canvas: HTMLCanvasElement): string {
+  const sideways = canvas.width > canvas.height;
+  const srcH = sideways ? canvas.height : Math.max(1, Math.round(canvas.height * 0.24));
+  const w = Math.min(canvas.width, sideways ? 1100 : 1000);
+  const out = canvasOf(w, (srcH * w) / canvas.width);
+  const ctx = out.getContext("2d")!;
+  ctx.fillStyle = "#fff";
+  ctx.fillRect(0, 0, out.width, out.height);
+  ctx.drawImage(canvas, 0, 0, canvas.width, srcH, 0, 0, out.width, out.height);
+  return out.toDataURL("image/jpeg", 0.85).split(",")[1] ?? "";
+}
+
 function findQr(ctx: CanvasRenderingContext2D, w: number, h: number): string | null {
   const tryArea = (x: number, y: number, aw: number, ah: number) => {
     const img = ctx.getImageData(x, y, aw, ah);
@@ -136,6 +151,7 @@ export async function readPdfPages(
           t.str && t.str.trim() ? [t.str.trim()] : [],
         ),
         top: topFingerprint(ctx, canvas.width, canvas.height),
+        mark: markPicture(canvas),
       });
       page.cleanup();
       onPage?.(i, doc.numPages);
@@ -166,19 +182,32 @@ export async function pagePicture(bytes: Uint8Array, index: number, width = 1000
   }
 }
 
-/** One PDF per paper: the paper's pages copied from the original (typed marks included). */
-export async function splitPdf(bytes: Uint8Array, groups: PageGroup[]): Promise<Uint8Array[]> {
+/**
+ * Opens the class PDF once and returns a function that cuts one paper out of it (its pages
+ * copied as they are). Cutting papers one at a time lets the caller upload a paper while the
+ * next one is being cut, and keeps only a few of them in memory.
+ */
+export async function openSplitter(
+  bytes: Uint8Array,
+): Promise<(g: PageGroup) => Promise<Uint8Array>> {
   const { PDFDocument } = await import("pdf-lib");
   const src = await PDFDocument.load(bytes, { ignoreEncryption: true });
-  const out: Uint8Array[] = [];
-  for (const g of groups) {
+  return async (g) => {
     const doc = await PDFDocument.create();
     const pages = await doc.copyPages(
       src,
       Array.from({ length: g.count }, (_, k) => g.start + k),
     );
     for (const p of pages) doc.addPage(p);
-    out.push(await doc.save());
-  }
+    // no object streams: saving is noticeably faster and the pictures are already compressed
+    return doc.save({ useObjectStreams: false });
+  };
+}
+
+/** One PDF per paper: the paper's pages copied from the original (typed marks included). */
+export async function splitPdf(bytes: Uint8Array, groups: PageGroup[]): Promise<Uint8Array[]> {
+  const cut = await openSplitter(bytes);
+  const out: Uint8Array[] = [];
+  for (const g of groups) out.push(await cut(g));
   return out;
 }

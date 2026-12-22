@@ -3,7 +3,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireOwner } from "@/lib/owner-middleware";
 import { studentAnswerSchema } from "./assignment";
-import type { PaperBundle, SavedScan } from "./paper.server";
+import type { PaperBundle, SavedScan, ScanPhotoLink } from "./paper.server";
 
 const uuid = z.string().uuid();
 
@@ -67,4 +67,31 @@ export const correctPaperAnswer = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { correctPaperAnswer: correct } = await import("./paper.server");
     return correct(context.userId, data);
+  });
+
+/** A one-time link to send a scanned card's photo straight to Storage (null if unavailable). */
+export const paperScanUpload = createServerFn({ method: "POST" })
+  .middleware([requireOwner])
+  .inputValidator(z.object({ sheetId: uuid }))
+  .handler(async ({ data, context }): Promise<{ path: string; token: string } | null> => {
+    const { scanPhotoSlot } = await import("./paper.server");
+    return scanPhotoSlot(context.userId, data.sheetId);
+  });
+
+/** Links to the photos kept with an assignment's scanned cards (to download them). */
+export const paperScanPhotos = createServerFn({ method: "POST" })
+  .middleware([requireOwner])
+  .inputValidator(z.object({ assignmentId: uuid }))
+  .handler(async ({ data, context }): Promise<ScanPhotoLink[]> => {
+    const { listScanPhotos } = await import("./paper.server");
+    return listScanPhotos(context.userId, data.assignmentId);
+  });
+
+/** Delete the kept card photos of an assignment; the students' papers and scores stay. */
+export const deletePaperScanPhotos = createServerFn({ method: "POST" })
+  .middleware([requireOwner])
+  .inputValidator(z.object({ assignmentId: uuid }))
+  .handler(async ({ data, context }): Promise<{ removed: number }> => {
+    const { deleteScanPhotos } = await import("./paper.server");
+    return deleteScanPhotos(context.userId, data.assignmentId);
   });

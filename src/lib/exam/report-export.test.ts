@@ -23,12 +23,14 @@ it("writes the four report sheets, cancelled attempts included", async () => {
     paper: false,
     scale: 10,
     scoreRule: "latest",
+    cancelledScore: { mode: "keep", picks: {} },
     students: [
       { id: "s1", fullName: "Nguyễn Văn An", username: "annv", studentCode: null },
       { id: "s2", fullName: "Trần Bình", username: "binht", studentCode: "HS2" },
     ],
     attempts: [
       {
+        id: "a1",
         studentId: "s1",
         attemptNo: 1,
         status: "cancelled_edit",
@@ -45,6 +47,7 @@ it("writes the four report sheets, cancelled attempts included", async () => {
         editCount: 3,
       },
       {
+        id: "a2",
         studentId: "s1",
         attemptNo: 2,
         status: "submitted",

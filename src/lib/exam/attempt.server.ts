@@ -26,6 +26,15 @@ import {
 import type { StudentAnswer } from "./grading";
 import { drawExam, matrixSlotsSchema, type DrawnItem, type MatrixSlot } from "./matrix";
 import { questionBodySchema, type QuestionBody } from "./questions";
+import {
+  isStationAttempt,
+  itemStationSeconds,
+  skipStationStep,
+  stationAnswer,
+  stationPosition,
+  stationTotalMs,
+  stepAnswered,
+} from "./station";
 
 /** Seconds of network delay tolerated after the deadline for answers already on their way. */
 export const GRACE_MS = 5_000;
@@ -152,7 +161,9 @@ export async function finishAttempt(
   options: { counts?: boolean; now?: number; extra?: Record<string, unknown> } = {},
 ): Promise<AttemptRow | null> {
   const now = options.now ?? Date.now();
-  const cancelled = status === "cancelled_network" || status === "cancelled_edit";
+  // a paper cancelled for changing answers has no score; one cancelled because the connection
+  // was lost is graded on the answers it saved (the teacher decides whether that score counts)
+  const noScore = status === "cancelled_edit";
   const db = examDb();
   const { data: a } = await db
     .from("exam_assignments")
@@ -162,8 +173,10 @@ export async function finishAttempt(
   const settings = readSettings((a as { settings: unknown } | null)?.settings);
   // points as the assignment gives them now (the teacher may have changed them)
   const items = withSlotPoints(attempt.items, (a as { slots?: unknown } | null)?.slots);
-  const bodies = await loadBodies(items.map((i) => i.questionId));
-  const answers = await loadAnswers(attempt.id, items.length);
+  const [bodies, answers] = await Promise.all([
+    loadBodies(items.map((i) => i.questionId)),
+    loadAnswers(attempt.id, items.length),
+  ]);
   const graded = scoreAttempt(
     items,
     items.map((i) => bodies.get(i.questionId) ?? null),
@@ -180,9 +193,8 @@ export async function finishAttempt(
       status,
       items,
       finished_at: finishedAt,
-      // a cancelled paper keeps its answers for the teacher but has no score
-      score: cancelled ? null : graded.score,
-      correct_count: cancelled ? null : graded.correctCount,
+      score: noScore ? null : graded.score,
+      correct_count: noScore ? null : graded.correctCount,
       results: graded.results,
       ...(options.counts === undefined ? {} : { counts_toward_attempts: options.counts }),
     })
@@ -191,7 +203,7 @@ export async function finishAttempt(
     .select("*")
     .maybeSingle();
   if (error) throw new Error("Không nộp được bài");
-  if (data && !cancelled && settings.gradebook) {
+  if (data && !noScore && settings.gradebook) {
     // "Lấy điểm": the student's counted score goes to the teacher's gradebook; never blocks
     const { syncGradebook } = await import("./regrade.server");
     await syncGradebook(attempt.assignment_id, attempt.student_id).catch(() => undefined);
@@ -282,7 +294,16 @@ export async function beginAttempt(
     usedGrant = grant.id;
   }
 
-  const exam = await drawForStudent(assignment, studentId);
+  const drawn = await drawForStudent(assignment, studentId);
+  // "Chạy trạm": each question keeps its own time, so the paper never depends on later edits
+  // of the assignment; the deadline is the end of the last step
+  const items = settings.station.enabled
+    ? drawn.items.map((it) => ({ ...it, stationSeconds: itemStationSeconds(settings.station, it) }))
+    : drawn.items;
+  const exam = { ...drawn, items };
+  const lengthMs = settings.station.enabled
+    ? stationTotalMs(items)
+    : assignment.duration_minutes * 60_000;
   const { data: created, error } = await db
     .from("exam_attempts")
     .insert({
@@ -294,7 +315,7 @@ export async function beginAttempt(
       items: exam.items,
       rules_accepted_at: new Date(now).toISOString(),
       started_at: new Date(now).toISOString(),
-      deadline_at: new Date(now + assignment.duration_minutes * 60_000).toISOString(),
+      deadline_at: new Date(now + lengthMs).toISOString(),
       last_heartbeat_at: new Date(now).toISOString(),
       session_hash: deviceHash,
       user_agent: userAgent.slice(0, 300),
@@ -375,8 +396,9 @@ export async function recordAnswer(
   if (now > new Date(attempt.deadline_at).getTime() + GRACE_MS)
     throw new Error("Đã hết giờ làm bài");
   const item = attempt.items[index];
-  if (!item || index > attempt.reached_index) throw new Error("Câu này chưa mở");
+  if (!item || index > stationReached(attempt, now)) throw new Error("Câu này chưa mở");
   if (item.kind !== answer.kind) throw new Error("Câu trả lời không đúng dạng câu");
+  if (isStationAttempt(attempt.items)) return recordStationAnswer(attempt, index, answer, now);
   const db = examDb();
   const at = new Date(now).toISOString();
   const [error] = await Promise.all([
@@ -422,6 +444,133 @@ export async function recordAnswer(
     }
   }
   return { reachedIndex: reached, completedAll, editWarning: false, status: "in_progress" };
+}
+
+/**
+ * Questions reached: as saved, or, in "chạy trạm", wherever the clock has got to (a question
+ * opens when its time starts, answered or not).
+ */
+export function stationReached(
+  attempt: Pick<AttemptRow, "items" | "reached_index" | "started_at">,
+  now = Date.now(),
+): number {
+  if (!isStationAttempt(attempt.items)) return attempt.reached_index;
+  const pos = stationPosition(attempt.items, new Date(attempt.started_at).getTime(), now);
+  return Math.max(attempt.reached_index, Math.min(pos.reachedIndex, attempt.items.length));
+}
+
+/**
+ * In "chạy trạm" the saved reached_index follows the clock (the teacher's tables and the live
+ * ranking read it); written only when it moves forward.
+ */
+export async function syncStation(attempt: AttemptRow, now = Date.now()): Promise<AttemptRow> {
+  if (attempt.status !== "in_progress" || !isStationAttempt(attempt.items)) return attempt;
+  const reached = stationReached(attempt, now);
+  if (reached <= attempt.reached_index) return attempt;
+  const at = new Date(now).toISOString();
+  await examDb()
+    .from("exam_attempts")
+    .update({ reached_index: reached, reached_at: at })
+    .eq("id", attempt.id)
+    .eq("status", "in_progress")
+    .lt("reached_index", reached);
+  return { ...attempt, reached_index: reached, reached_at: at };
+}
+
+/**
+ * "Chạy trạm", "Sang câu tiếp": the student ends the open step early (only once it has an
+ * answer). The step's time is cut to what was used, later steps move up and the deadline moves
+ * with them; the step just closed can no longer be changed. stepNo names the step the screen
+ * shows, so a repeated tap never skips the next step too.
+ */
+export async function skipStation(
+  attempt: AttemptRow,
+  stepNo: number,
+  now = Date.now(),
+): Promise<AttemptRow> {
+  if (attempt.status !== "in_progress") throw new Error("Bài làm đã kết thúc");
+  if (!isStationAttempt(attempt.items)) throw new Error("Bài này không làm theo kiểu chạy trạm");
+  const startedAt = new Date(attempt.started_at).getTime();
+  const pos = stationPosition(attempt.items, startedAt, now);
+  if (!pos.step || pos.stepNo !== stepNo) return syncStation(attempt, now);
+  const db = examDb();
+  const { data: row } = await db
+    .from("exam_answers")
+    .select("answer")
+    .eq("attempt_id", attempt.id)
+    .eq("item_index", pos.step.index)
+    .maybeSingle();
+  const parsed = studentAnswerSchema.safeParse((row as { answer: unknown } | null)?.answer);
+  if (!stepAnswered(parsed.success ? parsed.data : null, pos.step.statement))
+    throw new Error("Em trả lời câu (ý) này rồi mới sang câu tiếp được");
+  const seconds = skipStationStep(attempt.items, startedAt, now)!;
+  const step = pos.step;
+  const items = attempt.items.map((it, i) => {
+    if (i !== step.index) return { ...it, stationSeconds: seconds[i] ?? [] };
+    const skipped = [...(it.stationSkipped ?? [])];
+    skipped[step.statement ?? 0] = true;
+    return { ...it, stationSeconds: seconds[i] ?? [], stationSkipped: skipped };
+  });
+  const deadline = new Date(startedAt + stationTotalMs(items)).toISOString();
+  const { data: moved } = await db
+    .from("exam_attempts")
+    .update({ items, deadline_at: deadline })
+    .eq("id", attempt.id)
+    .eq("status", "in_progress")
+    .eq("deadline_at", attempt.deadline_at)
+    .select("*")
+    .maybeSingle();
+  if (!moved) {
+    // another tap got there first: carry on from what is stored
+    const { data } = await db.from("exam_attempts").select("*").eq("id", attempt.id).maybeSingle();
+    return syncStation((data as AttemptRow | null) ?? attempt, now);
+  }
+  return syncStation(moved as AttemptRow, now);
+}
+
+/**
+ * "Chạy trạm": an answer counts only while its step is open (đúng/sai: only the statements open
+ * now change, the others keep what was saved). No edit rule: past steps are locked anyway.
+ */
+async function recordStationAnswer(
+  attempt: AttemptRow,
+  index: number,
+  answer: StudentAnswer,
+  now: number,
+): Promise<AnswerOutcome> {
+  const db = examDb();
+  const startedAt = new Date(attempt.started_at).getTime();
+  const { data: row } = await db
+    .from("exam_answers")
+    .select("answer")
+    .eq("attempt_id", attempt.id)
+    .eq("item_index", index)
+    .maybeSingle();
+  const parsed = studentAnswerSchema.safeParse((row as { answer: unknown } | null)?.answer);
+  const kept = stationAnswer(
+    attempt.items,
+    startedAt,
+    now,
+    index,
+    answer,
+    parsed.success ? parsed.data : null,
+  );
+  if (!kept) throw new Error("Đã hết thời gian của câu này");
+  const at = new Date(now).toISOString();
+  const [error] = await Promise.all([
+    saveLatest(attempt.id, index, kept, at),
+    db
+      .from("exam_answer_events")
+      .insert({ attempt_id: attempt.id, item_index: index, answer: kept, at }),
+  ]);
+  if (error) throw new Error("Không lưu được câu trả lời");
+  const synced = await syncStation(attempt, now);
+  return {
+    reachedIndex: synced.reached_index,
+    completedAll: false,
+    editWarning: false,
+    status: "in_progress",
+  };
 }
 
 /**

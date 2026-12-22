@@ -5,6 +5,7 @@ import { TF_SHARES_THPT, scoreShare, statementShare, type StudentAnswer } from "
 import type { DrawnItem } from "./matrix";
 import type { QuestionBody, QuestionKind, QuestionMedia } from "./questions";
 import { optionMediaOf } from "./questions";
+import { stationSettingsSchema } from "./station";
 
 export const assignmentSettingsSchema = z.object({
   /** violations (leaving full screen, switching tab) before the paper is collected */
@@ -22,6 +23,19 @@ export const assignmentSettingsSchema = z.object({
   scoreRule: z.enum(["latest", "highest", "first"]).default("latest"),
   antiCopy: z.enum(["normal", "high"]).default("normal"),
   autoRetakes: z.number().int().min(0).max(10).default(2),
+  /** "Chạy trạm": a fixed time for each question / đúng-sai statement, moving on by itself */
+  station: stationSettingsSchema.default({}),
+  /**
+   * Papers cancelled because the connection was lost are still graded on the answers saved.
+   * keep: their score may count (the student gets the higher of it and their other papers);
+   * drop: they never count. picks: the teacher's choice for single papers (attempt id → count?).
+   */
+  cancelledScore: z
+    .object({
+      mode: z.enum(["keep", "drop"]).default("keep"),
+      picks: z.record(z.string(), z.boolean()).default({}),
+    })
+    .default({}),
   network: z
     .object({
       shortMinutes: z.number().min(0.25).max(60).default(3),
@@ -273,6 +287,43 @@ export function chosenScore<
   if (rule === "highest") return graded.reduce((a, b) => ((b.score ?? 0) > (a.score ?? 0) ? b : a));
   if (rule === "first") return graded.reduce((a, b) => (b.attempt_no < a.attempt_no ? b : a));
   return graded.reduce((a, b) => (b.attempt_no > a.attempt_no ? b : a));
+}
+
+/** Whether a paper cancelled for a lost connection may count (the teacher's pick, else the rule). */
+export function cancelledCounts(
+  settings: Pick<AssignmentSettings, "cancelledScore">,
+  attemptId: string,
+): boolean {
+  const pick = settings.cancelledScore.picks[attemptId];
+  return pick ?? settings.cancelledScore.mode === "keep";
+}
+
+/**
+ * The paper whose score counts for a student. The score rule picks among papers handed in or
+ * collected (submitted, timeout, violation); a paper cancelled because the connection was lost
+ * keeps the score of the answers it saved, and when the teacher lets it count the student gets
+ * the higher of the two (a lost connection must never cost the student marks). Papers cancelled
+ * for changing answers never count.
+ */
+export function countedAttempt<
+  T extends {
+    id: string;
+    status: AttemptStatus;
+    score: number | null;
+    attempt_no: number;
+    counts: boolean;
+  },
+>(attempts: T[], settings: Pick<AssignmentSettings, "scoreRule" | "cancelledScore">): T | null {
+  const normal = attempts.filter(
+    (a) => a.status === "submitted" || a.status === "timeout" || a.status === "violation",
+  );
+  let best = chosenScore(normal, settings.scoreRule);
+  for (const a of attempts) {
+    if (a.status !== "cancelled_network" || a.score === null || !cancelledCounts(settings, a.id))
+      continue;
+    if (!best || best.score === null || a.score > best.score) best = a;
+  }
+  return best;
 }
 
 export function kindNumbering(kinds: QuestionKind[]): number[] {

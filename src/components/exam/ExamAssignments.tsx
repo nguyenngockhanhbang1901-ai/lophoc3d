@@ -1,4 +1,4 @@
-import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import {
   BarChart3,
@@ -8,6 +8,7 @@ import {
   Lock,
   PlayCircle,
   Printer,
+  ImageDown,
   ScanLine,
   Trophy,
   Pencil,
@@ -18,6 +19,8 @@ import {
 } from "lucide-react";
 import { ReviewQuestionCard } from "./ExamReview";
 import { PointsEditor } from "./PointsEditor";
+import { StationEditor } from "./StationEditor";
+import { stationTotalSeconds } from "@/lib/exam/station";
 import {
   planFromSlots,
   planScores,
@@ -34,6 +37,7 @@ import { ExamRace } from "./ExamRace";
 import { QuestionStats } from "./QuestionStats";
 // the print view and the camera scanner (QR reader) load only when a paper exam needs them
 const PaperPrint = lazy(() => import("./PaperExam").then((m) => ({ default: m.PaperPrint })));
+const ScanPhotos = lazy(() => import("./ScanPhotos").then((m) => ({ default: m.ScanPhotos })));
 const PaperScanner = lazy(() => import("./PaperExam").then((m) => ({ default: m.PaperScanner })));
 
 /** Per-question statistics open once the whole class has handed in or the assignment closed. */
@@ -54,6 +58,7 @@ import { listExamClasses, type ExamClassSummary } from "@/lib/exam/classes.funct
 import {
   assignmentReport,
   assignmentResults,
+  setCancelledScore,
   attemptDetail,
   deleteAssignment,
   closeNow,
@@ -140,7 +145,10 @@ export function ExamAssignments({ userId }: { userId: string }) {
   const [busy, setBusy] = useState(false);
   const [linking, setLinking] = useState<AssignmentSummary | null>(null);
   /** Thi trên giấy: the print view or the scanner of this assignment */
-  const [paper, setPaper] = useState<{ a: AssignmentSummary; mode: "print" | "scan" } | null>(null);
+  const [paper, setPaper] = useState<{
+    a: AssignmentSummary;
+    mode: "print" | "scan" | "photos";
+  } | null>(null);
   const linkFn = useServerFn(setGradebookLink);
 
   const load = useCallback(async () => {
@@ -354,6 +362,16 @@ export function ExamAssignments({ userId }: { userId: string }) {
                           <ScanLine />
                           Quét bài
                         </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="mr-1"
+                          title="Tải ảnh các phiếu đã quét về máy, rồi xóa ảnh khỏi máy chủ (không xóa bài làm)"
+                          onClick={() => setPaper({ a, mode: "photos" })}
+                        >
+                          <ImageDown />
+                          Ảnh phiếu
+                        </Button>
                       </>
                     )}
                     <Button size="sm" variant="outline" onClick={() => setResults(a)}>
@@ -437,6 +455,13 @@ export function ExamAssignments({ userId }: { userId: string }) {
       <Suspense fallback={null}>
         {paper?.mode === "print" && (
           <PaperPrint assignmentId={paper.a.id} onClose={() => setPaper(null)} />
+        )}
+        {paper?.mode === "photos" && (
+          <ScanPhotos
+            assignmentId={paper.a.id}
+            title={paper.a.title}
+            onClose={() => setPaper(null)}
+          />
         )}
         {paper?.mode === "scan" && (
           <PaperScanner
@@ -753,6 +778,25 @@ function AssignmentForm({
   const pointsEditable = kinds.length > 0;
   const pointsChanged = pointsEditable && !samePlan(plan, givenPlan);
   const planSum = planTotal(plan);
+  // "chạy trạm": the length of the exam is the sum of the questions' times
+  const stationMinutes = s.station.enabled
+    ? Math.min(
+        300,
+        Math.max(
+          1,
+          Math.ceil(
+            stationTotalSeconds(
+              s.station,
+              kinds.map((kind) => ({ kind })),
+            ) / 60,
+          ),
+        ),
+      )
+    : null;
+  useEffect(() => {
+    if (stationMinutes !== null && !locked && stationMinutes !== v.durationMinutes)
+      set({ durationMinutes: stationMinutes });
+  }, [stationMinutes, locked, v.durationMinutes]);
   return (
     <>
       <DialogTitle>{initial ? "Sửa bài giao" : "Giao bài mới"}</DialogTitle>
@@ -914,12 +958,12 @@ function AssignmentForm({
         </div>
         <div className="flex flex-wrap gap-4">
           <NumberField
-            label="Thời lượng mỗi em"
+            label={stationMinutes !== null ? "Thời lượng (theo chạy trạm)" : "Thời lượng mỗi em"}
             value={v.durationMinutes}
             min={1}
             max={300}
             suffix="phút"
-            onChange={(n) => !locked && set({ durationMinutes: n })}
+            onChange={(n) => !locked && stationMinutes === null && set({ durationMinutes: n })}
           />
           <NumberField
             label="Số lần làm"
@@ -950,6 +994,40 @@ function AssignmentForm({
             </select>
           </label>
         </div>
+        {!s.paper && kinds.length > 0 && (
+          <StationEditor
+            kinds={kinds}
+            station={s.station}
+            locked={locked}
+            onChange={(station) => setS({ station })}
+          />
+        )}
+        {!s.paper && (
+          <label className="grid gap-1 text-sm">
+            Bài bị hủy do mất mạng
+            <select
+              className="entry-select"
+              aria-label="Bài bị hủy do mất mạng"
+              value={s.cancelledScore.mode}
+              onChange={(e) =>
+                setS({
+                  cancelledScore: {
+                    ...s.cancelledScore,
+                    mode: e.target.value as AssignmentSettings["cancelledScore"]["mode"],
+                  },
+                })
+              }
+            >
+              <option value="keep">
+                Vẫn tính điểm phần đã làm (lấy điểm cao hơn nếu có lượt khác), có ghi chú
+              </option>
+              <option value="drop">Không tính điểm (chỉ ghi chú)</option>
+            </select>
+            <span className="text-xs text-muted-foreground">
+              Trong bảng kết quả, từng bài bị hủy có nút chọn lấy điểm hoặc không.
+            </span>
+          </label>
+        )}
         <div className="flex flex-wrap gap-4">
           <label className="grid gap-1 text-sm">
             Xem lại sau khi nộp
@@ -1156,6 +1234,8 @@ function Results({ assignment }: { assignment: AssignmentSummary }) {
   }, [refresh]);
   const grantFn = useServerFn(grantRetake);
   const revokeFn = useServerFn(revokeRetake);
+  const pickFn = useServerFn(setCancelledScore);
+  const [picking, setPicking] = useState<string | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [granting, setGranting] = useState(false);
   const [detailOf, setDetailOf] = useState<{
@@ -1276,107 +1356,174 @@ function Results({ assignment }: { assignment: AssignmentSummary }) {
             <tbody>
               {rows.map((r, i) => {
                 const last = r.attempts[r.attempts.length - 1];
+                const lostPapers = r.attempts.filter((x) => x.status === "cancelled_network");
                 return (
-                  <tr key={r.studentId} className="border-b last:border-0">
-                    <td className="p-2">
-                      <input
-                        type="checkbox"
-                        aria-label={`Chọn ${r.fullName}`}
-                        checked={selected.has(r.studentId)}
-                        onChange={() => toggle(r.studentId)}
-                      />
-                    </td>
-                    <td className="p-2">{i + 1}</td>
-                    <td className="p-2 font-medium">
-                      {r.attempts.length ? (
-                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                          <button
-                            type="button"
-                            className="text-left underline-offset-2 hover:underline"
-                            title="Xem chi tiết quá trình làm bài"
-                            onClick={() => setDetailOf({ student: r, tab: "timeline" })}
-                          >
-                            {r.fullName}
-                          </button>
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            className="h-6 px-2 text-xs"
-                            onClick={() => setDetailOf({ student: r, tab: "questions" })}
-                          >
-                            Xem bài
-                          </Button>
-                        </div>
-                      ) : (
-                        r.fullName
-                      )}
-                      {r.attempts.length > 1 && (
-                        <div className="text-xs font-normal text-muted-foreground">
-                          {r.attempts.length} lượt
-                          {r.attempts.some((x) => x.status.startsWith("cancelled")) &&
-                            ` (${r.attempts.filter((x) => x.status.startsWith("cancelled")).length} bị hủy)`}
-                        </div>
-                      )}
-                    </td>
-                    <td className="p-2">
-                      {last?.status === "in_progress" ? (
-                        <LiveCell attempt={last} now={now} />
-                      ) : last ? (
-                        ATTEMPT_LABEL[last.status]
-                      ) : (
-                        <span className="text-muted-foreground">Chưa làm</span>
-                      )}
-                      {r.grant ? (
-                        <div className="text-xs text-green-700">
-                          Được thi lại
-                          {r.grant.expiresAt ? ` đến ${formatTime(r.grant.expiresAt)}` : ""}
-                          <button
-                            type="button"
-                            className="ml-1 inline-flex items-center gap-0.5 underline"
-                            onClick={() =>
-                              revokeFn({ data: { grantId: r.grant!.id } })
-                                .then(refresh)
-                                .catch((e) => setError(message(e)))
-                            }
-                          >
-                            <Undo2 size={12} />
-                            Thu hồi
-                          </button>
-                        </div>
-                      ) : (
-                        r.waiting && (
-                          <div className="text-xs text-amber-700">Chờ cấp quyền: {r.waiting}</div>
-                        )
-                      )}
-                    </td>
-                    <td className="p-2 font-mono text-xs">{last?.code ?? ""}</td>
-                    <td className="p-2 whitespace-nowrap text-xs">
-                      {last ? formatTime(last.startedAt) : ""}
-                    </td>
-                    <td className="p-2 whitespace-nowrap text-xs">
-                      {last?.finishedAt ? formatTime(last.finishedAt) : ""}
-                    </td>
-                    <td className="p-2">
-                      {last
-                        ? paper
-                          ? "Bài giấy"
-                          : minutesBetween(last.startedAt, last.finishedAt)
-                        : ""}
-                    </td>
-                    <td className="p-2">
-                      {last?.correctCount !== null && last?.correctCount !== undefined
-                        ? `${last.correctCount}/${last.questionCount}`
-                        : ""}
-                    </td>
-                    <td className="p-2">{sum(r.attempts, "violationCount") || ""}</td>
-                    <td className="p-2">{sum(r.attempts, "disconnectCount") || ""}</td>
-                    <td className="p-2">
-                      {last?.editCount ? `${last.editCount}/${last.questionCount}` : ""}
-                    </td>
-                    <td className="p-2 font-semibold">
-                      {r.score !== null ? formatPoints(r.score) : ""}
-                    </td>
-                  </tr>
+                  <Fragment key={r.studentId}>
+                    <tr className={`${lostPapers.length ? "" : "border-b last:border-0"}`}>
+                      <td className="p-2">
+                        <input
+                          type="checkbox"
+                          aria-label={`Chọn ${r.fullName}`}
+                          checked={selected.has(r.studentId)}
+                          onChange={() => toggle(r.studentId)}
+                        />
+                      </td>
+                      <td className="p-2">{i + 1}</td>
+                      <td className="p-2 font-medium">
+                        {r.attempts.length ? (
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                            <button
+                              type="button"
+                              className="text-left underline-offset-2 hover:underline"
+                              title="Xem chi tiết quá trình làm bài"
+                              onClick={() => setDetailOf({ student: r, tab: "timeline" })}
+                            >
+                              {r.fullName}
+                            </button>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="h-6 px-2 text-xs"
+                              onClick={() => setDetailOf({ student: r, tab: "questions" })}
+                            >
+                              Xem bài
+                            </Button>
+                          </div>
+                        ) : (
+                          r.fullName
+                        )}
+                        {r.attempts.length > 1 && (
+                          <div className="text-xs font-normal text-muted-foreground">
+                            {r.attempts.length} lượt
+                            {r.attempts.some((x) => x.status.startsWith("cancelled")) &&
+                              ` (${r.attempts.filter((x) => x.status.startsWith("cancelled")).length} bị hủy)`}
+                          </div>
+                        )}
+                      </td>
+                      <td className="p-2">
+                        {last?.status === "in_progress" ? (
+                          <LiveCell attempt={last} now={now} />
+                        ) : last ? (
+                          ATTEMPT_LABEL[last.status]
+                        ) : (
+                          <span className="text-muted-foreground">Chưa làm</span>
+                        )}
+                        {r.grant ? (
+                          <div className="text-xs text-green-700">
+                            Được thi lại
+                            {r.grant.expiresAt ? ` đến ${formatTime(r.grant.expiresAt)}` : ""}
+                            <button
+                              type="button"
+                              className="ml-1 inline-flex items-center gap-0.5 underline"
+                              onClick={() =>
+                                revokeFn({ data: { grantId: r.grant!.id } })
+                                  .then(refresh)
+                                  .catch((e) => setError(message(e)))
+                              }
+                            >
+                              <Undo2 size={12} />
+                              Thu hồi
+                            </button>
+                          </div>
+                        ) : (
+                          r.waiting && (
+                            <div className="text-xs text-amber-700">Chờ cấp quyền: {r.waiting}</div>
+                          )
+                        )}
+                      </td>
+                      <td className="p-2 font-mono text-xs">{last?.code ?? ""}</td>
+                      <td className="p-2 whitespace-nowrap text-xs">
+                        {last ? formatTime(last.startedAt) : ""}
+                      </td>
+                      <td className="p-2 whitespace-nowrap text-xs">
+                        {last?.finishedAt ? formatTime(last.finishedAt) : ""}
+                      </td>
+                      <td className="p-2">
+                        {last
+                          ? paper
+                            ? "Bài giấy"
+                            : minutesBetween(last.startedAt, last.finishedAt)
+                          : ""}
+                      </td>
+                      <td className="p-2">
+                        {last?.correctCount !== null && last?.correctCount !== undefined
+                          ? `${last.correctCount}/${last.questionCount}`
+                          : ""}
+                      </td>
+                      <td className="p-2">{sum(r.attempts, "violationCount") || ""}</td>
+                      <td className="p-2">{sum(r.attempts, "disconnectCount") || ""}</td>
+                      <td className="p-2">
+                        {last?.editCount ? `${last.editCount}/${last.questionCount}` : ""}
+                      </td>
+                      <td className="p-2 font-semibold">
+                        {r.score !== null ? formatPoints(r.score) : ""}
+                        {r.countedAttemptId &&
+                          lostPapers.some((x) => x.id === r.countedAttemptId) && (
+                            <div
+                              className="text-xs font-normal text-amber-700"
+                              title="Điểm lấy từ bài bị hủy do mất mạng"
+                            >
+                              từ bài bị hủy
+                            </div>
+                          )}
+                      </td>
+                    </tr>
+                    {lostPapers.length > 0 && (
+                      <tr className="border-b last:border-0">
+                        <td />
+                        <td colSpan={12} className="px-2 pb-2">
+                          <div className="grid gap-1">
+                            {lostPapers.map((x) => (
+                              <div
+                                key={x.id}
+                                className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md bg-amber-50 px-2 py-1 text-xs text-amber-900"
+                              >
+                                <span className="min-w-0 flex-1">
+                                  <b>Lưu ý · lượt {x.attemptNo}:</b> bài bị hủy do rớt mạng
+                                  {x.drop
+                                    ? ` lúc ${formatTime(x.drop.at)}, mất kết nối ${lostFor(x.drop.durationMs)} (lần mất mạng thứ ${x.drop.dropNumber})`
+                                    : ""}
+                                  . Đã làm {x.answeredCount}/{x.questionCount} câu
+                                  {x.score !== null
+                                    ? `, điểm phần đã làm ${formatPoints(x.score)}/${scale}${x.correctCount !== null ? ` (đúng hoàn toàn ${x.correctCount} câu)` : ""}`
+                                    : ", chưa có điểm (bài hủy trước khi có cập nhật này: bấm Lưu ở Sửa bài giao để chấm lại)"}
+                                  .
+                                  {x.scoreCounts && x.score !== null
+                                    ? r.countedAttemptId === x.id
+                                      ? " Đang lấy điểm này (cao hơn các lượt khác)."
+                                      : " Có tính, nhưng lượt khác cao hơn nên lấy lượt khác."
+                                    : " Không lấy điểm lượt này."}
+                                </span>
+                                {x.score !== null && (
+                                  <label className="flex items-center gap-1 font-medium">
+                                    <input
+                                      type="checkbox"
+                                      disabled={picking === x.id}
+                                      checked={x.scoreCounts}
+                                      onChange={(e) => {
+                                        setPicking(x.id);
+                                        pickFn({
+                                          data: {
+                                            assignmentId: assignment.id,
+                                            attemptId: x.id,
+                                            counts: e.target.checked,
+                                          },
+                                        })
+                                          .then(refresh)
+                                          .catch((err) => setError(message(err)))
+                                          .finally(() => setPicking(null));
+                                      }}
+                                    />
+                                    Lấy điểm lượt này
+                                  </label>
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                        </td>
+                      </tr>
+                    )}
+                  </Fragment>
                 );
               })}
             </tbody>
@@ -1419,6 +1566,11 @@ function Results({ assignment }: { assignment: AssignmentSummary }) {
       </Dialog>
     </>
   );
+}
+
+function lostFor(ms: number): string {
+  const s = Math.round(ms / 1000);
+  return s < 60 ? `${s} giây` : `${Math.floor(s / 60)} phút ${s % 60} giây`;
 }
 
 function LiveCell({ attempt, now }: { attempt: StudentResult["attempts"][number]; now: number }) {

@@ -327,11 +327,19 @@ type Store = {
   createBucket(id: string, o: object): PromiseLike<{ error: { message: string } | null }>;
   from(bucket: string): {
     upload(path: string, body: Uint8Array, o: object): PromiseLike<{ error: unknown }>;
-    remove(paths: string[]): PromiseLike<unknown>;
+    remove(paths: string[]): PromiseLike<{ data?: unknown[] | null } | void>;
     createSignedUrl(
       path: string,
       seconds: number,
     ): PromiseLike<{ data: { signedUrl: string } | null }>;
+    createSignedUrls(
+      paths: string[],
+      seconds: number,
+    ): PromiseLike<{ data: { path: string | null; signedUrl: string }[] | null }>;
+    createSignedUploadUrl(
+      path: string,
+      o: { upsert: boolean },
+    ): PromiseLike<{ data: { token: string } | null; error: unknown }>;
   };
 };
 
@@ -360,7 +368,12 @@ function ensureScanBucket(store: Store): Promise<void> {
 }
 
 /** Keep the card's photo with the sheet (replacing a rescan's). False when it could not be kept. */
-async function keepScanPhoto(ownerId: string, sheetId: string, photo: string | undefined) {
+async function keepScanPhoto(
+  ownerId: string,
+  sheetId: string,
+  photo: string | undefined,
+  rescan = true,
+) {
   const store = scanStore();
   if (!store) return false;
   const path = scanPath(ownerId, sheetId);
@@ -375,7 +388,8 @@ async function keepScanPhoto(ownerId: string, sheetId: string, photo: string | u
       if (!error) return true;
     }
     // no new picture: an earlier scan's photo would show other marks than the saved answers
-    await store.from(SCAN_BUCKET).remove([path]);
+    // (a first scan has none to remove, so that round trip is skipped)
+    if (rescan) await store.from(SCAN_BUCKET).remove([path]);
   } catch {
     // the paper is saved all the same
   }
@@ -426,13 +440,15 @@ export async function savePaperScan(
     if (!p.success || p.data.kind !== sheet.items[i]!.kind) throw new Error("Đáp án không hợp lệ");
     return p.data;
   });
-  const a = await paperAssignment(ownerId, sheet.assignment_id);
   const db = examDb();
-  const { data: st } = await db
-    .from("exam_students")
-    .select("full_name")
-    .eq("id", sheet.student_id)
-    .maybeSingle();
+  // independent reads together (each is a round trip to the database)
+  const [a, { data: st }, oldStatus] = await Promise.all([
+    paperAssignment(ownerId, sheet.assignment_id),
+    db.from("exam_students").select("full_name").eq("id", sheet.student_id).maybeSingle(),
+    sheet.attempt_id
+      ? db.from("exam_attempts").select("status").eq("id", sheet.attempt_id).maybeSingle()
+      : Promise.resolve({ data: null }),
+  ]);
   const now = new Date().toISOString();
 
   // A rescan replaces the earlier paper, but only once the new one is graded and linked: the old
@@ -440,15 +456,8 @@ export async function savePaperScan(
   // An earlier attempt still in progress (a save that broke half-way) would block the new insert
   // (one open attempt per student) and holds no finished score, so it goes first.
   const replaced = !!sheet.attempt_id;
-  if (sheet.attempt_id) {
-    const { data: old } = await db
-      .from("exam_attempts")
-      .select("status")
-      .eq("id", sheet.attempt_id)
-      .maybeSingle();
-    if ((old as { status: string } | null)?.status === "in_progress")
-      await db.from("exam_attempts").delete().eq("id", sheet.attempt_id);
-  }
+  if (sheet.attempt_id && (oldStatus.data as { status: string } | null)?.status === "in_progress")
+    await db.from("exam_attempts").delete().eq("id", sheet.attempt_id);
 
   const { data: created, error } = await db
     .from("exam_attempts")
@@ -508,6 +517,9 @@ export async function savePaperScan(
     await db.from("exam_attempts").delete().eq("id", attempt.id);
     throw new Error("Không lưu được bài làm, hãy quét lại");
   }
+  // the photo (if the request carries one; the scanner now sends it straight to Storage, see
+  // scanPhotoSlot) goes up while the earlier paper is cleared away
+  const photo = keepScanPhoto(ownerId, sheet.id, input.photo, replaced);
   // the new paper is graded and linked: now the earlier one can go
   if (sheet.attempt_id && sheet.attempt_id !== attempt.id) {
     await db.from("exam_attempts").delete().eq("id", sheet.attempt_id);
@@ -524,8 +536,110 @@ export async function savePaperScan(
     correctCount: done?.correct_count ?? null,
     total: sheet.items.length,
     replaced,
-    photoSaved: await keepScanPhoto(ownerId, sheet.id, input.photo),
+    photoSaved: await photo,
   };
+}
+
+/**
+ * A one-time link for the browser to send a scanned card's photo straight to Storage (instead of
+ * through this server inside the save request: a picture of up to 0.8 MB per paper). Only the
+ * owner's own sheet; null when Storage is unavailable.
+ */
+export async function scanPhotoSlot(
+  ownerId: string,
+  sheetId: string,
+): Promise<{ path: string; token: string } | null> {
+  const { data } = await examDb()
+    .from("exam_paper_sheets")
+    .select("id,owner_id")
+    .eq("id", sheetId)
+    .maybeSingle();
+  if (!data || (data as { owner_id: string }).owner_id !== ownerId)
+    throw new Error("Không tìm thấy phiếu này");
+  const store = scanStore();
+  if (!store) return null;
+  try {
+    await ensureScanBucket(store);
+    const path = scanPath(ownerId, sheetId);
+    const { data: slot } = await store
+      .from(SCAN_BUCKET)
+      .createSignedUploadUrl(path, { upsert: true });
+    return slot ? { path, token: slot.token } : null;
+  } catch {
+    return null;
+  }
+}
+
+export interface ScanPhotoLink {
+  studentName: string;
+  url: string;
+}
+
+/** Sheets of an assignment that have been scanned, with a short-lived link to each photo. */
+export async function listScanPhotos(
+  ownerId: string,
+  assignmentId: string,
+): Promise<ScanPhotoLink[]> {
+  await paperAssignment(ownerId, assignmentId);
+  const db = examDb();
+  const { data } = await db
+    .from("exam_paper_sheets")
+    .select("id,student_id,attempt_id")
+    .eq("assignment_id", assignmentId)
+    .eq("owner_id", ownerId);
+  const sheets = (
+    (data ?? []) as { id: string; student_id: string; attempt_id: string | null }[]
+  ).filter((x) => x.attempt_id);
+  const store = scanStore();
+  if (!sheets.length || !store) return [];
+  const { data: students } = await db
+    .from("exam_students")
+    .select("id,full_name")
+    .in(
+      "id",
+      sheets.map((x) => x.student_id),
+    );
+  const names = new Map(
+    ((students ?? []) as { id: string; full_name: string }[]).map((x) => [x.id, x.full_name]),
+  );
+  const byPath = new Map(sheets.map((x) => [scanPath(ownerId, x.id), x.student_id]));
+  try {
+    const { data: signed } = await store
+      .from(SCAN_BUCKET)
+      .createSignedUrls([...byPath.keys()], 3600);
+    return (signed ?? [])
+      .flatMap((r) => (r.path && r.signedUrl ? [{ id: byPath.get(r.path), url: r.signedUrl }] : []))
+      .map((r) => ({ studentName: names.get(r.id ?? "") ?? "", url: r.url }))
+      .sort((a, b) => compareByGivenName(a.studentName, b.studentName));
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Delete the photos kept with the scanned cards of an assignment — only the pictures: the
+ * students' papers, answers and scores stay as they are.
+ */
+export async function deleteScanPhotos(
+  ownerId: string,
+  assignmentId: string,
+): Promise<{ removed: number }> {
+  await paperAssignment(ownerId, assignmentId);
+  const { data } = await examDb()
+    .from("exam_paper_sheets")
+    .select("id")
+    .eq("assignment_id", assignmentId)
+    .eq("owner_id", ownerId);
+  const paths = ((data ?? []) as { id: string }[]).map((x) => scanPath(ownerId, x.id));
+  const store = scanStore();
+  if (!paths.length || !store) return { removed: 0 };
+  let removed = 0;
+  for (let i = 0; i < paths.length; i += 100) {
+    const batch = paths.slice(i, i + 100);
+    const res = await store.from(SCAN_BUCKET).remove(batch);
+    removed += (res && "data" in res && res.data ? res.data.length : 0) || 0;
+  }
+  return { removed };
 }
 
 /**

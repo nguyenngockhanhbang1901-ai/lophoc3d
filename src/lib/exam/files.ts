@@ -157,11 +157,9 @@ const minutes = (a: string, b: string | null) =>
 export async function downloadAssignmentReport(
   report: import("./review.server").AssignmentReport,
 ): Promise<void> {
-  const [{ default: writeXlsxFile }, { ATTEMPT_LABEL, chosenScore }, review] = await Promise.all([
-    import("write-excel-file/browser"),
-    import("./assignment"),
-    import("./review"),
-  ]);
+  const [{ default: writeXlsxFile }, { ATTEMPT_LABEL, countedAttempt }, review] = await Promise.all(
+    [import("write-excel-file/browser"), import("./assignment"), import("./review")],
+  );
   const names = new Map(report.students.map((s, i) => [s.id, { ...s, no: i + 1 }]));
   const nameOf = (id: string) => names.get(id)?.fullName ?? "";
   const byStudent = new Map<string, typeof report.attempts>();
@@ -184,13 +182,12 @@ export async function downloadAssignmentReport(
     ],
     ...report.students.map((s, i) => {
       const list = byStudent.get(s.id) ?? [];
-      const chosen = chosenScore(
-        list.map((a) => ({
-          ...a,
-          attempt_no: a.attemptNo,
-          counts: a.status !== "cancelled_network" && a.status !== "cancelled_edit",
-        })),
-        report.scoreRule as "latest" | "highest" | "first",
+      const chosen = countedAttempt(
+        list.map((a) => ({ ...a, attempt_no: a.attemptNo, counts: true })),
+        {
+          scoreRule: report.scoreRule as "latest" | "highest" | "first",
+          cancelledScore: report.cancelledScore ?? { mode: "keep", picks: {} },
+        },
       );
       const last = list[list.length - 1];
       return [

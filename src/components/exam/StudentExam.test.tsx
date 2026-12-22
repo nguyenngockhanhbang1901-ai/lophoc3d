@@ -16,6 +16,7 @@ const fns = vi.hoisted(() => ({
   myAssignments: vi.fn(),
   attemptPulse: vi.fn(),
   reportLeave: vi.fn(),
+  skipStationStep: vi.fn(),
 }));
 vi.mock("@/lib/exam/attempt.functions", () => fns);
 
@@ -522,5 +523,109 @@ describe("student exam screens", () => {
     await waitFor(() =>
       expect(fns.attemptQuestion.mock.calls.map((c) => c[0].data.index)).toContain(2),
     );
+  });
+  it("chạy trạm: shows the question the clock has reached, with its own countdown, and no way back", async () => {
+    vi.clearAllMocks();
+    const start = new Date(Date.now() - 12_000).toISOString();
+    fns.assignmentRules.mockResolvedValue({
+      id: "a1",
+      title: "Chạy trạm",
+      className: "11A1",
+      opensAt: now,
+      closesAt: later,
+      durationMinutes: 1,
+      stationSeconds: 30,
+      questionCount: 2,
+      partCounts: { mcq: 1, tf: 1, short: 0 },
+      state: "open",
+      serverNow: now,
+      maxAttempts: 1,
+      attemptsUsed: 0,
+      inProgressId: "t2",
+      settings: DEFAULT_SETTINGS,
+      canStart: true,
+      blocked: null,
+    });
+    fns.startAttempt.mockResolvedValue({ attemptId: "t2" });
+    fns.attemptView.mockResolvedValue({
+      id: "t2",
+      title: "Chạy trạm",
+      status: "in_progress",
+      serverNow: new Date().toISOString(),
+      deadlineAt: new Date(Date.now() + 18_000).toISOString(),
+      kinds: ["mcq", "tf"],
+      points: [0.25, 1],
+      reachedIndex: 1,
+      answers: [{ kind: "mcq", choice: 0 }, null],
+      settings: DEFAULT_SETTINGS,
+      score: null,
+      correctCount: null,
+      assignmentId: "a1",
+      violationCount: 0,
+      disconnectCount: 0,
+      editWarned: false,
+      drop: null,
+      retake: null,
+      // question 1: 10 s; question 2: statements of 5 s each → 12 s in, statement a of question 2
+      station: { seconds: [[10], [5, 5, 5, 5]], startedAt: start },
+    });
+    fns.attemptQuestion.mockImplementation(({ data }: { data: { index: number } }) =>
+      Promise.resolve(
+        data.index === 0
+          ? { kind: "mcq", stem: "Câu một", media: null, options: ["P1", "P2", "P3", "P4"] }
+          : { kind: "tf", stem: "Câu hai", media: null, statements: ["S1", "S2", "S3", "S4"] },
+      ),
+    );
+    fns.saveAnswer.mockResolvedValue({
+      reachedIndex: 1,
+      completedAll: false,
+      editWarning: false,
+      status: "in_progress",
+      drop: null,
+    });
+    render(
+      <ExamFlow
+        token={"a".repeat(64)}
+        assignmentId="a1"
+        studentName="Nguyễn Văn An"
+        studentUsername="annv0001"
+        onExit={() => undefined}
+      />,
+    );
+    expect(await screen.findByText(/kiểu chạy trạm/)).toBeTruthy();
+    fireEvent.click(await screen.findByRole("button", { name: "Làm tiếp" }));
+    await screen.findByText("Câu hai");
+    expect(screen.getByText("S1")).toBeTruthy();
+    expect(screen.getByText(/Câu 2\/2, ý a: tự chuyển sau/)).toBeTruthy();
+    // no going back to question 1, no "next" or hand-in button: the clock moves on
+    expect((screen.getByRole("button", { name: "1" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.queryByRole("button", { name: /Câu tiếp/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Quay lại/ })).toBeNull();
+    // statement b is not open yet
+    expect((screen.getByRole("button", { name: "b" }) as HTMLButtonElement).disabled).toBe(true);
+    const skip = screen.getByRole("button", { name: /Sang ý tiếp/ }) as HTMLButtonElement;
+    expect(skip.disabled).toBe(true);
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Đúng" })));
+    expect(fns.saveAnswer).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        index: 1,
+        answer: { kind: "tf", choices: [true, null, null, null] },
+      }),
+    });
+    // answered: the student may move on to statement b at once
+    fns.skipStationStep.mockResolvedValue({
+      status: "in_progress",
+      serverNow: new Date().toISOString(),
+      deadlineAt: new Date(Date.now() + 15_000).toISOString(),
+      reachedIndex: 1,
+      station: { seconds: [[10], [2, 5, 5, 5]], startedAt: start },
+    });
+    await waitFor(() => expect(skip.disabled).toBe(false));
+    await act(async () => fireEvent.click(skip));
+    expect(fns.skipStationStep).toHaveBeenCalledWith({
+      data: expect.objectContaining({ attemptId: "t2", stepNo: 1 }),
+    });
+    await screen.findByText(/Câu 2\/2, ý b: tự chuyển sau/);
+    expect(screen.getByText("S2")).toBeTruthy();
   });
 });

@@ -10,11 +10,13 @@ import QRCode from "qrcode";
 import {
   ArrowLeft,
   BookCheck,
+  Download,
   Eye,
   FileUp,
   Printer,
   QrCode,
   Send,
+  Sparkles,
   Trash2,
   TriangleAlert,
   Undo2,
@@ -42,6 +44,7 @@ import type {
 import {
   assignPapers,
   groupPages,
+  inParallel,
   firstPagesFromMarks,
   guessFirstPages,
   typedMark,
@@ -51,6 +54,14 @@ import type { PageInfo } from "@/lib/offline/pdf-pages";
 import { formatScore, parseScore } from "@/lib/gradebook/scores";
 import { bookData, listBooks, type BookData } from "@/lib/gradebook/gradebook.functions";
 import { BulkEntryDialog } from "@/components/gradebook/BulkEntryDialog";
+import { AiKeyField, useHomeroomAi } from "@/components/homeroom/AiDraft";
+import { readHandwrittenMarks } from "@/lib/offline/handwriting.functions";
+import {
+  batches,
+  handwrittenMark,
+  requestHandwriting,
+  type HandwritingResult,
+} from "@/lib/offline/handwriting";
 
 const BUCKET = "offline-tests";
 
@@ -129,8 +140,9 @@ export function TeacherOffline() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
         <p className="mr-auto max-w-2xl text-sm text-muted-foreground">
-          Gửi file PDF bài kiểm tra trên giấy của cả lớp (đã chấm, đã gõ điểm vào bài): web tách bài
-          từng em, đọc điểm, ghi vào sổ điểm và trả đúng bài cho từng học sinh.
+          Gửi file PDF bài kiểm tra trên giấy của cả lớp (đã chấm: gõ điểm vào bài, hoặc viết tay để
+          AI đọc): web tách bài từng em, đọc điểm, ghi vào sổ điểm và trả đúng bài cho từng học
+          sinh.
         </p>
         <Button variant="outline" onClick={() => setView({ kind: "qr" })}>
           <QrCode /> In mã QR học sinh
@@ -287,19 +299,28 @@ interface Paper {
   text: string;
   /** the mark was read from what the teacher typed on the paper */
   read: boolean;
+  /** the mark was read by AI from the teacher's handwriting (to be checked) */
+  ai: boolean;
+  /** the teacher picked this paper's student by hand: kept when the absent list changes */
+  manual: boolean;
 }
 
 function papersFrom(
   pages: PageInfo[],
   firsts: boolean[],
   roster: string[],
+  absent: ReadonlySet<string>,
   keep?: Paper[],
+  hand?: readonly (number | null)[],
 ): Paper[] {
   const groups = groupPages(firsts);
+  // Without QR codes papers go to the class list in order, skipping the students marked absent
+  // (so papers move up to the next student); with QR codes the code decides and absence is moot.
+  const anyQr = pages.some((p) => p.studentId);
   const owners = assignPapers(
     groups,
     groups.map((g) => pages[g.start]?.studentId ?? null),
-    roster,
+    anyQr ? roster : roster.filter((id) => !absent.has(id)),
   );
   return groups.map((g, i) => {
     const old = keep?.find((p) => p.group.start === g.start);
@@ -308,11 +329,15 @@ function papersFrom(
       pp.flatMap((p) => p.added),
       pp.flatMap((p) => p.printed),
     );
+    const h = m.score === null && hand ? handwrittenMark(hand, g.start, g.count) : null;
+    const score = m.score ?? h;
     return {
       group: g,
-      studentId: old?.studentId ?? owners[i] ?? null,
-      text: old?.text ?? (m.score === null ? "" : formatScore(m.score)),
+      studentId: old?.manual ? old.studentId : (owners[i] ?? null),
+      text: old?.text ?? (score === null ? "" : formatScore(score)),
       read: old?.read ?? m.score !== null,
+      ai: old?.ai ?? h !== null,
+      manual: old?.manual ?? false,
     };
   });
 }
@@ -343,16 +368,25 @@ function NewOfflineTest({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [release, setRelease] = useState(true);
+  const [keepCopy, setKeepCopy] = useState(true);
   const [zoom, setZoom] = useState<{ index: number; url: string | null } | null>(null);
+  // handwritten marks read by AI (one slot per page), see handwriting.ts
+  const ai = useHomeroomAi();
+  const relayMarks = useServerFn(readHandwrittenMarks);
+  const [hand, setHand] = useState<(number | null)[] | null>(null);
+  const [handNote, setHandNote] = useState("");
 
   // the roster belongs to the class it was loaded for: a slow answer for a class chosen earlier
   // must never replace the list of the class now chosen (11A1's names shown for 11A3)
   const [rosterClass, setRosterClass] = useState("");
+  // students who did not take the test: their place in the class list is skipped
+  const [absent, setAbsent] = useState<ReadonlySet<string>>(new Set());
   useEffect(() => {
     if (!classId) return;
     let current = true;
     setRoster([]);
     setRosterClass("");
+    setAbsent(new Set());
     loadRoster({ data: { classId } })
       .then((r) => {
         if (!current) return;
@@ -387,7 +421,7 @@ function NewOfflineTest({
       if (anyQr && !f[0]) f[0] = true;
       setPages(got);
       setFirsts(f);
-      setPapers(papersFrom(got, f, rosterIds));
+      setPapers(papersFrom(got, f, rosterIds, absent));
       setProgress("");
     } catch (e) {
       setError(`Không đọc được file PDF: ${message(e)}`);
@@ -401,7 +435,61 @@ function NewOfflineTest({
     if (!pages || i === 0) return;
     const f = firsts.map((v, k) => (k === i ? !v : v));
     setFirsts(f);
-    setPapers((old) => papersFrom(pages, f, rosterIds, old));
+    setPapers((old) => papersFrom(pages, f, rosterIds, absent, old, hand ?? undefined));
+  }
+
+  // Read the red handwritten mark at the top of every page with Gemini (teacher's own key). With
+  // no QR codes, pages that carry a mark start a paper, as for typed marks.
+  async function readHandwriting() {
+    if (!pages) return;
+    const key = ai.apiKey.trim();
+    if (!key) return setError("Hãy nhập API key Gemini trước.");
+    setBusy(true);
+    setError("");
+    setHandNote("");
+    const marks: (number | null)[] = pages.map(() => null);
+    let failed = "";
+    try {
+      const pictures = pages.filter((p) => p.mark).map((p) => ({ id: p.index, data: p.mark }));
+      let done = 0;
+      for (const group of batches(pictures)) {
+        setProgress(`Đang đọc điểm viết tay: ${done}/${pictures.length} trang…`);
+        let r = await relayMarks({ data: { apiKey: key, images: group } }).catch(
+          (): HandwritingResult => ({ marks: {}, error: "Không gửi được yêu cầu. Hãy thử lại." }),
+        );
+        if (r.locationBlocked) r = await requestHandwriting(key, group);
+        for (const g of group) marks[g.id] = r.marks[g.id] ?? null;
+        if (r.error) {
+          failed = r.error;
+          break;
+        }
+        done += group.length;
+      }
+      const typed = pages.map((p) => typedMark(p.added, p.printed).score !== null);
+      const f = withQr
+        ? firsts
+        : (firstPagesFromMarks(pages.map((_, i) => typed[i]! || marks[i] !== null)) ?? firsts);
+      setHand(marks);
+      setFirsts(f);
+      setPapers((old) =>
+        papersFrom(
+          pages,
+          f,
+          rosterIds,
+          absent,
+          old.filter((p) => p.text !== "" && !p.ai),
+          marks,
+        ),
+      );
+      const found = marks.filter((m) => m !== null).length;
+      setHandNote(
+        `AI đọc được điểm viết tay ở ${found}/${pages.length} trang. Ô viền tím là điểm do AI đọc: hãy soát lại trước khi lưu.`,
+      );
+      if (failed) setError(failed);
+    } finally {
+      setProgress("");
+      setBusy(false);
+    }
   }
 
   async function openZoom(index: number) {
@@ -418,7 +506,16 @@ function NewOfflineTest({
   const unassigned = papers.filter((p) => !p.studentId).length;
   const badScores = parsed.filter((v) => v === "invalid").length;
   const noScore = parsed.filter((v) => v === null).length;
-  const missing = roster.filter((s) => !owners.includes(s.id));
+  const missing = roster.filter((s) => !owners.includes(s.id) && (withQr || !absent.has(s.id)));
+  const absentCount = withQr ? 0 : absent.size;
+
+  function toggleAbsent(id: string) {
+    if (!pages) return;
+    const next = new Set(absent);
+    if (!next.delete(id)) next.add(id);
+    setAbsent(next);
+    setPapers((old) => papersFrom(pages, firsts, rosterIds, next, old, hand ?? undefined));
+  }
 
   async function save() {
     if (!pages || !bytes.current) return;
@@ -444,26 +541,42 @@ function NewOfflineTest({
           })),
         },
       });
-      setProgress("Đang tách bài từng em…");
-      const { splitPdf } = await import("@/lib/offline/pdf-pages");
-      const files = await splitPdf(
-        bytes.current,
-        papers.map((p) => p.group),
-      );
+      setProgress("Đang mở file…");
+      const { openSplitter } = await import("@/lib/offline/pdf-pages");
+      const cut = await openSplitter(bytes.current);
       const { supabase } = await import("@/integrations/supabase/client");
       const done: { studentId: string; bytes: number }[] = [];
-      for (let i = 0; i < papers.length; i++) {
-        const p = papers[i]!;
+      const copies: Uint8Array[] = [];
+      let sent = 0;
+      // Cutting a paper is work for this tab, sending it is waiting for the network: a few papers
+      // at a time lets one go up while the next is cut (a class used to go up one by one).
+      await inParallel(papers, 4, async (p, i) => {
+        const data = await cut(p.group);
+        if (keepCopy) copies[i] = data;
         const slot = uploads.find((u) => u.studentId === p.studentId)!;
-        setProgress(`Đang gửi bài ${i + 1}/${papers.length}…`);
-        const blob = new Blob([files[i]! as BlobPart], { type: "application/pdf" });
-        const { error: upErr } = await supabase.storage
-          .from(BUCKET)
-          .uploadToSignedUrl(slot.path, slot.token, blob, { contentType: "application/pdf" });
-        if (upErr) throw new Error(`Không gửi được bài của ${nameOf.get(p.studentId!) ?? ""}`);
+        const blob = new Blob([data as BlobPart], { type: "application/pdf" });
+        let failed = true;
+        for (let attempt = 0; attempt < 3 && failed; attempt++) {
+          if (attempt) await new Promise((r) => setTimeout(r, 800 * attempt));
+          const { error: upErr } = await supabase.storage
+            .from(BUCKET)
+            .uploadToSignedUrl(slot.path, slot.token, blob, { contentType: "application/pdf" });
+          failed = !!upErr;
+        }
+        if (failed) throw new Error(`Không gửi được bài của ${nameOf.get(p.studentId!) ?? ""}`);
         done.push({ studentId: p.studentId!, bytes: blob.size });
-      }
+        setProgress(`Đang gửi bài ${++sent}/${papers.length}…`);
+      });
       await markUploaded({ data: { testId, files: done } });
+      if (keepCopy) {
+        // the pieces are already in this browser: a copy for the teacher costs the server nothing
+        setProgress("Đang tạo file bản sao…");
+        const { paperFileNames, safeFileName, saveBlob, zipPapers } =
+          await import("@/lib/offline/download");
+        const names = paperFileNames(papers.map((p) => nameOf.get(p.studentId!) ?? ""));
+        const zip = zipPapers(names.map((name, i) => ({ name, bytes: copies[i]! })));
+        saveBlob(zip as BlobPart, `${safeFileName(title)}.zip`, "application/zip");
+      }
       setProgress("");
       onSaved(testId);
     } catch (e) {
@@ -542,6 +655,8 @@ function NewOfflineTest({
                 setFile(e.target.files?.[0] ?? null);
                 setPages(null);
                 setPapers([]);
+                setHand(null);
+                setHandNote("");
               }}
               className="sr-only"
             />
@@ -566,12 +681,13 @@ function NewOfflineTest({
             </p>
             <div
               className={`rounded-md border p-2 text-sm ${
-                papers.length === roster.length && !unassigned && !dup.size
+                papers.length === roster.length - absentCount && !unassigned && !dup.size
                   ? "border-emerald-300 bg-emerald-50 text-emerald-800"
                   : "border-amber-300 bg-amber-50 text-amber-900"
               }`}
             >
               {pages.length} trang → {papers.length} bài · lớp có {roster.length} em
+              {absentCount > 0 && ` (vắng ${absentCount})`}
               {unassigned > 0 && ` · ${unassigned} bài chưa có tên`}
               {dup.size > 0 && ` · ${dup.size} em bị gán hai bài`}
               {missing.length > 0 &&
@@ -580,14 +696,54 @@ function NewOfflineTest({
                   .map((s) => s.fullName)
                   .join(", ")}${missing.length > 8 ? "…" : ""}`}
             </div>
+            {!withQr && (
+              <details className="rounded-md border p-2 text-sm" open={absent.size > 0}>
+                <summary className="cursor-pointer font-medium">
+                  Học sinh vắng{absent.size > 0 ? ` (${absent.size})` : ""}: tích em không có bài
+                </summary>
+                <p className="my-1 text-xs text-muted-foreground">
+                  Bài được gán theo thứ tự danh sách lớp. Em nào vắng thì tích vào, các bài sau sẽ
+                  tự nhảy sang em kế tiếp.
+                </p>
+                <div className="grid gap-x-3 gap-y-1 sm:grid-cols-2 lg:grid-cols-3">
+                  {roster.map((s, k) => (
+                    <label key={s.id} className="flex items-center gap-2">
+                      <input
+                        type="checkbox"
+                        checked={absent.has(s.id)}
+                        onChange={() => toggleAbsent(s.id)}
+                      />
+                      <span
+                        className={absent.has(s.id) ? "text-muted-foreground line-through" : ""}
+                      >
+                        {k + 1}. {s.fullName}
+                      </span>
+                    </label>
+                  ))}
+                </div>
+              </details>
+            )}
           </section>
 
           <section className="space-y-2">
             <h3 className="font-semibold">2. Kiểm tra tên và điểm từng bài</h3>
             <p className="text-sm text-muted-foreground">
-              Điểm đọc từ chữ thầy/cô gõ vào bài có viền xanh; ô vàng là chưa có điểm, gõ vào (85 →
-              8,5). Bấm vào ảnh trang để xem lớn.
+              Điểm đọc từ chữ thầy/cô gõ vào bài có viền xanh, điểm AI đọc từ chữ viết tay có viền
+              tím; ô vàng là chưa có điểm, gõ vào (85 → 8,5). Bấm vào ảnh trang để xem lớn.
             </p>
+            <div className="grid gap-2 rounded-lg border p-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <Button variant="secondary" onClick={() => void readHandwriting()} disabled={busy}>
+                  <Sparkles /> Đọc điểm viết tay bằng AI
+                </Button>
+                <span className="text-xs text-muted-foreground">
+                  Dùng cho bài chấm bằng bút đỏ trên giấy: AI (Gemini, khóa của thầy/cô) đọc điểm ở
+                  đầu mỗi trang. Chỉ ảnh phần đầu trang được gửi đi, không gửi tên học sinh.
+                </span>
+              </div>
+              <AiKeyField ai={ai} />
+              {handNote && <p className="text-sm text-violet-800">{handNote}</p>}
+            </div>
             <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
               {papers.map((p, i) => {
                 const v = parsed[i];
@@ -609,7 +765,9 @@ function NewOfflineTest({
                         onChange={(e) =>
                           setPapers((all) =>
                             all.map((x, k) =>
-                              k === i ? { ...x, studentId: e.target.value || null } : x,
+                              k === i
+                                ? { ...x, studentId: e.target.value || null, manual: true }
+                                : x,
                             ),
                           )
                         }
@@ -629,7 +787,7 @@ function NewOfflineTest({
                         onChange={(e) =>
                           setPapers((all) =>
                             all.map((x, k) =>
-                              k === i ? { ...x, text: e.target.value, read: false } : x,
+                              k === i ? { ...x, text: e.target.value, read: false, ai: false } : x,
                             ),
                           )
                         }
@@ -647,7 +805,9 @@ function NewOfflineTest({
                               ? "border-amber-400 bg-amber-50"
                               : p.read
                                 ? "border-sky-400 bg-sky-50"
-                                : ""
+                                : p.ai
+                                  ? "border-violet-400 bg-violet-50"
+                                  : ""
                         }`}
                       />
                     </div>
@@ -706,6 +866,14 @@ function NewOfflineTest({
               />
               Trả bài cho học sinh ngay sau khi lưu
             </label>
+            <label className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={keepCopy}
+                onChange={(e) => setKeepCopy(e.target.checked)}
+              />
+              Tải một bản sao (.zip) về máy khi lưu
+            </label>
             {noScore > 0 && (
               <span className="text-sm text-amber-800">
                 <TriangleAlert className="inline size-4" /> {noScore} bài chưa có điểm (vẫn lưu và
@@ -754,6 +922,53 @@ function OfflineDetail({ id, onBack }: { id: string; onBack: () => void }) {
   const [books, setBooks] = useState<{ id: string; label: string }[] | null>(null);
   const [book, setBook] = useState<BookData | null>(null);
   const [texts, setTexts] = useState<Record<string, string>>({});
+  const [saving, setSaving] = useState("");
+
+  // Download from the signed links straight to this computer (the files come from Storage, the
+  // app's server only made the links), zipped here: one archive, or one paper.
+  async function downloadAll() {
+    if (!d) return;
+    const rows = d.list.filter((p) => p.url);
+    if (!rows.length) return setError("Chưa có bài nào để tải.");
+    setError("");
+    try {
+      const { inParallel } = await import("@/lib/offline/offline");
+      const { paperFileNames, safeFileName, saveBlob, zipPapers } =
+        await import("@/lib/offline/download");
+      const names = paperFileNames(rows.map((p) => p.fullName));
+      let got = 0;
+      setSaving(`Đang tải 0/${rows.length}…`);
+      const files = await inParallel(rows, 4, async (p, i) => {
+        const res = await fetch(p.url!);
+        if (!res.ok) throw new Error(`Không tải được bài của ${p.fullName}`);
+        const bytes = new Uint8Array(await res.arrayBuffer());
+        setSaving(`Đang tải ${++got}/${rows.length}…`);
+        return { name: names[i]!, bytes };
+      });
+      saveBlob(
+        zipPapers(files) as BlobPart,
+        `${safeFileName(d.title)} - ${d.className}.zip`,
+        "application/zip",
+      );
+      setNotice("Đã tải bài cả lớp về máy (file .zip).");
+    } catch (e) {
+      setError(message(e));
+    } finally {
+      setSaving("");
+    }
+  }
+
+  async function downloadOne(p: { fullName: string; url: string | null }) {
+    if (!p.url) return;
+    try {
+      const res = await fetch(p.url);
+      if (!res.ok) throw new Error("Không tải được bài");
+      const { saveBlob, safeFileName } = await import("@/lib/offline/download");
+      saveBlob(await res.blob(), `${safeFileName(p.fullName)}.pdf`, "application/pdf");
+    } catch (e) {
+      setError(message(e));
+    }
+  }
 
   const refresh = useCallback(async () => {
     try {
@@ -862,6 +1077,13 @@ function OfflineDetail({ id, onBack }: { id: string; onBack: () => void }) {
             <Send /> Trả bài ngay
           </Button>
         )}
+        <Button
+          variant="outline"
+          onClick={() => void downloadAll()}
+          disabled={!!saving || !d.list.some((p) => p.url)}
+        >
+          <Download /> {saving || "Tải bài cả lớp về máy"}
+        </Button>
         <Button variant="outline" onClick={() => void chooseBook()}>
           <BookCheck /> Ghi điểm vào sổ
         </Button>
@@ -915,14 +1137,23 @@ function OfflineDetail({ id, onBack }: { id: string; onBack: () => void }) {
                 </td>
                 <td className="p-2">
                   {p.url ? (
-                    <a
-                      href={p.url}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="text-primary hover:underline"
-                    >
-                      Xem bài
-                    </a>
+                    <span className="flex gap-3">
+                      <a
+                        href={p.url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-primary hover:underline"
+                      >
+                        Xem bài
+                      </a>
+                      <button
+                        type="button"
+                        className="text-primary hover:underline"
+                        onClick={() => void downloadOne(p)}
+                      >
+                        Tải về
+                      </button>
+                    </span>
                   ) : (
                     <span className="text-muted-foreground">
                       {p.uploaded ? "" : "chưa gửi được"}

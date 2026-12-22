@@ -2,7 +2,7 @@
 // the THPT rule, the scale): every handed-in paper is graded again with the new points. And
 // "Lấy điểm": each student's counted score is written to a column of the teacher's gradebook.
 import {
-  chosenScore,
+  countedAttempt,
   gradebookValue,
   mergeGradebook,
   readSettings,
@@ -13,7 +13,8 @@ import {
 import { loadAnswers, loadBodies, type AttemptRow } from "./attempt.server";
 import { examDb } from "./db.server";
 
-const CANCELLED: AttemptStatus[] = ["cancelled_network", "cancelled_edit"];
+/** a paper cancelled for changing answers has no score; one cancelled for a lost connection does */
+const NO_SCORE: AttemptStatus[] = ["cancelled_edit"];
 
 /** Grade every finished paper again with the assignment's current points; returns how many. */
 export async function regradeAssignment(assignmentId: string): Promise<number> {
@@ -59,7 +60,7 @@ export async function regradeAttempt(
     answers,
     scale,
   );
-  const cancelled = CANCELLED.includes(attempt.status);
+  const cancelled = NO_SCORE.includes(attempt.status);
   const out = {
     score: cancelled ? null : graded.score,
     correctCount: cancelled ? null : graded.correctCount,
@@ -109,35 +110,44 @@ export async function syncGradebook(assignmentId: string, studentId?: string): P
 
   let query = db
     .from("exam_attempts")
-    .select("student_id,score,attempt_no,counts_toward_attempts,status")
+    .select("id,student_id,score,attempt_no,counts_toward_attempts,status")
     .eq("assignment_id", assignmentId);
   if (studentId) query = query.eq("student_id", studentId);
   const { data: rows } = await query;
   const byStudent = new Map<
     string,
-    { score: number | null; attempt_no: number; counts: boolean }[]
+    {
+      id: string;
+      status: AttemptStatus;
+      score: number | null;
+      attempt_no: number;
+      counts: boolean;
+    }[]
   >();
   for (const r of (rows ?? []) as {
+    id: string;
     student_id: string;
     score: number | string | null;
     attempt_no: number;
     counts_toward_attempts: boolean;
     status: AttemptStatus;
   }[]) {
-    if (r.status === "in_progress" || CANCELLED.includes(r.status)) continue;
+    if (r.status === "in_progress" || NO_SCORE.includes(r.status)) continue;
     byStudent.set(r.student_id, [
       ...(byStudent.get(r.student_id) ?? []),
       {
+        id: r.id,
+        status: r.status,
         score: r.score === null ? null : Number(r.score),
         attempt_no: r.attempt_no,
         counts: r.counts_toward_attempts,
       },
     ]);
   }
-  const { data: students } = await db
-    .from("exam_students")
-    .select("id")
-    .eq("class_id", assignment.class_id);
+  // one student's sync only needs to know whether that student is in the class
+  let classQuery = db.from("exam_students").select("id").eq("class_id", assignment.class_id);
+  if (studentId) classQuery = classQuery.eq("id", studentId);
+  const { data: students } = await classQuery;
   const inClass = new Set(((students ?? []) as { id: string }[]).map((s) => s.id));
   const now = new Date().toISOString();
   let written = 0;
@@ -147,10 +157,10 @@ export async function syncGradebook(assignmentId: string, studentId?: string): P
       await import("@/lib/gradebook/subscores.server");
     const { placeSub } = await import("@/lib/gradebook/scores");
     const touched: string[] = [];
-    const subs = await loadSubs(target.bookId);
+    const subs = await loadSubs(target.bookId, studentId ? [studentId] : undefined);
     for (const [id, list] of byStudent) {
       if (!inClass.has(id)) continue;
-      const pick = chosenScore(list, settings.scoreRule);
+      const pick = countedAttempt(list, settings);
       if (!pick || pick.score === null) continue;
       const value = mergeGradebook(
         target.mode,
@@ -175,7 +185,7 @@ export async function syncGradebook(assignmentId: string, studentId?: string): P
   }
   for (const [id, list] of byStudent) {
     if (!inClass.has(id)) continue;
-    const pick = chosenScore(list, settings.scoreRule);
+    const pick = countedAttempt(list, settings);
     if (!pick || pick.score === null) continue;
     const { error } = await db.from("gb_scores").upsert(
       {
