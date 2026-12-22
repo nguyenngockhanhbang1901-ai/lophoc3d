@@ -11,6 +11,8 @@ import {
 } from "./smas";
 import {
   defaultWay,
+  BEST,
+  bestGroups,
   defaultPick,
   exportFills,
   exportSlots,
@@ -265,6 +267,54 @@ describe("choosing the book's columns for the SMAS file", () => {
       { row: 14, col: "E", value: 9 },
       { row: 14, col: "I", value: null }, // GK left blank on purpose
     ]);
+  });
+});
+
+describe("SMAS columns taking the highest marks", () => {
+  const cols = [1, 2, 3, 4, 5, 6].map((n) => ({
+    key: `tx${n}`,
+    kind: "tx" as const,
+    label: `TX${n}`,
+  }));
+  const slots = exportSlots(cols, { tx1: "E", tx2: "F", tx3: "G", tx4: "H" });
+  const pick = { E: "tx1", F: BEST, G: BEST, H: BEST };
+  const marks = (studentId: string, list: (number | null)[]) =>
+    list.map((num, i) => ({ studentId, key: `tx${i + 1}`, num, txt: null }));
+  const line = (list: (number | null)[], skip: string[] = [], bonus = 0) => {
+    const fills = exportFills(
+      {
+        columns: cols,
+        bonusTarget: "tx4",
+        scores: marks("a", list),
+        bonus: [{ studentId: "a", plus: bonus, minus: 0 }],
+      },
+      {
+        rows: [{ row: 9, studentId: "a" }],
+        ...pickedMap(pick),
+        best: bestGroups(cols, slots, pick, skip),
+      },
+    );
+    expect(fills).toHaveLength(4);
+    return ["E", "F", "G", "H"].map((l) => fills.find((f) => f.col === l)!.value);
+  };
+
+  it("keeps the fixed column and writes the highest others in the book's order", () => {
+    // the teacher's example: 1 9 5 6 8, three highest → 9 6 8
+    expect(line([7, 1, 9, 5, 6, 8])).toEqual([7, 9, 6, 8]);
+    // the fixed column stays even when it is the highest or the lowest
+    expect(line([0, 9, 9, 9, 1, 1])).toEqual([0, 9, 9, 9]);
+    expect(line([10, 0, 1, 2, 3, null])).toEqual([10, 1, 2, 3]);
+  });
+
+  it("clears what a student has no mark for, counts the bonus, leaves out skipped columns", () => {
+    expect(line([null, 4, null, null, 6, null])).toEqual([null, 4, 6, null]);
+    expect(line([7, 1, 9, 5, 6, 8], [], 2)).toEqual([7, 9, 7, 8]); // TX4 = 5 + 2
+    expect(line([7, 1, 9, 5, 6, 8], ["tx3"])).toEqual([7, 5, 6, 8]);
+  });
+
+  it("is remembered, never a clash", () => {
+    expect(defaultPick(cols, slots, pick)).toEqual(pick);
+    expect(pickClashes(pick)).toEqual([]);
   });
 });
 

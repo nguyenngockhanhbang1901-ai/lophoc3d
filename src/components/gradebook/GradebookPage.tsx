@@ -33,6 +33,7 @@ import {
   type SmasTab,
 } from "@/lib/gradebook/smas";
 import {
+  bestGroups,
   defaultPick,
   exportFills,
   exportSlots,
@@ -65,11 +66,14 @@ type Dialog =
       template: { template: string; map: SmasMap };
       slots: ExportSlot[];
       pick: ExportPick;
+      skip: string[];
     }
   | null;
 
 /** the teacher's last choice of columns for the SMAS file, per book */
 const EXPORT_PICK_KEY = "so-diem.xuat-smas.";
+/** the columns left out of "highest marks" then, per book */
+const EXPORT_SKIP_KEY = "so-diem.xuat-smas-bo.";
 
 const term = (n: 1 | 2) => (n === 1 ? "HK I" : "HK II");
 
@@ -182,7 +186,10 @@ export function GradebookPage() {
         return;
       }
       let saved: ExportPick | null = null;
+      let skip: string[] = [];
       try {
+        const left = JSON.parse(localStorage.getItem(EXPORT_SKIP_KEY + data.book.id) ?? "[]");
+        if (Array.isArray(left)) skip = left.filter((k) => typeof k === "string");
         saved = JSON.parse(localStorage.getItem(EXPORT_PICK_KEY + data.book.id) ?? "null");
       } catch {
         /* nothing remembered */
@@ -192,6 +199,7 @@ export function GradebookPage() {
         template: t,
         slots,
         pick: defaultPick(data.book.columns, slots, saved),
+        skip,
       });
     } catch (e) {
       setError(errorText(e));
@@ -199,11 +207,25 @@ export function GradebookPage() {
   }
 
   /** Fill the SMAS file (with the teacher's choice of columns, if any) and download it. */
-  function writeSmas(t: { template: string; map: SmasMap }, pick: ExportPick | null) {
+  function writeSmas(
+    t: { template: string; map: SmasMap },
+    pick: ExportPick | null,
+    skip: string[] = [],
+  ) {
     if (!data) return;
     try {
       const bytes = fromBase64(t.template);
-      const chosen = pick ? pickedMap(pick) : { columns: t.map.columns, blank: [] };
+      const chosen = pick
+        ? {
+            ...pickedMap(pick),
+            best: bestGroups(
+              data.book.columns,
+              exportSlots(data.book.columns, t.map.columns),
+              pick,
+              skip,
+            ),
+          }
+        : { columns: t.map.columns, blank: [] };
       const out = fillSmasSheet(
         bytes,
         t.map.sheetPath,
@@ -224,6 +246,7 @@ export function GradebookPage() {
       if (pick)
         try {
           localStorage.setItem(EXPORT_PICK_KEY + data.book.id, JSON.stringify(pick));
+          localStorage.setItem(EXPORT_SKIP_KEY + data.book.id, JSON.stringify(skip));
         } catch {
           /* private mode */
         }
@@ -503,11 +526,21 @@ export function GradebookPage() {
             return n;
           }, {})}
           initial={dialog.pick}
+          initialSkip={dialog.skip}
+          students={(() => {
+            const { raw, bonus } = studentValues(data);
+            const { columns, bonusTarget } = data.book;
+            return sortedStudents(data).map((s) => ({
+              id: s.id,
+              name: s.fullName,
+              values: effectiveValues(columns, raw.get(s.id) ?? {}, bonus.get(s.id), bonusTarget),
+            }));
+          })()}
           onClose={() => setDialog(null)}
-          onExport={(pick) => {
+          onExport={(pick, skip) => {
             const t = dialog.template;
             setDialog(null);
-            writeSmas(t, pick);
+            writeSmas(t, pick, skip);
           }}
         />
       ) : null}

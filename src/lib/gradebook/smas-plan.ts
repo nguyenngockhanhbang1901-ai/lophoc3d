@@ -118,6 +118,8 @@ export function exportFills(
     columns: Record<string, string>;
     rows: { row: number; studentId: string | null }[];
     blank?: string[];
+    /** sheet columns taking each student's highest marks */
+    best?: BestGroup[];
   },
 ): Fill[] {
   const byStudent = new Map<
@@ -145,6 +147,9 @@ export function exportFills(
         value: isNumeric(c) ? (eff[c.key] ?? null) : (e.txt[c.key] ?? null),
       });
     }
+    for (const g of map.best ?? [])
+      for (const [col, key] of Object.entries(bestSources(g, eff)))
+        fills.push({ row: r.row, col, value: key ? (eff[key] ?? null) : null });
     for (const col of map.blank ?? []) fills.push({ row: r.row, col, value: null });
   }
   return fills;
@@ -190,8 +195,61 @@ export function needsExportChoice(columns: BookColumn[], slots: ExportSlot[]): b
   });
 }
 
-/** Sheet column → book column key (null: left blank). */
+/** Sheet column → book column key (null: left blank; BEST: each student's highest marks). */
 export type ExportPick = Record<string, string | null>;
+
+/** A SMAS column that takes the highest marks among the book columns not given to another one. */
+export const BEST = "*max";
+
+/** SMAS columns of one kind that take the highest marks, and the book columns they pick from. */
+export interface BestGroup {
+  /** sheet column letters, left to right */
+  letters: string[];
+  /** book column keys, in the book's order */
+  keys: string[];
+}
+
+/** The book columns a kind's "highest marks" columns may pick from: not fixed to a SMAS column. */
+export function bestPool(columns: BookColumn[], kind: ColumnKind, pick: ExportPick): BookColumn[] {
+  const fixed = new Set(Object.values(pick));
+  return columns.filter((c) => c.kind === kind && !fixed.has(c.key));
+}
+
+/** `skip`: book columns the teacher does not want considered. */
+export function bestGroups(
+  columns: BookColumn[],
+  slots: ExportSlot[],
+  pick: ExportPick,
+  skip: readonly string[] = [],
+): BestGroup[] {
+  return (["tx", "gk", "ck"] as const).flatMap((kind) => {
+    const letters = slots
+      .filter((s) => s.kind === kind && pick[s.letter] === BEST)
+      .map((s) => s.letter);
+    const keys = bestPool(columns, kind, pick)
+      .map((c) => c.key)
+      .filter((k) => !skip.includes(k));
+    return letters.length ? [{ letters, keys }] : [];
+  });
+}
+
+/**
+ * Which book column each "highest marks" SMAS column takes for one student: the highest marks,
+ * written in the book's order (9 5 6 8 with three columns → 9 6 8). A student with fewer marks
+ * leaves the last columns blank (null).
+ */
+export function bestSources(
+  group: BestGroup,
+  values: Record<string, number | null>,
+): Record<string, string | null> {
+  const top = group.keys
+    .map((key, at) => ({ key, at, v: values[key] ?? null }))
+    .filter((x): x is { key: string; at: number; v: number } => x.v !== null)
+    .sort((a, b) => b.v - a.v || a.at - b.at)
+    .slice(0, group.letters.length)
+    .sort((a, b) => a.at - b.at);
+  return Object.fromEntries(group.letters.map((l, i) => [l, top[i]?.key ?? null]));
+}
 
 /** Each SMAS column takes the book column made from it; a remembered pick wins while it still
  * fits (the column exists, the same kind, not used twice). */
@@ -206,9 +264,10 @@ export function defaultPick(
     const s = saved?.[slot.letter];
     const ok =
       s === null ||
+      (s === BEST && ["tx", "gk", "ck"].includes(slot.kind)) ||
       (s !== undefined && !used.has(s) && slotChoices(columns, slot).some((c) => c.key === s));
     pick[slot.letter] = ok ? s : slot.key;
-    if (pick[slot.letter]) used.add(pick[slot.letter]!);
+    if (pick[slot.letter] && pick[slot.letter] !== BEST) used.add(pick[slot.letter]!);
   }
   return pick;
 }
@@ -217,15 +276,17 @@ export function defaultPick(
 export function pickClashes(pick: ExportPick): string[] {
   const seen = new Set<string>();
   const twice = new Set<string>();
-  for (const k of Object.values(pick)) if (k) (seen.has(k) ? twice : seen).add(k);
+  for (const k of Object.values(pick)) if (k && k !== BEST) (seen.has(k) ? twice : seen).add(k);
   return [...twice];
 }
 
-/** The pick as exportFills wants it: book key → sheet column, and the columns to clear. */
+/** The pick as exportFills wants it: book key → sheet column, and the columns to clear (the
+ * "highest marks" columns come from bestGroups). */
 export function pickedMap(pick: ExportPick): { columns: Record<string, string>; blank: string[] } {
   const columns: Record<string, string> = {};
   const blank: string[] = [];
   for (const [letter, key] of Object.entries(pick)) {
+    if (key === BEST) continue;
     if (key && !(key in columns)) columns[key] = letter;
     else blank.push(letter);
   }
