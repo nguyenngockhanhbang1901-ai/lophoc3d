@@ -11,7 +11,7 @@ import {
   stationTotalSeconds,
   type StationSettings,
 } from "@/lib/exam/station";
-import { Input } from "@/components/ui/input";
+import { NumberInput } from "./NumberInput";
 import type { QuestionBody } from "@/lib/exam/questions";
 import { QuestionView } from "./ExamMath";
 
@@ -22,34 +22,19 @@ const DEFAULT_LABEL: Record<QuestionKind, string> = {
   short: "Mỗi câu trả lời ngắn",
 };
 
-function clampSeconds(value: string, fallback: number): number {
-  const n = Math.round(Number(value));
-  if (!Number.isFinite(n) || n <= 0) return fallback;
-  return Math.min(STATION_MAX_SECONDS, Math.max(STATION_MIN_SECONDS, n));
-}
-
-function SecondsInput({
-  value,
-  onChange,
-  disabled,
-  label,
-}: {
+function SecondsInput(props: {
   value: number;
   onChange: (n: number) => void;
   disabled?: boolean;
   label: string;
 }) {
   return (
-    <Input
-      type="number"
-      aria-label={label}
-      title={label}
-      className="h-8 w-[4.5rem] px-2 text-right"
+    <NumberInput
+      {...props}
+      integer
       min={STATION_MIN_SECONDS}
       max={STATION_MAX_SECONDS}
-      disabled={disabled}
-      value={value}
-      onChange={(e) => onChange(clampSeconds(e.target.value, value))}
+      className="h-8 w-[4.5rem] px-2 text-right"
     />
   );
 }

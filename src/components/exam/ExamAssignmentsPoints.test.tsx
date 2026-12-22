@@ -45,6 +45,9 @@ vi.mock("@/lib/exam/matrix-store", () => ({
 vi.mock("./WordExams", () => ({ WordExams: () => null }));
 vi.mock("./PaperExam", () => ({ PaperPrint: () => null, PaperScanner: () => null }));
 vi.mock("@/lib/exam/paper.functions", () => ({ paperScanPhoto: async () => ({ url: null }) }));
+vi.mock("@/lib/exam/word-exam.functions", () => ({
+  getSlotQuestions: vi.fn().mockResolvedValue([]),
+}));
 
 const { ExamAssignments } = await import("./ExamAssignments");
 

@@ -61,3 +61,33 @@ describe("chạy trạm: nội dung từng câu", () => {
     expect(screen.getByLabelText("Câu 2")).toHaveProperty("value", "40");
   });
 });
+
+describe("chạy trạm: gõ thời gian", () => {
+  it("lets the teacher clear the box and type a new number", () => {
+    let last = stationSettingsSchema.parse({});
+    render(<Harness onState={(s) => (last = s)} />);
+    fireEvent.click(screen.getByLabelText(/Chạy trạm/));
+    fireEvent.click(screen.getByLabelText("Riêng từng câu, từng ý"));
+    const box = screen.getByLabelText("Câu 1") as HTMLInputElement;
+    const type = (value: string) => fireEvent.change(box, { target: { value } });
+    fireEvent.focus(box);
+    type("3");
+    type("");
+    expect(box.value).toBe("");
+    type("1");
+    expect(box.value).toBe("1");
+    type("120");
+    fireEvent.blur(box);
+    expect(last.perSlot["0"]).toBe(120);
+    // left empty: back to the time it had; too small: the shortest allowed
+    fireEvent.focus(box);
+    type("12");
+    type("");
+    fireEvent.blur(box);
+    expect(box.value).toBe("120");
+    fireEvent.focus(box);
+    type("1");
+    fireEvent.blur(box);
+    expect(last.perSlot["0"]).toBe(3);
+  });
+});

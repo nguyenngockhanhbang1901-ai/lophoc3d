@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { ReviewQuestionCard } from "./ExamReview";
 import { PointsEditor } from "./PointsEditor";
+import { NumberInput } from "./NumberInput";
 import { StationEditor } from "./StationEditor";
 import { getSlotQuestions } from "@/lib/exam/word-exam.functions";
 import type { QuestionBody } from "@/lib/exam/questions";
@@ -684,14 +685,13 @@ function NumberField({
     <label className="grid gap-1 text-sm">
       {label}
       <span className="flex items-center gap-1">
-        <Input
-          type="number"
+        <NumberInput
           className="w-24"
           min={min}
           max={max}
           step={step}
           value={value}
-          onChange={(e) => onChange(Math.min(max, Math.max(min, Number(e.target.value) || min)))}
+          onChange={onChange}
         />
         {suffix && <span className="text-muted-foreground">{suffix}</span>}
       </span>
