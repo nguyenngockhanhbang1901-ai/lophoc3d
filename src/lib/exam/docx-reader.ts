@@ -76,6 +76,144 @@ function resolveTarget(target: string): string {
 interface Ctx {
   rels: Map<string, string>;
   files: Record<string, Uint8Array>;
+  /** automatic list labels ("a)", "1.", "Câu 1."), null when the file has no numbering part */
+  numbering: Numbering | null;
+}
+
+// ---------- automatic list numbering ----------
+// Teachers often let Word number the statements of a true/false question (a) b) c) d)) or even
+// the questions ("Câu 1.") itself: the letters are not in the text of the paragraph, only a
+// numbering reference, so they are worked out here and put in front of the paragraph's text.
+
+interface NumLevel {
+  fmt: string;
+  text: string;
+  start: number;
+}
+
+export class Numbering {
+  /** abstractNum id → level → format */
+  private abstracts = new Map<string, Map<number, NumLevel>>();
+  /** numId → abstractNum id, and the levels whose count restarts for that list */
+  private nums = new Map<string, { abstract: string; restart: Map<number, number> }>();
+  /** running count per abstract list and level */
+  private counters = new Map<string, number[]>();
+  private started = new Set<string>();
+
+  constructor(xml: Document) {
+    for (const a of Array.from(xml.getElementsByTagNameNS(W, "abstractNum"))) {
+      const id = attr(a, "abstractNumId");
+      if (id === null) continue;
+      const levels = new Map<number, NumLevel>();
+      for (const l of Array.from(a.children).filter((c) => c.localName === "lvl")) {
+        const lvl = Number(attr(l, "ilvl"));
+        const child = (n: string) => Array.from(l.children).find((c) => c.localName === n);
+        const start = Number(child("start") ? attr(child("start")!, "val") : 1);
+        levels.set(lvl, {
+          fmt: (child("numFmt") ? attr(child("numFmt")!, "val") : null) ?? "decimal",
+          text: (child("lvlText") ? attr(child("lvlText")!, "val") : null) ?? "",
+          start: Number.isFinite(start) ? start : 1,
+        });
+      }
+      this.abstracts.set(id, levels);
+    }
+    for (const n of Array.from(xml.getElementsByTagNameNS(W, "num"))) {
+      const id = attr(n, "numId");
+      const abs = Array.from(n.children).find((c) => c.localName === "abstractNumId");
+      if (id === null || !abs) continue;
+      const restart = new Map<number, number>();
+      for (const o of Array.from(n.children).filter((c) => c.localName === "lvlOverride")) {
+        const so = Array.from(o.children).find((c) => c.localName === "startOverride");
+        if (so) restart.set(Number(attr(o, "ilvl")), Number(attr(so, "val")));
+      }
+      this.nums.set(id, { abstract: attr(abs, "val") ?? "", restart });
+    }
+  }
+
+  /** The label Word shows before a paragraph of list `numId` at level `ilvl`, or null (bullets). */
+  label(numId: string, ilvl: number): string | null {
+    const num = this.nums.get(numId);
+    const levels = num ? this.abstracts.get(num.abstract) : undefined;
+    const level = levels?.get(ilvl);
+    if (!num || !levels || !level) return null;
+    const counts = this.counters.get(num.abstract) ?? [];
+    // a list that restarts its numbering (startOverride) begins again the first time it is used
+    if (!this.started.has(numId)) {
+      this.started.add(numId);
+      for (const [lv, start] of num.restart)
+        counts[lv] = (Number.isFinite(start) ? start : (levels.get(lv)?.start ?? 1)) - 1;
+    }
+    counts[ilvl] = (counts[ilvl] ?? level.start - 1) + 1;
+    for (let k = ilvl + 1; k < counts.length; k++) delete counts[k];
+    this.counters.set(num.abstract, counts);
+    if (level.fmt === "bullet" || level.fmt === "none" || !level.text) return null;
+    return level.text.replace(/%(\d)/g, (_, d: string) => {
+      const lv = Number(d) - 1;
+      const lvl = levels.get(lv);
+      return formatCount(counts[lv] ?? lvl?.start ?? 1, lvl?.fmt ?? "decimal");
+    });
+  }
+}
+
+function formatCount(n: number, fmt: string): string {
+  const letters = (k: number, base: number) => {
+    let out = "";
+    for (let v = k; v > 0; v = Math.floor((v - 1) / 26))
+      out = String.fromCharCode(base + ((v - 1) % 26)) + out;
+    return out;
+  };
+  const roman = (k: number) => {
+    const t: [number, string][] = [
+      [1000, "m"],
+      [900, "cm"],
+      [500, "d"],
+      [400, "cd"],
+      [100, "c"],
+      [90, "xc"],
+      [50, "l"],
+      [40, "xl"],
+      [10, "x"],
+      [9, "ix"],
+      [5, "v"],
+      [4, "iv"],
+      [1, "i"],
+    ];
+    let out = "";
+    for (const [v, r] of t) {
+      while (k >= v) {
+        out += r;
+        k -= v;
+      }
+    }
+    return out;
+  };
+  switch (fmt) {
+    case "lowerLetter":
+      return letters(n, 97);
+    case "upperLetter":
+      return letters(n, 65);
+    case "lowerRoman":
+      return roman(n);
+    case "upperRoman":
+      return roman(n).toUpperCase();
+    case "decimalZero":
+      return String(n).padStart(2, "0");
+    default:
+      return String(n);
+  }
+}
+
+/** The automatic label of a paragraph ("a) "), from its own numPr; null when it has none. */
+function listLabel(p: Element, ctx: Ctx): string | null {
+  if (!ctx.numbering) return null;
+  const pPr = Array.from(p.children).find((c) => c.localName === "pPr");
+  const numPr = pPr && Array.from(pPr.children).find((c) => c.localName === "numPr");
+  if (!numPr) return null;
+  const numId = Array.from(numPr.children).find((c) => c.localName === "numId");
+  const ilvl = Array.from(numPr.children).find((c) => c.localName === "ilvl");
+  const id = numId ? attr(numId, "val") : null;
+  if (!id || id === "0") return null;
+  return ctx.numbering.label(id, ilvl ? Number(attr(ilvl, "val")) || 0 : 0);
 }
 
 /** LaTeX of an embedded MathType / Equation Editor 3.0 object, or null when it cannot be read. */
@@ -178,6 +316,8 @@ function collectBlocks(el: Element, ctx: Ctx, out: DocParagraph[]) {
   for (const c of Array.from(el.children)) {
     if (c.localName === "p") {
       const tokens: DocToken[] = [];
+      const label = listLabel(c, ctx);
+      if (label) tokens.push({ kind: "text", text: `${label} `, marked: false });
       collectInline(c, ctx, tokens);
       out.push(tokens);
     } else if (
@@ -219,8 +359,12 @@ export function readDocx(bytes: Uint8Array): DocxContent {
   const xml = parser.parseFromString(strFromU8(doc), "application/xml");
   const body = xml.getElementsByTagNameNS(W, "body")[0];
   if (!body) throw new Error("File Word không có nội dung");
+  const numberingXml = files["word/numbering.xml"];
+  const numbering = numberingXml
+    ? new Numbering(parser.parseFromString(strFromU8(numberingXml), "application/xml"))
+    : null;
   const paragraphs: DocParagraph[] = [];
-  collectBlocks(body, { rels, files }, paragraphs);
+  collectBlocks(body, { rels, files, numbering }, paragraphs);
   const media = new Map<string, Uint8Array>();
   for (const [path, data] of Object.entries(files))
     if (path.startsWith("word/media/")) media.set(path, data);
