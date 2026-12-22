@@ -312,8 +312,11 @@ export function ExamFlow({
   useEffect(() => {
     let live = true;
     resumeExam(token, studentUsername, assignmentId)
-      .then((run) => {
-        if (live && run && !run.finished) setStarted({ attemptId: run.attemptId, run });
+      .then(async (run) => {
+        if (!live || !run) return;
+        await run.reopened();
+        // also when that closed the paper: the screen then says so and sends it
+        if (live) setStarted({ attemptId: run.attemptId, run });
       })
       .catch(() => undefined)
       .finally(() => live && setLooking(false));
@@ -691,10 +694,15 @@ function ExamRunner({
             setIndex(Math.min(v.reachedIndex, v.kinds.length - 1));
           }
           if (v.status !== "in_progress")
-            setResult({ status: v.status, score: v.score, correctCount: v.correctCount });
+            setResult({
+              status: v.status,
+              score: v.score,
+              correctCount: v.correctCount,
+              waiting: !!local && !local.sent,
+            });
         })
         .catch((e) => setError(message(e))),
-    [viewFn, token, attemptId, device],
+    [viewFn, token, attemptId, device, local],
   );
   useEffect(() => {
     void loadView(true);
@@ -990,6 +998,7 @@ function ExamRunner({
     enterFullscreen();
     awayRef.current = false;
     setAway(null);
+    local?.back();
   }
 
   // no copying, saving, printing or viewing source while the paper is open

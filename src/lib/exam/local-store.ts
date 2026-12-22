@@ -33,6 +33,8 @@ export interface RunRecord {
   deadline: number;
   violations: number;
   warned: boolean;
+  /** left the exam (already counted) and not come back yet */
+  away?: boolean;
   status: import("./assignment").AttemptStatus;
   /** what the server has not confirmed yet, oldest first */
   queue: LocalEvent[];

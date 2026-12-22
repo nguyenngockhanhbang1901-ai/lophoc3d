@@ -281,6 +281,54 @@ describe("a paper that goes on without a network", () => {
   });
 });
 
+describe("closing the page and opening it again", () => {
+  it("counts as leaving once it was closed for a while, a quick reload does not", async () => {
+    const p = phone();
+    const { id, run } = await p.start(seed({ maxWarnings: 1 }));
+    p.net.up = false;
+    p.clock.now += 5_000;
+    await run.pulse();
+    p.clock.now += 8_000;
+    const quick = await p.reload();
+    await quick.reopened();
+    expect((await quick.view()).violationCount).toBe(0);
+    await quick.pulse();
+
+    p.clock.now += 40_000;
+    const slow = await p.reload();
+    await slow.reopened();
+    await slow.reopened(); // asked twice, counted once
+    expect((await slow.view()).violationCount).toBe(1);
+    expect(slow.finished).toBe(false);
+
+    // left first (counted), then the phone closed the page: still one time
+    p.clock.now += 1_000;
+    const last = await slow.leave("tab_hidden", null);
+    expect(last.status).toBe("violation");
+    await slow.sync();
+    p.net.up = true;
+    expect((await slow.whenSent()).status).toBe("violation");
+    expect(row(id).violation_count).toBe(2);
+  });
+
+  it("does not count twice when the student had left before the page was closed", async () => {
+    const p = phone();
+    const { run } = await p.start(seed());
+    p.clock.now += 5_000;
+    await run.leave("tab_hidden", null);
+    p.clock.now += 60_000;
+    const again = await p.reload();
+    await again.reopened();
+    expect((await again.view()).violationCount).toBe(1);
+    // came back, closed the page: that is another time
+    await again.pulse();
+    p.clock.now += 60_000;
+    const third = await p.reload();
+    await third.reopened();
+    expect((await third.view()).violationCount).toBe(2);
+  });
+});
+
 describe("chạy trạm without a network", () => {
   it("moves on, never goes back, and the server ends up with the same paper", async () => {
     const p = phone();

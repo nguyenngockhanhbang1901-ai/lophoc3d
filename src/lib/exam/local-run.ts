@@ -40,6 +40,11 @@ export interface Clocks {
 const browserClocks: Clocks = { wall: () => Date.now(), steady: () => performance.now() };
 
 const SYNC_MS = 12_000;
+/**
+ * Closed for longer than this counts as leaving the exam. The time is known to within one pulse
+ * (5 s), so a page closed for under 10 s, a slip of the finger, never counts.
+ */
+export const CLOSED_MS = 15_000;
 const LEAVE_KINDS = ["fullscreen_exit", "tab_hidden", "window_blur"] as const;
 export type LeaveKind = (typeof LEAVE_KINDS)[number];
 
@@ -51,6 +56,9 @@ export class LocalRun {
   private last: SyncReply | null = null;
   private waiters: ((r: SyncReply) => void)[] = [];
 
+  /** the page was closed this long, and when (ms since the start) */
+  private closed: { ms: number; at: number };
+
   private constructor(
     private r: RunRecord,
     questions: StudentQuestion[],
@@ -60,6 +68,7 @@ export class LocalRun {
   ) {
     this.questions = questions;
     const wall = clocks.wall();
+    this.closed = { ms: Math.max(0, wall - r.wall), at: r.elapsed };
     // time went on while the page was closed (a clock set back never gives time back)
     this.base = {
       elapsed: r.elapsed + Math.max(0, wall - r.wall),
@@ -304,13 +313,28 @@ export class LocalRun {
     };
   };
 
-  leave = async (kind: LeaveKind, awayMs: number | null) => {
+  /** The student opened the page again: having closed it for a while is leaving the exam. */
+  reopened = async () => {
+    const { ms, at } = this.closed;
+    this.closed = { ms: 0, at: 0 };
+    const counted = this.r.away || ms <= CLOSED_MS || this.elapsed() >= this.r.deadline;
+    if (!counted) await this.leave("tab_hidden", ms, at);
+    this.back();
+  };
+  /** back in the exam after leaving it */
+  back = () => {
+    this.r = { ...this.r, away: false };
+    void this.persist().catch(() => undefined);
+  };
+
+  leave = async (kind: LeaveKind, awayMs: number | null, at = this.elapsed()) => {
     const { maxWarnings } = this.r.view.settings;
     if (!this.finished) {
       const violations = this.r.violations + 1;
-      this.add({ type: "leave", at: this.elapsed(), kind, awayMs });
+      this.add({ type: "leave", at, kind, awayMs });
       this.r = {
         ...this.r,
+        away: true,
         violations,
         ...(violations > maxWarnings ? { status: "violation" as const } : {}),
       };
