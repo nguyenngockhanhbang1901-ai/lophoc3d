@@ -29,6 +29,12 @@ export const assignmentSettingsSchema = z.object({
    * answer cards; the assignment never opens online and students see a paper only once scanned.
    */
   paper: z.boolean().default(false),
+  /**
+   * "Kiểm tra không cần mạng": the whole paper is on the student's device (locked until it opens),
+   * runs there with the same rules, and answers are sent whenever there is a connection. Shown to
+   * the teacher only: studentSettings() takes it out of everything a student's screen receives.
+   */
+  offline: z.boolean().default(false),
   devices: z.enum(["any", "computer", "phone"]).default("any"),
   /** paper_then_key: the paper at once, the key once the assignment is closed.
    * paper: the student sees their own paper again, never the key or which answers were right */
@@ -92,6 +98,11 @@ export const assignmentSettingsSchema = z.object({
 });
 export type AssignmentSettings = z.infer<typeof assignmentSettingsSchema>;
 export const DEFAULT_SETTINGS: AssignmentSettings = assignmentSettingsSchema.parse({});
+
+/** The settings a student's screen may know. */
+export function studentSettings(settings: AssignmentSettings): AssignmentSettings {
+  return { ...settings, offline: false };
+}
 
 export function readSettings(value: unknown): AssignmentSettings {
   const parsed = assignmentSettingsSchema.safeParse(value ?? {});

@@ -327,6 +327,8 @@ export interface DrawnItem {
   stationSeconds?: number[] | null;
   /** "chạy trạm": steps the student ended early with "Sang câu tiếp" */
   stationSkipped?: boolean[] | null;
+  /** "kiểm tra không cần mạng": this paper runs on the student's device (set on every item) */
+  local?: boolean;
 }
 
 export interface DrawnExam {

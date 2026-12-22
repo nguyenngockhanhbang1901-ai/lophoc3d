@@ -44,7 +44,21 @@ import { LessonList } from "./StudentLessons";
 import { StudentHomeworkList } from "@/components/homework/StudentHomework";
 import type { Notice } from "@/lib/exam/retakes.server";
 import { passwordProblem } from "@/lib/exam/accounts";
+import { inAppBrowser } from "@/lib/exam/anticheat";
+import { mixAhead, sendLeftovers, unfinishedHere } from "@/lib/exam/local-client";
+import { isNetworkError, withTimeout } from "@/lib/exam/request";
+import { RealBrowser } from "./RealBrowser";
 
+const NO_PROFILE: StudentProfile = {
+  fullName: "",
+  username: "",
+  birthDate: null,
+  studentCode: null,
+  className: "",
+  schoolYear: "",
+  subject: "",
+  teacherName: "",
+};
 const readToken = readStudentToken;
 const writeToken = writeStudentToken;
 
@@ -57,6 +71,14 @@ function message(e: unknown): string {
 }
 
 export function StudentPortal() {
+  // inside Zalo, Facebook… nothing opens: see RealBrowser
+  const userAgent = typeof navigator === "undefined" ? "" : navigator.userAgent;
+  const app = inAppBrowser(userAgent);
+  if (app) return <RealBrowser app={app} userAgent={userAgent} />;
+  return <Portal />;
+}
+
+function Portal() {
   const login = useServerFn(studentLogin);
   const logout = useServerFn(studentLogout);
   const loadProfile = useServerFn(studentProfile);
@@ -82,10 +104,54 @@ export function StudentPortal() {
     const saved = readToken();
     setToken(saved);
     if (!saved) return;
-    loadProfile({ data: { token: saved } })
-      .then(setProfile)
-      .catch((e) => signOut(message(e)));
+    let stop = false;
+    const load = () =>
+      withTimeout(loadProfile({ data: { token: saved } }), 10_000)
+        .then((p) => !stop && setProfile(p))
+        .catch(async (e) => {
+          if (stop) return;
+          if (!isNetworkError(e)) return signOut(message(e));
+          // no network: a paper being taken on this device goes on; otherwise keep trying
+          const here = await unfinishedHere().catch(() => null);
+          if (stop) return;
+          if (here) {
+            setProfile(
+              (p) => p ?? { ...NO_PROFILE, fullName: here.studentName, username: here.student },
+            );
+            setOpenAssignment((x) => x ?? here.assignmentId);
+          }
+          window.setTimeout(() => !stop && void load(), 4_000);
+        });
+    void load();
+    return () => {
+      stop = true;
+    };
   }, [loadProfile, signOut]);
+
+  // papers finished on this device that could not be sent yet go as soon as there is a network
+  const username = profile?.username;
+  const [leftovers, setLeftovers] = useState(0);
+  useEffect(() => {
+    if (!token || !username || openAssignment) return;
+    let stop = false;
+    let busy = false;
+    const send = () => {
+      if (busy) return;
+      busy = true;
+      void sendLeftovers(token, username)
+        .then((n) => !stop && setLeftovers(n))
+        .catch(() => undefined)
+        .finally(() => (busy = false));
+    };
+    send();
+    const t = window.setInterval(send, 20_000);
+    window.addEventListener("online", send);
+    return () => {
+      stop = true;
+      window.clearInterval(t);
+      window.removeEventListener("online", send);
+    };
+  }, [token, username, openAssignment]);
 
   // notices refresh every minute while the portal is open
   const signedIn = !!token && !!profile && !openAssignment;
@@ -257,6 +323,11 @@ export function StudentPortal() {
         </header>
 
         <main className="mx-auto w-full max-w-[1180px] flex-1 px-4 py-5 md:px-6">
+          {leftovers > 0 && (
+            <p className="mb-4 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+              Còn {leftovers} bài đang gửi về máy chủ. Em giữ trang này mở khi có mạng để gửi xong.
+            </p>
+          )}
           {tab === "home" && (
             <Overview
               token={token}
@@ -268,7 +339,9 @@ export function StudentPortal() {
               onShowAll={pick}
             />
           )}
-          {tab === "assigned" && <AssignedList token={token} onOpen={setOpenAssignment} />}
+          {tab === "assigned" && (
+            <AssignedList token={token} student={profile.username} onOpen={setOpenAssignment} />
+          )}
           {tab === "homework" && <StudentHomeworkList token={token} />}
           {tab === "history" && (
             <div className="space-y-6">
@@ -373,7 +446,13 @@ function Overview({
     let stop = false;
     const load = () =>
       loadAssignments({ data: { token } })
-        .then((r) => !stop && setRows(r.assignments))
+        .then((r) => {
+          if (stop) return;
+          setRows(r.assignments);
+          void (async () => {
+            for (const a of r.assignments) if (!stop) await mixAhead(token, profile.username, a);
+          })();
+        })
         .catch(() => !stop && setRows([]));
     void load();
     void loadHistory({ data: { token } })
@@ -384,7 +463,7 @@ function Overview({
       stop = true;
       window.clearInterval(t);
     };
-  }, [token, loadAssignments, loadHistory]);
+  }, [token, loadAssignments, loadHistory, profile.username]);
   const now = Date.now();
   const openNow = (rows ?? []).filter(
     (a) =>

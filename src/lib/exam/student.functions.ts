@@ -4,6 +4,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { normalizeLoginName, passwordProblem } from "./accounts";
+import { IN_APP_MESSAGE, inAppBrowser } from "./anticheat";
 import { deviceIdSchema, refusalMessage } from "./device";
 
 const token = z.string().regex(/^[0-9a-f]{64}$/);
@@ -70,6 +71,7 @@ export const studentLogin = createServerFn({ method: "POST" })
     const db = examDb();
     const username = normalizeLoginName(data.username).slice(0, 64);
     const userAgent = requestUserAgent();
+    if (inAppBrowser(userAgent)) throw new Error(IN_APP_MESSAGE);
     const since = new Date(Date.now() - FAILED_WINDOW_MS).toISOString();
     const { count } = await db
       .from("exam_login_logs")

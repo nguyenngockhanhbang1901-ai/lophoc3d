@@ -10,6 +10,7 @@ import {
   readSettings,
   studentAnswerSchema,
   studentQuestion,
+  studentSettings,
   windowState,
   type AssignmentSettings,
   type AttemptStatus,
@@ -17,6 +18,7 @@ import {
   type WindowState,
 } from "./assignment";
 import { retakeState, type ViolationKind } from "./anticheat";
+import { LOCAL_BATCH, localEventSchema } from "./local-events";
 import { stationTotalSeconds } from "./station";
 import type { StudentAnswer } from "./grading";
 import type { QuestionKind } from "./questions";
@@ -46,6 +48,8 @@ export interface MyAssignment {
   canStart: boolean;
   /** the teacher allowed one more attempt (expiry, or null for no limit) */
   grant: { expiresAt: string | null } | null;
+  /** names the paper this device should have mixed and ready; null when there is none */
+  mix: string | null;
 }
 
 export interface AssignmentRules {
@@ -65,6 +69,8 @@ export interface AssignmentRules {
   attemptsUsed: number;
   inProgressId: string | null;
   settings: AssignmentSettings;
+  /** losing the connection may end the attempt (settings.network) */
+  networkRule: boolean;
   canStart: boolean;
   /** why the start button is disabled, if it is */
   blocked: string | null;
@@ -227,7 +233,9 @@ export const myAssignments = createServerFn({ method: "POST" })
     const db = examDb();
     const { data: rows } = await db
       .from("exam_assignments")
-      .select("id,title,opens_at,closes_at,duration_minutes,max_attempts,slots,settings")
+      .select(
+        "id,title,opens_at,closes_at,duration_minutes,max_attempts,slots,settings,shuffle_options,shuffle_order,shuffle_statements",
+      )
       .eq("class_id", student.class_id)
       .order("opens_at", { ascending: false })
       .limit(100);
@@ -278,6 +286,23 @@ export const myAssignments = createServerFn({ method: "POST" })
       deadline_at: string;
     };
     const mine = (attempts ?? []) as A[];
+    const { mixKey } = await import("./local-paper.server");
+    const mixes = new Map(
+      await Promise.all(
+        list.map(
+          async (a) =>
+            [
+              a.id,
+              await mixKey(
+                a as unknown as Assignment,
+                mine.filter((x) => x.assignment_id === a.id),
+                grantOf.has(a.id),
+                now,
+              ),
+            ] as const,
+        ),
+      ),
+    );
     return {
       serverNow: new Date(now).toISOString(),
       assignments: list.map((a) => {
@@ -317,6 +342,7 @@ export const myAssignments = createServerFn({ method: "POST" })
               grantOf.has(a.id),
             ).kind === "allowed",
           grant: grantOf.get(a.id) ?? null,
+          mix: mixes.get(a.id) ?? null,
         };
       }),
     };
@@ -382,7 +408,8 @@ export const assignmentRules = createServerFn({ method: "POST" })
       maxAttempts: assignment.max_attempts,
       attemptsUsed: used,
       inProgressId: open?.id ?? null,
-      settings,
+      settings: studentSettings(settings),
+      networkRule: !settings.offline,
       canStart: !blocked,
       blocked,
     };
@@ -390,69 +417,157 @@ export const assignmentRules = createServerFn({ method: "POST" })
 
 /** Start (or resume) an attempt. Requires the rules to have been accepted on this screen. */
 export const startAttempt = createServerFn({ method: "POST" })
-  .inputValidator(z.object({ token, assignmentId: uuid, acceptRules: z.literal(true), device }))
-  .handler(async ({ data }): Promise<{ attemptId: string }> => {
+  .inputValidator(
+    z.object({
+      token,
+      assignmentId: uuid,
+      acceptRules: z.literal(true),
+      device,
+      /** the paper mixed beforehand on this device */
+      sealed: z.string().max(200_000).nullable().optional(),
+      /** this page can run a paper by itself (pages loaded before that existed cannot) */
+      local: z.boolean().optional(),
+    }),
+  )
+  .handler(async ({ data }): Promise<StartedAttempt> => {
     const { requestUserAgent } = await import("./db.server");
     const { beginAttempt } = await import("./attempt.server");
     const { hashToken } = await import("./secrets");
     const { student, assignment } = await studentAndAssignment(data.token, data.assignmentId);
+    const { openSeal, paperAccess } = await import("./local-paper.server");
+    const seal =
+      data.local && data.sealed ? await openSeal(data.sealed, student.id, assignment) : null;
+    const attemptId = await beginAttempt(
+      student.id,
+      assignment,
+      requestUserAgent(),
+      Date.now(),
+      await hashToken(data.device),
+      seal,
+    );
+    if (!data.local || !readSettings(assignment.settings).offline) return { attemptId };
+    const { isLocalAttempt } = await import("./attempt.server");
+    const { attempt } = await ownAttempt(data.token, attemptId, data.device);
+    if (attempt.status !== "in_progress" || !isLocalAttempt(attempt)) return { attemptId };
     return {
-      attemptId: await beginAttempt(
-        student.id,
-        assignment,
-        requestUserAgent(),
-        Date.now(),
-        await hashToken(data.device),
-      ),
+      attemptId,
+      paper: {
+        ...(await paperAccess(attempt, seal)),
+        view: await viewOf(attempt, student.id, null),
+        startedAt: attempt.started_at,
+      },
     };
   });
+
+export interface StartedAttempt {
+  attemptId: string;
+  /** a paper that runs on this device: its key (and questions, when not there yet) */
+  paper?: {
+    key: string;
+    body: string | null;
+    view: AttemptView;
+    startedAt: string;
+  };
+}
+
+/** Mix the student's next paper ahead of time; it stays locked until the exam is started. */
+export const prepareAttempt = createServerFn({ method: "POST" })
+  .inputValidator(z.object({ token, assignmentId: uuid }))
+  .handler(async ({ data }) => {
+    const { preparePaper } = await import("./local-paper.server");
+    const { student, assignment } = await studentAndAssignment(data.token, data.assignmentId);
+    return { paper: await preparePaper(student.id, assignment) };
+  });
+
+/**
+ * What happened on a paper running on the student's device since the last time, and the
+ * device's "still here" (an empty list).
+ */
+export const syncAttempt = createServerFn({ method: "POST" })
+  .inputValidator(
+    z.object({
+      token,
+      attemptId: uuid,
+      device,
+      events: z.array(localEventSchema).max(LOCAL_BATCH),
+    }),
+  )
+  .handler(
+    async ({
+      data,
+    }): Promise<{
+      status: AttemptStatus;
+      serverNow: string;
+      score: number | null;
+      correctCount: number | null;
+    }> => {
+      const { applyLocalEvents } = await import("./local-paper.server");
+      const { syncStation } = await import("./attempt.server");
+      const own = await ownAttempt(data.token, data.attemptId, data.device);
+      let attempt = data.events.length
+        ? await applyLocalEvents(own.attempt, data.events as import("./local-events").LocalEvent[])
+        : own.attempt;
+      attempt = await syncStation(attempt).catch(() => attempt);
+      return {
+        status: attempt.status,
+        serverNow: new Date().toISOString(),
+        score: attempt.score === null ? null : Number(attempt.score),
+        correctCount: attempt.correct_count,
+      };
+    },
+  );
 
 export const attemptView = createServerFn({ method: "POST" })
   .inputValidator(z.object({ token, attemptId: uuid, device }))
   .handler(async ({ data }): Promise<AttemptView> => {
-    const { examDb } = await import("./db.server");
-    const { loadAnswers, syncStation } = await import("./attempt.server");
-    const { isStationAttempt } = await import("./station");
+    const { syncStation } = await import("./attempt.server");
     const own = await ownAttempt(data.token, data.attemptId, data.device);
-    const { drop, student } = own;
-    const attempt = await syncStation(own.attempt);
-    const { data: a } = await examDb()
-      .from("exam_assignments")
-      .select("title,settings")
-      .eq("id", attempt.assignment_id)
-      .maybeSingle();
-    const assignment = a as { title: string; settings: unknown } | null;
-    return {
-      id: attempt.id,
-      assignmentId: attempt.assignment_id,
-      violationCount: attempt.violation_count ?? 0,
-      disconnectCount: attempt.disconnect_count ?? 0,
-      editWarned: !!attempt.edit_warned_at,
-      drop,
-      retake:
-        attempt.status === "in_progress"
-          ? null
-          : await retakeFor(student.id, attempt.assignment_id),
-      title: assignment?.title ?? "",
-      status: attempt.status,
-      serverNow: new Date().toISOString(),
-      deadlineAt: attempt.deadline_at,
-      kinds: attempt.items.map((i) => i.kind),
-      points: attempt.items.map((i) => i.points),
-      reachedIndex: attempt.reached_index,
-      answers:
-        attempt.status === "in_progress" ? await loadAnswers(attempt.id, attempt.items.length) : [],
-      settings: readSettings(assignment?.settings),
-      score: attempt.score === null ? null : Number(attempt.score),
-      correctCount: attempt.correct_count,
-      station: isStationAttempt(attempt.items)
-        ? {
-            seconds: attempt.items.map((i) => i.stationSeconds ?? []),
-            startedAt: attempt.started_at,
-          }
-        : null,
-    };
+    return viewOf(await syncStation(own.attempt), own.student.id, own.drop);
   });
+
+async function viewOf(
+  attempt: import("./attempt.server").AttemptRow,
+  studentId: string,
+  drop: DropInfo | null,
+): Promise<AttemptView> {
+  const { examDb } = await import("./db.server");
+  const { loadAnswers } = await import("./attempt.server");
+  const { isStationAttempt } = await import("./station");
+  const { data: a } = await examDb()
+    .from("exam_assignments")
+    .select("title,settings")
+    .eq("id", attempt.assignment_id)
+    .maybeSingle();
+  const assignment = a as { title: string; settings: unknown } | null;
+  return {
+    id: attempt.id,
+    assignmentId: attempt.assignment_id,
+    violationCount: attempt.violation_count ?? 0,
+    disconnectCount: attempt.disconnect_count ?? 0,
+    editWarned: !!attempt.edit_warned_at,
+    drop,
+    retake:
+      attempt.status === "in_progress" ? null : await retakeFor(studentId, attempt.assignment_id),
+    title: assignment?.title ?? "",
+    status: attempt.status,
+    serverNow: new Date().toISOString(),
+    deadlineAt: attempt.deadline_at,
+    kinds: attempt.items.map((i) => i.kind),
+    points: attempt.items.map((i) => i.points),
+    reachedIndex: attempt.reached_index,
+    answers:
+      attempt.status === "in_progress" ? await loadAnswers(attempt.id, attempt.items.length) : [],
+    settings: studentSettings(readSettings(assignment?.settings)),
+    score: attempt.score === null ? null : Number(attempt.score),
+    correctCount: attempt.correct_count,
+    station: isStationAttempt(attempt.items)
+      ? {
+          seconds: attempt.items.map((i) => i.stationSeconds ?? []),
+          startedAt: attempt.started_at,
+        }
+      : null,
+  };
+}
 
 /**
  * One question the student has reached, or the single next one (fetched ahead so it appears

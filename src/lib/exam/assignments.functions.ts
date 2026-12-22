@@ -224,7 +224,10 @@ export const saveAssignment = createServerFn({ method: "POST" })
     const blocking = analysis.problems.find((p) => p.severity === "error");
     if (blocking) throw new Error(`Ma trận chưa dùng được: ${blocking.message}`);
     // "chạy trạm": the length of the exam is the sum of the questions' times (online only)
-    if (data.settings.paper) data.settings.station = { ...data.settings.station, enabled: false };
+    if (data.settings.paper) {
+      data.settings.station = { ...data.settings.station, enabled: false };
+      data.settings.offline = false;
+    }
     if (data.settings.station.enabled) {
       const { stationTotalSeconds } = await import("./station");
       const seconds = stationTotalSeconds(data.settings.station, slots);
@@ -398,6 +401,8 @@ export interface StudentResult {
     scoreCounts: boolean;
     /** questions answered (a paper cancelled for a lost connection is graded on these) */
     answeredCount: number;
+    /** "kiểm tra không cần mạng": the paper runs on the student's device */
+    local: boolean;
   }[];
   /** the attempt whose score counts, or null */
   countedAttemptId: string | null;
@@ -408,7 +413,7 @@ export const assignmentResults = createServerFn({ method: "POST" })
   .inputValidator(z.object({ assignmentId: uuid }))
   .handler(async ({ data, context }): Promise<{ serverNow: string; students: StudentResult[] }> => {
     const { examDb } = await import("./db.server");
-    const { finishIfExpired } = await import("./attempt.server");
+    const { finishIfExpired, isLocalAttempt } = await import("./attempt.server");
     const db = examDb();
     const { data: a } = await db
       .from("exam_assignments")
@@ -563,6 +568,7 @@ export const assignmentResults = createServerFn({ method: "POST" })
               drop: dropOf.get(r.id) ?? null,
               scoreCounts: r.status === "cancelled_network" && cancelledCounts(settings, r.id),
               answeredCount: answeredOf.get(r.id) ?? 0,
+              local: isLocalAttempt(r as { items: { local?: boolean }[] }),
             })),
           };
         }),

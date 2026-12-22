@@ -111,6 +111,8 @@ describe("student exam screens", () => {
         assignmentId: "a1",
         acceptRules: true,
         device: expect.stringMatching(/^[0-9a-f]{32}$/),
+        local: true,
+        sealed: null,
       },
     });
     const next = screen.getByRole("button", { name: /Câu tiếp/ }) as HTMLButtonElement;

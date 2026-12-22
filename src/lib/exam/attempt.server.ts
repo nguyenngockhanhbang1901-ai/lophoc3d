@@ -16,6 +16,8 @@ import {
   DROP_THRESHOLD_MS,
   editVerdict,
   editedCount,
+  IN_APP_MESSAGE,
+  inAppBrowser,
   isMobileUserAgent,
   isPhoneUserAgent,
   networkDecision,
@@ -38,6 +40,13 @@ import {
 
 /** Seconds of network delay tolerated after the deadline for answers already on their way. */
 export const GRACE_MS = 5_000;
+/** "Không cần mạng": how long after its deadline a paper still waits for its device to send it. */
+export const LATE_MS = 24 * 3600_000;
+
+/** Does this paper run on the student's device ("kiểm tra không cần mạng")? */
+export function isLocalAttempt(attempt: { items: { local?: boolean }[] | null }): boolean {
+  return !!attempt.items?.[0]?.local;
+}
 
 export interface AttemptRow {
   id: string;
@@ -220,7 +229,9 @@ export async function finishIfExpired(attemptId: string): Promise<AttemptRow | n
     .maybeSingle();
   const attempt = data as AttemptRow | null;
   if (!attempt || attempt.status !== "in_progress") return null;
-  if (Date.now() <= new Date(attempt.deadline_at).getTime() + GRACE_MS) return null;
+  // a paper on the student's device may be finished there and not sent yet
+  const wait = isLocalAttempt(attempt) ? LATE_MS : GRACE_MS;
+  if (Date.now() <= new Date(attempt.deadline_at).getTime() + wait) return null;
   return finishAttempt(attempt, "timeout");
 }
 
@@ -241,6 +252,8 @@ export async function beginAttempt(
   userAgent: string,
   now = Date.now(),
   deviceHash: string | null = null,
+  /** a paper drawn beforehand (sealed on the student's device) for attempt number `attemptNo` */
+  prepared: { items: DrawnItem[]; code: string; attemptNo: number } | null = null,
 ): Promise<string> {
   const db = examDb();
   const { data: rows } = await db
@@ -266,6 +279,7 @@ export async function beginAttempt(
   const settings = readSettings(assignment.settings);
   const refusal = deviceRefusal(settings, userAgent);
   if (refusal) throw new Error(refusal);
+  if (inAppBrowser(userAgent)) throw new Error(IN_APP_MESSAGE);
   const state = windowState(assignment.opens_at, assignment.closes_at, now);
   const grant = await activeGrant(assignment.id, studentId, now);
   const retake = retakeState(
@@ -294,13 +308,12 @@ export async function beginAttempt(
     usedGrant = grant.id;
   }
 
-  const drawn = await drawForStudent(assignment, studentId);
-  // "Chạy trạm": each question keeps its own time, so the paper never depends on later edits
-  // of the assignment; the deadline is the end of the last step
-  const items = settings.station.enabled
-    ? drawn.items.map((it) => ({ ...it, stationSeconds: itemStationSeconds(settings.station, it) }))
-    : drawn.items;
-  const exam = { ...drawn, items };
+  const attemptNo = attempts.reduce((m, a) => Math.max(m, a.attempt_no), 0) + 1;
+  const exam =
+    prepared && prepared.attemptNo === attemptNo
+      ? prepared
+      : await drawPaper(assignment, studentId, settings);
+  const items = exam.items;
   const lengthMs = settings.station.enabled
     ? stationTotalMs(items)
     : assignment.duration_minutes * 60_000;
@@ -310,7 +323,7 @@ export async function beginAttempt(
       assignment_id: assignment.id,
       student_id: studentId,
       owner_id: assignment.owner_id,
-      attempt_no: attempts.reduce((m, a) => Math.max(m, a.attempt_no), 0) + 1,
+      attempt_no: attemptNo,
       code: exam.code,
       items: exam.items,
       rules_accepted_at: new Date(now).toISOString(),
@@ -346,6 +359,25 @@ export async function beginAttempt(
   if (usedGrant)
     await db.from("exam_retake_grants").update({ used_attempt_id: id }).eq("id", usedGrant);
   return id;
+}
+
+/** Draw a student's paper with everything it keeps to itself from then on. */
+export async function drawPaper(
+  assignment: AssignmentRow,
+  studentId: string,
+  settings = readSettings(assignment.settings),
+): Promise<{ items: DrawnItem[]; code: string }> {
+  const drawn = await drawForStudent(assignment, studentId);
+  // "Chạy trạm": each question keeps its own time, so the paper never depends on later edits
+  // of the assignment; the deadline is the end of the last step
+  const items = drawn.items.map((it) => ({
+    ...it,
+    ...(settings.station.enabled
+      ? { stationSeconds: itemStationSeconds(settings.station, it) }
+      : {}),
+    ...(settings.offline ? { local: true } : {}),
+  }));
+  return { items, code: drawn.code };
 }
 
 export interface GrantRow {
@@ -583,7 +615,7 @@ async function recordStationAnswer(
  * stay. Update when the stored one is older; insert when there is none (a twin insert is
  * ignored and the update is tried once more, so the later of two first answers still wins).
  */
-async function saveLatest(
+export async function saveLatest(
   attemptId: string,
   index: number,
   answer: StudentAnswer,
@@ -762,7 +794,10 @@ export async function touchAttempt(
   ]);
   const settings = readSettings((a as { settings: unknown } | null)?.settings);
   const dropNumber = (count ?? 0) + 1;
-  const outcome = networkDecision(silence, dropNumber, settings.network);
+  // a paper on the student's device goes on without a connection: the gap is only noted
+  const outcome = isLocalAttempt(row)
+    ? "continue"
+    : networkDecision(silence, dropNumber, settings.network);
   await db.from("exam_connection_events").insert({
     attempt_id: attempt.id,
     assignment_id: attempt.assignment_id,
@@ -809,6 +844,17 @@ export async function reportViolation(
   if (attempt.status !== "in_progress")
     return { violationCount: attempt.violation_count, maxWarnings, status: attempt.status };
   const at = new Date(now).toISOString();
+  if (isLocalAttempt(attempt)) {
+    // sent again because the first answer got lost: counted once
+    const { data: same } = await db
+      .from("exam_violations")
+      .select("id")
+      .eq("attempt_id", attempt.id)
+      .eq("at", at)
+      .limit(1);
+    if (same?.length)
+      return { violationCount: attempt.violation_count, maxWarnings, status: attempt.status };
+  }
   await db.from("exam_violations").insert({
     attempt_id: attempt.id,
     owner_id: attempt.owner_id,

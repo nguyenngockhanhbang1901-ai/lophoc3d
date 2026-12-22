@@ -27,7 +27,6 @@ import {
   reportLeave,
   saveAnswer,
   skipStationStep,
-  startAttempt,
   submitAttempt,
   type AssignmentRules,
   type AttemptView,
@@ -53,6 +52,8 @@ import {
 } from "@/lib/exam/assignment";
 import type { StudentAnswer } from "@/lib/exam/grading";
 import { isNetworkError, withTimeout } from "@/lib/exam/request";
+import { mixAhead, resumeExam, startExam, type Started } from "@/lib/exam/local-client";
+import type { LocalRun } from "@/lib/exam/local-run";
 import { OPTION_LETTERS, STATEMENT_LETTERS } from "@/lib/exam/questions";
 import { formatPoints } from "@/lib/exam/matrix";
 import { OptionMediaView, ProtectedMath, QuestionMediaView } from "./ExamMath";
@@ -161,9 +162,12 @@ const PART: Record<string, string> = { mcq: "Phần I", tf: "Phần II", short: 
 
 export function AssignedList({
   token,
+  student = "",
   onOpen,
 }: {
   token: string;
+  /** login name: papers mixed on this device are kept per student */
+  student?: string;
   onOpen: (assignmentId: string) => void;
 }) {
   const load = useServerFn(myAssignments);
@@ -186,7 +190,23 @@ export function AssignedList({
     return () => window.clearInterval(t);
   }, [refresh, anyScheduled]);
   const now = useServerClock(serverNow);
-  if (error) return <p className="error-note">{error}</p>;
+  // papers that can be mixed now are, one at a time, so they are ready when the exam opens
+  const [mixed, setMixed] = useState<Record<string, boolean>>({});
+  useEffect(() => {
+    if (!student) return;
+    let live = true;
+    void (async () => {
+      for (const a of rows ?? [])
+        if (live && a.mix) {
+          const ok = await mixAhead(token, student, a);
+          if (live) setMixed((m) => (m[a.id] === ok ? m : { ...m, [a.id]: ok }));
+        }
+    })();
+    return () => {
+      live = false;
+    };
+  }, [rows, token, student]);
+  if (error && !rows) return <p className="error-note">{error}</p>;
   if (rows === null) return <p className="p-4 text-muted-foreground">Đang tải…</p>;
   if (!rows.length)
     return (
@@ -219,6 +239,11 @@ export function AssignedList({
                   {WINDOW_LABEL[state]}
                 </span>
                 {state === "scheduled" && <span>Mở sau {clock(opensIn)}</span>}
+                {a.mix && student && (
+                  <span className="ml-2 text-muted-foreground">
+                    {mixed[a.id] ? "Đã trộn đề xong" : "Đang trộn đề, chọn câu hỏi…"}
+                  </span>
+                )}
                 {a.inProgressId && <span className="text-amber-800">Đang làm dở</span>}
                 {!a.inProgressId && a.lastStatus && (
                   <span>
@@ -281,38 +306,64 @@ export function ExamFlow({
   studentUsername: string;
   onExit: () => void;
 }) {
-  const [attemptId, setAttemptId] = useState<string | null>(null);
-  if (attemptId)
+  const [started, setStarted] = useState<Started | null>(null);
+  // a paper being taken on this device goes on by itself, with or without a network
+  const [looking, setLooking] = useState(true);
+  useEffect(() => {
+    let live = true;
+    resumeExam(token, studentUsername, assignmentId)
+      .then((run) => {
+        if (live && run && !run.finished) setStarted({ attemptId: run.attemptId, run });
+      })
+      .catch(() => undefined)
+      .finally(() => live && setLooking(false));
+    return () => {
+      live = false;
+    };
+  }, [token, studentUsername, assignmentId]);
+  if (started)
     return (
       <ExamRunner
-        key={attemptId}
+        key={started.attemptId}
         token={token}
         assignmentId={assignmentId}
-        attemptId={attemptId}
-        onRestart={setAttemptId}
+        attemptId={started.attemptId}
+        local={started.run}
+        onRestart={setStarted}
         studentName={studentName}
         studentUsername={studentUsername}
         onExit={onExit}
       />
     );
+  if (looking) return <p className="p-4 text-muted-foreground">Đang tải…</p>;
   return (
-    <RulesScreen token={token} assignmentId={assignmentId} onStart={setAttemptId} onExit={onExit} />
+    <RulesScreen
+      token={token}
+      assignmentId={assignmentId}
+      studentName={studentName}
+      studentUsername={studentUsername}
+      onStart={setStarted}
+      onExit={onExit}
+    />
   );
 }
 
 function RulesScreen({
   token,
   assignmentId,
+  studentName,
+  studentUsername,
   onStart,
   onExit,
 }: {
   token: string;
   assignmentId: string;
-  onStart: (attemptId: string) => void;
+  studentName: string;
+  studentUsername: string;
+  onStart: (started: Started) => void;
   onExit: () => void;
 }) {
   const loadRules = useServerFn(assignmentRules);
-  const start = useServerFn(startAttempt);
   const [rules, setRules] = useState<AssignmentRules | null>(null);
   const [agreed, setAgreed] = useState(false);
   const [check, setCheck] = useState<{ fullscreen: boolean; online: boolean } | null>(null);
@@ -382,7 +433,9 @@ function RulesScreen({
           `Làm xong quá nhanh (dưới ${pct(e.fastShare)} thời gian) rồi sửa đáp án trên ${pct(e.fastLimit)} số câu, hoặc sửa trên ${pct(e.slowLimit)} số câu, bị coi là gian lận: hệ thống nhắc “Bài thi có dấu hiệu gian lận” một lần, sửa tiếp thì lượt làm bị hủy và phải làm lại đề mới.`,
         ]
       : []),
-    `Mất kết nối dưới ${formatPoints(n.shortMinutes)} phút được làm tiếp (tối đa ${n.freeDrops} lần). Mất quá ${formatPoints(n.shortMinutes)} phút, hoặc từ lần thứ ${n.freeDrops + 1}, thì làm lại đề mới. Mất quá ${formatPoints(n.longMinutes)} phút, hoặc quá ${n.uncountedDrops} lần, thì lượt đó tính vào số lần làm bài.`,
+    rules.networkRule === false
+      ? "Giữ kết nối mạng trong suốt bài làm; mỗi lần mất kết nối đều được ghi lại để giáo viên xem."
+      : `Mất kết nối dưới ${formatPoints(n.shortMinutes)} phút được làm tiếp (tối đa ${n.freeDrops} lần). Mất quá ${formatPoints(n.shortMinutes)} phút, hoặc từ lần thứ ${n.freeDrops + 1}, thì làm lại đề mới. Mất quá ${formatPoints(n.longMinutes)} phút, hoặc quá ${n.uncountedDrops} lần, thì lượt đó tính vào số lần làm bài.`,
     `Hệ thống tự cho làm lại tối đa ${s.autoRetakes} lần. Hơn nữa, hoặc bài đã quá giờ đóng, phải chờ giáo viên cấp quyền.`,
     "Hết giờ hệ thống tự nộp bài.",
     "Không sao chép, không chụp đề; tên và mã học sinh hiện chìm trên đề.",
@@ -504,8 +557,14 @@ function RulesScreen({
             setError("");
             // full screen must be asked for inside the click
             enterFullscreen();
-            start({ data: { token, assignmentId, acceptRules: true, device: examDeviceKey() } })
-              .then((r) => onStart(r.attemptId))
+            startExam({
+              token,
+              assignmentId,
+              student: studentUsername,
+              studentName,
+              device: examDeviceKey(),
+            })
+              .then(onStart)
               .catch((err) => {
                 setError(message(err));
                 refresh();
@@ -513,7 +572,7 @@ function RulesScreen({
               .finally(() => setBusy(false));
           }}
         >
-          {busy ? "Đang chuẩn bị đề…" : resume ? "Làm tiếp" : "Bắt đầu làm bài"}
+          {busy ? "Đang trộn đề, chọn câu hỏi…" : resume ? "Làm tiếp" : "Bắt đầu làm bài"}
         </Button>
       </div>
     </div>
@@ -522,10 +581,44 @@ function RulesScreen({
 
 // ---------------------------------------------------------------- runner
 
+/** What the exam screen asks: the server, or the paper running on this device. */
+function useExamCalls(local: LocalRun | null) {
+  const viewFn = useServerFn(attemptView);
+  const questionFn = useServerFn(attemptQuestion);
+  const saveFn = useServerFn(saveAnswer);
+  const submitFn = useServerFn(submitAttempt);
+  const pulseFn = useServerFn(attemptPulse);
+  const leaveFn = useServerFn(reportLeave);
+  const skipFn = useServerFn(skipStationStep);
+  const server = { viewFn, questionFn, saveFn, submitFn, pulseFn, leaveFn, skipFn };
+  const latest = useRef(server);
+  latest.current = server;
+  const here = useMemo(() => {
+    if (!local) return null;
+    const calls: Omit<typeof server, "submitFn"> & {
+      submitFn: (
+        ...args: Parameters<typeof submitFn>
+      ) => Promise<Awaited<ReturnType<typeof submitFn>> & { waiting?: boolean }>;
+    } = {
+      // once the server has the closed paper it also knows whether the student may start again
+      viewFn: (a) => (local.sent ? latest.current.viewFn(a).catch(local.view) : local.view()),
+      questionFn: (a) => local.question(a.data.index),
+      saveFn: (a) => local.save(a.data.index, a.data.answer as StudentAnswer),
+      submitFn: () => local.submit(),
+      pulseFn: () => local.pulse(),
+      leaveFn: (a) => local.leave(a.data.kind, a.data.awayMs),
+      skipFn: (a) => local.skip(a.data.stepNo, (a.data.answer as StudentAnswer | null) ?? null),
+    };
+    return calls;
+  }, [local]);
+  return here ?? { ...server, submitFn };
+}
+
 function ExamRunner({
   token,
   assignmentId,
   attemptId,
+  local,
   onRestart,
   studentName,
   studentUsername,
@@ -534,19 +627,14 @@ function ExamRunner({
   token: string;
   assignmentId: string;
   attemptId: string;
-  onRestart: (attemptId: string) => void;
+  /** the paper runs on this device: it answers in the server's place */
+  local: LocalRun | null;
+  onRestart: (started: Started) => void;
   studentName: string;
   studentUsername: string;
   onExit: () => void;
 }) {
-  const viewFn = useServerFn(attemptView);
-  const questionFn = useServerFn(attemptQuestion);
-  const saveFn = useServerFn(saveAnswer);
-  const submitFn = useServerFn(submitAttempt);
-  const pulseFn = useServerFn(attemptPulse);
-  const leaveFn = useServerFn(reportLeave);
-  const startFn = useServerFn(startAttempt);
-  const skipFn = useServerFn(skipStationStep);
+  const { viewFn, questionFn, saveFn, submitFn, pulseFn, leaveFn, skipFn } = useExamCalls(local);
   /** the step being ended by "Sang câu tiếp"; never blocks the button of a later step */
   const [skipping, setSkipping] = useState<number | null>(null);
   const [skipSlow, setSkipSlow] = useState(false);
@@ -583,6 +671,8 @@ function ExamRunner({
     status: AttemptView["status"];
     score: number | null;
     correctCount: number | null;
+    /** closed here, the server does not have it yet */
+    waiting?: boolean;
   } | null>(null);
   const pending = useRef(new Map<number, StudentAnswer>());
   const submitting = useRef(false);
@@ -616,6 +706,30 @@ function ExamRunner({
   }, [loadView]);
 
   const now = useServerClock(view?.serverNow);
+  const clockNow = useRef(0);
+  const clockAt = useRef(0);
+  clockNow.current = now;
+  clockAt.current = Date.now();
+  // a closed paper of this device: once the server has it, show the score and what comes next
+  const closedHere = !!local && !!result;
+  useEffect(() => {
+    if (!local || !closedHere) return;
+    let live = true;
+    void local.whenSent().then(async (r) => {
+      await local.forget();
+      if (!live) return;
+      setResult({ status: r.status, score: r.score, correctCount: r.correctCount });
+      void loadView(false);
+    });
+    const t = window.setInterval(() => void local.sync(), 5_000);
+    const online = () => void local.sync();
+    window.addEventListener("online", online);
+    return () => {
+      live = false;
+      window.clearInterval(t);
+      window.removeEventListener("online", online);
+    };
+  }, [local, closedHere, loadView]);
   const left = view ? new Date(view.deadlineAt).getTime() - now : 0;
   const total = view?.kinds.length ?? 0;
   // "chạy trạm": the clock decides which question (and đúng/sai statement) is open
@@ -796,6 +910,12 @@ function ExamRunner({
           setOffline(false);
           setOfflineSince(null);
           if (r.drop) setDropNotice(r.drop);
+          // the paper on this device keeps the right time even if the phone's clock is changed
+          if (local) {
+            const at = new Date(r.serverNow).getTime();
+            if (Math.abs(at - clockNow.current - (Date.now() - clockAt.current)) > 2_000)
+              setView((v) => (v ? { ...v, serverNow: r.serverNow } : v));
+          }
           if (r.status !== "in_progress") closedByServer();
         })
         .catch((e) => {
@@ -891,10 +1011,15 @@ function ExamRunner({
     setError("");
     enterFullscreen();
     try {
-      const r = await startFn({
-        data: { token, assignmentId, acceptRules: true, device: examDeviceKey() },
-      });
-      onRestart(r.attemptId);
+      onRestart(
+        await startExam({
+          token,
+          assignmentId,
+          student: studentUsername,
+          studentName,
+          device: examDeviceKey(),
+        }),
+      );
     } catch (e) {
       setError(message(e));
       setRestarting(false);
@@ -998,6 +1123,13 @@ function ExamRunner({
           {result.status === "timeout" ? "Hết giờ, bài đã được nộp" : "Em đã nộp bài"}
         </h1>
         <p className="text-muted-foreground">{view.title}</p>
+        {result.waiting && (
+          <p className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+            Đang gửi bài về máy chủ… Em giữ trang này mở và kiểm tra kết nối mạng; gửi xong sẽ hiện
+            “Đã gửi bài”.
+          </p>
+        )}
+        {!result.waiting && <p className="text-sm font-medium text-green-700">Đã gửi bài.</p>}
         {result.score !== null && (
           <div className="rounded-lg border bg-card p-6">
             <div className="text-sm text-muted-foreground">Điểm</div>

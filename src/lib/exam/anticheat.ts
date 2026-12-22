@@ -100,6 +100,21 @@ export function isMobileUserAgent(ua: string): boolean {
   return /Android|iPhone|iPad|iPod|Mobile|Windows Phone|Silk|Kindle/i.test(ua);
 }
 
+/**
+ * Pages opened inside a chat or social app (Zalo, Facebook, Messenger, TikTok…). These windows
+ * lose what a page keeps when they are closed, so exams are done in a real browser.
+ */
+export function inAppBrowser(ua: string): string | null {
+  if (/Zalo/i.test(ua)) return "Zalo";
+  if (/Messenger|MessengerForiOS|Orca-Android/i.test(ua)) return "Messenger";
+  if (/FBAN|FBAV|FB_IAB|FBIOS/i.test(ua)) return "Facebook";
+  if (/Instagram/i.test(ua)) return "Instagram";
+  if (/musical_ly|BytedanceWebview|TikTok|trill_/i.test(ua)) return "TikTok";
+  return null;
+}
+export const IN_APP_MESSAGE =
+  "Hãy mở trang này bằng Chrome hoặc Safari để đăng nhập và làm bài (không làm trong Zalo, Facebook).";
+
 /** Phones only: tablets (iPad, Android without "Mobile") and computers are not phones. */
 export function isPhoneUserAgent(ua: string): boolean {
   if (/iPad|Tablet|Kindle|Silk/i.test(ua)) return false;

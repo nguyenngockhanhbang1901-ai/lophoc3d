@@ -1047,6 +1047,25 @@ function AssignmentForm({
           />
         )}
         {!s.paper && (
+          <label className="flex items-start gap-2 rounded-md border p-3 text-sm font-medium">
+            <input
+              type="checkbox"
+              className="mt-1"
+              checked={s.offline}
+              onChange={(e) => setS({ offline: e.target.checked })}
+            />
+            <span>
+              Kiểm tra không cần mạng
+              <span className="block text-xs font-normal text-muted-foreground">
+                Đề được đưa sẵn vào máy học sinh và khóa đến giờ mở (học sinh chỉ thấy “Đang trộn
+                đề, chọn câu hỏi…”). Lúc bắt đầu cần có mạng; sau đó mất mạng vẫn làm bình thường,
+                đủ quy chế, không bị hủy bài. Có mạng lúc nào thì đáp án tự gửi về lúc đó. Chỉ giáo
+                viên thấy tùy chọn này. Câu có mô hình 3D vẫn cần mạng.
+              </span>
+            </span>
+          </label>
+        )}
+        {!s.paper && !s.offline && (
           <label className="grid gap-1 text-sm">
             Bài bị hủy do mất mạng
             <select
@@ -1448,7 +1467,14 @@ function Results({ assignment }: { assignment: AssignmentSummary }) {
                         {last?.status === "in_progress" ? (
                           <LiveCell attempt={last} now={now} />
                         ) : last ? (
-                          ATTEMPT_LABEL[last.status]
+                          <>
+                            {ATTEMPT_LABEL[last.status]}
+                            {sentLate(last) > 0 && (
+                              <div className="text-xs text-amber-700">
+                                Gửi về muộn {sentLate(last)} phút (mất mạng)
+                              </div>
+                            )}
+                          </>
                         ) : (
                           <span className="text-muted-foreground">Chưa làm</span>
                         )}
@@ -1617,10 +1643,28 @@ function lostFor(ms: number): string {
   return s < 60 ? `${s} giây` : `${Math.floor(s / 60)} phút ${s % 60} giây`;
 }
 
+/** Minutes between the end of a paper done without a network and its arrival, past half an hour. */
+function sentLate(a: StudentResult["attempts"][number]): number {
+  if (!a.local || !a.finishedAt || !a.lastSeenAt) return 0;
+  const minutes = (new Date(a.lastSeenAt).getTime() - new Date(a.finishedAt).getTime()) / 60_000;
+  return minutes > 30 ? Math.round(minutes) : 0;
+}
+
 function LiveCell({ attempt, now }: { attempt: StudentResult["attempts"][number]; now: number }) {
   const left = Math.max(0, new Date(attempt.deadlineAt).getTime() - now);
   const seen = attempt.lastSeenAt ? now - new Date(attempt.lastSeenAt).getTime() : Infinity;
   const online = seen < 20_000;
+  if (attempt.local && left === 0)
+    return (
+      <div className="grid gap-0.5">
+        <span className="font-medium text-amber-800">Chờ gửi bài</span>
+        <span className="text-xs text-muted-foreground">
+          Máy của em chưa có mạng để gửi. Đã nhận đến câu{" "}
+          {Math.min(attempt.reachedIndex + 1, attempt.questionCount)}/{attempt.questionCount}; có
+          mạng sẽ tự gửi tiếp (chờ tối đa 24 giờ).
+        </span>
+      </div>
+    );
   return (
     <div className="grid gap-0.5">
       <span className="font-medium text-amber-800">
@@ -1630,7 +1674,7 @@ function LiveCell({ attempt, now }: { attempt: StudentResult["attempts"][number]
       <span className="text-xs text-muted-foreground">
         còn {Math.ceil(left / 60_000)} phút ·{" "}
         <span className={online ? "text-green-700" : "text-destructive"}>
-          ● {online ? "đang kết nối" : "mất kết nối"}
+          ● {online ? "đang kết nối" : attempt.local ? "mất mạng, vẫn làm được" : "mất kết nối"}
         </span>
       </span>
     </div>
