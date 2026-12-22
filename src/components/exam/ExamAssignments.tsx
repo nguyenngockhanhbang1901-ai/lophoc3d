@@ -264,9 +264,9 @@ export function ExamAssignments({ userId }: { userId: string }) {
           Chưa giao bài nào.
         </p>
       ) : (
-        <div className="max-h-[calc(100vh-9rem)] overflow-auto rounded-lg border bg-card">
+        <div className="overflow-x-auto rounded-lg border bg-card">
           <table className="w-full text-sm">
-            <thead className="sticky top-0 z-10 bg-card">
+            <thead>
               <tr className="border-b text-left text-xs text-muted-foreground">
                 <th className="p-2">Bài</th>
                 <th className="p-2">Lớp</th>
