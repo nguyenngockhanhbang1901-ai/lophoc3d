@@ -261,24 +261,27 @@ export function ExamAssignments({ userId }: { userId: string }) {
           Chưa giao bài nào.
         </p>
       ) : (
-        <div className="overflow-x-auto rounded-lg border bg-card">
+        <div className="max-h-[calc(100vh-9rem)] overflow-auto rounded-lg border bg-card">
           <table className="w-full text-sm">
-            <thead>
+            <thead className="sticky top-0 z-10 bg-card">
               <tr className="border-b text-left text-xs text-muted-foreground">
                 <th className="p-2">Bài</th>
                 <th className="p-2">Lớp</th>
                 <th className="p-2">Mở</th>
                 <th className="p-2">Đóng</th>
-                <th className="p-2">Thời lượng</th>
-                <th className="p-2">Trạng thái</th>
-                <th className="p-2">Đã nộp / đã vào / sĩ số</th>
+                <th className="p-2 whitespace-nowrap">Thời lượng</th>
+                <th className="p-2 whitespace-nowrap">Trạng thái</th>
+                <th className="p-2" title="Đã nộp / đã vào / sĩ số">
+                  Nộp / vào /<br />
+                  sĩ số
+                </th>
                 <th className="p-2" />
               </tr>
             </thead>
             <tbody>
               {assignments.map((a) => (
                 <tr key={a.id} className="border-b last:border-0">
-                  <td className="p-2 font-medium">
+                  <td className="min-w-[11rem] p-2 font-medium [overflow-wrap:anywhere]">
                     {a.title}
                     <div className="text-xs font-normal text-muted-foreground">
                       {a.settings.paper
@@ -286,7 +289,7 @@ export function ExamAssignments({ userId }: { userId: string }) {
                         : `${a.questionCount} câu · ${a.maxAttempts} lần làm`}
                     </div>
                     <label
-                      className="mt-1 flex w-fit cursor-pointer items-center gap-1.5 text-xs font-normal"
+                      className="mt-1 flex w-fit cursor-pointer flex-wrap items-center gap-x-1.5 text-xs font-normal"
                       title="Điểm của học sinh tự động cập nhật vào sổ điểm cá nhân, đúng tên, đúng lớp"
                     >
                       <input
@@ -317,110 +320,112 @@ export function ExamAssignments({ userId }: { userId: string }) {
                       </span>
                     )}
                   </td>
-                  <td className="p-2 whitespace-nowrap">{formatTime(a.opensAt)}</td>
-                  <td className="p-2 whitespace-nowrap">{formatTime(a.closesAt)}</td>
-                  <td className="p-2">{a.durationMinutes} phút</td>
-                  <td className="p-2">
+                  <td className="p-2">{formatTime(a.opensAt)}</td>
+                  <td className="p-2">{formatTime(a.closesAt)}</td>
+                  <td className="p-2 whitespace-nowrap">{a.durationMinutes} phút</td>
+                  <td className="p-2 whitespace-nowrap">
                     <span
                       className={`rounded px-1.5 py-0.5 text-xs font-semibold ${STATE_CLASS[a.state]}`}
                     >
                       {WINDOW_LABEL[a.state]}
                     </span>
                   </td>
-                  <td className="p-2">
+                  <td className="p-2 whitespace-nowrap">
                     {a.finishedCount} / {a.startedCount} / {a.studentCount}
                   </td>
-                  <td className="whitespace-nowrap p-2 text-right">
-                    {a.state === "scheduled" && (
+                  <td className="p-2">
+                    <div className="flex w-[15rem] flex-wrap justify-end gap-1">
+                      {a.state === "scheduled" && (
+                        <Button
+                          size="sm"
+
+                          title="Mở bài cho cả lớp ngay bây giờ; giờ đóng giữ nguyên"
+                          onClick={() => setOpening(a)}
+                        >
+                          <PlayCircle />
+                          Giao bài ngay
+                        </Button>
+                      )}
+                      {a.settings.paper && (
+                        <>
+                          <Button
+                            size="sm"
+
+                            title="Bốc đề riêng cho từng học sinh và in (hoặc lưu PDF), mỗi đề có phiếu tô đáp án"
+                            onClick={() => setPaper({ a, mode: "print" })}
+                          >
+                            <Printer />
+                            In đề
+                          </Button>
+                          <Button
+                            size="sm"
+
+                            title="Quét phiếu tô đáp án bằng camera điện thoại để chấm"
+                            onClick={() => setPaper({ a, mode: "scan" })}
+                          >
+                            <ScanLine />
+                            Quét bài
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+
+                            title="Tải ảnh các phiếu đã quét về máy, rồi xóa ảnh khỏi máy chủ (không xóa bài làm)"
+                            onClick={() => setPaper({ a, mode: "photos" })}
+                          >
+                            <ImageDown />
+                            Ảnh phiếu
+                          </Button>
+                        </>
+                      )}
+                      <Button size="sm" variant="outline" onClick={() => setResults(a)}>
+                        <BarChart3 />
+                        Kết quả
+                      </Button>
                       <Button
                         size="sm"
-                        className="mr-1"
-                        title="Mở bài cho cả lớp ngay bây giờ; giờ đóng giữ nguyên"
-                        onClick={() => setOpening(a)}
+                        variant="outline"
+
+                        title="Bảng xếp hạng trực tiếp (chỉ giáo viên thấy)"
+                        onClick={() => setRacing(a)}
                       >
-                        <PlayCircle />
-                        Giao bài ngay
+                        <Trophy />
+                        Xếp hạng
                       </Button>
-                    )}
-                    {a.settings.paper && (
-                      <>
-                        <Button
-                          size="sm"
-                          className="mr-1"
-                          title="Bốc đề riêng cho từng học sinh và in (hoặc lưu PDF), mỗi đề có phiếu tô đáp án"
-                          onClick={() => setPaper({ a, mode: "print" })}
-                        >
-                          <Printer />
-                          In đề
-                        </Button>
-                        <Button
-                          size="sm"
-                          className="mr-1"
-                          title="Quét phiếu tô đáp án bằng camera điện thoại để chấm"
-                          onClick={() => setPaper({ a, mode: "scan" })}
-                        >
-                          <ScanLine />
-                          Quét bài
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          className="mr-1"
-                          title="Tải ảnh các phiếu đã quét về máy, rồi xóa ảnh khỏi máy chủ (không xóa bài làm)"
-                          onClick={() => setPaper({ a, mode: "photos" })}
-                        >
-                          <ImageDown />
-                          Ảnh phiếu
-                        </Button>
-                      </>
-                    )}
-                    <Button size="sm" variant="outline" onClick={() => setResults(a)}>
-                      <BarChart3 />
-                      Kết quả
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="ml-1"
-                      title="Bảng xếp hạng trực tiếp (chỉ giáo viên thấy)"
-                      onClick={() => setRacing(a)}
-                    >
-                      <Trophy />
-                      Xếp hạng
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="ml-1"
-                      disabled={!analysisReady(a)}
-                      title={
-                        analysisReady(a)
-                          ? "Xem từng câu: số em trả lời, tỉ lệ đúng/sai, em nào đúng, em nào sai"
-                          : "Mở được khi cả lớp đã nộp bài hoặc khi bài đã đóng"
-                      }
-                      onClick={() => setAnalysing(a)}
-                    >
-                      <ListChecks />
-                      Thống kê từng câu
-                    </Button>
-                    {a.state === "open" && (
                       <Button
                         size="sm"
-                        variant="ghost"
-                        className="ml-1 text-destructive"
-                        title="Đóng bài ngay; bài đang làm dở được thu và chấm"
-                        onClick={() => setClosing(a)}
+                        variant="outline"
+
+                        disabled={!analysisReady(a)}
+                        title={
+                          analysisReady(a)
+                            ? "Xem từng câu: số em trả lời, tỉ lệ đúng/sai, em nào đúng, em nào sai"
+                            : "Mở được khi cả lớp đã nộp bài hoặc khi bài đã đóng"
+                        }
+                        onClick={() => setAnalysing(a)}
                       >
-                        <Lock />
-                        Đóng bài
+                        <ListChecks />
+                        Thống kê từng câu
                       </Button>
-                    )}
-                    <Button size="sm" variant="ghost" title="Sửa" onClick={() => setEditing(a)}>
-                      <Pencil />
-                    </Button>
-                    <Button size="sm" variant="ghost" title="Xóa" onClick={() => setDeleting(a)}>
-                      <Trash2 />
-                    </Button>
+                      {a.state === "open" && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="text-destructive"
+                          title="Đóng bài ngay; bài đang làm dở được thu và chấm"
+                          onClick={() => setClosing(a)}
+                        >
+                          <Lock />
+                          Đóng bài
+                        </Button>
+                      )}
+                      <Button size="sm" variant="ghost" title="Sửa" onClick={() => setEditing(a)}>
+                        <Pencil />
+                      </Button>
+                      <Button size="sm" variant="ghost" title="Xóa" onClick={() => setDeleting(a)}>
+                        <Trash2 />
+                      </Button>
+                    </div>
                   </td>
                 </tr>
               ))}
