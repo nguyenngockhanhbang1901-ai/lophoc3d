@@ -129,6 +129,21 @@ describe("assignment points and Lấy điểm", () => {
     expect(await screen.findByText(/ghi 38 điểm/)).toBeTruthy();
   });
 
+  it("turns the scores into điểm cộng / trừ by steps instead of a mark", async () => {
+    render(<ExamAssignments userId="t" />);
+    fireEvent.click(await screen.findByLabelText(/Lấy điểm vào sổ điểm/));
+    await waitFor(() => expect(screen.getByText("Toán · HKI · 2026-2027")).toBeTruthy());
+    fireEvent.click(screen.getByLabelText(/Đổi thành điểm cộng/));
+    expect(screen.queryByLabelText("Cột điểm")).toBeNull();
+    fireEvent.change(screen.getByLabelText("Mức 1: số điểm"), { target: { value: "1.5" } });
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Lưu cộng/trừ" })));
+    const sent = fns.setGradebookLink.mock.calls.at(-1)![0].data;
+    expect(sent.target).toBeNull();
+    expect(sent.bonus.bookId).toBe("b1");
+    expect(sent.bonus.tiers.map((t: { points: number }) => t.points)).toEqual([1.5, -1]);
+    expect(await screen.findByText(/Đã tính cho 38 em có điểm/)).toBeTruthy();
+  });
+
   it("chooses the TX column automatically by default", async () => {
     render(<ExamAssignments userId="t" />);
     fireEvent.click(await screen.findByLabelText(/Lấy điểm vào sổ điểm/));

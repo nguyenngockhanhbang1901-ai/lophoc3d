@@ -3,6 +3,7 @@
 // becomes Phát biểu, a typed penalty Không làm BT), and only what records cannot express (a part
 // smaller than one record's points) stays as the book's manual bonus.
 import { examDb } from "@/lib/exam/db.server";
+import { bonusTotals, examBonuses } from "@/lib/exam/counted.server";
 import { vnToday } from "@/lib/homeroom/periods";
 import { DEFAULT_POINTS, type BehaviorKind, type BonusRule } from "./scores";
 
@@ -66,7 +67,7 @@ export async function syncBonus(
 ): Promise<void> {
   const db = examDb();
   const points = { ...DEFAULT_POINTS, ...(book.bonus_rule?.points ?? {}) };
-  const [{ data: evs, error }, { data: row }] = await Promise.all([
+  const [{ data: evs, error }, { data: row }, exams] = await Promise.all([
     db
       .from("hr_behavior_events")
       .select("id,kind,owner_id,created_at")
@@ -82,16 +83,24 @@ export async function syncBonus(
       .eq("book_id", book.id)
       .eq("student_id", studentId)
       .maybeSingle(),
+    examBonuses(book, [studentId]),
   ]);
   if (error) throw new Error("Không tải được ghi nhận");
   const events = (evs ?? []) as EventRow[];
   const converted = Number((row as { converted?: number | string } | null)?.converted ?? 0);
+  // the part online exams give is not made of records: it stays, the records make up the rest
+  const exam = bonusTotals(exams).get(studentId) ?? { plus: 0, minus: 0 };
+  const show = (n: number) => String(n).replace(".", ",");
+  if (plus + converted < exam.plus - 1e-9 || minus < exam.minus - 1e-9)
+    throw new Error(
+      `Bài thi trực tuyến đang cho em này cộng ${show(exam.plus)}, trừ ${show(exam.minus)}: không giảm xuống thấp hơn được ở đây. Hãy sửa mức cộng/trừ ở bài thi, hoặc nhập thêm vào ô còn lại để bù.`,
+    );
   const side = (positive: boolean) =>
     events
       .filter((e) => (positive ? points[e.kind] > 0 : points[e.kind] < 0))
       .map((e) => ({ id: e.id, weight: Math.abs(points[e.kind]), own: e.owner_id === ownerId }));
-  const up = planSide(side(true), r2(plus + converted), points.phat_bieu);
-  const down = planSide(side(false), r2(minus), -points.khong_lam_bai);
+  const up = planSide(side(true), r2(plus + converted - exam.plus), points.phat_bieu);
+  const down = planSide(side(false), r2(minus - exam.minus), -points.khong_lam_bai);
 
   const remove = [...up.remove, ...down.remove];
   if (remove.length) {

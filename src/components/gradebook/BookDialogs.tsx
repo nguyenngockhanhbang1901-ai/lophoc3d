@@ -876,6 +876,7 @@ export function BonusDialog({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const counts = data.counts[student.id] ?? {};
+  const fromExams = (data.examBonus ?? []).filter((x) => x.studentId === student.id);
   const targetLabel = data.book.columns.find((c) => c.key === data.book.bonusTarget)?.label;
 
   function submit() {
@@ -951,6 +952,17 @@ export function BonusDialog({
                     .join(" · ")
                 : "Chưa có"}
             </p>
+            {fromExams.length ? (
+              <p className="mt-1">
+                Từ bài thi trực tuyến:{" "}
+                {fromExams
+                  .map(
+                    (x) =>
+                      `${x.points > 0 ? "+" : "−"}${formatNumber(Math.abs(x.points))} (${x.title}: ${formatNumber(x.score) || 0} điểm)`,
+                  )
+                  .join(" · ")}
+              </p>
+            ) : null}
             {current?.converted ? (
               <p className="mt-1">
                 Đã đổi {formatNumber(current.converted)} điểm cộng thành{" "}

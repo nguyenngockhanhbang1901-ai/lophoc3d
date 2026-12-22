@@ -524,7 +524,8 @@ export async function savePaperScan(
   if (sheet.attempt_id && sheet.attempt_id !== attempt.id) {
     await db.from("exam_attempts").delete().eq("id", sheet.attempt_id);
     // finishAttempt synced "Lấy điểm" while the earlier paper still existed: sync once more
-    if (readSettings(a.settings).gradebook) {
+    const { gradebook, bonus } = readSettings(a.settings);
+    if (gradebook || bonus) {
       const { syncGradebook } = await import("./regrade.server");
       await syncGradebook(a.id, sheet.student_id).catch(() => undefined);
     }
@@ -704,8 +705,8 @@ export async function correctPaperAnswer(
   const a = await paperAssignment(ownerId, attempt.assignment_id);
   const { regradeAttempt, syncGradebook } = await import("./regrade.server");
   const graded = await regradeAttempt(attempt, a.slots, readSettings(a.settings).scale);
-  if (readSettings(a.settings).gradebook)
-    await syncGradebook(a.id, attempt.student_id).catch(() => undefined);
+  const { gradebook, bonus } = readSettings(a.settings);
+  if (gradebook || bonus) await syncGradebook(a.id, attempt.student_id).catch(() => undefined);
   return graded;
 }
 

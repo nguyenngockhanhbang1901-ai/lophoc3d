@@ -21,6 +21,7 @@ import { ReviewQuestionCard } from "./ExamReview";
 import { PointsEditor } from "./PointsEditor";
 import { NumberInput } from "./NumberInput";
 import { StationEditor } from "./StationEditor";
+import { BonusTiersEditor, defaultTiers, tiersProblem } from "./BonusTiersEditor";
 import { getSlotQuestions } from "@/lib/exam/word-exam.functions";
 import type { QuestionBody } from "@/lib/exam/questions";
 import { stationTotalSeconds } from "@/lib/exam/station";
@@ -80,7 +81,9 @@ import {
   ATTEMPT_LABEL,
   DEFAULT_SETTINGS,
   WINDOW_LABEL,
+  tiersText,
   type AssignmentSettings,
+  type BonusTier,
   type GradebookMode,
 } from "@/lib/exam/assignment";
 import { formatPoints, suggestedScale } from "@/lib/exam/matrix";
@@ -297,7 +300,7 @@ export function ExamAssignments({ userId }: { userId: string }) {
                     >
                       <input
                         type="checkbox"
-                        checked={!!a.settings.gradebook}
+                        checked={!!a.settings.gradebook || !!a.settings.bonus}
                         disabled={busy}
                         onChange={(e) => {
                           if (e.target.checked) setLinking(a);
@@ -305,15 +308,29 @@ export function ExamAssignments({ userId }: { userId: string }) {
                             void run(async () => {
                               await linkFn({ data: { id: a.id, target: null } });
                               setNotice(
-                                `Đã tắt lấy điểm bài “${a.title}”. Điểm đã ghi trong sổ vẫn giữ nguyên.`,
+                                a.settings.bonus
+                                  ? `Đã tắt lấy điểm bài “${a.title}”. Điểm cộng/trừ của bài này đã được gỡ khỏi sổ.`
+                                  : `Đã tắt lấy điểm bài “${a.title}”. Điểm đã ghi trong sổ vẫn giữ nguyên.`,
                               );
                               await load();
                             });
                         }}
                       />
                       Lấy điểm vào sổ điểm
-                      {a.settings.gradebook && <GradebookTargetLabel assignment={a} />}
+                      {(a.settings.gradebook || a.settings.bonus) && (
+                        <GradebookTargetLabel assignment={a} />
+                      )}
                     </label>
+                    {a.settings.bonus && (
+                      <button
+                        type="button"
+                        className="text-xs font-normal text-primary underline"
+                        disabled={busy}
+                        onClick={() => setLinking(a)}
+                      >
+                        Sửa mức cộng/trừ
+                      </button>
+                    )}
                   </td>
                   <td className="p-2">
                     {a.className}
@@ -438,18 +455,22 @@ export function ExamAssignments({ userId }: { userId: string }) {
       )}
 
       <Dialog open={linking !== null} onOpenChange={(o) => !o && !busy && setLinking(null)}>
-        <DialogContent className="max-w-md">
+        <DialogContent className="max-h-[92vh] max-w-md overflow-y-auto">
           {linking && (
             <GradebookLinkForm
               assignment={linking}
               busy={busy}
               outerError={error}
               onCancel={() => setLinking(null)}
-              onLink={(target) =>
+              onLink={(target, bonus) =>
                 run(async () => {
-                  const r = await linkFn({ data: { id: linking.id, target } });
+                  const r = await linkFn({
+                    data: { id: linking.id, target, ...(bonus ? { bonus } : {}) },
+                  });
                   setNotice(
-                    `Đã bật lấy điểm bài “${linking.title}” vào cột ${r.column ?? ""}${r.addedColumn ? " (cột mới vừa thêm vào sổ)" : ""}: ghi ${r.written} điểm. Bài nộp sau và mỗi lần chấm lại sẽ tự cập nhật.`,
+                    bonus
+                      ? `Đã bật cộng/trừ điểm theo bài “${linking.title}”: ${tiersText(bonus.tiers)}. Đã tính cho ${r.written} em có điểm; bài nộp sau và mỗi lần chấm lại sẽ tự cập nhật.`
+                      : `Đã bật lấy điểm bài “${linking.title}” vào cột ${r.column ?? ""}${r.addedColumn ? " (cột mới vừa thêm vào sổ)" : ""}: ghi ${r.written} điểm. Bài nộp sau và mỗi lần chấm lại sẽ tự cập nhật.`,
                   );
                   setLinking(null);
                   await load();
@@ -624,6 +645,8 @@ export function ExamAssignments({ userId }: { userId: string }) {
             {deleting?.startedCount
               ? `Đã có ${deleting.startedCount} học sinh làm bài; toàn bộ bài làm và điểm của bài này sẽ bị xóa.`
               : "Học sinh sẽ không còn thấy bài này."}
+            {deleting?.settings.bonus &&
+              " Điểm cộng/trừ mà bài này cho học sinh cũng bị gỡ khỏi sổ điểm."}
           </DialogDescription>
           <div className="flex justify-end gap-2">
             <Button variant="outline" onClick={() => setDeleting(null)}>
@@ -1900,10 +1923,17 @@ function GradebookTargetLabel({ assignment }: { assignment: AssignmentSummary })
   const load = useServerFn(gradebookTargets);
   const [text, setText] = useState("");
   const g = assignment.settings.gradebook;
+  const bonus = assignment.settings.bonus;
   useEffect(() => {
-    if (!g) return;
+    if (!g && !bonus) return;
     load({ data: { classId: assignment.classId } })
       .then((books) => {
+        if (bonus) {
+          const b = books.find((x) => x.id === bonus.bookId);
+          setText(b ? `→ ${b.label} · cộng/trừ (${tiersText(bonus.tiers)})` : "→ (sổ không còn)");
+          return;
+        }
+        if (!g) return;
         const b = books.find((x) => x.id === g.bookId);
         const c = b?.columns.find((x) => x.key === g.column);
         const how =
@@ -1915,7 +1945,7 @@ function GradebookTargetLabel({ assignment }: { assignment: AssignmentSummary })
         setText(b && c ? `→ ${b.label} · ${c.label}${sub}${how}` : "→ (sổ hoặc cột không còn)");
       })
       .catch(() => setText(""));
-  }, [load, assignment.classId, g]);
+  }, [load, assignment.classId, g, bonus]);
   return <span className="text-green-800">{text}</span>;
 }
 
@@ -1930,13 +1960,25 @@ function GradebookLinkForm({
   busy: boolean;
   outerError: string;
   onCancel: () => void;
-  onLink: (target: {
-    bookId: string;
-    column: string;
-    mode: GradebookMode;
-    slot: number | "new" | null;
-  }) => void;
+  onLink: (
+    target: {
+      bookId: string;
+      column: string;
+      mode: GradebookMode;
+      slot: number | "new" | null;
+    } | null,
+    bonus: { bookId: string; tiers: BonusTier[] } | null,
+  ) => void;
 }) {
+  const given = assignment.settings.bonus;
+  /** write the score into a column, or turn it into a bonus / penalty */
+  const [way, setWay] = useState<"mark" | "bonus">(given ? "bonus" : "mark");
+  const [tiers, setTiers] = useState<BonusTier[]>(
+    given
+      ? [...given.tiers].sort((a, b) => b.from - a.from)
+      : defaultTiers(assignment.settings.scale),
+  );
+  const { scale } = assignment.settings;
   const load = useServerFn(gradebookTargets);
   const [books, setBooks] = useState<Target[] | null>(null);
   const [bookId, setBookId] = useState("");
@@ -1948,7 +1990,7 @@ function GradebookLinkForm({
     load({ data: { classId: assignment.classId } })
       .then((b) => {
         setBooks(b);
-        setBookId(b[0]?.id ?? "");
+        setBookId(b.find((x) => x.id === given?.bookId)?.id ?? b[0]?.id ?? "");
         setColumn("auto");
       })
       .catch((e) => setError(message(e)));
@@ -1958,24 +2000,39 @@ function GradebookLinkForm({
   const online = book?.columns.find((c) => c.key === column)?.subBase === 30;
   return (
     <form
-      className="grid gap-3 text-sm"
+      className="grid min-w-0 grid-cols-1 gap-3 text-sm"
       onSubmit={(e) => {
         e.preventDefault();
-        if (bookId && column)
-          onLink({
-            bookId,
-            column,
-            mode: column === "auto" || (subNames && slot === "new") ? "replace" : mode,
-            slot: subNames ? slot : null,
-          });
+        if (way === "bonus") {
+          if (bookId && !tiersProblem(tiers, scale)) onLink(null, { bookId, tiers });
+        } else if (bookId && column)
+          onLink(
+            {
+              bookId,
+              column,
+              mode: column === "auto" || (subNames && slot === "new") ? "replace" : mode,
+              slot: subNames ? slot : null,
+            },
+            null,
+          );
       }}
     >
       <DialogTitle>Lấy điểm vào sổ điểm</DialogTitle>
       <DialogDescription>
-        Điểm bài “{assignment.title}” của lớp {assignment.className} (giữ nguyên điểm của bài, ví dụ
-        bài 7 điểm thì tối đa 7; bài thang điểm trên 10 mới được quy về thang 10; theo cách tính
-        điểm lần làm của bài) được ghi vào sổ điểm cá nhân, đúng từng học sinh. Bài nộp sau và mỗi
-        lần chấm lại đều tự cập nhật.
+        {way === "bonus" ? (
+          <>
+            Bài “{assignment.title}” của lớp {assignment.className} không ghi thành một cột điểm mà
+            cộng hoặc trừ vào điểm cộng/trừ của từng học sinh trong sổ, theo điểm em đạt được. Bài
+            nộp sau và mỗi lần chấm lại đều tự cập nhật.
+          </>
+        ) : (
+          <>
+            Điểm bài “{assignment.title}” của lớp {assignment.className} (giữ nguyên điểm của bài,
+            ví dụ bài 7 điểm thì tối đa 7; bài thang điểm trên 10 mới được quy về thang 10; theo
+            cách tính điểm lần làm của bài) được ghi vào sổ điểm cá nhân, đúng từng học sinh. Bài
+            nộp sau và mỗi lần chấm lại đều tự cập nhật.
+          </>
+        )}
       </DialogDescription>
       {(error || outerError) && <p className="error-note">{error || outerError}</p>}
       {!books ? (
@@ -1986,6 +2043,19 @@ function GradebookLinkForm({
         </p>
       ) : (
         <>
+          <div className="grid gap-1.5" role="radiogroup" aria-label="Cách lấy điểm">
+            {(
+              [
+                ["mark", "Ghi điểm bài thi vào một cột điểm"],
+                ["bonus", "Đổi thành điểm cộng / trừ theo mức điểm"],
+              ] as const
+            ).map(([v, label]) => (
+              <label key={v} className="flex items-center gap-2 font-medium">
+                <input type="radio" name="gb-way" checked={way === v} onChange={() => setWay(v)} />
+                {label}
+              </label>
+            ))}
+          </div>
           <label className="grid gap-1">
             Sổ điểm
             <select
@@ -2003,85 +2073,99 @@ function GradebookLinkForm({
               ))}
             </select>
           </label>
-          <label className="grid gap-1">
-            Cột điểm
-            <select
-              className="entry-select"
-              value={column}
-              onChange={(e) => {
-                setColumn(e.target.value);
-                setSlot("new");
-              }}
-            >
-              <option value="auto">
-                Tự động: cột TX còn trống đầu tiên (hết thì thêm cột TX mới)
-              </option>
-              {book?.columns.map((c) => (
-                <option key={c.key} value={c.key}>
-                  {c.label}
-                  {c.subs ? ` (có ${c.subs.length} điểm phụ)` : ""}
-                </option>
-              ))}
-            </select>
-          </label>
-          {subNames && (
-            <label className="grid gap-1">
-              {online ? "Cột trong bảng Điểm kiểm tra online" : "Ô điểm phụ"}
-              <select
-                className="entry-select"
-                value={String(slot)}
-                onChange={(e) => setSlot(e.target.value === "new" ? "new" : Number(e.target.value))}
-              >
-                <option value="new">
-                  {online ? "Cột online mới" : "Ô phụ mới"} (
-                  {subNames.length >= 30
-                    ? "đã đủ 30"
-                    : subNames.length
-                      ? `thêm cột mới sau ${subNames.at(-1)}`
-                      : "cột đầu tiên"}
-                  )
-                </option>
-                {subNames.map((n, i) => (
-                  <option key={i} value={i}>
-                    {n}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-          {column !== "auto" && !(subNames && slot === "new") && (
-            <fieldset className="grid gap-1.5 rounded-md border p-2">
-              <legend className="px-1 font-medium">Nếu ô đã có điểm</legend>
-              {(
-                [
-                  ["replace", "Thay thế hoàn toàn bằng điểm bài thi"],
-                  ["max", "Chỉ lấy điểm cao hơn (ví dụ có sẵn 8, bài thi 9 → 9)"],
-                  ["avg", "Lấy trung bình hai điểm (8 và 9 → 8,5)"],
-                ] as [GradebookMode, string][]
-              ).map(([v, label]) => (
-                <label key={v} className="flex items-center gap-2">
-                  <input
-                    type="radio"
-                    name="gb-mode"
-                    checked={mode === v}
-                    onChange={() => setMode(v)}
-                  />
-                  {label}
-                </label>
-              ))}
-              <span className="text-xs text-muted-foreground">
-                Luôn so với điểm có trong ô lúc bấm “Lấy điểm”; em chưa có điểm thì ghi điểm bài
-                thi.
-              </span>
-            </fieldset>
-          )}
-          {column === "auto" ? (
-            <p className="text-xs text-muted-foreground">
-              Ví dụ sổ có TX1, TX2: TX1 chưa em nào có điểm thì ghi vào TX1; TX1 đã có điểm thì ghi
-              vào TX2; cả hai đã có điểm thì tự thêm cột TX3.
-            </p>
+          {way === "bonus" ? (
+            <>
+              <BonusTiersEditor tiers={tiers} scale={scale} onChange={setTiers} />
+              <p className="text-xs text-muted-foreground">
+                Em chưa làm bài không bị cộng hay trừ. Điểm này cộng chung với Ghi nhận trong tiết
+                và áp vào cột nhận điểm cộng của sổ; tắt “Lấy điểm” thì được gỡ ra.
+              </p>
+            </>
           ) : (
-            <p className="text-xs text-muted-foreground">Em chưa làm bài giữ nguyên ô.</p>
+            <>
+              <label className="grid gap-1">
+                Cột điểm
+                <select
+                  className="entry-select"
+                  value={column}
+                  onChange={(e) => {
+                    setColumn(e.target.value);
+                    setSlot("new");
+                  }}
+                >
+                  <option value="auto">
+                    Tự động: cột TX còn trống đầu tiên (hết thì thêm cột TX mới)
+                  </option>
+                  {book?.columns.map((c) => (
+                    <option key={c.key} value={c.key}>
+                      {c.label}
+                      {c.subs ? ` (có ${c.subs.length} điểm phụ)` : ""}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {subNames && (
+                <label className="grid gap-1">
+                  {online ? "Cột trong bảng Điểm kiểm tra online" : "Ô điểm phụ"}
+                  <select
+                    className="entry-select"
+                    value={String(slot)}
+                    onChange={(e) =>
+                      setSlot(e.target.value === "new" ? "new" : Number(e.target.value))
+                    }
+                  >
+                    <option value="new">
+                      {online ? "Cột online mới" : "Ô phụ mới"} (
+                      {subNames.length >= 30
+                        ? "đã đủ 30"
+                        : subNames.length
+                          ? `thêm cột mới sau ${subNames.at(-1)}`
+                          : "cột đầu tiên"}
+                      )
+                    </option>
+                    {subNames.map((n, i) => (
+                      <option key={i} value={i}>
+                        {n}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              {column !== "auto" && !(subNames && slot === "new") && (
+                <fieldset className="grid gap-1.5 rounded-md border p-2">
+                  <legend className="px-1 font-medium">Nếu ô đã có điểm</legend>
+                  {(
+                    [
+                      ["replace", "Thay thế hoàn toàn bằng điểm bài thi"],
+                      ["max", "Chỉ lấy điểm cao hơn (ví dụ có sẵn 8, bài thi 9 → 9)"],
+                      ["avg", "Lấy trung bình hai điểm (8 và 9 → 8,5)"],
+                    ] as [GradebookMode, string][]
+                  ).map(([v, label]) => (
+                    <label key={v} className="flex items-center gap-2">
+                      <input
+                        type="radio"
+                        name="gb-mode"
+                        checked={mode === v}
+                        onChange={() => setMode(v)}
+                      />
+                      {label}
+                    </label>
+                  ))}
+                  <span className="text-xs text-muted-foreground">
+                    Luôn so với điểm có trong ô lúc bấm “Lấy điểm”; em chưa có điểm thì ghi điểm bài
+                    thi.
+                  </span>
+                </fieldset>
+              )}
+              {column === "auto" ? (
+                <p className="text-xs text-muted-foreground">
+                  Ví dụ sổ có TX1, TX2: TX1 chưa em nào có điểm thì ghi vào TX1; TX1 đã có điểm thì
+                  ghi vào TX2; cả hai đã có điểm thì tự thêm cột TX3.
+                </p>
+              ) : (
+                <p className="text-xs text-muted-foreground">Em chưa làm bài giữ nguyên ô.</p>
+              )}
+            </>
           )}
         </>
       )}
@@ -2089,7 +2173,11 @@ function GradebookLinkForm({
         <Button type="button" variant="outline" disabled={busy} onClick={onCancel}>
           Hủy
         </Button>
-        <Button disabled={busy || !bookId || !column}>{busy ? "Đang ghi…" : "Lấy điểm"}</Button>
+        <Button
+          disabled={busy || !bookId || (way === "bonus" ? !!tiersProblem(tiers, scale) : !column)}
+        >
+          {busy ? "Đang ghi…" : way === "bonus" ? "Lưu cộng/trừ" : "Lấy điểm"}
+        </Button>
       </div>
     </form>
   );

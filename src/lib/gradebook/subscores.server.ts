@@ -5,6 +5,7 @@
 // value each column with sub-scores shows (stored in gb_scores, so the SMAS export, the homeroom
 // evaluation and every other reader keep reading one mark per column).
 import { examDb } from "@/lib/exam/db.server";
+import { bonusTotals, examBonuses } from "@/lib/exam/counted.server";
 import { periodRange, vnToday } from "@/lib/homeroom/periods";
 import {
   DEFAULT_POINTS,
@@ -213,7 +214,7 @@ export async function refreshBook(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- any query builder
   const only = (q: any) => (studentIds ? q.in("student_id", studentIds) : q);
   const subCols0 = book.columns.filter((c) => c.subs).map((c) => c.key);
-  const [list, events, bonusRows, subs0, stored0] = (await Promise.all([
+  const [list, events, bonusRows, subs0, stored0, exams] = (await Promise.all([
     studentIds
       ? Promise.resolve(studentIds)
       : db
@@ -246,13 +247,16 @@ export async function refreshBook(
             .in("column_key", subCols0),
         )
       : Promise.resolve({ data: [] as unknown[] }),
+    examBonuses(book, studentIds),
   ])) as [
     string[],
     { data: unknown[] | null },
     { data: unknown[] | null },
     SubMap,
     { data: unknown[] | null },
+    Awaited<ReturnType<typeof examBonuses>>,
   ];
+  const fromExams = bonusTotals(exams);
   const students = list;
   if (!students.length) return;
   const counts = new Map<string, Counts>();
@@ -270,7 +274,12 @@ export async function refreshBook(
   let subs = subs0;
   const need = new Map<string, number>();
   for (const id of students) {
-    const auto = autoBonus(counts.get(id) ?? {}, points);
+    const records = autoBonus(counts.get(id) ?? {}, points);
+    const exam = fromExams.get(id) ?? { plus: 0, minus: 0 };
+    const auto = {
+      plus: Math.round((records.plus + exam.plus) * 100) / 100,
+      minus: Math.round((records.minus + exam.minus) * 100) / 100,
+    };
     const row = bonus.get(id);
     const totals = {
       plus: Number(row?.plus ?? 0),

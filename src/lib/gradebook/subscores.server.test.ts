@@ -346,3 +346,77 @@ describe("điểm phụ on the server", () => {
     await expect(clearColumns(b, [{ key: "zz" }])).rejects.toThrow("Chưa chọn cột điểm nào");
   });
 });
+
+describe("online exams as điểm cộng / trừ", () => {
+  const EXAM = "e0000000-0000-4000-8000-000000000000";
+  const paper = (score: number, no = 1, status = "submitted") =>
+    db.rows("exam_attempts").push({
+      id: `p${no}`,
+      assignment_id: EXAM,
+      student_id: AN,
+      score,
+      attempt_no: no,
+      counts_toward_attempts: true,
+      status,
+    });
+  const link = (tiers: unknown, bookId = BOOK) =>
+    db.rows("exam_assignments").push({
+      id: EXAM,
+      class_id: CLASS,
+      title: "Đề 2",
+      settings: { scale: 10, scoreRule: "highest", bonus: { bookId, tiers } },
+    });
+  const row = () => db.rows("gb_bonus").find((r) => r["student_id"] === AN);
+  const STEPS = [
+    { from: 5, points: 1 },
+    { from: 0, points: -1 },
+  ];
+
+  it("adds at the step reached, takes off below, and never adds twice", async () => {
+    const b = book([tx("tx1", "TX1")]);
+    link(STEPS);
+    await refreshBook(b, TERM);
+    expect(row()).toMatchObject({ auto_plus: 0, auto_minus: 0 }); // no paper: nothing
+    paper(4.75);
+    await refreshBook(b, TERM);
+    await refreshBook(b, TERM);
+    expect(row()).toMatchObject({ auto_plus: 0, auto_minus: 1 });
+    // regraded to exactly 5: the step counts from 5 up
+    db.rows("exam_attempts")[0]!["score"] = 5;
+    await refreshBook(b, TERM);
+    expect(row()).toMatchObject({ auto_plus: 1, auto_minus: 0 });
+    // turned off: gone
+    db.rows("exam_assignments")[0]!["settings"] = { scale: 10 };
+    await refreshBook(b, TERM);
+    expect(row()).toMatchObject({ auto_plus: 0, auto_minus: 0 });
+  });
+
+  it("counts next to the records and ignores another book's exams", async () => {
+    const b = book([tx("tx1", "TX1")]);
+    db.rows("hr_behavior_events").push({
+      class_id: CLASS,
+      subject: "Toán",
+      day: "2026-10-01",
+      student_id: AN,
+      kind: "phat_bieu",
+    });
+    link([...STEPS, { from: 8, points: 2.5 }]);
+    paper(9);
+    await refreshBook(b, TERM, [AN]);
+    expect(row()).toMatchObject({ auto_plus: 3.5, auto_minus: 0 });
+    const s = db.rows("exam_assignments")[0]!["settings"] as { bonus: { bookId: string } };
+    s.bonus.bookId = EXAM;
+    await refreshBook(b, TERM, [AN]);
+    expect(row()).toMatchObject({ auto_plus: 1, auto_minus: 0 });
+  });
+
+  it("a bonus typed by hand keeps the exam's part apart from the records", async () => {
+    const { syncBonus } = await import("./bonus-sync.server");
+    const b = book([tx("tx1", "TX1")]) as never as Parameters<typeof syncBonus>[0];
+    link(STEPS);
+    paper(7);
+    await syncBonus(b, "t1", AN, TERM, 3, 0);
+    expect(db.rows("hr_behavior_events")).toHaveLength(2); // 1 from the exam + 2 records
+    await expect(syncBonus(b, "t1", AN, TERM, 0, 0)).rejects.toThrow("Bài thi trực tuyến");
+  });
+});

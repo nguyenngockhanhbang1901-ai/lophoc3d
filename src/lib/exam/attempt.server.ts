@@ -203,7 +203,7 @@ export async function finishAttempt(
     .select("*")
     .maybeSingle();
   if (error) throw new Error("Không nộp được bài");
-  if (data && !noScore && settings.gradebook) {
+  if (data && !noScore && (settings.gradebook || settings.bonus)) {
     // "Lấy điểm": the student's counted score goes to the teacher's gradebook; never blocks
     const { syncGradebook } = await import("./regrade.server");
     await syncGradebook(attempt.assignment_id, attempt.student_id).catch(() => undefined);

@@ -10,6 +10,7 @@ import {
   cancelledCounts,
   countedAttempt,
   assignedStudents,
+  bonusTiersSchema,
   readSettings,
   studentAnswerSchema,
   windowState,
@@ -346,12 +347,18 @@ export const deleteAssignment = createServerFn({ method: "POST" })
   .inputValidator(z.object({ id: uuid }))
   .handler(async ({ data, context }) => {
     const { examDb } = await import("./db.server");
-    const { error } = await examDb()
+    const { data: gone, error } = await examDb()
       .from("exam_assignments")
       .delete()
       .eq("id", data.id)
-      .eq("owner_id", context.userId);
+      .eq("owner_id", context.userId)
+      .select("settings");
     if (error) throw new Error("Không xóa được bài giao");
+    const bonus = readSettings((gone as { settings: unknown }[] | null)?.[0]?.settings).bonus;
+    if (bonus) {
+      const { refreshBookById } = await import("@/lib/gradebook/subscores.server");
+      await refreshBookById(bonus.bookId).catch(() => undefined);
+    }
     return { ok: true };
   });
 
@@ -740,6 +747,8 @@ export const setGradebookLink = createServerFn({ method: "POST" })
             .default(null),
         })
         .nullable(),
+      /** instead of a mark in a column: points added to or taken off the book's bonus */
+      bonus: z.object({ bookId: uuid, tiers: bonusTiersSchema }).nullable().optional(),
     }),
   )
   .handler(async ({ data, context }) => {
@@ -753,6 +762,18 @@ export const setGradebookLink = createServerFn({ method: "POST" })
       .maybeSingle();
     if (!row) throw new Error("Không tìm thấy bài giao");
     const a = row as { class_id: string; settings: unknown };
+    const bonus = data.bonus ?? null;
+    if (bonus) {
+      if (data.target) throw new Error("Chỉ chọn một cách: ghi điểm hoặc cộng/trừ điểm");
+      const { data: book } = await db
+        .from("gb_books")
+        .select("id,class_id")
+        .eq("id", bonus.bookId)
+        .eq("owner_id", context.userId)
+        .maybeSingle();
+      if ((book as { class_id: string } | null)?.class_id !== a.class_id)
+        throw new Error("Sổ điểm này không phải của lớp được giao bài");
+    }
     let target: { bookId: string; column: string } | null = null;
     let columnLabel: string | null = null;
     let addedColumn = false;
@@ -866,15 +887,21 @@ export const setGradebookLink = createServerFn({ method: "POST" })
       }
       gradebook = { ...target, mode: data.target!.mode, base, slot };
     }
-    const settings = { ...readSettings(a.settings), gradebook };
+    const settings = { ...readSettings(a.settings), gradebook, bonus };
     const { error } = await db
       .from("exam_assignments")
       .update({ settings, updated_at: new Date().toISOString() })
       .eq("id", data.id);
     if (error) throw new Error("Không lưu được");
     const { syncGradebook } = await import("./regrade.server");
+    const old = readSettings(a.settings).bonus;
+    if (old && old.bookId !== bonus?.bookId) {
+      // no longer counted there: that book's bonus goes back to what it was
+      const { refreshBookById } = await import("@/lib/gradebook/subscores.server");
+      await refreshBookById(old.bookId);
+    }
     return {
-      written: target ? await syncGradebook(data.id) : 0,
+      written: target || bonus ? await syncGradebook(data.id) : 0,
       column: columnLabel,
       addedColumn,
     };

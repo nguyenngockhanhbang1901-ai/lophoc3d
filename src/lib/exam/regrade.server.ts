@@ -2,19 +2,15 @@
 // the THPT rule, the scale): every handed-in paper is graded again with the new points. And
 // "Lấy điểm": each student's counted score is written to a column of the teacher's gradebook.
 import {
-  countedAttempt,
   gradebookValue,
   mergeGradebook,
   readSettings,
   scoreAttempt,
   withSlotPoints,
-  type AttemptStatus,
 } from "./assignment";
 import { loadAnswers, loadBodies, type AttemptRow } from "./attempt.server";
+import { NO_SCORE, countedScores } from "./counted.server";
 import { examDb } from "./db.server";
-
-/** a paper cancelled for changing answers has no score; one cancelled for a lost connection does */
-const NO_SCORE: AttemptStatus[] = ["cancelled_edit"];
 
 /** Grade every finished paper again with the assignment's current points; returns how many. */
 export async function regradeAssignment(assignmentId: string): Promise<number> {
@@ -93,6 +89,13 @@ export async function syncGradebook(assignmentId: string, studentId?: string): P
   if (!a) return 0;
   const assignment = a as { owner_id: string; class_id: string; settings: unknown };
   const settings = readSettings(assignment.settings);
+  if (settings.bonus) {
+    // "điểm cộng / trừ": the book works its bonus out again from the papers
+    const { refreshBookById } = await import("@/lib/gradebook/subscores.server");
+    const only = studentId ? [studentId] : undefined;
+    await refreshBookById(settings.bonus.bookId, only);
+    return (await countedScores(assignmentId, settings, only)).size;
+  }
   const target = settings.gradebook;
   if (!target) return 0;
   const { data: book } = await db
@@ -108,42 +111,7 @@ export async function syncGradebook(assignmentId: string, studentId?: string): P
   ) as { kind?: string } | undefined;
   if (!column || !["tx", "gk", "ck"].includes(column.kind ?? "")) return 0;
 
-  let query = db
-    .from("exam_attempts")
-    .select("id,student_id,score,attempt_no,counts_toward_attempts,status")
-    .eq("assignment_id", assignmentId);
-  if (studentId) query = query.eq("student_id", studentId);
-  const { data: rows } = await query;
-  const byStudent = new Map<
-    string,
-    {
-      id: string;
-      status: AttemptStatus;
-      score: number | null;
-      attempt_no: number;
-      counts: boolean;
-    }[]
-  >();
-  for (const r of (rows ?? []) as {
-    id: string;
-    student_id: string;
-    score: number | string | null;
-    attempt_no: number;
-    counts_toward_attempts: boolean;
-    status: AttemptStatus;
-  }[]) {
-    if (r.status === "in_progress" || NO_SCORE.includes(r.status)) continue;
-    byStudent.set(r.student_id, [
-      ...(byStudent.get(r.student_id) ?? []),
-      {
-        id: r.id,
-        status: r.status,
-        score: r.score === null ? null : Number(r.score),
-        attempt_no: r.attempt_no,
-        counts: r.counts_toward_attempts,
-      },
-    ]);
-  }
+  const scores = await countedScores(assignmentId, settings, studentId ? [studentId] : undefined);
   // one student's sync only needs to know whether that student is in the class
   let classQuery = db.from("exam_students").select("id").eq("class_id", assignment.class_id);
   if (studentId) classQuery = classQuery.eq("id", studentId);
@@ -158,14 +126,12 @@ export async function syncGradebook(assignmentId: string, studentId?: string): P
     const { placeSub } = await import("@/lib/gradebook/scores");
     const touched: string[] = [];
     const subs = await loadSubs(target.bookId, studentId ? [studentId] : undefined);
-    for (const [id, list] of byStudent) {
+    for (const [id, score] of scores) {
       if (!inClass.has(id)) continue;
-      const pick = countedAttempt(list, settings);
-      if (!pick || pick.score === null) continue;
       const value = mergeGradebook(
         target.mode,
         target.base[id],
-        gradebookValue(pick.score, settings.scale),
+        gradebookValue(score, settings.scale),
       );
       const before = subs.get(id)?.get(target.column) ?? [];
       const here = before.find((c) => c.slot === target.slot && !c.green);
@@ -183,20 +149,14 @@ export async function syncGradebook(assignmentId: string, studentId?: string): P
     if (touched.length) await refreshBookById(target.bookId, touched);
     return written;
   }
-  for (const [id, list] of byStudent) {
+  for (const [id, score] of scores) {
     if (!inClass.has(id)) continue;
-    const pick = countedAttempt(list, settings);
-    if (!pick || pick.score === null) continue;
     const { error } = await db.from("gb_scores").upsert(
       {
         book_id: target.bookId,
         student_id: id,
         column_key: target.column,
-        num: mergeGradebook(
-          target.mode,
-          target.base[id],
-          gradebookValue(pick.score, settings.scale),
-        ),
+        num: mergeGradebook(target.mode, target.base[id], gradebookValue(score, settings.scale)),
         txt: null,
         updated_at: now,
       },

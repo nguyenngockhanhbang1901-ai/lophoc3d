@@ -7,6 +7,20 @@ import type { QuestionBody, QuestionKind, QuestionMedia } from "./questions";
 import { optionMediaOf } from "./questions";
 import { stationSettingsSchema } from "./station";
 
+/** One step of "điểm cộng / trừ": scores from `from` up earn `points` (below 0: taken off). */
+export const bonusTierSchema = z.object({
+  from: z.number().min(0).max(100),
+  points: z.number().min(-10).max(10),
+});
+export type BonusTier = z.infer<typeof bonusTierSchema>;
+export const bonusTiersSchema = z
+  .array(bonusTierSchema)
+  .min(1)
+  .max(10)
+  .refine((t) => new Set(t.map((x) => x.from)).size === t.length, {
+    message: "Hai mức điểm không được trùng nhau",
+  });
+
 export const assignmentSettingsSchema = z.object({
   /** violations (leaving full screen, switching tab) before the paper is collected */
   maxWarnings: z.number().int().min(1).max(50).default(3),
@@ -73,6 +87,8 @@ export const assignmentSettingsSchema = z.object({
     })
     .nullable()
     .default(null),
+  /** instead of a mark: the counted score adds to or takes off the gradebook's bonus */
+  bonus: z.object({ bookId: z.string().uuid(), tiers: bonusTiersSchema }).nullable().default(null),
 });
 export type AssignmentSettings = z.infer<typeof assignmentSettingsSchema>;
 export const DEFAULT_SETTINGS: AssignmentSettings = assignmentSettingsSchema.parse({});
@@ -352,6 +368,35 @@ export function withSlotPoints<T extends Pick<DrawnItem, "slot" | "points" | "st
         : null;
     return { ...rest, points: slot.points, ...(sp ? { statementPoints: sp } : {}) } as T;
   });
+}
+
+/**
+ * The points a score earns: those of the highest step it reaches ("từ 5 điểm: +1, từ 0: −1"),
+ * 0 below every step.
+ */
+export function tierPoints(score: number, tiers: BonusTier[]): number {
+  let best: BonusTier | null = null;
+  for (const t of tiers)
+    if (score + 1e-9 >= t.from && (best === null || t.from > best.from)) best = t;
+  return best?.points ?? 0;
+}
+
+/** The steps in words, highest first: "từ 8: +2 · từ 5 đến dưới 8: +1 · dưới 5: −1". */
+export function tiersText(tiers: BonusTier[]): string {
+  const n = (x: number) => String(x).replace(".", ",");
+  const sorted = [...tiers].sort((a, b) => b.from - a.from);
+  return sorted
+    .map((t, i) => {
+      const above = sorted[i - 1];
+      const range = !above
+        ? `từ ${n(t.from)}`
+        : t.from === 0
+          ? `dưới ${n(above.from)}`
+          : `từ ${n(t.from)} đến dưới ${n(above.from)}`;
+      const points = t.points > 0 ? `+${n(t.points)}` : t.points < 0 ? `−${n(-t.points)}` : "0";
+      return `${range}: ${points}`;
+    })
+    .join(" · ");
 }
 
 /** A score on the assignment's scale as a gradebook mark out of 10, to hundredths. */

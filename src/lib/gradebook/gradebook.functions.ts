@@ -67,6 +67,8 @@ export interface BookData {
   subs: { studentId: string; key: string; slot: number; num: number; green: boolean }[];
   /** learning-process records of this subject in the term, per student */
   counts: Record<string, Counts>;
+  /** bonus or penalty given by online exams ("Lấy điểm" as điểm cộng / trừ) */
+  examBonus?: { studentId: string; title: string; score: number; points: number }[];
 }
 
 interface BookRow {
@@ -406,7 +408,9 @@ export const bookData = createServerFn({ method: "POST" })
       c[e.kind] = (c[e.kind] ?? 0) + 1;
     }
     const total = ids.length;
+    const { examBonuses } = await import("@/lib/exam/counted.server");
     return {
+      examBonus: await examBonuses(book),
       book: {
         id: book.id,
         classId: book.class_id,
