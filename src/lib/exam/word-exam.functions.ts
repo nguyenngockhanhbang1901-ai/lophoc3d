@@ -68,3 +68,12 @@ export const fixWordExamQuestion = createServerFn({ method: "POST" })
     const { updateWordExamQuestion } = await import("./word-exam.server");
     return updateWordExamQuestion(context.userId, data.id, data.questionId, data.level, data.body);
   });
+
+/** The question behind each position of an exam (null where it is drawn from the bank). */
+export const getSlotQuestions = createServerFn({ method: "POST" })
+  .middleware([requireOwner])
+  .inputValidator(z.object({ matrixId: uuid }))
+  .handler(async ({ data, context }) => {
+    const { slotQuestions } = await import("./word-exam.server");
+    return slotQuestions(context.userId, data.matrixId);
+  });

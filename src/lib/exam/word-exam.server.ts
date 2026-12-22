@@ -186,6 +186,39 @@ export async function wordExamQuestions(ownerId: string, id: string) {
 }
 
 /**
+ * The questions behind an exam's positions, for screens that set something per question (the
+ * time of each question in "Chạy trạm"). Only the teacher's own exam. A position pinned to one
+ * question (exams made from a Word file) comes with that question; a position that draws from
+ * the question bank has no fixed question (null: every student may get another one).
+ */
+export async function slotQuestions(
+  ownerId: string,
+  matrixId: string,
+): Promise<{ kind: QuestionKind; level: QuestionLevel | null; body: QuestionBody | null }[]> {
+  const db = examDb();
+  const { data: m } = await db
+    .from("exam_matrices")
+    .select("slots")
+    .eq("id", matrixId)
+    .eq("owner_id", ownerId)
+    .maybeSingle();
+  if (!m) throw new Error("Không tìm thấy đề");
+  const slots = matrixSlotsSchema.parse((m as { slots: unknown }).slots);
+  const ids = slots.map((s) => s.questionId).filter((x): x is string => !!x);
+  const { data } = ids.length
+    ? await db.from("exam_questions").select("id,body").eq("owner_id", ownerId).in("id", ids)
+    : { data: [] };
+  const byId = new Map(
+    ((data ?? []) as { id: string; body: QuestionBody }[]).map((q) => [q.id, q.body]),
+  );
+  return slots.map((s) => ({
+    kind: s.kind,
+    level: s.level,
+    body: s.questionId ? (byId.get(s.questionId) ?? null) : null,
+  }));
+}
+
+/**
  * Fix one question before anyone has taken the exam. A change of kind moves it to its part
  * and gives it that part's points; assignments not yet started follow the new slots.
  */

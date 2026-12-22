@@ -12,6 +12,8 @@ import {
   type StationSettings,
 } from "@/lib/exam/station";
 import { Input } from "@/components/ui/input";
+import type { QuestionBody } from "@/lib/exam/questions";
+import { QuestionView } from "./ExamMath";
 
 const PART: Record<QuestionKind, string> = { mcq: "Phần I", tf: "Phần II", short: "Phần III" };
 const DEFAULT_LABEL: Record<QuestionKind, string> = {
@@ -57,9 +59,15 @@ export function StationEditor({
   station,
   onChange,
   locked,
+  questions,
 }: {
   /** kind of each question of the exam, in exam order */
   kinds: QuestionKind[];
+  /**
+   * the question behind each position (same order as kinds): null where the position is drawn
+   * from the bank and so differs from student to student; omitted while it is loading
+   */
+  questions?: (QuestionBody | null)[] | undefined;
   station: StationSettings;
   onChange: (next: StationSettings) => void;
   locked: boolean;
@@ -142,11 +150,11 @@ export function StationEditor({
             </label>
           </div>
           {separate && (
-            <div className="max-h-72 overflow-y-auto rounded border">
+            <div className="max-h-[28rem] overflow-y-auto rounded border">
               <table className="w-full text-sm">
                 <thead className="sticky top-0 bg-muted text-left">
                   <tr>
-                    <th className="p-2">Câu</th>
+                    <th className="p-2">Câu hỏi</th>
                     <th className="p-2">Thời gian (giây)</th>
                   </tr>
                 </thead>
@@ -155,13 +163,27 @@ export function StationEditor({
                     const secs = slotSeconds(station, i, k);
                     return (
                       <tr key={i} className="border-t">
-                        <td className="p-2 whitespace-nowrap">
-                          Câu {i + 1}
-                          <span className="ml-1 text-xs text-muted-foreground">
-                            ({PART[k]} · câu {numbers[i]})
-                          </span>
+                        <td className="p-2 align-top">
+                          <div className="whitespace-nowrap">
+                            <b>Câu {i + 1}</b>
+                            <span className="ml-1 text-xs text-muted-foreground">
+                              ({PART[k]} · câu {numbers[i]})
+                            </span>
+                          </div>
+                          {questions?.[i] ? (
+                            <div className="mt-1 max-h-44 max-w-[34rem] overflow-y-auto rounded bg-muted/40 p-2 text-sm">
+                              <QuestionView body={questions[i]!} />
+                            </div>
+                          ) : (
+                            questions && (
+                              <p className="mt-1 text-xs text-muted-foreground">
+                                Câu rút ngẫu nhiên từ ngân hàng: mỗi học sinh có thể gặp câu khác
+                                nhau, thời gian tính theo vị trí câu.
+                              </p>
+                            )
+                          )}
                         </td>
-                        <td className="p-2">
+                        <td className="p-2 align-top">
                           {k === "tf" ? (
                             <span className="flex flex-wrap items-center gap-2">
                               {secs.map((sec, j) => (

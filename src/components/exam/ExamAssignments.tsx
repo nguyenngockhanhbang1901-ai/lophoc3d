@@ -20,6 +20,8 @@ import {
 import { ReviewQuestionCard } from "./ExamReview";
 import { PointsEditor } from "./PointsEditor";
 import { StationEditor } from "./StationEditor";
+import { getSlotQuestions } from "@/lib/exam/word-exam.functions";
+import type { QuestionBody } from "@/lib/exam/questions";
 import { stationTotalSeconds } from "@/lib/exam/station";
 import {
   planFromSlots,
@@ -777,6 +779,19 @@ function AssignmentForm({
     [initial, v.matrixId, matrices],
   );
   const kinds = useMemo(() => sourceSlots.map((x) => x.kind), [sourceSlots]);
+  // the question behind each position, shown where the teacher sets each question's time
+  const loadSlotQuestions = useServerFn(getSlotQuestions);
+  const [slotBodies, setSlotBodies] = useState<{ id: string; bodies: (QuestionBody | null)[] }>();
+  useEffect(() => {
+    if (!s.station.enabled || !v.matrixId || slotBodies?.id === v.matrixId) return;
+    let live = true;
+    loadSlotQuestions({ data: { matrixId: v.matrixId } })
+      .then((rows) => live && setSlotBodies({ id: v.matrixId, bodies: rows.map((r) => r.body) }))
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [s.station.enabled, v.matrixId, slotBodies?.id, loadSlotQuestions]);
   const givenPlan = useMemo(() => planFromSlots(sourceSlots), [sourceSlots]);
   const [plan, setPlan] = useState<PointsPlan>(givenPlan);
   useEffect(() => setPlan(givenPlan), [givenPlan]);
@@ -1002,6 +1017,7 @@ function AssignmentForm({
         {!s.paper && kinds.length > 0 && (
           <StationEditor
             kinds={kinds}
+            questions={slotBodies?.id === v.matrixId ? slotBodies.bodies : undefined}
             station={s.station}
             locked={locked}
             onChange={(station) => setS({ station })}

@@ -37,3 +37,27 @@ describe("chạy trạm settings", () => {
     expect(last.perSlot).toEqual({});
   });
 });
+
+describe("chạy trạm: nội dung từng câu", () => {
+  it("shows each question's content next to its time, and says so for bank-drawn ones", () => {
+    const body = {
+      stem: "Nội dung câu một",
+      media: null,
+      explanation: "",
+      data: { kind: "mcq", options: ["A1", "B1", "C1", "D1"], correct: 0 },
+    } as const;
+    render(
+      <StationEditor
+        kinds={["mcq", "mcq"]}
+        questions={[body as never, null]}
+        station={stationSettingsSchema.parse({ enabled: true, perSlot: { "0": 20, "1": 40 } })}
+        locked={false}
+        onChange={() => undefined}
+      />,
+    );
+    expect(screen.getByText(/Nội dung câu một/)).toBeTruthy();
+    expect(screen.getByText(/Câu rút ngẫu nhiên từ ngân hàng/)).toBeTruthy();
+    expect(screen.getByLabelText("Câu 1")).toHaveProperty("value", "20");
+    expect(screen.getByLabelText("Câu 2")).toHaveProperty("value", "40");
+  });
+});
