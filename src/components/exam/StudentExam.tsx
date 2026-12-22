@@ -1050,7 +1050,9 @@ function ExamRunner({
 
   return (
     <div
-      className="exam-sheet relative mx-auto grid max-w-6xl select-none gap-4"
+      // the phone browser must not translate the paper: it would freeze the text on screen
+      translate="no"
+      className="exam-sheet notranslate relative mx-auto grid max-w-6xl select-none gap-4"
       onCopy={(e) => e.preventDefault()}
       onCut={(e) => e.preventDefault()}
       onContextMenu={(e) => e.preventDefault()}
