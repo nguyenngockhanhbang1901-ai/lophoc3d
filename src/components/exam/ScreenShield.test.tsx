@@ -1,0 +1,82 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { ScreenShield } from "./ScreenShield";
+import { CAPTURE_MS, REGION_CAPTURE_MS, captureKeyMs } from "@/lib/exam/screen-shield";
+
+const key = (key: string, o = {}) => ({
+  key,
+  ctrlKey: false,
+  metaKey: false,
+  shiftKey: false,
+  ...o,
+});
+const black = () => screen.getByTestId("screen-shield").style.display === "flex";
+let focused = true;
+
+describe("black screen on capture", () => {
+  beforeEach(() => {
+    focused = true;
+    vi.useFakeTimers();
+    vi.spyOn(document, "hasFocus").mockImplementation(() => focused);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it("knows the capture shortcuts and leaves ordinary typing alone", () => {
+    expect(captureKeyMs(key("PrintScreen"))).toBe(CAPTURE_MS);
+    expect(captureKeyMs(key("Meta", { metaKey: true }))).toBe(CAPTURE_MS);
+    expect(captureKeyMs(key("S", { metaKey: true, shiftKey: true }))).toBe(REGION_CAPTURE_MS);
+    expect(captureKeyMs(key("S", { ctrlKey: true, shiftKey: true }))).toBe(REGION_CAPTURE_MS);
+    for (const k of ["5", ",", "-", "Enter", "Shift", "Backspace", "s"])
+      expect(captureKeyMs(key(k))).toBe(0);
+  });
+
+  it("is black at once when the window loses the focus and clears when it is back", () => {
+    render(<ScreenShield active />);
+    expect(black()).toBe(false);
+    focused = false;
+    window.dispatchEvent(new Event("blur"));
+    expect(black()).toBe(true);
+    vi.advanceTimersByTime(5000);
+    expect(black()).toBe(true);
+    focused = true;
+    window.dispatchEvent(new Event("focus"));
+    expect(black()).toBe(false);
+  });
+
+  it("notices an overlay that takes the focus silently, and a tap never leaves it stuck", () => {
+    render(<ScreenShield active />);
+    focused = false;
+    vi.advanceTimersByTime(250);
+    expect(black()).toBe(true);
+    vi.spyOn(window, "focus").mockImplementation(() => undefined);
+    fireEvent.click(screen.getByTestId("screen-shield"));
+    vi.advanceTimersByTime(1000);
+    expect(black()).toBe(false);
+  });
+
+  it("is black for a three-finger swipe, not for two fingers", () => {
+    render(<ScreenShield active />);
+    const touch = (type: string, n: number) => {
+      const e = new Event(type, { bubbles: true });
+      Object.defineProperty(e, "touches", { value: { length: n } });
+      window.dispatchEvent(e);
+    };
+    touch("touchstart", 2);
+    expect(black()).toBe(false);
+    touch("touchstart", 3);
+    expect(black()).toBe(true);
+    touch("touchend", 0);
+    expect(black()).toBe(true);
+    vi.advanceTimersByTime(CAPTURE_MS + 300);
+    expect(black()).toBe(false);
+  });
+
+  it("does nothing once the paper is closed", () => {
+    render(<ScreenShield active={false} />);
+    window.dispatchEvent(new Event("blur"));
+    expect(black()).toBe(false);
+  });
+});

@@ -33,6 +33,7 @@ import {
   type DropInfo,
   type MyAssignment,
 } from "@/lib/exam/attempt.functions";
+import { ScreenShield } from "./ScreenShield";
 import { ReviewView } from "./StudentHistory";
 import {
   DROP_OUTCOME_LABEL,
@@ -456,6 +457,7 @@ function RulesScreen({
     `Hệ thống tự cho làm lại tối đa ${s.autoRetakes} lần. Hơn nữa, hoặc bài đã quá giờ đóng, phải chờ giáo viên cấp quyền.`,
     "Hết giờ hệ thống tự nộp bài.",
     "Không sao chép, không chụp đề; tên và mã học sinh hiện chìm trên đề.",
+    "Màn hình tự chuyển đen khi em chụp màn hình, mở công cụ AI hoặc ứng dụng khác.",
     "Bị thu bài do vi phạm thì chỉ được thi lại khi giáo viên cấp quyền.",
     "Mỗi lượt làm chỉ trên một thiết bị; đang làm thì không đăng nhập được ở máy khác.",
     "Toàn bộ quá trình làm bài được ghi lại để giáo viên xem.",
@@ -1214,6 +1216,7 @@ function ExamRunner({
       onDragStart={(e) => e.preventDefault()}
     >
       <style>{"@media print { body { display: none !important; } }"}</style>
+      <ScreenShield active={active} />
       {offline && !lost && (
         <div className="fixed inset-x-0 top-2 z-40 mx-auto w-fit rounded-full border border-amber-300 bg-amber-50 px-3 py-1 text-xs font-medium text-amber-900 shadow">
           Mạng yếu, đang kết nối lại… Em cứ làm bài tiếp.
@@ -1234,7 +1237,7 @@ function ExamRunner({
         </Cover>
       )}
       {!lost && away && (
-        <Cover>
+        <Cover black>
           <ShieldAlert className="mx-auto text-destructive" size={44} />
           <h2 className="text-xl font-semibold">Em đã rời khỏi bài thi</h2>
           <p>
@@ -1655,11 +1658,11 @@ function ExamRunner({
   );
 }
 
-function Cover({ children }: { children: React.ReactNode }) {
+function Cover({ children, black = false }: { children: React.ReactNode; black?: boolean }) {
   return (
     <div
       role="alertdialog"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-background/95 p-4"
+      className={`fixed inset-0 z-50 flex items-center justify-center p-4 ${black ? "bg-black" : "bg-background/95"}`}
     >
       <div className="grid max-w-md gap-3 rounded-lg border bg-card p-6 text-center shadow-lg">
         {children}
