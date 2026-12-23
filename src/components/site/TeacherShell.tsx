@@ -24,7 +24,6 @@ import {
   MonitorPlay,
   NotebookPen,
   PenLine,
-  Search,
   Smartphone,
   UserRound,
   Users,
@@ -43,6 +42,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { AuthorCredit, SiteLogo } from "./brand";
+import { GlobalSearch } from "./GlobalSearch";
 import { ProfileDialog, TeacherAvatar } from "./ProfileDialog";
 import { displayAvatar, displayName } from "@/lib/teacher-profile";
 
@@ -126,12 +126,14 @@ const GROUPS: { title?: string; items: Item[] }[] = [
     items: [
       { key: "accounts", label: "Tài khoản học sinh", icon: BookOpenCheck, href: "/lop-thi" },
       { key: "devices", label: "Quản lý thiết bị", icon: Smartphone, href: "/thiet-bi" },
-      { key: "stats", label: "Thống kê", icon: BarChart3, href: "/giao-bai" },
+      { key: "stats", label: "Thống kê", icon: BarChart3, href: "/thong-ke" },
     ],
   },
 ];
 
 /** The teacher's display name: their own choice (Thông tin tài khoản), else the Google name. */
+const PAGES = GROUPS.flatMap((g) => g.items.map(({ label, href }) => ({ label, href })));
+
 export function teacherName(user: User | null | undefined): string {
   if (!user) return "";
   return displayName(user.user_metadata, user.email);
@@ -247,7 +249,6 @@ export function TeacherShell({
   current,
   children,
   actions,
-  search,
   title,
 }: {
   current: TeacherNavKey;
@@ -255,7 +256,6 @@ export function TeacherShell({
   title?: string;
   /** Replace a sidebar link with an in-page action (used on the dashboard itself). */
   actions?: Partial<Record<TeacherNavKey, () => void>>;
-  search?: { value: string; onChange: (v: string) => void; placeholder?: string };
 }) {
   const user = useTeacher();
   const [open, setOpen] = useState(false);
@@ -293,25 +293,10 @@ export function TeacherShell({
           <div className="lg:hidden">
             <SiteLogo compact />
           </div>
-          {search ? (
-            <label className="relative mx-auto hidden w-full max-w-md md:block">
-              <Search
-                size={16}
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
-              />
-              <input
-                value={search.value}
-                onChange={(e) => search.onChange(e.target.value)}
-                placeholder={search.placeholder ?? "Tìm kiếm bài giảng, lớp học…"}
-                className="h-10 w-full rounded-full border bg-background pl-9 pr-4 text-sm outline-none focus:border-primary"
-              />
-            </label>
-          ) : (
-            <div className="flex-1" />
-          )}
+          {user ? <GlobalSearch pages={PAGES} /> : <div className="flex-1" />}
           {user && (
             <DropdownMenu>
-              <DropdownMenuTrigger className="ml-auto flex items-center gap-2 rounded-full py-1 pl-1 pr-2 text-sm hover:bg-muted">
+              <DropdownMenuTrigger className="flex items-center gap-2 rounded-full py-1 pl-1 pr-2 text-sm hover:bg-muted">
                 <TeacherAvatar src={avatar} name={name} size={32} />
                 <span className="hidden max-w-[180px] truncate font-medium sm:inline">{name}</span>
                 <ChevronDown size={14} />

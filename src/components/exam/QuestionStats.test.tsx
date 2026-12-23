@@ -46,6 +46,8 @@ const q = (id: string, stem: string, correct: number, wrong: number) => ({
 
 it("lists every question with counts and rates, sorts, and opens who got it right or wrong", async () => {
   stats.mockResolvedValue({
+    flags: {},
+    spreads: [],
     ready: true,
     classSize: 4,
     papers: 4,
@@ -70,6 +72,8 @@ it("shows one question on the whole screen with wrong answers grouped, most comm
   one.students[1]!.answer = "C";
   one.students[2]!.answer = "C";
   stats.mockResolvedValue({
+    flags: {},
+    spreads: [],
     ready: true,
     classSize: 4,
     papers: 4,

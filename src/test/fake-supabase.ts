@@ -132,6 +132,12 @@ class Query implements PromiseLike<{
     this.orders.push([c, opts?.ascending !== false]);
     return this;
   }
+  private skip = 0;
+  range(from: number, to: number) {
+    this.skip = from;
+    this.max = to - from + 1;
+    return this;
+  }
   limit(n: number) {
     this.max = n;
     return this;
@@ -216,7 +222,7 @@ class Query implements PromiseLike<{
     } else out = match();
     for (const [c, asc] of [...this.orders].reverse())
       out = [...out].sort((a, b) => (a[c]! < b[c]! ? -1 : a[c]! > b[c]! ? 1 : 0) * (asc ? 1 : -1));
-    if (this.max !== null) out = out.slice(0, this.max);
+    if (this.max !== null) out = out.slice(this.skip, this.skip + this.max);
     if (this.countOnly) return { data: null, error: null, count: out.length };
     if (this.mode !== "select" && !this.returning && this.singleMode === null)
       return { data: null, error: null };

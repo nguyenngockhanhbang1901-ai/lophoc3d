@@ -1,7 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { listTopics } from "@/lib/exam/topic-store";
 import { matchingIds, pathLabels, type Topic } from "@/lib/exam/topics";
+import { useServerFn } from "@tanstack/react-start";
+import { getQuestionCatalog } from "@/lib/exam/insights.functions";
+import type { CatalogRow } from "@/lib/exam/insights.server";
 import { TopicTree } from "./TopicTree";
+import { BankLabels } from "./BankLabels";
+import { share } from "./ScoreBars";
 import {
   ArrowDown,
   ArrowUp,
@@ -19,6 +24,7 @@ import {
   Plus,
   Search,
   Sparkles,
+  Tags,
   Trash2,
 } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -83,6 +89,26 @@ export function QuestionBank({ userId }: { userId: string }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
+  // /ngan-hang-de?cau=… (search box) opens a question; ?nhan=… opens the labels on some words
+  const [link] = useState(() => {
+    const p = new URLSearchParams(typeof window === "undefined" ? "" : window.location.search);
+    return { question: p.get("cau"), bank: p.get("dang"), words: p.get("nhan") };
+  });
+  const [labelling, setLabelling] = useState(link.words !== null);
+  const [catalog, setCatalog] = useState<CatalogRow[]>([]);
+  const loadCatalog = useServerFn(getQuestionCatalog);
+  const refreshCatalog = useCallback(() => {
+    loadCatalog()
+      .then((r) => setCatalog(r.rows))
+      .catch(() => undefined);
+  }, [loadCatalog]);
+  useEffect(refreshCatalog, [refreshCatalog]);
+  const known = useMemo(() => new Map(catalog.map((r) => [r.key, r])), [catalog]);
+  const results = useMemo(
+    () => new Map(catalog.flatMap((r) => r.ids.map((id) => [id, r] as const))),
+    [catalog],
+  );
+
   const bank = banks?.find((b) => b.id === bankId) ?? null;
 
   const loadBanks = useCallback(async (select?: string) => {
@@ -111,8 +137,12 @@ export function QuestionBank({ userId }: { userId: string }) {
     }
   }, []);
   useEffect(() => {
-    void loadBanks();
-  }, [loadBanks]);
+    void loadBanks(link.bank ?? undefined);
+  }, [loadBanks, link.bank]);
+  useEffect(() => {
+    if (!link.question || !questions.some((q) => q.id === link.question)) return;
+    document.getElementById(`cau-${link.question}`)?.scrollIntoView({ block: "center" });
+  }, [questions, link.question]);
   useEffect(() => {
     void loadQuestions(bankId);
   }, [bankId, loadQuestions]);
@@ -219,7 +249,19 @@ export function QuestionBank({ userId }: { userId: string }) {
             Quản lý kho câu hỏi theo cấu trúc cây, dễ dàng tìm kiếm và sử dụng
           </p>
         </div>
-        <label className="relative w-full sm:w-72">
+        <Button
+          variant={labelling ? "default" : "outline"}
+          className="h-10 rounded-xl shadow-sm"
+          aria-pressed={labelling}
+          onClick={() => {
+            if (labelling) void refresh();
+            setLabelling(!labelling);
+          }}
+        >
+          <Tags />
+          {labelling ? "Về cây câu hỏi" : "Gắn nhãn hàng loạt"}
+        </Button>
+        <label className={`relative w-full sm:w-72 ${labelling ? "hidden" : ""}`}>
           <Search
             size={16}
             className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
@@ -235,7 +277,10 @@ export function QuestionBank({ userId }: { userId: string }) {
         </label>
         <Popover>
           <PopoverTrigger asChild>
-            <Button variant="outline" className="h-10 rounded-xl bg-white shadow-sm">
+            <Button
+              variant="outline"
+              className={`h-10 rounded-xl bg-white shadow-sm ${labelling ? "hidden" : ""}`}
+            >
               <Filter />
               Bộ lọc{filterCount ? ` (${filterCount})` : ""}
               <ChevronDown />
@@ -287,7 +332,19 @@ export function QuestionBank({ userId }: { userId: string }) {
           </PopoverContent>
         </Popover>
       </header>
-      <div className="grid gap-4 lg:grid-cols-[340px_1fr]">
+      {labelling && (
+        <section className="rounded-2xl border bg-white p-4 shadow-sm">
+          <BankLabels
+            banks={banks.map((b) => ({
+              id: b.id,
+              label: pathLabels(topics, banks).get(b.id) ?? b.title,
+            }))}
+            initialSearch={link.words ?? ""}
+            onChanged={refreshCatalog}
+          />
+        </section>
+      )}
+      <div className={`gap-4 lg:grid-cols-[340px_1fr] ${labelling ? "hidden" : "grid"}`}>
         <aside className="overflow-hidden rounded-2xl border bg-white shadow-sm lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)]">
           <TopicTree
             topics={topics}
@@ -419,7 +476,8 @@ export function QuestionBank({ userId }: { userId: string }) {
                               return (
                                 <li
                                   key={q.id}
-                                  className={`rounded-lg border p-3 ${q.hidden ? "opacity-60" : ""}`}
+                                  id={`cau-${q.id}`}
+                                  className={`scroll-mt-20 rounded-lg border p-3 ${q.hidden ? "opacity-60" : ""} ${q.id === link.question ? "ring-2 ring-blue-400" : ""}`}
                                 >
                                   <div className="mb-2 flex flex-wrap items-center gap-2 text-xs">
                                     <span className="font-semibold">Câu {i + 1}</span>
@@ -432,6 +490,15 @@ export function QuestionBank({ userId }: { userId: string }) {
                                     {q.topic && (
                                       <span className="rounded bg-muted px-1.5 py-0.5">
                                         {q.topic}
+                                      </span>
+                                    )}
+                                    {results.get(q.id)?.rate != null && (
+                                      <span
+                                        className="rounded bg-blue-100 px-1.5 py-0.5 text-blue-900"
+                                        title="Phần điểm học sinh đạt được ở câu này trong các bài thi"
+                                      >
+                                        Kết quả thật {share(results.get(q.id)!.rate!)} (
+                                        {results.get(q.id)!.seen} lượt)
                                       </span>
                                     )}
                                     {q.hidden && (
@@ -620,6 +687,7 @@ export function QuestionBank({ userId }: { userId: string }) {
               userId={userId}
               bankTitle={bank.title}
               defaultTopic={bank.topic}
+              known={known}
               busy={busy}
               onClose={() => setImporting(false)}
               onSave={(list) =>

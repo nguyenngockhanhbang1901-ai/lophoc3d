@@ -123,6 +123,16 @@ export function TeacherHomework({ userId }: { userId: string }) {
   const [error, setError] = useState("");
   const [editing, setEditing] = useState<Draft | null>(null);
   const [results, setResults] = useState<HwSummary | null>(null);
+  // /bai-tap-ve-nha?bai=… (Tổng quan) opens what students sent
+  const [link, setLink] = useState(() =>
+    typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("bai"),
+  );
+  useEffect(() => {
+    if (!link || !list) return;
+    setLink(null);
+    window.history.replaceState(null, "", window.location.pathname);
+    setResults(list.find((h) => h.id === link) ?? null);
+  }, [link, list]);
 
   const refresh = useCallback(async () => {
     try {

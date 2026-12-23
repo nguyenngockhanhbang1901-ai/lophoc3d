@@ -6,8 +6,10 @@ import {
   Bell,
   BookOpen,
   CalendarDays,
+  Dumbbell,
   Home,
   KeyRound,
+  ListTodo,
   LogOut,
   Settings,
   SquareCheck,
@@ -23,6 +25,10 @@ import {
   type StudentProfile,
 } from "@/lib/exam/student.functions";
 import { displayDate } from "@/lib/exam/roster";
+import { myHomework } from "@/lib/homework/homework.functions";
+import type { MyHwItem } from "@/lib/homework/homework.server";
+import { studentTodo } from "@/lib/exam/todo";
+import { PracticeWrong } from "./PracticeWrong";
 import { AssignedList, ExamFlow } from "./StudentExam";
 import {
   myAssignments,
@@ -229,6 +235,7 @@ function Portal() {
     { key: "home", label: "Lớp học của tôi", icon: Home, badge: 0 },
     { key: "assigned", label: "Bài thi", icon: SquareCheck, badge: 0 },
     { key: "homework", label: "Bài tập về nhà", icon: NotebookPen, badge: 0 },
+    { key: "practice", label: "Luyện lại câu sai", icon: Dumbbell, badge: 0 },
     { key: "history", label: "Kết quả học tập", icon: BarChart3, badge: 0 },
     { key: "notices", label: "Thông báo", icon: Bell, badge: unread },
     { key: "me", label: "Cài đặt", icon: Settings, badge: 0 },
@@ -339,6 +346,10 @@ function Portal() {
               lessonToOpen={lessonToOpen}
               onOpenLesson={setLessonToOpen}
               onOpenExam={setOpenAssignment}
+              onOpenHomework={(id) => {
+                setTab("homework");
+                setFixing(id);
+              }}
               onShowAll={pick}
             />
           )}
@@ -356,6 +367,7 @@ function Portal() {
           {tab === "homework" && (
             <StudentHomeworkList key={fixing ?? "all"} token={token} initial={fixing} />
           )}
+          {tab === "practice" && <PracticeWrong token={token} student={profile.username} />}
           {tab === "history" && (
             <div className="space-y-6">
               <section>
@@ -368,7 +380,7 @@ function Portal() {
               </section>
               <section>
                 <h2 className="mb-3 text-lg font-semibold">Bài thi trực tuyến</h2>
-                <HistoryList token={token} />
+                <HistoryList token={token} withChart />
               </section>
             </div>
           )}
@@ -440,6 +452,7 @@ function Overview({
   lessonToOpen,
   onOpenLesson,
   onOpenExam,
+  onOpenHomework,
   onShowAll,
 }: {
   token: string;
@@ -448,11 +461,14 @@ function Overview({
   lessonToOpen: string | null;
   onOpenLesson: (id: string | null) => void;
   onOpenExam: (id: string) => void;
+  onOpenHomework: (id: string) => void;
   onShowAll: (tab: string) => void;
 }) {
   const loadAssignments = useServerFn(myAssignments);
   const loadHistory = useServerFn(myHistory);
   const [rows, setRows] = useState<MyAssignment[] | null>(null);
+  const loadHomework = useServerFn(myHomework);
+  const [homework, setHomework] = useState<MyHwItem[] | null>(null);
   const [history, setHistory] = useState<HistoryEntry[] | null>(null);
   const [code, setCode] = useState("");
   useEffect(() => {
@@ -468,6 +484,9 @@ function Overview({
         })
         .catch(() => !stop && setRows([]));
     void load();
+    void loadHomework({ data: { token } })
+      .then((r) => !stop && setHomework(r))
+      .catch(() => !stop && setHomework([]));
     void loadHistory({ data: { token } })
       .then((r) => !stop && setHistory(r.history))
       .catch(() => !stop && setHistory([]));
@@ -476,7 +495,7 @@ function Overview({
       stop = true;
       window.clearInterval(t);
     };
-  }, [token, loadAssignments, loadHistory, profile.username]);
+  }, [token, loadAssignments, loadHomework, loadHistory, profile.username]);
   const now = Date.now();
   const openNow = (rows ?? []).filter(
     (a) =>
@@ -487,6 +506,7 @@ function Overview({
   const featured = openNow[0] ?? upcoming[0] ?? null;
   const featuredOpen = featured ? openNow.includes(featured) : false;
   const recentNotices = (notices ?? []).slice(0, 3);
+  const todo = studentTodo(rows ?? [], homework ?? [], now);
 
   return (
     <div className="grid gap-5">
@@ -503,6 +523,51 @@ function Overview({
           .
         </p>
       </div>
+
+      {rows !== null && homework !== null && (
+        <section className="site-card p-4">
+          <h3 className="mb-2 flex items-center gap-2 font-bold text-[color:var(--site-navy)]">
+            <ListTodo size={18} className="text-primary" />
+            Việc cần làm{todo.length > 0 && ` (${todo.length})`}
+          </h3>
+          {todo.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              Em không còn bài nào phải nộp.{" "}
+              <button
+                type="button"
+                className="font-semibold text-primary hover:underline"
+                onClick={() => onShowAll("practice")}
+              >
+                Luyện lại câu sai →
+              </button>
+            </p>
+          ) : (
+            <ul className="divide-y">
+              {todo.map((t) => (
+                <li key={t.key} className="flex items-center gap-3 py-2.5">
+                  <span className="min-w-0 flex-1">
+                    <strong className="block truncate text-sm text-[color:var(--site-navy)]">
+                      {t.title}
+                    </strong>
+                    <span className="text-xs text-muted-foreground">
+                      {t.detail} ·{" "}
+                      <span className={t.soon ? "font-semibold text-red-700" : ""}>
+                        hạn {closesLabel(t.due)}
+                      </span>
+                    </span>
+                  </span>
+                  <Button
+                    size="sm"
+                    onClick={() => (t.what === "exam" ? onOpenExam(t.id) : onOpenHomework(t.id))}
+                  >
+                    {t.what === "exam" ? "Vào làm" : t.what === "fix" ? "Sửa bài" : "Làm bài"}
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
 
       <div className="grid gap-5 lg:grid-cols-[1.5fr_1fr]">
         <section className="relative overflow-hidden rounded-[14px] bg-[color:var(--site-blue)] p-5 text-white shadow-lg">

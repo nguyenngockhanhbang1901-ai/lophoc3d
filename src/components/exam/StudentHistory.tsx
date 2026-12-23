@@ -10,6 +10,7 @@ import { formatPoints } from "@/lib/exam/matrix";
 import type { HistoryEntry } from "@/lib/exam/review.server";
 import type { ReviewQuestion } from "@/lib/exam/review";
 import { ReviewQuestionCard } from "./ExamReview";
+import { ProgressChart, type ProgressDot } from "./ProgressChart";
 
 const TIME = new Intl.DateTimeFormat("vi-VN", {
   timeZone: "Asia/Ho_Chi_Minh",
@@ -25,7 +26,20 @@ function message(e: unknown): string {
   return e instanceof Error ? e.message : "Có lỗi, hãy thử lại";
 }
 
-export function HistoryList({ token }: { token: string }) {
+/** The best score of each exam, oldest first, out of 10. */
+export function progressDots(list: HistoryEntry[]): ProgressDot[] {
+  const best = new Map<string, ProgressDot>();
+  for (const h of list) {
+    if (h.score === null || !h.scale || !["submitted", "timeout", "violation"].includes(h.status))
+      continue;
+    const score = Math.round((h.score / h.scale) * 1000) / 100;
+    const b = best.get(h.assignmentId);
+    if (!b || score > b.score) best.set(h.assignmentId, { title: h.title, at: h.startedAt, score });
+  }
+  return [...best.values()].sort((a, b) => a.at.localeCompare(b.at));
+}
+
+export function HistoryList({ token, withChart = false }: { token: string; withChart?: boolean }) {
   const load = useServerFn(myHistory);
   const [list, setList] = useState<HistoryEntry[] | null>(null);
   const [error, setError] = useState("");
@@ -43,8 +57,18 @@ export function HistoryList({ token }: { token: string }) {
         Chưa có bài làm nào.
       </p>
     );
+  const dots = withChart ? progressDots(list) : [];
   return (
     <>
+      {dots.length > 1 && (
+        <section className="mb-4 rounded-lg border bg-card p-3">
+          <h3 className="mb-1 text-sm font-semibold">Tiến bộ của em</h3>
+          <p className="text-xs text-muted-foreground">
+            Điểm cao nhất của mỗi bài, quy về thang 10. Bấm vào một điểm để xem tên bài.
+          </p>
+          <ProgressChart dots={dots} />
+        </section>
+      )}
       <div className="overflow-x-auto rounded-lg border bg-card">
         <table className="w-full text-sm">
           <thead>

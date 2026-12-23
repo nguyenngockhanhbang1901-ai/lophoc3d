@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { imageFileToDataUrl } from "@/components/slides/media-files";
 import { readDocx, imageMime } from "@/lib/exam/docx-reader";
+import { questionKey } from "@/lib/exam/insights";
 import { splitQuestions } from "@/lib/exam/word-import";
 import {
   compactOptionMedia,
@@ -27,6 +28,8 @@ interface Item {
   issues: string[];
   source: string;
   edited: boolean;
+  /** the same question is already in these exams / dạng toán, or earlier in this file */
+  copyOf: string[];
 }
 
 export interface ImportedForSave {
@@ -56,6 +59,7 @@ export function ImportWord({
   busy,
   onSave,
   onClose,
+  known,
   mode = "bank",
 }: {
   userId: string;
@@ -64,6 +68,8 @@ export function ImportWord({
   busy: boolean;
   onSave: (questions: ImportedForSave[], fileName: string) => void;
   onClose: () => void;
+  /** questions the teacher already has (questionKey → where), to point out copies */
+  known?: Map<string, { sources: string[]; inBank: boolean }>;
   /** "exam": making an exam straight from the file; every kept question must be complete.
    *  "slide": questions for a slide's activity (essays allowed, no topic or level). */
   mode?: "bank" | "exam" | "slide";
@@ -94,6 +100,7 @@ export function ImportWord({
       if (!found.length)
         throw new Error("Không tìm thấy câu hỏi nào. Mỗi câu cần bắt đầu bằng “Câu 1.”, “Câu 2:”…");
       const next: Item[] = [];
+      const inFile = new Map<string, number>();
       for (const [i, q] of found.entries()) {
         const issues = [...q.issues];
         let body = q.body;
@@ -125,10 +132,22 @@ export function ImportWord({
           }
           body = { ...body, optionMedia: compactOptionMedia(pictures) };
         }
+        const key = questionKey(body);
+        const before = inFile.get(key);
+        const copyOf =
+          mode !== "bank"
+            ? []
+            : [
+                ...(known?.get(key)?.sources ?? []),
+                ...(before !== undefined ? [`câu ${before} trong file này`] : []),
+              ];
+        if (before === undefined) inFile.set(key, q.number ?? i + 1);
         next.push({
           key: i,
           number: q.number,
-          include: true,
+          copyOf,
+          // one that only sits in a Word exam may well be wanted in the bank
+          include: mode !== "bank" || (before === undefined && !known?.get(key)?.inBank),
           level: q.level ?? "nb",
           body,
           issues,
@@ -311,6 +330,15 @@ export function ImportWord({
                         </option>
                       ))}
                     </select>
+                    {q.copyOf.length > 0 && (
+                      <span
+                        className="rounded bg-amber-100 px-1.5 py-0.5 text-amber-900"
+                        title={q.copyOf.join("; ")}
+                      >
+                        Trùng với {q.copyOf[0]}
+                        {q.copyOf.length > 1 && ` và ${q.copyOf.length - 1} chỗ khác`}
+                      </span>
+                    )}
                     {q.edited && (
                       <span className="rounded bg-blue-100 px-1.5 py-0.5 text-blue-900">
                         Đã sửa

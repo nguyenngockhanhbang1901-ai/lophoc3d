@@ -2,7 +2,7 @@
 // right / partly right / wrong; opening a question shows it with its key and who got what.
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { ChevronDown, ChevronRight, Maximize } from "lucide-react";
+import { AlertTriangle, ChevronDown, ChevronRight, Maximize } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { assignmentQuestionStats } from "@/lib/exam/assignments.functions";
 import type { QuestionAnalysis } from "@/lib/exam/analysis.server";
@@ -10,6 +10,7 @@ import { percent, rate, type QuestionStat, type Verdict } from "@/lib/exam/item-
 import { KIND_LABEL, OPTION_LETTERS } from "@/lib/exam/questions";
 import { itemLabels } from "@/lib/exam/review";
 import { ExamMath, QuestionView } from "./ExamMath";
+import { points, ScoreBars, share, SpreadLine } from "./ScoreBars";
 import { StatementLine, StatementRate } from "./StatementRates";
 import { QuestionStatsFull } from "./QuestionStatsFull";
 
@@ -30,6 +31,50 @@ const VERDICT: Record<Verdict, { label: string; tone: string }> = {
 function preview(stem: string): string {
   const line = stem.split("\n").find((l) => l.trim()) ?? "";
   return line.length > 140 ? `${line.slice(0, 140)}…` : line;
+}
+
+/** The exam's score spread, next to the other classes given the same exam. */
+function Spreads({ spreads }: { spreads: QuestionAnalysis["spreads"] }) {
+  const [own, ...others] = spreads;
+  if (!own?.spread.papers) return null;
+  return (
+    <section
+      className={`grid gap-4 rounded-lg border p-3 ${others.length ? "md:grid-cols-2" : "max-w-xl"}`}
+    >
+      <div>
+        <h3 className="mb-1 font-semibold">Phổ điểm lớp {own.className}</h3>
+        <SpreadLine spread={own.spread} />
+        <ScoreBars spread={own.spread} label={`Phổ điểm lớp ${own.className}`} />
+      </div>
+      {others.length > 0 && (
+        <div className="overflow-x-auto">
+          <h3 className="mb-1 font-semibold">So với các lần giao khác của đề này</h3>
+          <table className="w-full text-sm tabular-nums">
+            <thead>
+              <tr className="border-b text-left text-xs text-muted-foreground">
+                <th className="p-1.5">Lớp</th>
+                <th className="p-1.5 text-right">Số bài</th>
+                <th className="p-1.5 text-right">Trung bình</th>
+                <th className="p-1.5 text-right">Từ 5</th>
+                <th className="p-1.5 text-right">Từ 8</th>
+              </tr>
+            </thead>
+            <tbody>
+              {spreads.map((s, i) => (
+                <tr key={i} className={`border-b last:border-0 ${i ? "" : "font-semibold"}`}>
+                  <td className="p-1.5">{s.className}</td>
+                  <td className="p-1.5 text-right">{s.spread.papers}</td>
+                  <td className="p-1.5 text-right">{points(s.spread.mean)}</td>
+                  <td className="p-1.5 text-right">{share(s.spread.passed)}</td>
+                  <td className="p-1.5 text-right">{share(s.spread.good)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  );
 }
 
 export function QuestionStats({ assignmentId }: { assignmentId: string }) {
@@ -73,6 +118,7 @@ export function QuestionStats({ assignmentId }: { assignmentId: string }) {
         gốc (đã bỏ phần đảo).
         {!data.ready && " Bài chưa đóng và vẫn còn em chưa nộp, nên số liệu có thể còn thay đổi."}
       </p>
+      <Spreads spreads={data.spreads} />
       <div className="flex flex-wrap items-center gap-1 text-sm">
         <span className="mr-1 text-muted-foreground">Sắp xếp:</span>
         {(
@@ -161,6 +207,15 @@ export function QuestionStats({ assignmentId }: { assignmentId: string }) {
                           <span className="text-muted-foreground">(câu hỏi đã bị xóa)</span>
                         )}
                         <StatementLine q={q} />
+                        {(data.flags[q.questionId] ?? []).map((f) => (
+                          <p
+                            key={f.text}
+                            className={`mt-1 flex w-fit items-start gap-1 rounded px-1.5 py-0.5 text-xs ${f.kind === "key" ? "bg-red-100 text-red-900" : "bg-amber-100 text-amber-900"}`}
+                          >
+                            <AlertTriangle size={13} className="mt-0.5 shrink-0" aria-hidden />
+                            {f.text}
+                          </p>
+                        ))}
                       </td>
                       <td className="p-2 text-right tabular-nums">
                         {q.answered}/{q.seen}

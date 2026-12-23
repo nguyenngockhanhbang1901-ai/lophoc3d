@@ -14,6 +14,7 @@ import {
   Pencil,
   Plus,
   RefreshCw,
+  Repeat2,
   Trash2,
   Undo2,
 } from "lucide-react";
@@ -141,6 +142,8 @@ export function ExamAssignments({ userId }: { userId: string }) {
   const [classes, setClasses] = useState<ExamClassSummary[]>([]);
   const [matrices, setMatrices] = useState<MatrixRow[]>([]);
   const [editing, setEditing] = useState<AssignmentSummary | "new" | null>(null);
+  /** "Giao lại": a new assignment that starts from this one */
+  const [again, setAgain] = useState<AssignmentSummary | null>(null);
   /** exam to preselect in a new assignment (after making one from a Word file) */
   const [preset, setPreset] = useState<string | null>(null);
   const [results, setResults] = useState<AssignmentSummary | null>(null);
@@ -207,6 +210,22 @@ export function ExamAssignments({ userId }: { userId: string }) {
     setEditing("new");
   }, [fromMatrix, assignments, matrices, classes]);
 
+  // /giao-bai?bai=… opens an exam's results, ?sua=… the corrections students sent
+  const [link, setLink] = useState(() => {
+    const p = new URLSearchParams(typeof window === "undefined" ? "" : window.location.search);
+    return { results: p.get("bai"), corrections: p.get("sua") };
+  });
+  useEffect(() => {
+    if (assignments === null || (!link.results && !link.corrections)) return;
+    setLink({ results: null, corrections: null });
+    window.history.replaceState(null, "", window.location.pathname);
+    const shown = assignments.find((a) => a.id === link.results);
+    if (shown) setResults(shown);
+    const fixes = assignments.find((a) => a.id === link.corrections && a.correction);
+    if (fixes) setCorrections(fixes);
+    if (!shown && !fixes) setError("Không tìm thấy bài này, có thể bài đã bị xóa.");
+  }, [assignments, link]);
+
   async function run(task: () => Promise<void>) {
     setBusy(true);
     setError("");
@@ -228,6 +247,7 @@ export function ExamAssignments({ userId }: { userId: string }) {
           disabled={!classes.length || !matrices.length}
           onClick={() => {
             setPreset(null);
+            setAgain(null);
             setEditing("new");
           }}
         >
@@ -269,6 +289,7 @@ export function ExamAssignments({ userId }: { userId: string }) {
             return;
           }
           setPreset(id);
+          setAgain(null);
           setEditing("new");
         }}
       />
@@ -500,6 +521,20 @@ export function ExamAssignments({ userId }: { userId: string }) {
                           Đóng bài
                         </Button>
                       )}
+                      {a.matrixId && matrices.some((m) => m.id === a.matrixId) && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          title="Giao lại đề này cho lớp khác, giữ nguyên cài đặt và thang điểm"
+                          onClick={() => {
+                            setAgain(a);
+                            setEditing("new");
+                          }}
+                        >
+                          <Repeat2 />
+                          Giao lại
+                        </Button>
+                      )}
                       <Button size="sm" variant="ghost" title="Sửa" onClick={() => setEditing(a)}>
                         <Pencil />
                       </Button>
@@ -599,11 +634,22 @@ export function ExamAssignments({ userId }: { userId: string }) {
         )}
       </Suspense>
 
-      <Dialog open={editing !== null} onOpenChange={(o) => !o && !busy && setEditing(null)}>
+      <Dialog
+        open={editing !== null}
+        onOpenChange={(o) => {
+          if (o || busy) return;
+          setEditing(null);
+          setAgain(null);
+        }}
+      >
         <DialogContent className="max-h-[94vh] max-w-2xl overflow-y-auto">
           {editing && (
             <AssignmentForm
               initial={editing === "new" ? null : editing}
+              again={editing === "new" ? again : null}
+              givenTo={assignments
+                .filter((a) => again?.matrixId && a.matrixId === again.matrixId)
+                .map((a) => a.classId)}
               preset={editing === "new" ? preset : null}
               classes={classes}
               matrices={matrices}
@@ -635,6 +681,7 @@ export function ExamAssignments({ userId }: { userId: string }) {
                         : "",
                   );
                   setEditing(null);
+                  setAgain(null);
                   await load();
                 })
               }
@@ -818,8 +865,21 @@ function NumberField({
   );
 }
 
+/** Settings that carry over to another class: not who gets it, nor what is tied to one class. */
+function settingsAgain(s: AssignmentSettings): AssignmentSettings {
+  return {
+    ...s,
+    students: null,
+    gradebook: null,
+    bonus: null,
+    cancelledScore: { ...s.cancelledScore, picks: {} },
+  };
+}
+
 function AssignmentForm({
   initial,
+  again,
+  givenTo,
   preset,
   classes,
   matrices,
@@ -828,6 +888,10 @@ function AssignmentForm({
   onSubmit,
 }: {
   initial: AssignmentSummary | null;
+  /** "Giao lại": copy this assignment's settings into a new one */
+  again: AssignmentSummary | null;
+  /** classes that already had it: the first other class is proposed */
+  givenTo: string[];
   preset: string | null;
   classes: ExamClassSummary[];
   matrices: MatrixRow[];
@@ -837,21 +901,29 @@ function AssignmentForm({
 }) {
   const now = Date.now();
   const roundedNow = new Date(Math.ceil(now / 300_000) * 300_000).toISOString();
-  const first = matrices.find((m) => m.id === preset) ?? matrices[0];
+  const first = matrices.find((m) => m.id === (again?.matrixId ?? preset)) ?? matrices[0];
   const [v, setV] = useState<FormValues>(() => ({
-    classId: initial?.classId ?? classes[0]?.id ?? "",
+    classId:
+      initial?.classId ??
+      (again ? classes.find((c) => !givenTo.includes(c.id))?.id : undefined) ??
+      classes[0]?.id ??
+      "",
     matrixId: initial?.matrixId ?? first?.id ?? "",
-    title: initial?.title ?? first?.title ?? "",
+    title: initial?.title ?? again?.title ?? first?.title ?? "",
     opensAt: initial?.opensAt ?? roundedNow,
     closesAt:
       initial?.closesAt ?? new Date(new Date(roundedNow).getTime() + 60 * 60_000).toISOString(),
-    durationMinutes: initial?.durationMinutes ?? 15,
-    maxAttempts: initial?.maxAttempts ?? 1,
+    durationMinutes: initial?.durationMinutes ?? again?.durationMinutes ?? 15,
+    maxAttempts: initial?.maxAttempts ?? again?.maxAttempts ?? 1,
     // a new assignment's scale starts at the exam's own total (10 unless the teacher chose another)
-    settings: initial?.settings ?? {
-      ...DEFAULT_SETTINGS,
-      scale: first ? suggestedScale(first.slots) : DEFAULT_SETTINGS.scale,
-    },
+    settings:
+      initial?.settings ??
+      (again
+        ? settingsAgain(again.settings)
+        : {
+            ...DEFAULT_SETTINGS,
+            scale: first ? suggestedScale(first.slots) : DEFAULT_SETTINGS.scale,
+          }),
   }));
   const set = (patch: Partial<FormValues>) => setV((x) => ({ ...x, ...patch }));
   // who gets it: the whole class, or students picked from one class or several
@@ -913,7 +985,15 @@ function AssignmentForm({
   }, [s.station.enabled, v.matrixId, slotBodies?.id, loadSlotQuestions]);
   const givenPlan = useMemo(() => planFromSlots(sourceSlots), [sourceSlots]);
   const [plan, setPlan] = useState<PointsPlan>(givenPlan);
-  useEffect(() => setPlan(givenPlan), [givenPlan]);
+  useEffect(() => {
+    // given again: the points it had, as long as the exam still has the same questions
+    const same =
+      again &&
+      v.matrixId === again.matrixId &&
+      again.slots.length === sourceSlots.length &&
+      again.slots.every((x, i) => x.kind === sourceSlots[i]!.kind);
+    setPlan(same ? planFromSlots(again.slots) : givenPlan);
+  }, [givenPlan, again, v.matrixId, sourceSlots]);
   const pointsEditable = kinds.length > 0;
   const pointsChanged = pointsEditable && !samePlan(plan, givenPlan);
   const planSum = planTotal(plan);
@@ -938,7 +1018,9 @@ function AssignmentForm({
   }, [stationMinutes, locked, v.durationMinutes]);
   return (
     <>
-      <DialogTitle>{initial ? "Sửa bài giao" : "Giao bài mới"}</DialogTitle>
+      <DialogTitle>
+        {initial ? "Sửa bài giao" : again ? "Giao lại đề này" : "Giao bài mới"}
+      </DialogTitle>
       <DialogDescription>
         Mọi mốc giờ tính theo giờ Việt Nam (GMT+7) trên máy chủ. Mỗi học sinh nhận một đề rút ngẫu
         nhiên theo ma trận, hoặc với đề từ file Word: cùng các câu nhưng thứ tự đảo riêng.
@@ -1023,6 +1105,11 @@ function AssignmentForm({
                 </option>
               ))}
             </select>
+            {again && givenTo.includes(v.classId) && (
+              <span className="text-xs text-amber-800">
+                Lớp này đã được giao đề này. Vẫn giao lại được nếu thầy cô muốn.
+              </span>
+            )}
           </label>
           <label className="grid gap-1 text-sm">
             Đề (ma trận hoặc đề từ file Word)

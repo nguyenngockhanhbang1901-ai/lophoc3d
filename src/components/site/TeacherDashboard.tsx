@@ -8,14 +8,12 @@ import {
   ChevronRight,
   ClipboardCheck,
   FileText,
-  GraduationCap,
   Hash,
   LayoutList,
   Play,
   Plus,
   Presentation,
   Radio,
-  School,
   Users,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -23,6 +21,7 @@ import type { Tables } from "@/integrations/supabase/types";
 import { MEDIA_KEY_PATTERNS, isMediaKey } from "@/lib/slides/media-library";
 import { Button } from "@/components/ui/button";
 import { HeroArt } from "./brand";
+import { TodayPanel } from "./TodayPanel";
 import { TeacherShell, teacherName } from "./TeacherShell";
 import { FEATURED_LESSONS, LESSON_TITLES } from "./HomeLanding";
 import { LessonThumb } from "./thumbs";
@@ -80,8 +79,6 @@ export function TeacherDashboard({
   onOpenLessons: () => void;
 }) {
   const [custom, setCustom] = useState<Tables<"lessons">[]>([]);
-  const [examClasses, setExamClasses] = useState<number | null>(null);
-  const [query, setQuery] = useState("");
   useEffect(() => {
     let stop = false;
     void supabase
@@ -95,13 +92,6 @@ export function TeacherDashboard({
           setCustom(
             data.filter((l) => !isMediaKey(l.lesson_key) && !(l.lesson_key in LESSON_TITLES)),
           );
-      });
-    void supabase
-      .from("exam_classes")
-      .select("id", { count: "exact", head: true })
-      .eq("archived", false)
-      .then(({ count }) => {
-        if (!stop) setExamClasses(count ?? 0);
       });
     return () => {
       stop = true;
@@ -134,16 +124,9 @@ export function TeacherDashboard({
     ],
     [custom],
   );
-  const q = query.trim().toLowerCase();
-  const shownLessons = (
-    q ? lessons.filter((l) => l.title.toLowerCase().includes(q)) : lessons
-  ).slice(0, q ? 8 : 4);
+  const shownLessons = lessons.slice(0, 4);
   const openRooms = rooms.filter((r) => !r.closed);
-  const shownRooms = (
-    q
-      ? rooms.filter((r) => `${r.title} ${r.code} ${r.lesson_title}`.toLowerCase().includes(q))
-      : openRooms
-  ).slice(0, 3);
+  const shownRooms = openRooms.slice(0, 3);
   const activity = useMemo(
     () =>
       [
@@ -199,17 +182,13 @@ export function TeacherDashboard({
   ];
 
   return (
-    <TeacherShell
-      current="overview"
-      actions={{ lessons: onOpenLessons, classes: onOpenLessons }}
-      search={{ value: query, onChange: setQuery, placeholder: "Tìm kiếm bài giảng, lớp học…" }}
-    >
+    <TeacherShell current="overview" actions={{ lessons: onOpenLessons, classes: onOpenLessons }}>
       <div className="mx-auto grid max-w-[1180px] gap-5">
         <section className="site-hero site-card relative grid items-center gap-4 overflow-hidden px-6 py-4 md:grid-cols-[1fr_320px]">
           <div>
             <h1 className="site-title text-2xl md:text-[28px]">Chào mừng trở lại, {name}! 👋</h1>
             <p className="mt-2 text-sm text-muted-foreground">
-              Cùng khám phá các công cụ hữu ích để tạo nên những giờ học hiệu quả hơn!
+              Dưới đây là những việc của hôm nay.
             </p>
             <p className="mt-4 flex items-center gap-2 text-sm text-[color:var(--site-navy)]">
               <CalendarDays size={16} className="text-primary" />
@@ -220,6 +199,8 @@ export function TeacherDashboard({
             <HeroArt variant="teacher" />
           </div>
         </section>
+
+        <TodayPanel />
 
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {quick.map((item) => {
@@ -264,7 +245,7 @@ export function TeacherDashboard({
             <div className="mb-2 flex items-center justify-between">
               <h2 className="flex items-center gap-2 font-bold text-[color:var(--site-navy)]">
                 <BookOpen size={18} className="text-primary" />
-                {q ? "Bài giảng tìm thấy" : "Bài giảng gần đây"}
+                Bài giảng gần đây
               </h2>
               <button
                 type="button"
@@ -377,75 +358,24 @@ export function TeacherDashboard({
           </section>
         </div>
 
-        <div className="grid gap-5 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
-          <section className="site-card p-4">
-            <h2 className="mb-4 flex items-center gap-2 font-bold text-[color:var(--site-navy)]">
-              <School size={18} className="text-primary" />
-              Thống kê nhanh
-            </h2>
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-              {[
-                {
-                  label: "Lớp học đã tạo",
-                  value: rooms.length,
-                  icon: Users,
-                  tone: "text-violet-600 bg-violet-50",
-                },
-                {
-                  label: "Đang mở",
-                  value: openRooms.length,
-                  icon: Radio,
-                  tone: "text-emerald-600 bg-emerald-50",
-                },
-                {
-                  label: "Bài giảng tự soạn",
-                  value: custom.length,
-                  icon: Presentation,
-                  tone: "text-blue-600 bg-blue-50",
-                },
-                {
-                  label: "Lớp thi online",
-                  value: examClasses,
-                  icon: GraduationCap,
-                  tone: "text-amber-600 bg-amber-50",
-                },
-              ].map((s) => (
-                <div key={s.label} className="rounded-xl border p-3 text-center">
-                  <span
-                    className={`mx-auto mb-2 grid h-9 w-9 place-items-center rounded-full ${s.tone}`}
-                  >
-                    <s.icon size={17} />
-                  </span>
-                  <p className="text-2xl font-bold text-[color:var(--site-navy)]">
-                    {s.value ?? "–"}
-                  </p>
-                  <p className="text-[11px] text-muted-foreground">{s.label}</p>
-                </div>
-              ))}
-            </div>
-          </section>
+        {activity.length > 0 && (
           <section className="site-card p-4">
             <h2 className="mb-3 flex items-center gap-2 font-bold text-[color:var(--site-navy)]">
               <CalendarDays size={18} className="text-primary" />
               Hoạt động gần đây
             </h2>
-            {activity.length === 0 ? (
-              <p className="py-6 text-center text-sm text-muted-foreground">
-                Chưa có hoạt động nào.
-              </p>
-            ) : (
-              <ul className="grid gap-2.5">
-                {activity.map((a, i) => (
-                  <li key={i} className="flex items-center gap-3 text-[13px]">
-                    <a.icon size={16} className={a.tone} />
-                    <span className="min-w-0 flex-1 truncate">{a.text}</span>
-                    <span className="shrink-0 text-[11px] text-muted-foreground">{ago(a.at)}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
+
+            <ul className="grid gap-2.5">
+              {activity.map((a, i) => (
+                <li key={i} className="flex items-center gap-3 text-[13px]">
+                  <a.icon size={16} className={a.tone} />
+                  <span className="min-w-0 flex-1 truncate">{a.text}</span>
+                  <span className="shrink-0 text-[11px] text-muted-foreground">{ago(a.at)}</span>
+                </li>
+              ))}
+            </ul>
           </section>
-        </div>
+        )}
       </div>
     </TeacherShell>
   );

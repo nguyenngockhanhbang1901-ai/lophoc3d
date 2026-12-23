@@ -12,6 +12,8 @@ import { finishAttempt, loadBodies, type AttemptRow } from "./attempt.server";
 import { examDb } from "./db.server";
 import type { StudentAnswer } from "./grading";
 import { questionStats, type QuestionStat } from "./item-stats";
+import { countedScores } from "./counted.server";
+import { questionFlags, spread, type QuestionFlag, type Spread } from "./insights";
 import { matrixSlotsSchema } from "./matrix";
 
 export interface QuestionAnalysis {
@@ -20,6 +22,10 @@ export interface QuestionAnalysis {
   classSize: number;
   papers: number;
   questions: QuestionStat[];
+  /** what stands out about a question, by question id */
+  flags: Record<string, QuestionFlag[]>;
+  /** counted scores out of 10: this class first, then other classes given the same exam */
+  spreads: { classId: string; className: string; title: string; spread: Spread }[];
 }
 
 const FINISHED: AttemptStatus[] = ["submitted", "timeout", "violation"];
@@ -32,7 +38,7 @@ export async function questionAnalysis(
   const db = examDb();
   const { data: a } = await db
     .from("exam_assignments")
-    .select("id,class_id,opens_at,closes_at,settings,slots")
+    .select("id,class_id,matrix_id,title,opens_at,closes_at,settings,slots")
     .eq("id", assignmentId)
     .eq("owner_id", ownerId)
     .maybeSingle();
@@ -40,6 +46,8 @@ export async function questionAnalysis(
   const assignment = a as {
     id: string;
     class_id: string;
+    matrix_id: string | null;
+    title: string;
     opens_at: string;
     closes_at: string;
     settings: unknown;
@@ -120,13 +128,70 @@ export async function questionAnalysis(
   const handedIn = new Set(
     attempts.filter((r) => FINISHED.includes(r.status)).map((r) => r.student_id),
   ).size;
+  const spreads = await spreadsOf(
+    ownerId,
+    assignment,
+    chosen.flatMap((r) =>
+      r.score === null || !settings.scale ? [] : [(Number(r.score) / settings.scale) * 10],
+    ),
+  );
   const closed = windowState(assignment.opens_at, assignment.closes_at, now) === "closed";
   return {
     ready: closed || (!working && names.size > 0 && handedIn >= names.size),
     classSize: names.size,
     papers: papers.length,
     questions,
+    flags: Object.fromEntries(questionFlags(questions)),
+    spreads,
   };
+}
+
+/** The score spread of this class, and of the teacher's other classes given the same exam. */
+async function spreadsOf(
+  ownerId: string,
+  a: { id: string; class_id: string; matrix_id: string | null; title: string },
+  scores: number[],
+): Promise<QuestionAnalysis["spreads"]> {
+  const db = examDb();
+  const [{ data: classRows }, { data: sameRows }] = await Promise.all([
+    db.from("exam_classes").select("id,name").eq("owner_id", ownerId),
+    a.matrix_id
+      ? db
+          .from("exam_assignments")
+          .select("id,class_id,title,settings")
+          .eq("owner_id", ownerId)
+          .eq("matrix_id", a.matrix_id)
+          .neq("id", a.id)
+      : Promise.resolve({ data: [] as unknown[] }),
+  ]);
+  const names = new Map(
+    ((classRows ?? []) as { id: string; name: string }[]).map((c) => [c.id, c.name]),
+  );
+  const others = await Promise.all(
+    ((sameRows ?? []) as { id: string; class_id: string; title: string; settings: unknown }[]).map(
+      async (o) => {
+        const s = readSettings(o.settings);
+        const list = [...(await countedScores(o.id, s)).values()];
+        return {
+          classId: o.class_id,
+          className: names.get(o.class_id) ?? "",
+          title: o.title,
+          spread: spread(s.scale ? list.map((x) => (x / s.scale) * 10) : []),
+        };
+      },
+    ),
+  );
+  return [
+    {
+      classId: a.class_id,
+      className: names.get(a.class_id) ?? "",
+      title: a.title,
+      spread: spread(scores),
+    },
+    ...others
+      .filter((o) => o.spread.papers > 0)
+      .sort((x, y) => x.className.localeCompare(y.className, "vi")),
+  ];
 }
 
 /**
