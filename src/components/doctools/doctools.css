@@ -1,0 +1,38 @@
+.formula-sheet {
+  position: fixed;
+  left: -9000px;
+  top: 0;
+}
+.formula-sheet .sheet {
+  width: max-content;
+  padding: 8px;
+  background: #fff;
+}
+.formula-sheet .sheet > div {
+  padding: 7px 8px;
+}
+.formula-sheet .cell {
+  display: inline-block;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.formula-sheet .cell > i {
+  display: inline-block;
+  width: 0;
+  height: 0;
+}
+.formula-sheet .katex {
+  font-size: 1em;
+}
+/* the letters MathType uses */
+.formula-sheet .katex .mathnormal {
+  font-family: "Times New Roman", "Liberation Serif", KaTeX_Math, serif;
+  font-style: italic;
+}
+.formula-sheet .katex .lcGreek.mathnormal {
+  font-family: "Times New Roman", "Liberation Serif", KaTeX_Math, serif;
+}
+.formula-sheet .katex .text,
+.formula-sheet .katex .mop:not(.op-symbol) {
+  font-family: "Times New Roman", "Liberation Serif", KaTeX_Main, serif;
+}

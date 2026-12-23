@@ -19,6 +19,12 @@ function renders(s: string) {
 
 describe("Word equations to LaTeX", () => {
   const cases: [string, string][] = [
+    [r("sin") + r("2α") + r("=2") + r("sin") + r("α"), "\\sin 2\\alpha =2\\sin \\alpha"],
+    [r("mcosx+lnx"), "m\\cos x+\\ln x"],
+    [
+      `<m:r><m:rPr><m:scr m:val="double-struck"/><m:sty m:val="p"/></m:rPr><m:t>∈Z</m:t></m:r>`,
+      "\\in \\mathbb{Z}",
+    ],
     [r("a∥b, d⊥(α)"), "a\\ss b, d\\perp (\\alpha )"],
     [`<m:sSub><m:e>${r("u")}</m:e><m:sub>${r("n")}</m:sub></m:sSub>`, "{u}_{n}"],
     [`<m:rad><m:deg>${r("3")}</m:deg><m:e>${r("x")}</m:e></m:rad>`, "\\sqrt[3]{x}"],

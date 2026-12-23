@@ -200,6 +200,29 @@ const isTextWord = (w: string) =>
   /\p{L}/u.test(w) && (LATIN_WORD.test(w) || TEXT_WORDS.has(w.toLowerCase()));
 const escText = (w: string) => w.replace(/([\\{}$&#%_^~])/g, "\\$1");
 
+const symbols = (t: string) => Array.from(t, (ch) => SYMBOLS[ch] ?? ch).join("");
+/** A run of letters: function names typed as plain letters ("sinα", "2cosx") are functions. */
+const NAME = /arcsin|arccos|arctan|sinh|cosh|tanh|sin|cos|tan|cot|log|lim|ln/g;
+function letters(t: string): string {
+  if (FUNCTIONS.has(t)) return `\\${t} `;
+  let out = "";
+  let at = 0;
+  for (const m of t.matchAll(NAME)) {
+    out += `${symbols(t.slice(at, m.index))}\\${m[0]} `;
+    at = m.index + m[0].length;
+  }
+  return out + symbols(t.slice(at));
+}
+
+/** The letters of a run; Word keeps ℤ typed from its menu as a Z in "double-struck" script. */
+const DOUBLE: Record<string, string> = { R: "ℝ", N: "ℕ", Z: "ℤ", Q: "ℚ", C: "ℂ" };
+function runText(r: Element): string {
+  const t = children(r, "t")
+    .map((x) => x.textContent ?? "")
+    .join("");
+  return prop(r, "rPr", "scr") === "double-struck" ? t.replace(/[RNZQC]/g, (c) => DOUBLE[c]!) : t;
+}
+
 function textRun(rawIn: string, plain: boolean): string {
   const raw = plainMathLetters(rawIn);
   const word = raw.trim();
@@ -228,7 +251,7 @@ function textRun(rawIn: string, plain: boolean): string {
     } else if (isTextWord(t)) words.push(t);
     else {
       flush();
-      for (const ch of t) out += SYMBOLS[ch] ?? ch;
+      out += /^\p{L}/u.test(t) ? letters(t) : symbols(t);
     }
   });
   flush();
@@ -253,9 +276,7 @@ function convertAll(els: Element[]): string {
     let text = "";
     let j = i;
     for (; j < els.length && els[j]!.localName === "r" && runPlain(els[j]!) === plain; j++)
-      text += children(els[j]!, "t")
-        .map((x) => x.textContent ?? "")
-        .join("");
+      text += runText(els[j]!);
     out += textRun(text, plain);
     i = j - 1;
   }
@@ -283,14 +304,8 @@ export function convert(el: Element): string {
     case "phant":
     case "argPr":
       return el.localName.endsWith("Pr") ? "" : convertAll(children(el));
-    case "r": {
-      const t = children(el, "t")
-        .map((x) => x.textContent ?? "")
-        .join("");
-      const rPr = child(el, "rPr");
-      const plain = !!(rPr && child(rPr, "nor"));
-      return textRun(t, plain);
-    }
+    case "r":
+      return textRun(runText(el), runPlain(el));
     case "f": {
       const type = prop(el, "fPr", "type");
       const num = inner(child(el, "num"));
@@ -338,6 +353,7 @@ export function convert(el: Element): string {
       const body = group(inner(child(el, "e")));
       if (chr === "⏞" || (chr === "⏟" && pos === "top")) return `\\overbrace${body}`;
       if (chr === "⏟") return `\\underbrace${body}`;
+      if (chr === "⏜" || chr === "⌢") return `\\overset{\\frown}${body}`;
       if (chr === "→")
         return pos === "top" ? `\\overrightarrow${body}` : `\\underrightarrow${body}`;
       return body;

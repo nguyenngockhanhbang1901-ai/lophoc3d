@@ -29,6 +29,7 @@ import { Route as ThongKeRouteImport } from './routes/thong-ke'
 import { Route as TrinhChieuRouteImport } from './routes/trinh-chieu'
 import { Route as XemBaiRouteImport } from './routes/xem-bai'
 import { Route as XemSuaBaiRouteImport } from './routes/xem-sua-bai'
+import { Route as XuLyVanBanRouteImport } from './routes/xu-ly-van-ban'
 import { Route as ChuNhiemIndexRouteImport } from './routes/chu-nhiem.index'
 import { Route as ChuNhiemBaoCaoRouteImport } from './routes/chu-nhiem.bao-cao'
 import { Route as ChuNhiemChuyenCanRouteImport } from './routes/chu-nhiem.chuyen-can'
@@ -138,6 +139,11 @@ const XemSuaBaiRoute = XemSuaBaiRouteImport.update({
   path: '/xem-sua-bai',
   getParentRoute: () => rootRouteImport,
 } as any)
+const XuLyVanBanRoute = XuLyVanBanRouteImport.update({
+  id: '/xu-ly-van-ban',
+  path: '/xu-ly-van-ban',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ChuNhiemIndexRoute = ChuNhiemIndexRouteImport.update({
   id: '/chu-nhiem/',
   path: '/chu-nhiem/',
@@ -200,6 +206,7 @@ export interface FileRoutesByFullPath {
   '/trinh-chieu': typeof TrinhChieuRoute
   '/xem-bai': typeof XemBaiRoute
   '/xem-sua-bai': typeof XemSuaBaiRoute
+  '/xu-ly-van-ban': typeof XuLyVanBanRoute
   '/chu-nhiem/bao-cao': typeof ChuNhiemBaoCaoRoute
   '/chu-nhiem/chuyen-can': typeof ChuNhiemChuyenCanRoute
   '/chu-nhiem/danh-gia': typeof ChuNhiemDanhGiaRoute
@@ -230,6 +237,7 @@ export interface FileRoutesByTo {
   '/trinh-chieu': typeof TrinhChieuRoute
   '/xem-bai': typeof XemBaiRoute
   '/xem-sua-bai': typeof XemSuaBaiRoute
+  '/xu-ly-van-ban': typeof XuLyVanBanRoute
   '/chu-nhiem/bao-cao': typeof ChuNhiemBaoCaoRoute
   '/chu-nhiem/chuyen-can': typeof ChuNhiemChuyenCanRoute
   '/chu-nhiem/danh-gia': typeof ChuNhiemDanhGiaRoute
@@ -261,6 +269,7 @@ export interface FileRoutesById {
   '/trinh-chieu': typeof TrinhChieuRoute
   '/xem-bai': typeof XemBaiRoute
   '/xem-sua-bai': typeof XemSuaBaiRoute
+  '/xu-ly-van-ban': typeof XuLyVanBanRoute
   '/chu-nhiem/bao-cao': typeof ChuNhiemBaoCaoRoute
   '/chu-nhiem/chuyen-can': typeof ChuNhiemChuyenCanRoute
   '/chu-nhiem/danh-gia': typeof ChuNhiemDanhGiaRoute
@@ -293,6 +302,7 @@ export interface FileRouteTypes {
     | '/trinh-chieu'
     | '/xem-bai'
     | '/xem-sua-bai'
+    | '/xu-ly-van-ban'
     | '/chu-nhiem/bao-cao'
     | '/chu-nhiem/chuyen-can'
     | '/chu-nhiem/danh-gia'
@@ -323,6 +333,7 @@ export interface FileRouteTypes {
     | '/trinh-chieu'
     | '/xem-bai'
     | '/xem-sua-bai'
+    | '/xu-ly-van-ban'
     | '/chu-nhiem/bao-cao'
     | '/chu-nhiem/chuyen-can'
     | '/chu-nhiem/danh-gia'
@@ -353,6 +364,7 @@ export interface FileRouteTypes {
     | '/trinh-chieu'
     | '/xem-bai'
     | '/xem-sua-bai'
+    | '/xu-ly-van-ban'
     | '/chu-nhiem/bao-cao'
     | '/chu-nhiem/chuyen-can'
     | '/chu-nhiem/danh-gia'
@@ -384,6 +396,7 @@ export interface RootRouteChildren {
   TrinhChieuRoute: typeof TrinhChieuRoute
   XemBaiRoute: typeof XemBaiRoute
   XemSuaBaiRoute: typeof XemSuaBaiRoute
+  XuLyVanBanRoute: typeof XuLyVanBanRoute
   ChuNhiemBaoCaoRoute: typeof ChuNhiemBaoCaoRoute
   ChuNhiemChuyenCanRoute: typeof ChuNhiemChuyenCanRoute
   ChuNhiemDanhGiaRoute: typeof ChuNhiemDanhGiaRoute
@@ -536,6 +549,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof XemSuaBaiRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/xu-ly-van-ban': {
+      id: '/xu-ly-van-ban'
+      path: '/xu-ly-van-ban'
+      fullPath: '/xu-ly-van-ban'
+      preLoaderRoute: typeof XuLyVanBanRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/chu-nhiem/': {
       id: '/chu-nhiem/'
       path: '/chu-nhiem'
@@ -616,6 +636,7 @@ const rootRouteChildren: RootRouteChildren = {
   TrinhChieuRoute: TrinhChieuRoute,
   XemBaiRoute: XemBaiRoute,
   XemSuaBaiRoute: XemSuaBaiRoute,
+  XuLyVanBanRoute: XuLyVanBanRoute,
   ChuNhiemBaoCaoRoute: ChuNhiemBaoCaoRoute,
   ChuNhiemChuyenCanRoute: ChuNhiemChuyenCanRoute,
   ChuNhiemDanhGiaRoute: ChuNhiemDanhGiaRoute,

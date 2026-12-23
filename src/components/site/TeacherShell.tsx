@@ -15,6 +15,7 @@ import {
   Database,
   FileBarChart,
   FileText,
+  FileType2,
   GraduationCap,
   Grid2x2,
   Home,
@@ -59,6 +60,7 @@ export type TeacherNavKey =
   | "homework"
   | "offline"
   | "board"
+  | "doctools"
   | "accounts"
   | "devices"
   | "stats"
@@ -92,6 +94,7 @@ const GROUPS: { title?: string; items: Item[] }[] = [
       { key: "word", label: "Tạo đề thi Word", icon: FileText, href: "/giao-bai#de-thi-word" },
       { key: "board", label: "Sửa bài trực tuyến", icon: Presentation, href: "/sua-bai" },
       { key: "homework", label: "Bài tập về nhà", icon: BookMarked, href: "/bai-tap-ve-nha" },
+      { key: "doctools", label: "Xử lý văn bản", icon: FileType2, href: "/xu-ly-van-ban" },
       {
         key: "offline",
         label: "Chấm điểm & trả bài",
