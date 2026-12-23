@@ -1,6 +1,6 @@
 // "Hôm nay" on the teacher's Tổng quan: open exams and who has not handed in, photos waiting for a
 // mark, what opens next, and how the classes stand.
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import {
@@ -14,6 +14,7 @@ import {
 import { getTeacherStats, getTeacherToday } from "@/lib/exam/insights.functions";
 import type { TeacherStats } from "@/lib/exam/insights.server";
 import type { Today, TodayExam } from "@/lib/exam/today.server";
+import { useRemembered } from "@/lib/remembered";
 import { points, share } from "@/components/exam/ScoreBars";
 
 const time = new Intl.DateTimeFormat("vi-VN", {
@@ -67,32 +68,15 @@ function ExamItem({ e }: { e: TodayExam }) {
 export function TodayPanel() {
   const loadToday = useServerFn(getTeacherToday);
   const loadStats = useServerFn(getTeacherStats);
-  const [today, setToday] = useState<Today | null>(null);
-  const [stats, setStats] = useState<TeacherStats | null>(null);
-  const [failed, setFailed] = useState(false);
+  const { data: today, error: failed, reload } = useRemembered<Today>("today", () => loadToday());
+  const { data: stats } = useRemembered<TeacherStats>("stats||", () => loadStats({ data: {} }));
   useEffect(() => {
-    let stop = false;
-    const load = () =>
-      loadToday()
-        .then((r) => {
-          if (stop) return;
-          setToday(r);
-          setFailed(false);
-        })
-        .catch(() => !stop && setFailed(true));
-    void load();
-    void loadStats({ data: {} })
-      .then((r) => !stop && setStats(r))
-      .catch(() => undefined);
     const t = window.setInterval(
-      () => document.visibilityState === "visible" && void load(),
+      () => document.visibilityState === "visible" && void reload(),
       60_000,
     );
-    return () => {
-      stop = true;
-      window.clearInterval(t);
-    };
-  }, [loadToday, loadStats]);
+    return () => window.clearInterval(t);
+  }, [reload]);
 
   if (!today)
     return failed ? (

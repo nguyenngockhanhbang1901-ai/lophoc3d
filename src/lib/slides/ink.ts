@@ -45,22 +45,3 @@ export function clockText(seconds: number): string {
   const s = Math.max(0, Math.ceil(seconds));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
-
-/** Someone not called yet; when all have been, a new round starts (never the same one twice running). */
-export function pickName<T extends { id: string }>(
-  list: T[],
-  called: string[],
-  random: () => number = Math.random,
-): { who: T; called: string[] } | null {
-  if (!list.length) return null;
-  const done = new Set(called);
-  let free = list.filter((s) => !done.has(s.id));
-  let round = called;
-  if (!free.length) {
-    round = [];
-    const last = called[called.length - 1];
-    free = list.length > 1 ? list.filter((s) => s.id !== last) : list;
-  }
-  const who = free[Math.floor(random() * free.length)]!;
-  return { who, called: [...round, who.id] };
-}

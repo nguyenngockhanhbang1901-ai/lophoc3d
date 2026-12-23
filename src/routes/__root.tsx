@@ -10,6 +10,9 @@ import {
 } from "@tanstack/react-router";
 import { useEffect, type ReactNode } from "react";
 
+import { forgetAll } from "@/lib/remembered";
+import latin400 from "@/assets/fonts/be-vietnam-pro-latin-400-normal.woff2?url";
+import vietnamese400 from "@/assets/fonts/be-vietnam-pro-vietnamese-400-normal.woff2?url";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { supabase } from '@/integrations/supabase/client';
@@ -94,7 +97,14 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "twitter:site", content: "@Lovable" },
     ],
     links: [
-      { rel: 'stylesheet', href: 'https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Noto+Sans:wght@600;700&display=swap' },
+      // the two files the first screen needs, asked for before the stylesheet is read
+      ...[latin400, vietnamese400].map((href) => ({
+        rel: "preload",
+        as: "font" as const,
+        type: "font/woff2",
+        href,
+        crossOrigin: "anonymous" as const,
+      })),
       {
         rel: "stylesheet",
         href: appCss,
@@ -146,6 +156,7 @@ function RootComponent() {
     void supabase.auth.getSession().then(({ data: s }) => guard(s.session?.user.email));
     const { data } = supabase.auth.onAuthStateChange((event, session) => {
       if (event === 'SIGNED_IN' || event === 'USER_UPDATED' || event === 'INITIAL_SESSION') guard(session?.user.email);
+      if (event === 'SIGNED_OUT') forgetAll();
       if (event !== 'SIGNED_IN' && event !== 'SIGNED_OUT' && event !== 'USER_UPDATED') return;
       void router.invalidate();
       window.dispatchEvent(new Event('classroom-auth-changed'));

@@ -1,9 +1,10 @@
 // "Câu từ ngân hàng đề": pick questions of the bank (Word exams included) to become slides.
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { getQuestionBodies, getQuestionCatalog } from "@/lib/exam/insights.functions";
 import type { CatalogRow } from "@/lib/exam/insights.server";
 import { KIND_LABEL, type QuestionBody, type QuestionKind } from "@/lib/exam/questions";
+import { useRemembered } from "@/lib/remembered";
 import { nameKey } from "@/lib/exam/accounts";
 import { MathText } from "../MathText";
 import { share } from "../exam/ScoreBars";
@@ -24,7 +25,8 @@ export function BankSlidesDialog({
 }) {
   const load = useServerFn(getQuestionCatalog);
   const read = useServerFn(getQuestionBodies);
-  const [rows, setRows] = useState<CatalogRow[] | null>(null);
+  const catalog = useRemembered("catalog", () => load());
+  const rows: CatalogRow[] | null = catalog.data?.rows ?? null;
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [search, setSearch] = useState("");
@@ -36,11 +38,6 @@ export function BankSlidesDialog({
   const [picked, setPicked] = useState<string[]>([]);
   const [solution, setSolution] = useState(true);
   const [numbered, setNumbered] = useState(true);
-  useEffect(() => {
-    load()
-      .then((r) => setRows(r.rows))
-      .catch((e) => setError(message(e)));
-  }, [load]);
   const lessonOf = (r: CatalogRow) => r.lesson || r.guess || "";
   const lists = useMemo(() => {
     const sorted = (list: string[]) =>
@@ -138,9 +135,11 @@ export function BankSlidesDialog({
             Học sinh sai nhiều trước
           </label>
         </div>
-        {error && <p className="error-note">{error}</p>}
+        {(error || (!rows && catalog.error)) && (
+          <p className="error-note">{error || catalog.error}</p>
+        )}
         <div className="min-h-40 flex-1 overflow-y-auto rounded-md border">
-          {!rows && !error && (
+          {!rows && !catalog.error && (
             <p className="p-4 text-sm text-muted-foreground">Đang đọc ngân hàng đề…</p>
           )}
           {rows && !found.length && (

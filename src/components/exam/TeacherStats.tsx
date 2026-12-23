@@ -6,6 +6,7 @@ import { AlertTriangle, Tags, WandSparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { getTeacherStats } from "@/lib/exam/insights.functions";
 import type { TeacherStats as Stats } from "@/lib/exam/insights.server";
+import { useRemembered } from "@/lib/remembered";
 import { LEVEL_LABEL } from "@/lib/exam/questions";
 import { RateBar } from "./RateBar";
 import { PracticeExamDialog } from "./PracticeExamDialog";
@@ -28,31 +29,18 @@ export function TeacherStats() {
   const load = useServerFn(getTeacherStats);
   const [classId, setClassId] = useState<string | null>(null);
   const [days, setDays] = useState<number | null>(null);
-  const [data, setData] = useState<Stats | null>(null);
   const [classes, setClasses] = useState<{ id: string; name: string }[]>([]);
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(true);
   const [student, setStudent] = useState<string | null>(() =>
     typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("hs"),
   );
   const [allStudents, setAllStudents] = useState(false);
   const [practice, setPractice] = useState(false);
+  const { data, error, busy } = useRemembered<Stats>(`stats|${classId ?? ""}|${days ?? ""}`, () =>
+    load({ data: { classId, days } }),
+  );
   useEffect(() => {
-    let stop = false;
-    setBusy(true);
-    setError("");
-    load({ data: { classId, days } })
-      .then((r) => {
-        if (stop) return;
-        setData(r);
-        if (!classId) setClasses(r.classes.map((c) => ({ id: c.id, name: c.name })));
-      })
-      .catch((e) => !stop && setError(e instanceof Error ? e.message : "Có lỗi, hãy thử lại"))
-      .finally(() => !stop && setBusy(false));
-    return () => {
-      stop = true;
-    };
-  }, [load, classId, days]);
+    if (data && !classId) setClasses(data.classes.map((c) => ({ id: c.id, name: c.name })));
+  }, [data, classId]);
 
   const withPapers = data?.classes.filter((c) => c.papers > 0) ?? [];
   const attention = data?.attention ?? [];

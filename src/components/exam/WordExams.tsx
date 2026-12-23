@@ -45,10 +45,23 @@ import {
   getWordExamQuestions,
   removeWordExam,
 } from "@/lib/exam/word-exam.functions";
-import { ImportWord, type ImportedForSave } from "./ImportWord";
-import { QuestionView } from "./ExamMath";
+import type { ImportedForSave } from "./ImportWord";
 import { PointsEditor } from "./PointsEditor";
-import { QuestionEditor, type Editing } from "./QuestionEditor";
+import type { Editing } from "./QuestionEditor";
+import { ownPart } from "@/lib/lazy-part";
+
+const ImportWord = ownPart(
+  () => import("./ImportWord"),
+  (m) => m.ImportWord,
+);
+const QuestionEditor = ownPart(
+  () => import("./QuestionEditor"),
+  (m) => m.QuestionEditor,
+);
+const QuestionView = ownPart(
+  () => import("./ExamMath"),
+  (m) => m.QuestionView,
+);
 
 function message(e: unknown): string {
   return e instanceof Error ? e.message : "Có lỗi, hãy thử lại";

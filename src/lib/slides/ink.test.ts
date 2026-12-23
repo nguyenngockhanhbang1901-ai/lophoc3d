@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { clockText, eraseAt, pickName, strokePath, type Stroke } from "./ink";
+import { clockText, eraseAt, strokePath, type Stroke } from "./ink";
 
 const line: Stroke = {
   points: [
@@ -34,17 +34,3 @@ it("erases a stroke touched anywhere along it, and only that", () => {
 });
 it("shows a clock", () =>
   expect([65, 0.2, 600, -3].map(clockText)).toEqual(["1:05", "0:01", "10:00", "0:00"]));
-it("calls everyone once before anyone twice", () => {
-  const list = ["a", "b", "c"].map((id) => ({ id }));
-  let called: string[] = [];
-  const order: string[] = [];
-  for (let i = 0; i < 6; i++) {
-    const r = pickName(list, called)!;
-    order.push(r.who.id);
-    called = r.called;
-  }
-  expect(new Set(order.slice(0, 3)).size).toBe(3);
-  expect(new Set(order.slice(3)).size).toBe(3);
-  expect(order[3]).not.toBe(order[2]);
-  expect(pickName([], [])).toBeNull();
-});

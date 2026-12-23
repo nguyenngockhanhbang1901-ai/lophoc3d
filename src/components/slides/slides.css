@@ -800,14 +800,85 @@
   line-height: 1.1;
   font-variant-numeric: tabular-nums;
 }
-.slide-presenter-panel .name {
-  margin: 10px 0;
-  font-size: 34px;
-  font-weight: 700;
-  line-height: 1.2;
+.slide-presenter-panel .kind {
+  position: absolute;
+  top: 8px;
+  left: 12px;
+  font-size: 11px;
+  opacity: 0.35;
 }
-.slide-presenter-panel .name[data-rolling] {
+.slide-presenter-panel .names {
+  margin: 12px 0;
+  font-size: 32px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+.slide-presenter-panel .names[data-many] {
+  font-size: 23px;
+  line-height: 1.4;
+}
+.slide-presenter-panel .names[data-rolling] {
   opacity: 0.55;
+}
+.slide-presenter-panel .names li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 4px 10px;
+}
+.slide-presenter-panel .names button {
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.6;
+}
+.slide-presenter-panel .names button[aria-pressed="true"] {
+  background: #15803d;
+}
+.slide-presenter-panel[data-wide] {
+  width: min(860px, calc(100vw - 32px));
+  max-width: min(860px, calc(100vw - 32px));
+}
+.slide-presenter-panel .groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 10px;
+  max-height: 62vh;
+  margin: 12px 0;
+  overflow-y: auto;
+  text-align: left;
+}
+.slide-presenter-panel .groups li {
+  display: grid;
+  align-content: start;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.1);
+}
+.slide-presenter-panel .stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+.slide-presenter-panel .row .stepper button {
+  min-height: 30px;
+  padding: 4px 8px;
+}
+.slide-presenter-panel .foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 12px;
+  margin-top: 10px;
+  font-size: 13px;
+  opacity: 0.85;
+}
+.slide-presenter-panel .foot button {
+  text-decoration: underline;
 }
 .slide-presenter-panel .row {
   display: flex;

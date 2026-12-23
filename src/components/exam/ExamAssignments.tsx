@@ -18,10 +18,8 @@ import {
   Trash2,
   Undo2,
 } from "lucide-react";
-import { ReviewQuestionCard } from "./ExamReview";
 import { PointsEditor } from "./PointsEditor";
 import { NumberInput } from "./NumberInput";
-import { StationEditor } from "./StationEditor";
 import { BonusTiersEditor, defaultTiers, editableTiers, tiersProblem } from "./BonusTiersEditor";
 import { getSlotQuestions } from "@/lib/exam/word-exam.functions";
 import type { QuestionBody } from "@/lib/exam/questions";
@@ -38,10 +36,7 @@ import {
 import { WordExams } from "./WordExams";
 import { StudentPicker, type PickedStudent } from "./StudentPicker";
 import { listClassStudents } from "@/lib/exam/classes.functions";
-import { CorrectionDialog } from "@/components/homework/CorrectionDialog";
 import { deleteHomework, saveCorrection } from "@/lib/homework/homework.functions";
-import { ExamRace } from "./ExamRace";
-import { QuestionStats } from "./QuestionStats";
 // the print view and the camera scanner (QR reader) load only when a paper exam needs them
 const HomeworkResults = lazy(() =>
   import("@/components/homework/TeacherHomework").then((m) => ({ default: m.HomeworkResults })),
@@ -59,7 +54,6 @@ function analysisReady(a: AssignmentSummary): boolean {
 }
 import type { AttemptDetail } from "@/lib/exam/review.server";
 import { paperScanPhoto } from "@/lib/exam/paper.functions";
-import { PaperAnswerFix } from "./PaperAnswerEditor";
 import { paperSummary, type MissedQuestion, type ReviewQuestion } from "@/lib/exam/review";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -93,6 +87,33 @@ import {
   type GradebookMode,
 } from "@/lib/exam/assignment";
 import { formatPoints, suggestedScale } from "@/lib/exam/matrix";
+import { ownPart } from "@/lib/lazy-part";
+
+// fetched when opened: the page itself stays light
+const ReviewQuestionCard = ownPart(
+  () => import("./ExamReview"),
+  (m) => m.ReviewQuestionCard,
+);
+const StationEditor = ownPart(
+  () => import("./StationEditor"),
+  (m) => m.StationEditor,
+);
+const CorrectionDialog = ownPart(
+  () => import("@/components/homework/CorrectionDialog"),
+  (m) => m.CorrectionDialog,
+);
+const ExamRace = ownPart(
+  () => import("./ExamRace"),
+  (m) => m.ExamRace,
+);
+const QuestionStats = ownPart(
+  () => import("./QuestionStats"),
+  (m) => m.QuestionStats,
+);
+const PaperAnswerFix = ownPart(
+  () => import("./PaperAnswerEditor"),
+  (m) => m.PaperAnswerFix,
+);
 
 function message(e: unknown): string {
   return e instanceof Error ? e.message : "Có lỗi, hãy thử lại";

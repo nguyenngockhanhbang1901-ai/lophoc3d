@@ -29,6 +29,7 @@ import {
   Plus,
   FileUp,
   ChartSpline,
+  Dices,
   Library,
   Presentation,
   Redo2,
@@ -126,6 +127,7 @@ import { ElementInspector } from "./ElementInspector";
 import { AnimationPanel } from "./AnimationPanel";
 import { BankSlidesDialog } from "./BankSlidesDialog";
 import { GraphDialog } from "./GraphDialog";
+import { NameSettings } from "./NameSettings";
 import { ShapeMenu, TableMenu } from "./InsertMenus";
 import { questionSlides } from "@/lib/slides/question-slides";
 import { ImportPptxDialog } from "./ImportPptxDialog";
@@ -226,6 +228,7 @@ export function SlideEditor({
   const [gameOpen, setGameOpen] = useState(false);
   const [graphFor, setGraphFor] = useState<{ elementId: string | null } | null>(null);
   const [bankOpen, setBankOpen] = useState(false);
+  const [namesOpen, setNamesOpen] = useState(false);
   const [solidFor, setSolidFor] = useState<string | null>(null);
   const pending = useRef<Pending | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -886,6 +889,9 @@ export function SlideEditor({
               title: "Trình chiếu từ slide đang chọn (Shift+F5)",
             })}
             {tool("Xem bài giảng", <BookOpen />, () => openViewer("lecture"))}
+            {tool("Cài đặt gọi tên", <Dices />, () => setNamesOpen(true), {
+              title: "Chọn cách gọi tên học sinh trước khi trình chiếu",
+            })}
           </>,
         )}
       </>
@@ -1240,6 +1246,7 @@ export function SlideEditor({
           onSave={saveGraph}
         />
       ) : null}
+      {namesOpen && <NameSettings onClose={() => setNamesOpen(false)} />}
       {bankOpen && slide ? (
         <BankSlidesDialog onClose={() => setBankOpen(false)} onInsert={insertQuestions} />
       ) : null}

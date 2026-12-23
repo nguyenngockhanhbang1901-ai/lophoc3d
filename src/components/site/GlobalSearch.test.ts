@@ -1,6 +1,6 @@
 import { expect, it, vi } from "vitest";
 vi.mock("@/lib/exam/insights.functions", () => ({ getSearchIndex: vi.fn() }));
-const { findHits } = await import("./GlobalSearch");
+const { findHits } = await import("./SearchDialog");
 const { studentTodo } = await import("@/lib/exam/todo");
 
 it("finds by every word, without marks, and links to where the thing is", () => {

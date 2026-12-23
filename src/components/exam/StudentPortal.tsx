@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import {
   ArrowRight,
@@ -28,8 +28,6 @@ import { displayDate } from "@/lib/exam/roster";
 import { myHomework } from "@/lib/homework/homework.functions";
 import type { MyHwItem } from "@/lib/homework/homework.server";
 import { studentTodo } from "@/lib/exam/todo";
-import { PracticeWrong } from "./PracticeWrong";
-import { AssignedList, ExamFlow } from "./StudentExam";
 import {
   myAssignments,
   myHistory,
@@ -43,17 +41,41 @@ import { readStudentToken, writeStudentToken } from "@/lib/exam/student-token";
 import { getDeviceId } from "@/lib/exam/device-id";
 import { LoginScreen } from "@/components/site/LoginScreen";
 import { AuthorCredit, SiteLogo } from "@/components/site/brand";
-import { HistoryList } from "./StudentHistory";
-import { OfflineTestsList } from "@/components/offline/StudentOffline";
-import { GradesList } from "./StudentGrades";
 import { LessonList } from "./StudentLessons";
-import { StudentHomeworkList } from "@/components/homework/StudentHomework";
 import type { Notice } from "@/lib/exam/retakes.server";
 import { passwordProblem } from "@/lib/exam/accounts";
 import { inAppBrowser } from "@/lib/exam/anticheat";
 import { mixAhead, sendLeftovers, unfinishedHere } from "@/lib/exam/local-client";
 import { isNetworkError, withTimeout } from "@/lib/exam/request";
 import { RealBrowser } from "./RealBrowser";
+import { lazyPart, whenIdle } from "@/lib/lazy-part";
+
+// the home page shows first; the exam screen (with the formula typesetter) follows while the
+// student reads it, so it is on the device before an exam opens
+const loadExam = () => import("./StudentExam");
+const AssignedList = lazyPart(loadExam, (m) => m.AssignedList);
+const ExamFlow = lazyPart(loadExam, (m) => m.ExamFlow);
+const PracticeWrong = lazyPart(
+  () => import("./PracticeWrong"),
+  (m) => m.PracticeWrong,
+);
+const HistoryList = lazyPart(
+  () => import("./StudentHistory"),
+  (m) => m.HistoryList,
+);
+const OfflineTestsList = lazyPart(
+  () => import("@/components/offline/StudentOffline"),
+  (m) => m.OfflineTestsList,
+);
+const GradesList = lazyPart(
+  () => import("./StudentGrades"),
+  (m) => m.GradesList,
+);
+const StudentHomeworkList = lazyPart(
+  () => import("@/components/homework/StudentHomework"),
+  (m) => m.StudentHomeworkList,
+);
+const LOADING = <p className="p-4 text-muted-foreground">Đang tải…</p>;
 
 const NO_PROFILE: StudentProfile = {
   fullName: "",
@@ -100,6 +122,8 @@ function Portal() {
   /** "Sửa bài" chosen on an exam: opens inside Bài tập về nhà */
   const [fixing, setFixing] = useState<string | null>(null);
   const [lessonToOpen, setLessonToOpen] = useState<string | null>(null);
+
+  useEffect(() => whenIdle(() => void loadExam().catch(() => undefined)), []);
 
   const signOut = useCallback((why = "") => {
     writeToken("");
@@ -212,13 +236,15 @@ function Portal() {
   if (openAssignment)
     return (
       <div className="site-page px-4 py-4">
-        <ExamFlow
-          token={token}
-          assignmentId={openAssignment}
-          studentName={profile.fullName}
-          studentUsername={profile.username}
-          onExit={() => setOpenAssignment(null)}
-        />
+        <Suspense fallback={LOADING}>
+          <ExamFlow
+            token={token}
+            assignmentId={openAssignment}
+            studentName={profile.fullName}
+            studentUsername={profile.username}
+            onExit={() => setOpenAssignment(null)}
+          />
+        </Suspense>
       </div>
     );
 
@@ -338,65 +364,67 @@ function Portal() {
               Còn {leftovers} bài đang gửi về máy chủ. Em giữ trang này mở khi có mạng để gửi xong.
             </p>
           )}
-          {tab === "home" && (
-            <Overview
-              token={token}
-              profile={profile}
-              notices={notices}
-              lessonToOpen={lessonToOpen}
-              onOpenLesson={setLessonToOpen}
-              onOpenExam={setOpenAssignment}
-              onOpenHomework={(id) => {
-                setTab("homework");
-                setFixing(id);
-              }}
-              onShowAll={pick}
-            />
-          )}
-          {tab === "assigned" && (
-            <AssignedList
-              token={token}
-              student={profile.username}
-              onOpen={setOpenAssignment}
-              onFix={(id) => {
-                setTab("homework");
-                setFixing(id);
-              }}
-            />
-          )}
-          {tab === "homework" && (
-            <StudentHomeworkList key={fixing ?? "all"} token={token} initial={fixing} />
-          )}
-          {tab === "practice" && <PracticeWrong token={token} student={profile.username} />}
-          {tab === "history" && (
-            <div className="space-y-6">
-              <section>
-                <h2 className="mb-3 text-lg font-semibold">Sổ điểm môn học</h2>
-                <GradesList token={token} />
-              </section>
-              <section>
-                <h2 className="mb-3 text-lg font-semibold">Bài kiểm tra offline</h2>
-                <OfflineTestsList token={token} />
-              </section>
-              <section>
-                <h2 className="mb-3 text-lg font-semibold">Bài thi trực tuyến</h2>
-                <HistoryList token={token} withChart />
-              </section>
-            </div>
-          )}
-          {tab === "notices" && (
-            <NoticeList
-              notices={notices}
-              onOpen={setOpenAssignment}
-              onOpenLesson={(id) => {
-                setLessonToOpen(id);
-                setTab("home");
-              }}
-            />
-          )}
-          {tab === "me" && (
-            <ProfileTab profile={profile} token={token} onExpired={(why) => signOut(why)} />
-          )}
+          <Suspense fallback={LOADING}>
+            {tab === "home" && (
+              <Overview
+                token={token}
+                profile={profile}
+                notices={notices}
+                lessonToOpen={lessonToOpen}
+                onOpenLesson={setLessonToOpen}
+                onOpenExam={setOpenAssignment}
+                onOpenHomework={(id) => {
+                  setTab("homework");
+                  setFixing(id);
+                }}
+                onShowAll={pick}
+              />
+            )}
+            {tab === "assigned" && (
+              <AssignedList
+                token={token}
+                student={profile.username}
+                onOpen={setOpenAssignment}
+                onFix={(id) => {
+                  setTab("homework");
+                  setFixing(id);
+                }}
+              />
+            )}
+            {tab === "homework" && (
+              <StudentHomeworkList key={fixing ?? "all"} token={token} initial={fixing} />
+            )}
+            {tab === "practice" && <PracticeWrong token={token} student={profile.username} />}
+            {tab === "history" && (
+              <div className="space-y-6">
+                <section>
+                  <h2 className="mb-3 text-lg font-semibold">Sổ điểm môn học</h2>
+                  <GradesList token={token} />
+                </section>
+                <section>
+                  <h2 className="mb-3 text-lg font-semibold">Bài kiểm tra offline</h2>
+                  <OfflineTestsList token={token} />
+                </section>
+                <section>
+                  <h2 className="mb-3 text-lg font-semibold">Bài thi trực tuyến</h2>
+                  <HistoryList token={token} withChart />
+                </section>
+              </div>
+            )}
+            {tab === "notices" && (
+              <NoticeList
+                notices={notices}
+                onOpen={setOpenAssignment}
+                onOpenLesson={(id) => {
+                  setLessonToOpen(id);
+                  setTab("home");
+                }}
+              />
+            )}
+            {tab === "me" && (
+              <ProfileTab profile={profile} token={token} onExpired={(why) => signOut(why)} />
+            )}
+          </Suspense>
         </main>
         <footer className="flex justify-end px-6 pb-4">
           <AuthorCredit />

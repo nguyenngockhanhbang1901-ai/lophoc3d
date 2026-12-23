@@ -111,6 +111,15 @@ export const createPracticeExam = createServerFn({ method: "POST" })
     return makePracticeExam(context.userId, data);
   });
 
+/** Averages and times spoken of a class, for the name picker of the slide show. */
+export const getCallHints = createServerFn({ method: "POST" })
+  .middleware([requireOwner])
+  .inputValidator(z.object({ classId: uuid }))
+  .handler(async ({ data, context }) => {
+    const { callHints } = await import("@/lib/gradebook/call-hints.server");
+    return callHints(context.userId, data.classId);
+  });
+
 // ---------- student ----------
 
 const token = z.string().regex(/^[0-9a-f]{64}$/);

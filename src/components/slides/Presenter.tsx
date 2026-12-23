@@ -6,12 +6,12 @@ import { ChevronLeft, ChevronRight, LayoutGrid, X } from "lucide-react";
 import { showTimeline } from "@/lib/slides/animation";
 import { allSlides } from "@/lib/slides/model";
 import type { SlideContent } from "@/lib/slides/types";
+import { NameCaller } from "./NameCaller";
 import { SlideCanvas } from "./SlideCanvas";
 import {
   BOARD,
   Countdown,
   InkLayer,
-  RandomName,
   ToolButtons,
   useInk,
   type Panel,
@@ -120,6 +120,8 @@ export function Presenter({
         (e.target as HTMLElement | null)?.closest?.(".slide-presenter-panel")
       )
         return;
+      // with the name picker open the digits change how it picks (NameCaller reads them)
+      if (panel === "names" && /^[1-9]$/.test(k)) return;
       if (/^[0-9]$/.test(k)) {
         setTyped((t) => (t + k).slice(-4));
         return;
@@ -143,7 +145,7 @@ export function Presenter({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [grid, typed, last, slides.length, goSlide, close, tool, board, undoInk]);
+  }, [grid, typed, last, slides.length, goSlide, close, tool, board, undoInk, panel]);
 
   // the small bar shows on mouse movement and hides again
   const wake = () => {
@@ -208,7 +210,7 @@ export function Presenter({
             }}
           />
         )}
-        {panel === "names" && <RandomName onClose={() => setPanel(null)} />}
+        {panel === "names" && <NameCaller onClose={() => setPanel(null)} />}
       </div>
       <div className="slide-presenter-bar" data-shown={bar || tool || undefined}>
         <button
