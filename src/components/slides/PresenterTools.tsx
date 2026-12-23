@@ -8,37 +8,48 @@ import {
   Pen,
   Play,
   Presentation,
+  Smartphone,
   Timer,
   Trash2,
   Undo2,
+  Vote,
   X,
   Zap,
 } from "lucide-react";
 import { INK_H, INK_W, clockText, eraseAt, strokePath, type Stroke } from "@/lib/slides/ink";
 
 export type Tool = "pen" | "mark" | "erase" | "laser" | null;
-export type Panel = "timer" | "names" | null;
+export type Panel = "timer" | "names" | "vote" | "phone" | null;
 const PEN_COLORS: [string, string][] = [
   ["#dc2626", "đỏ"],
   ["#1d4ed8", "xanh"],
   ["#0f172a", "đen"],
   ["#15803d", "lục"],
 ];
-export const BOARD = "bang-trang";
+import { BOARD_KEY } from "@/lib/slides/ink-slides";
+export const BOARD = BOARD_KEY;
 
 /** Everything written, by slide (and the whiteboard under BOARD). */
-export function useInk() {
+export function useInk(onWrite?: (key: string, strokes: Stroke[]) => void) {
   const [ink, setInk] = useState<Record<string, Stroke[]>>({});
-  const change = useCallback(
-    (key: string, fn: (s: Stroke[]) => Stroke[]) =>
-      setInk((all) => {
-        const before = all[key] ?? [];
-        const next = fn(before);
-        return next === before ? all : { ...all, [key]: next };
-      }),
-    [],
-  );
-  return { ink, change };
+  const tell = useRef(onWrite);
+  tell.current = onWrite;
+  const now = useRef(ink);
+  now.current = ink;
+  const change = useCallback((key: string, fn: (s: Stroke[]) => Stroke[]) => {
+    const before = now.current[key] ?? [];
+    const next = fn(before);
+    if (next === before) return;
+    now.current = { ...now.current, [key]: next };
+    setInk(now.current);
+    tell.current?.(key, next);
+  }, []);
+  /** writing that came from the other window */
+  const put = useCallback((key: string, strokes: Stroke[]) => {
+    now.current = { ...now.current, [key]: strokes };
+    setInk(now.current);
+  }, []);
+  return { ink, change, put };
 }
 
 export function InkLayer({
@@ -214,6 +225,12 @@ export function ToolButtons({
       {button("Gọi tên ngẫu nhiên", "R", <Dices />, panel === "names", () =>
         setPanel(panel === "names" ? null : "names"),
       )}
+      {button("Hỏi nhanh bằng thẻ A B C D", "Q", <Vote />, panel === "vote", () =>
+        setPanel(panel === "vote" ? null : "vote"),
+      )}
+      {button("Điều khiển bằng điện thoại", null, <Smartphone />, panel === "phone", () =>
+        setPanel(panel === "phone" ? null : "phone"),
+      )}
       <i className="slide-presenter-sep" />
     </>
   );
@@ -239,7 +256,17 @@ function chime() {
 }
 
 /** The clock keeps going while the slides move on. */
-export function Countdown({ onClose }: { onClose: () => void }) {
+export function Countdown({
+  onClose,
+  order,
+  onRun,
+}: {
+  onClose: () => void;
+  /** a countdown asked for from the phone or the teacher's screen */
+  order?: { seconds: number; n: number } | null;
+  /** when the running clock ends (null: stopped), for those screens */
+  onRun?: (end: number | null) => void;
+}) {
   const [total, setTotal] = useState<number | null>(null);
   /** running: when it ends; paused: seconds left */
   const [end, setEnd] = useState<number | null>(null);
@@ -266,6 +293,17 @@ export function Countdown({ onClose }: { onClose: () => void }) {
     setLeft(seconds);
     setEnd(Date.now() + seconds * 1000);
   };
+  const startNow = useRef(start);
+  startNow.current = start;
+  useEffect(() => {
+    if (order) startNow.current(order.seconds);
+  }, [order]);
+  const told = useRef(onRun);
+  told.current = onRun;
+  useEffect(() => {
+    told.current?.(end);
+    return () => told.current?.(null);
+  }, [end]);
   const minutes = Number(custom.replace(",", "."));
   const customOk = minutes > 0 && minutes <= 180;
   const over = total !== null && left <= 0;

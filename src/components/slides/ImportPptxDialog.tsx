@@ -1,4 +1,4 @@
-// "Nhập từ PowerPoint": read a .pptx in the browser, show every slide as it will look on the web
+// "Nhập từ PowerPoint, Word": read a .pptx (or a .docx, cut into slides by from-word.ts) in the browser, show every slide as it will look on the web
 // with a report of what changed, then send its pictures to the lessons' picture store and hand
 // the finished lesson to the editor. Nothing is saved before "Lưu thành bài giảng".
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -12,6 +12,7 @@ import { Input } from "../ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../ui/dialog";
 import { SlideCanvas } from "./SlideCanvas";
 import { uploadLessonImages } from "./media-files";
+import { domMeasure } from "./measure";
 
 const MAX_FILE = 100 * 1024 * 1024;
 const MEDIA_PREFIX = "pptx:";
@@ -28,6 +29,42 @@ export function mapPictures(content: SlideContent, fn: (src: string) => string):
         elements: s.elements.map((e) => (e.src ? { ...e, src: fn(e.src) } : e)),
       })),
     })),
+  };
+}
+
+/** A Word lesson plan, given the shape of a PowerPoint import. */
+async function readWord(bytes: Uint8Array, name: string): Promise<ImportResult> {
+  const { readDocx, imageMime } = await import("@/lib/exam/docx-reader");
+  const { WORD_MEDIA, lessonFromWord } = await import("@/lib/slides/from-word");
+  const { refitSlide } = await import("@/lib/slides/fit");
+  const doc = readDocx(bytes);
+  const lesson = lessonFromWord(doc, name, domMeasure);
+  const slides = lesson.content.activities.flatMap((a) => a.slides);
+  const words = slides.flatMap((s) => s.elements.map((e) => e.text)).join("\n");
+  return {
+    title: lesson.title,
+    content: mapPictures(
+      {
+        ...lesson.content,
+        activities: lesson.content.activities.map((a) => ({
+          ...a,
+          slides: a.slides.map((s) => refitSlide(s, domMeasure)),
+        })),
+      },
+      (src) => src.replace(WORD_MEDIA, MEDIA_PREFIX),
+    ),
+    media: [...new Set(lesson.pictures)].flatMap((path) => {
+      const bytes = doc.media.get(path);
+      return bytes ? [{ path, mime: imageMime(path) ?? "image/png", bytes }] : [];
+    }),
+    report: {
+      slides: slides.length,
+      elements: slides.reduce((n, s) => n + s.elements.length, 0),
+      pictures: lesson.pictures.length,
+      formulas: Math.floor((words.split("$").length - 1) / 2),
+      dropped: lesson.lost ? { "Công thức hoặc hình kiểu cũ không đọc được": lesson.lost } : {},
+      fonts: [],
+    },
   };
 }
 
@@ -84,11 +121,13 @@ export function ImportPptxDialog({
     setFile(f);
     setResult(null);
     setError("");
-    if (!/\.pptx$/i.test(f.name)) {
+    if (!/\.(pptx|docx)$/i.test(f.name)) {
       setError(
-        /\.ppt$/i.test(f.name)
-          ? "File .ppt cũ: hãy mở bằng PowerPoint, chọn Lưu thành (Save As) dạng .pptx rồi gửi lại."
-          : "Hãy chọn file PowerPoint .pptx",
+        /\.doc$/i.test(f.name)
+          ? "File .doc cũ: hãy mở bằng Word, chọn Lưu thành (Save As) dạng .docx rồi gửi lại."
+          : /\.ppt$/i.test(f.name)
+            ? "File .ppt cũ: hãy mở bằng PowerPoint, chọn Lưu thành (Save As) dạng .pptx rồi gửi lại."
+            : "Hãy chọn file PowerPoint .pptx hoặc Word .docx",
       );
       return;
     }
@@ -104,8 +143,12 @@ export function ImportPptxDialog({
       const bytes = new Uint8Array(await f.arrayBuffer());
       // let the page draw "Đang đọc" before the work starts
       await new Promise((r) => setTimeout(r, 30));
-      const { importPptx } = await import("@/lib/slides/pptx/convert");
-      const r = importPptx(bytes, f.name);
+      let r: ImportResult;
+      if (/\.docx$/i.test(f.name)) r = await readWord(bytes, f.name);
+      else {
+        const { importPptx } = await import("@/lib/slides/pptx/convert");
+        r = importPptx(bytes, f.name);
+      }
       setResult(r);
       setTitle(r.title);
     } catch (e) {
@@ -151,20 +194,21 @@ export function ImportPptxDialog({
   return (
     <Dialog open onOpenChange={(o) => !o && !busy && onClose()}>
       <DialogContent className="flex max-h-[94vh] max-w-5xl flex-col gap-3">
-        <DialogTitle>Nhập bài giảng từ PowerPoint</DialogTitle>
+        <DialogTitle>Nhập bài giảng từ PowerPoint hoặc Word</DialogTitle>
         <DialogDescription>
-          Chọn file .pptx. Web chuyển từng slide thành bài giảng số: chữ, công thức, hình vẽ, ảnh,
-          bảng, nền; mọi hiệu ứng xuất hiện thành hiệu ứng chung của web (bấm Enter để hiện) theo
-          đúng thứ tự trong PowerPoint. Sau khi lưu vẫn sửa được mọi thứ trên web.
+          Chọn file .pptx hoặc .docx. Web chuyển từng slide thành bài giảng số: chữ, công thức, hình
+          vẽ, ảnh, bảng, nền; mọi hiệu ứng xuất hiện thành hiệu ứng chung của web (bấm Enter để
+          hiện) theo đúng thứ tự trong PowerPoint. File Word (.docx) được tách thành slide theo các
+          đề mục, công thức giữ nguyên là công thức. Sau khi lưu vẫn sửa được mọi thứ trên web.
         </DialogDescription>
 
         <div className="flex flex-wrap items-center gap-2">
           <label className="inline-flex cursor-pointer items-center gap-2 rounded-md border px-3 py-2 text-sm hover:bg-accent">
             <FileUp size={16} />
-            {file ? file.name : "Chọn file PowerPoint (.pptx)"}
+            {file ? file.name : "Chọn file .pptx hoặc .docx"}
             <input
               type="file"
-              accept=".pptx,application/vnd.openxmlformats-officedocument.presentationml.presentation"
+              accept=".pptx,.docx,application/vnd.openxmlformats-officedocument.presentationml.presentation"
               className="sr-only"
               disabled={busy}
               onChange={(e) => {
@@ -193,7 +237,7 @@ export function ImportPptxDialog({
             {(dropped.length > 0 || result.report.fonts.length > 0) && (
               <div className="rounded-md border border-amber-300 bg-amber-50 p-2 text-xs text-amber-900">
                 <p className="flex items-center gap-1 font-medium">
-                  <TriangleAlert size={14} /> Khác với PowerPoint
+                  <TriangleAlert size={14} /> Khác với file gốc
                 </p>
                 <ul className="ml-5 list-disc">
                   {dropped.map(([what, n]) => (

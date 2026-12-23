@@ -305,6 +305,7 @@ export function ElementView({
   number,
   shown,
   lite = false,
+  still,
 }: {
   el: SlideElement;
   visible: boolean;
@@ -312,6 +313,8 @@ export function ElementView({
   number?: number;
   /** thumbnails: a 3D model is only a labelled box (no 3D scene is started) */
   lite?: boolean;
+  /** printing: the picture standing in for a 3D model */
+  still?: string | undefined;
   /** "Từng đoạn": how many paragraphs are on screen (all when undefined) */
   shown?: number | undefined;
 }) {
@@ -380,7 +383,9 @@ export function ElementView({
         ) : null
       ) : // a 3D scene only starts once it is on screen
       el.modelId || el.src ? (
-        lite ? (
+        still ? (
+          <img className="slide-image" src={still} alt={modelName(el.modelId)} />
+        ) : lite ? (
           <div className="slide-lite-model">{modelName(el.modelId)}</div>
         ) : visible || edit ? (
           <ModelView id={el.modelId} src={el.src} solid={el.solid} />
@@ -406,6 +411,7 @@ export function SlideCanvas({
   className = "",
   children,
   lite = false,
+  stills,
 }: {
   slide: Slide;
   step?: number;
@@ -415,6 +421,8 @@ export function SlideCanvas({
   children?: ReactNode;
   /** thumbnails: no 3D scenes, no fading */
   lite?: boolean;
+  /** printing: pictures of the 3D models, by element id (stills.tsx) */
+  stills?: ReadonlyMap<string, string> | undefined;
 }) {
   const shown = edit ? null : visibleIds(slide, step);
   const parts = edit ? null : shownParagraphs(slide, step);
@@ -434,6 +442,7 @@ export function SlideCanvas({
           edit={edit}
           shown={parts?.get(el.id)}
           lite={lite}
+          still={stills?.get(el.id)}
           {...(numbers?.has(el.id) ? { number: numbers.get(el.id) as number } : {})}
         />
       ))}

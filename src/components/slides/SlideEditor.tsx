@@ -5,49 +5,56 @@ import {
   AlignCenter,
   AlignLeft,
   AlignRight,
-  Bold,
-  ChevronsDown,
-  ChevronsUp,
-  CopyPlus,
-  Eraser,
-  Italic,
-  Layers,
-  ListOrdered,
-  MonitorPlay,
-  PaintBucket,
-  Paintbrush,
-  PenLine,
   ArrowDown,
   ArrowUp,
+  Bold,
   BookOpen,
   Box as BoxIcon,
+  ChartSpline,
+  ChevronsDown,
+  ChevronsUp,
+  CircleDot,
   ClipboardList,
   Copy,
+  CopyPlus,
+  Dices,
+  Diff,
+  Eraser,
+  FileDown,
+  FileUp,
+  Files,
+  FolderOpen,
+  History as HistoryIcon,
   ImagePlus,
+  Italic,
+  Layers,
   LayoutTemplate,
+  Library,
+  ListChecks,
+  ListOrdered,
+  MonitorPlay,
+  MonitorSmartphone,
+  PaintBucket,
+  Paintbrush,
+  Palette,
+  PenLine,
   Play,
   Plus,
-  FileUp,
-  ChartSpline,
-  CircleDot,
-  Diff,
-  ListChecks,
-  Shapes,
-  TrendingUp,
-  Video,
-  Dices,
-  Files,
-  Library,
   Presentation,
+  QrCode,
   Redo2,
   RotateCcw,
+  Shapes,
   Trash2,
+  TrendingUp,
   Type,
   Undo2,
+  Video,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import {
   addActivity,
+  allSlides,
   addElement,
   insertSlidesAfter,
   addSlide,
@@ -119,7 +126,7 @@ import {
 import { SlideCanvas } from "./SlideCanvas";
 import { SlideThumbs } from "./SlideThumbs";
 import { SelectionPane } from "./SelectionPane";
-import { Presenter, enterFullscreen } from "./Presenter";
+import { Presenter, enterFullscreen, type ShowResult } from "./Presenter";
 
 const NO_NUMBERS: ReadonlyMap<string, number> = new Map();
 type RibbonTab = "home" | "insert" | "design" | "anim" | "show";
@@ -152,6 +159,18 @@ import {
 import { ShapeMenu, TableMenu } from "./InsertMenus";
 import { questionSlides } from "@/lib/slides/question-slides";
 import { ImportPptxDialog } from "./ImportPptxDialog";
+import { NewLessonDialog } from "./NewLessonDialog";
+import { LessonsDialog } from "./LessonsDialog";
+import { ThemePicker } from "./ThemePicker";
+import { VersionsDialog } from "./VersionsDialog";
+import { ExportDialog } from "./ExportDialog";
+import { PrintCards } from "./PrintCards";
+import { EndShowDialog, worthAsking } from "./EndShowDialog";
+import { PresenterConsole, openProjector } from "./PresenterConsole";
+import { keepInk } from "@/lib/slides/ink-slides";
+import { applyTheme, themeNew } from "@/lib/slides/theme";
+import { COPY_EVERY_MS } from "@/lib/slides/versions";
+import { keepLessonVersion } from "@/lib/slides/versions.functions";
 import { LayoutPicker } from "./LayoutPicker";
 import { MediaDialog, type MediaKind, type MediaLibrary, type MediaPick } from "./MediaDialog";
 import {
@@ -170,6 +189,30 @@ import { SolidExtrasDialog } from "../solids/SolidExtrasDialog";
 import { clampBox } from "@/lib/slides/boxes";
 import { solidFigure } from "@/lib/solids/catalog";
 import { SOLID_PREFIX } from "@/lib/slides/model-library";
+
+/** "Ghi chú": kept when the box is left, so typing is not one save a letter. */
+function NotesBox({ notes, onSave }: { notes: string; onSave: (text: string) => void }) {
+  const [text, setText] = useState(notes);
+  const now = useRef({ text, notes, onSave });
+  now.current = { text, notes, onSave };
+  const save = () => {
+    const { text: t, notes: was, onSave: put } = now.current;
+    if (t.trim() !== was) put(t.trim());
+  };
+  useEffect(() => setText(notes), [notes]);
+  return (
+    <textarea
+      className="ppt-notes"
+      aria-label="Ghi chú của giáo viên"
+      placeholder="Ghi chú cho riêng bạn (hiện ở màn hình giáo viên khi chiếu bằng Hai màn hình)"
+      rows={2}
+      maxLength={5000}
+      value={text}
+      onChange={(e) => setText(e.target.value)}
+      onBlur={save}
+    />
+  );
+}
 
 /** The library solid behind a model element, if it is one. */
 function solidBase(el: SlideElement | null | undefined) {
@@ -259,6 +302,17 @@ export function SlideEditor({
   const [bankOpen, setBankOpen] = useState(false);
   const [namesOpen, setNamesOpen] = useState(false);
   const [takeOpen, setTakeOpen] = useState(false);
+  const [dialog, setDialog] = useState<
+    "new" | "lessons" | "theme" | "versions" | "export" | "cards" | null
+  >(null);
+  const [twoScreens, setTwoScreens] = useState<{
+    id: string;
+    from: string | null;
+    projector: Window | null;
+  } | null>(null);
+  const [ended, setEnded] = useState<ShowResult | null>(null);
+  /** when an earlier copy of each lesson was last kept, and the lesson as it was then */
+  const copies = useRef(new Map<string, number>());
   const [special, setSpecial] = useState<{ kind: SpecialKind; elementId: string | null } | null>(
     null,
   );
@@ -336,6 +390,18 @@ export function SlideEditor({
     }
   }, [client, userId]);
 
+  /** Keeps the lesson as it was before this edit, at most every 15 minutes. Never in the way. */
+  function keepCopy(before: SlideContent) {
+    if (client !== supabase || !activeKey) return;
+    const last = copies.current.get(activeKey) ?? 0;
+    if (Date.now() - last < COPY_EVERY_MS) return;
+    copies.current.set(activeKey, Date.now());
+    const key = activeKey;
+    void Promise.resolve()
+      .then(() => keepLessonVersion({ data: { key, title, content: JSON.stringify(before) } }))
+      .catch(() => copies.current.delete(key));
+  }
+
   const queueSave = useCallback(
     (row: SlideLessonRow) => {
       pending.current = { row };
@@ -400,13 +466,13 @@ export function SlideEditor({
     const row = lessons.find((l) => l.lesson_key === key);
     if (row && row.lesson_key !== activeKey) openLesson(row);
   }
-  /** Saves what is pending, then opens the lesson read from the database in a new tab. */
   /** Slide show in this page, full screen (asked for inside the click), from a slide or the first. */
   function present(from: string | null) {
     enterFullscreen();
     setPreviewStep(null);
     setShow({ from });
   }
+  /** Saves what is pending, then opens the lesson read from the database in a new tab. */
   function openViewer(mode: "lecture" | "presentation") {
     if (!activeKey) return;
     const url = `/xem-bai?lesson=${encodeURIComponent(activeKey)}&mode=${mode}`;
@@ -427,13 +493,45 @@ export function SlideEditor({
     pending.current = { row };
     void flush();
   }
-  async function removeLesson() {
-    if (!activeKey) return;
-    const key = activeKey;
-    pending.current = null;
-    if (timer.current) {
-      clearTimeout(timer.current);
-      timer.current = null;
+  /** Saves a lesson that is not the open one (its folder changed). */
+  function saveOther(row: SlideLessonRow) {
+    setLessons((rows) => rows.map((r) => (r.lesson_key === row.lesson_key ? row : r)));
+    setStatus("saving");
+    saveSlideLesson(client, userId, row).then(
+      () => setStatus("saved"),
+      () => {
+        pending.current ??= { row };
+        setStatus("error");
+      },
+    );
+  }
+  function moveToFolder(row: SlideLessonRow, folder: string) {
+    const put = (c: SlideContent): SlideContent => {
+      const { folder: _old, ...rest } = c;
+      void _old;
+      return folder ? { ...rest, folder } : rest;
+    };
+    if (row.lesson_key === activeKey) edit(put);
+    else saveOther({ ...row, content: put(row.content) });
+  }
+  function endShow(result: ShowResult) {
+    setShow(null);
+    setTwoScreens(null);
+    if (worthAsking(result)) setEnded(result);
+  }
+  function presentOnTwo() {
+    setPreviewStep(null);
+    const id = randomId();
+    setTwoScreens({ id, from: slideId, projector: openProjector(id) });
+  }
+  async function removeLesson(key = activeKey) {
+    if (!key) return;
+    if (key === activeKey) {
+      pending.current = null;
+      if (timer.current) {
+        clearTimeout(timer.current);
+        timer.current = null;
+      }
     }
     try {
       await deleteSlideLesson(client, userId, key);
@@ -443,6 +541,7 @@ export function SlideEditor({
     }
     const rest = lessons.filter((l) => l.lesson_key !== key);
     setLessons(rest);
+    if (key !== activeKey) return;
     const next = rest[0];
     if (next) openLesson(next);
     else {
@@ -459,8 +558,9 @@ export function SlideEditor({
   /** Applies a pure change; a no-op changes nothing and saves nothing. */
   function edit(fn: (c: SlideContent) => SlideContent): SlideContent | null {
     if (!hist || !activeKey) return null;
-    const next = fn(hist.present);
+    const next = themeNew(hist.present, fn(hist.present));
     if (next === hist.present) return null;
+    keepCopy(hist.present);
     setHist(commit(hist, next));
     queueSave(rowFor(next));
     return next;
@@ -1081,6 +1181,9 @@ export function SlideEditor({
                 setElementId(null);
                 setTab("format");
               })}
+              {tool("Bộ màu, phông chữ", <Palette />, () => setDialog("theme"), {
+                title: "Đổi màu và phông chữ của cả bài một lần",
+              })}
               {tool("Nền này cho cả bài", <PaintBucket />, () =>
                 edit((c) => setBackgroundEverywhere(c, slide.bg)),
               )}
@@ -1121,11 +1224,23 @@ export function SlideEditor({
             {tool("Từ slide hiện tại", <MonitorPlay />, () => present(slideId), {
               title: "Trình chiếu từ slide đang chọn (Shift+F5)",
             })}
+            {tool("Hai màn hình", <MonitorSmartphone />, presentOnTwo, {
+              title: "Máy chiếu hiện bài, máy tính của bạn hiện ghi chú, slide kế tiếp và đồng hồ",
+            })}
             {tool("Xem bài giảng", <BookOpen />, () => openViewer("lecture"))}
             {tool("Cài đặt gọi tên", <Dices />, () => setNamesOpen(true), {
               title: "Chọn cách gọi tên học sinh trước khi trình chiếu",
             })}
+            {tool("Thẻ trả lời", <QrCode />, () => setDialog("cards"), {
+              title: "In thẻ giấy A B C D để cả lớp trả lời, quét bằng điện thoại",
+            })}
           </>,
+        )}
+        {group(
+          "Mang ra ngoài",
+          tool("PDF, PowerPoint", <FileDown />, () => setDialog("export"), {
+            title: "In, lưu PDF hoặc tải file PowerPoint",
+          }),
         )}
       </>
     ),
@@ -1151,6 +1266,12 @@ export function SlideEditor({
               </option>
             ))}
           </select>
+        )}
+        {lessons.length > 0 && (
+          <Button variant="outline" size="sm" onClick={() => setDialog("lessons")}>
+            <FolderOpen />
+            Bài của tôi
+          </Button>
         )}
         {activeKey && (
           <Input
@@ -1183,6 +1304,15 @@ export function SlideEditor({
             >
               <Redo2 />
             </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label="Lịch sử của bài"
+              title="Lịch sử: xem và lấy lại bản cũ"
+              onClick={() => setDialog("versions")}
+            >
+              <HistoryIcon />
+            </Button>
           </>
         )}
         {status === "error" ? (
@@ -1195,13 +1325,13 @@ export function SlideEditor({
           </span>
         )}
         <span className="ml-auto" />
-        <Button variant="outline" size="sm" onClick={() => createLesson()}>
+        <Button variant="outline" size="sm" onClick={() => setDialog("new")}>
           <Plus />
           Thêm bài học
         </Button>
         <Button variant="outline" size="sm" onClick={() => setImportOpen(true)}>
           <FileUp />
-          Nhập từ PowerPoint
+          Nhập PowerPoint, Word
         </Button>
         {activeKey && (
           <Button
@@ -1245,7 +1375,9 @@ export function SlideEditor({
       )}
 
       {!hist || !content ? (
-        <p>Chưa có bài học dạng slide. Bấm "Thêm bài học" hoặc "Nhập từ PowerPoint" để bắt đầu.</p>
+        <p>
+          Chưa có bài học dạng slide. Bấm "Thêm bài học" hoặc "Nhập PowerPoint, Word" để bắt đầu.
+        </p>
       ) : (
         <>
           <div className="ppt-tabs" role="tablist" aria-label="Thanh công cụ">
@@ -1330,6 +1462,39 @@ export function SlideEditor({
                       />
                     )}
                   </div>
+                  {(content.taught ?? []).length > 0 && (
+                    <p className="ppt-taught">
+                      Đã dạy:
+                      {(content.taught ?? []).map((t) => (
+                        <button
+                          key={t.classId}
+                          type="button"
+                          title={`Mở slide ${t.name} đã dừng (${t.day.split("-").reverse().join("/")})`}
+                          onClick={() => {
+                            const there = findSlide(content, t.slideId)
+                              ? t.slideId
+                              : allSlides(content)[t.n - 1]?.id;
+                            if (there) setSelectedId(there);
+                          }}
+                        >
+                          {t.name} tới slide {t.n}
+                        </button>
+                      ))}
+                    </p>
+                  )}
+                  <NotesBox
+                    key={slide.id}
+                    notes={slide.notes ?? ""}
+                    onSave={(text) =>
+                      edit((c) =>
+                        updateSlide(c, slide.id, (s) => {
+                          const { notes: _old, ...rest } = s;
+                          void _old;
+                          return text ? { ...rest, notes: text } : rest;
+                        }),
+                      )
+                    }
+                  />
                   <p className="ppt-hint">
                     Bấm đúp vào chữ để sửa · Shift + bấm để chọn nhiều phần tử · Ctrl + V để dán ảnh
                     · Tab chọn lần lượt từng phần tử (kể cả phần tử bị che) · kéo ô vuông để đổi
@@ -1449,12 +1614,102 @@ export function SlideEditor({
       )}
 
       {show && content ? (
-        <Presenter
-          content={content}
-          startSlideId={show.from ?? undefined}
-          onClose={() => setShow(null)}
-        />
+        <Presenter content={content} startSlideId={show.from ?? undefined} onClose={endShow} />
       ) : null}
+      {twoScreens && content && (
+        <PresenterConsole content={content} {...twoScreens} onClose={endShow} />
+      )}
+      {ended && content && (
+        <EndShowDialog
+          result={ended}
+          onDone={({ ink, taught }) => {
+            const r = ended;
+            setEnded(null);
+            edit((c) => {
+              const kept = ink ? keepInk(c, r.ink, r.slideId).content : c;
+              return taught
+                ? {
+                    ...kept,
+                    taught: [
+                      ...(kept.taught ?? []).filter((t) => t.classId !== taught.classId),
+                      // slides with writing were put in before it
+                      {
+                        ...taught,
+                        n:
+                          allSlides(kept).findIndex((s) => s.id === taught.slideId) + 1 || taught.n,
+                      },
+                    ].sort((a, b) => a.name.localeCompare(b.name, "vi", { numeric: true })),
+                  }
+                : kept;
+            });
+          }}
+        />
+      )}
+      {dialog === "new" && (
+        <NewLessonDialog
+          onClose={() => setDialog(null)}
+          onCreate={(t, c) => {
+            setDialog(null);
+            createLesson({ title: t, content: c });
+          }}
+        />
+      )}
+      {dialog === "lessons" && (
+        <LessonsDialog
+          lessons={lessons}
+          activeKey={activeKey}
+          onClose={() => setDialog(null)}
+          onNew={() => setDialog("new")}
+          onOpen={(key) => {
+            setDialog(null);
+            selectLesson(key);
+          }}
+          onCopy={(row) => {
+            setDialog(null);
+            const { taught: _log, ...copy } = row.content;
+            void _log;
+            createLesson({ title: `${row.title} (bản sao)`.slice(0, 150), content: copy });
+          }}
+          onDelete={(row) =>
+            setConfirm({
+              message: `Xóa bài học "${row.title}" và toàn bộ slide? Không hoàn tác được.`,
+              onOk: () => void removeLesson(row.lesson_key),
+            })
+          }
+          onMove={moveToFolder}
+        />
+      )}
+      {dialog === "theme" && content && (
+        <ThemePicker
+          current={content.theme}
+          onApply={(t) => edit((c) => applyTheme(c, t))}
+          onClose={() => setDialog(null)}
+        />
+      )}
+      {dialog === "versions" && activeKey && (
+        <VersionsDialog
+          lessonKey={activeKey}
+          onClose={() => setDialog(null)}
+          onRestore={(old) => {
+            setDialog(null);
+            copies.current.delete(activeKey);
+            edit(() => old);
+          }}
+          onCopy={(t, old) => {
+            setDialog(null);
+            createLesson({ title: t.slice(0, 150), content: old });
+          }}
+        />
+      )}
+      {dialog === "export" && content && (
+        <ExportDialog
+          title={title}
+          content={content}
+          currentId={slideId}
+          onClose={() => setDialog(null)}
+        />
+      )}
+      {dialog === "cards" && <PrintCards onClose={() => setDialog(null)} />}
 
       {solidFor && slide && solidBase(elementById(solidFor)) ? (
         <SolidExtrasDialog

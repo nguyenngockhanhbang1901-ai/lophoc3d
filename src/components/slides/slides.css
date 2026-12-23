@@ -1071,3 +1071,281 @@
 .slide-measure-probe .slide-steps {
   display: grid;
 }
+/* the phone's laser, the projector window, quick votes */
+.slide-spot {
+  position: absolute;
+  width: 26px;
+  height: 26px;
+  margin: -13px;
+  border-radius: 999px;
+  background: radial-gradient(circle, #ef4444 35%, rgba(239, 68, 68, 0.3) 40%);
+  pointer-events: none;
+}
+.slide-ask-full {
+  position: absolute;
+  left: 50%;
+  top: 24px;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 22px;
+  border-radius: 12px;
+  background: #1d4ed8;
+  color: #fff;
+  font-weight: 600;
+  transform: translateX(-50%);
+}
+.slide-presenter-panel.vote {
+  width: 330px;
+}
+.slide-presenter-panel .bars {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0 4px;
+}
+.slide-presenter-panel .bars li {
+  display: grid;
+  grid-template-columns: 34px 1fr 28px;
+  align-items: center;
+  gap: 8px;
+  font-size: 18px;
+}
+.slide-presenter-panel .bars button {
+  height: 32px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.16);
+  font-weight: 700;
+}
+.slide-presenter-panel .bars .bar {
+  height: 24px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.1);
+}
+.slide-presenter-panel .bars .bar i {
+  display: block;
+  height: 100%;
+  border-radius: 6px;
+  background: #60a5fa;
+  transition: width 0.4s ease;
+}
+.slide-presenter-panel .bars li[data-right] .bar i,
+.slide-presenter-panel .bars li[data-right] button {
+  background: #22c55e;
+}
+/* the teacher's screen of "Hai màn hình" */
+.slide-console {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+  background: #0f172a;
+  color: #f1f5f9;
+}
+.slide-console header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 22px;
+  padding: 10px 16px;
+  background: #1e293b;
+}
+.slide-console .body {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr) minmax(260px, 30%);
+  gap: 16px;
+  padding: 16px;
+}
+.slide-console .now {
+  position: relative;
+  max-width: calc((100vh - 270px) * 16 / 9);
+  margin: 0 auto;
+}
+.slide-console .tools {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin: 12px 0;
+}
+.slide-console .strip {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 6px;
+}
+.slide-console .strip li {
+  flex: 0 0 120px;
+}
+.slide-console .strip button {
+  display: block;
+  width: 100%;
+  border: 2px solid transparent;
+  border-radius: 6px;
+}
+.slide-console .strip button[aria-current] {
+  border-color: #f59e0b;
+}
+.slide-console .label {
+  margin-bottom: 6px;
+  font-size: 13px;
+  color: #94a3b8;
+}
+.slide-console .notes {
+  white-space: pre-wrap;
+  font-size: 19px;
+  line-height: 1.5;
+}
+@media (max-width: 800px) {
+  .slide-console .body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+/* sheets for the printer: out of sight on the screen, alone on the paper */
+.print-only {
+  position: fixed;
+  left: -20000px;
+  top: 0;
+  width: 281mm;
+  color: #000;
+}
+.answer-card {
+  position: relative;
+  display: grid;
+  width: 100%;
+  aspect-ratio: 1;
+  place-items: center;
+  border: 1px dashed #94a3b8;
+  background: #fff;
+  color: #000;
+}
+.answer-card svg {
+  width: 72%;
+  fill: #000;
+}
+.answer-card b {
+  position: absolute;
+  font:
+    700 14px Arial,
+    sans-serif;
+}
+.answer-card .top {
+  top: 4%;
+}
+.answer-card .right {
+  right: 4%;
+  transform: rotate(90deg);
+}
+.answer-card .bottom {
+  bottom: 4%;
+  transform: rotate(180deg);
+}
+.answer-card .left {
+  left: 4%;
+  transform: rotate(-90deg);
+}
+.answer-card .who {
+  position: absolute;
+  left: 4%;
+  top: 4%;
+  max-width: 40%;
+  font:
+    10px Arial,
+    sans-serif;
+  color: #475569;
+}
+.slide-sheet {
+  display: grid;
+  gap: 6mm;
+  align-content: center;
+}
+.slide-sheet .cell {
+  position: relative;
+}
+.slide-sheet .slide-canvas {
+  border: 0.3mm solid #94a3b8;
+  border-radius: 0;
+}
+.slide-sheet .n {
+  position: absolute;
+  right: 1mm;
+  bottom: -4.5mm;
+  font-size: 9pt;
+  color: #475569;
+}
+.slide-sheet .notes {
+  margin-top: 1.5mm;
+  padding-right: 10mm;
+  white-space: pre-wrap;
+  font-size: 10pt;
+  line-height: 1.35;
+}
+@media print {
+  body:has(> .print-only) > *:not(.print-only) {
+    display: none !important;
+  }
+  body:has(> .print-only) {
+    background: #fff !important;
+  }
+  .print-only {
+    position: static;
+    width: auto;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .slide-sheet {
+    break-after: page;
+  }
+  .slide-sheet:not([data-notes]) {
+    height: 193mm;
+  }
+  .slide-sheet[data-per="2"]:not([data-notes]),
+  .slide-sheet[data-per="6"]:not([data-notes]) {
+    height: 280mm;
+  }
+  .slide-sheet[data-per="1"] .cell {
+    width: min(100%, 330mm);
+  }
+  .slide-sheet[data-per="2"] .cell {
+    break-inside: avoid;
+  }
+  .slide-sheet:last-child {
+    break-after: auto;
+  }
+  .answer-cards .answer-card {
+    width: 136mm;
+    margin: 0 auto;
+    break-inside: avoid;
+  }
+  .answer-cards .answer-card b {
+    font-size: 20px;
+  }
+}
+.ppt-notes {
+  width: 100%;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--background);
+  font-size: 13px;
+  resize: vertical;
+}
+.ppt-taught {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  align-items: center;
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+.ppt-taught button {
+  padding: 1px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+}
+.ppt-taught button:hover {
+  background: var(--muted);
+}

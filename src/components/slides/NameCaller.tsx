@@ -15,7 +15,14 @@ import {
 import { NumberInput } from "../exam/NumberInput";
 import { useNames } from "./use-names";
 
-export function NameCaller({ onClose }: { onClose: () => void }) {
+export function NameCaller({
+  onClose,
+  order = 0,
+}: {
+  onClose: () => void;
+  /** goes up when the phone asks for a name */
+  order?: number;
+}) {
   const n = useNames();
   const { plan, present, classId } = n;
   const loadBooks = useServerFn(listBooks);
@@ -83,6 +90,17 @@ export function NameCaller({ onClose }: { onClose: () => void }) {
       n.setCalled(r.called);
     });
   };
+  // asked from the phone: as soon as the class list is there
+  const answered = useRef(0);
+  const callNow = useRef(call);
+  callNow.current = call;
+  const ready = !!present?.length;
+  useEffect(() => {
+    if (!order || !ready || answered.current === order) return;
+    answered.current = order;
+    setSplitting(false);
+    callNow.current();
+  }, [order, ready]);
   const split = () => {
     if (!present?.length || rolling) return;
     setWho([]);

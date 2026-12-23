@@ -18,6 +18,8 @@ export interface DocxContent {
   paragraphs: DocParagraph[];
   /** media files inside the package, by path ("word/media/image1.png") */
   media: Map<string, Uint8Array>;
+  /** how a paragraph stands out, by its index: heading level (1…) and all bold */
+  looks: Map<number, { heading?: number; bold?: boolean }>;
 }
 
 const W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
@@ -78,6 +80,9 @@ interface Ctx {
   files: Record<string, Uint8Array>;
   /** automatic list labels ("a)", "1.", "Câu 1."), null when the file has no numbering part */
   numbering: Numbering | null;
+  /** style id → heading level */
+  headings: Map<string, number>;
+  looks: DocxContent["looks"];
 }
 
 // ---------- automatic list numbering ----------
@@ -312,6 +317,28 @@ function collectInline(el: Element, ctx: Ctx, out: DocToken[]) {
   }
 }
 
+function lookOf(p: Element, ctx: Ctx): { heading?: number; bold?: boolean } | null {
+  const child = (el: Element | undefined, n: string) =>
+    el && Array.from(el.children).find((c) => c.localName === n);
+  const pPr = child(p, "pPr");
+  const style = child(pPr, "pStyle");
+  const outline = child(pPr, "outlineLvl");
+  const level = outline
+    ? Number(attr(outline, "val")) + 1
+    : ctx.headings.get((style && attr(style, "val")) ?? "");
+  const runs = Array.from(p.getElementsByTagNameNS(W, "r")).filter((r) =>
+    Array.from(r.children).some((c) => c.localName === "t" && c.textContent?.trim()),
+  );
+  const bold =
+    runs.length > 0 &&
+    runs.every((r) => {
+      const b = child(child(r, "rPr"), "b");
+      return !!b && !["0", "false"].includes(attr(b, "val") ?? "");
+    });
+  if (!level && !bold) return null;
+  return { ...(level && level <= 9 ? { heading: level } : {}), ...(bold ? { bold } : {}) };
+}
+
 function collectBlocks(el: Element, ctx: Ctx, out: DocParagraph[]) {
   for (const c of Array.from(el.children)) {
     if (c.localName === "p") {
@@ -319,6 +346,8 @@ function collectBlocks(el: Element, ctx: Ctx, out: DocParagraph[]) {
       const label = listLabel(c, ctx);
       if (label) tokens.push({ kind: "text", text: `${label} `, marked: false });
       collectInline(c, ctx, tokens);
+      const look = lookOf(c, ctx);
+      if (look) ctx.looks.set(out.length, look);
       out.push(tokens);
     } else if (
       c.localName === "tbl" ||
@@ -363,10 +392,23 @@ export function readDocx(bytes: Uint8Array): DocxContent {
   const numbering = numberingXml
     ? new Numbering(parser.parseFromString(strFromU8(numberingXml), "application/xml"))
     : null;
+  const headings = new Map<string, number>();
+  const stylesXml = files["word/styles.xml"];
+  if (stylesXml)
+    for (const s of Array.from(
+      parser
+        .parseFromString(strFromU8(stylesXml), "application/xml")
+        .getElementsByTagNameNS(W, "style"),
+    )) {
+      const name = Array.from(s.children).find((c) => c.localName === "name");
+      const m = /^heading (\d)$/i.exec((name && attr(name, "val")) ?? "");
+      if (m) headings.set(attr(s, "styleId") ?? "", Number(m[1]));
+    }
   const paragraphs: DocParagraph[] = [];
-  collectBlocks(body, { rels, files, numbering }, paragraphs);
+  const looks: DocxContent["looks"] = new Map();
+  collectBlocks(body, { rels, files, numbering, headings, looks }, paragraphs);
   const media = new Map<string, Uint8Array>();
   for (const [path, data] of Object.entries(files))
     if (path.startsWith("word/media/")) media.set(path, data);
-  return { paragraphs, media };
+  return { paragraphs, media, looks };
 }

@@ -162,6 +162,8 @@ describe("SlideEditor", () => {
     const store = makeStore([]);
     const first = render(<SlideEditor userId="me" client={asStore(store)} />);
     fireEvent.click(await screen.findByRole("button", { name: /Thêm bài học/ }));
+    fireEvent.click(screen.getByLabelText(/Bài trống/));
+    fireEvent.click(screen.getByRole("button", { name: "Tạo bài" }));
     await screen.findByLabelText("Tên bài học");
     await waitFor(() => expect(store.rows).toHaveLength(1));
     expect(store.rows[0]?.lesson_key.startsWith("slides:")).toBe(true);
