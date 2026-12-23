@@ -59,6 +59,10 @@ const PracticeWrong = lazyPart(
   () => import("./PracticeWrong"),
   (m) => m.PracticeWrong,
 );
+const MyBoards = lazyPart(
+  () => import("../board/MyBoards"),
+  (m) => m.MyBoards,
+);
 const HistoryList = lazyPart(
   () => import("./StudentHistory"),
   (m) => m.HistoryList,
@@ -742,6 +746,8 @@ function Overview({
           )}
         </section>
       </div>
+
+      {!lessonToOpen && <MyBoards token={token} />}
 
       <div className={`grid gap-5 ${lessonToOpen ? "" : "lg:grid-cols-[1.5fr_1fr]"}`}>
         <section className="site-card p-4">

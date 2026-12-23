@@ -6,6 +6,9 @@ import {
   ArrowLeft,
   ArrowRight,
   ArrowUp,
+  ChevronLeft,
+  ChevronRight,
+  CircleDot,
   Dices,
   Eraser,
   Eye,
@@ -16,29 +19,36 @@ import {
   LogOut,
   Maximize,
   Minimize,
-  Minus,
+  MousePointer2,
   Pen,
+  Plus,
   Radio,
   Redo2,
+  Shapes,
   Timer,
   Trash2,
+  Type,
   Undo2,
-  Zap,
 } from "lucide-react";
 import {
+  MAX_PAGES,
   PANE_W,
   PAPERS,
   SCRATCH,
   applyOp,
   forStudent,
   hasKey,
+  pageKey,
+  pagesOf,
   type BoardItem,
   type BoardOp,
   type BoardState,
   type BoardStroke,
   type Pane,
 } from "@/lib/board/board";
+import { graphPieces } from "@/lib/board/graph-ink";
 import { saveBoardState } from "@/lib/board/board.functions";
+import type { FigureKind } from "@/lib/board/shapes";
 import {
   newSigner,
   openLive,
@@ -49,7 +59,8 @@ import {
 import { NameCaller } from "../slides/NameCaller";
 import { Countdown } from "../slides/PresenterTools";
 import { BoardQuestion } from "./BoardQuestion";
-import { BoardSheets } from "./BoardSheets";
+import { FigureMenu } from "./FigureMenu";
+import { GraphAskDialog } from "./GraphAskDialog";
 import { InkPane, type BoardTool } from "./InkPane";
 import { ShareDialog } from "./ShareDialog";
 import "../slides/slides.css";
@@ -71,7 +82,9 @@ const RATIO_KEY = "lophoc.sua-bai.cot";
 const back = (op: BoardOp, gone: BoardStroke[]): BoardOp =>
   op.k === "add"
     ? { k: "del", q: op.q, pane: op.pane, ids: op.s.map((s) => s.id) }
-    : { k: "add", q: op.q, pane: op.pane, s: gone };
+    : op.k === "set"
+      ? { ...op, s: gone }
+      : { k: "add", q: op.q, pane: op.pane, s: gone };
 
 export function BoardShow({
   id,
@@ -79,6 +92,7 @@ export function BoardShow({
   items,
   initial,
   share: firstShare,
+  classes: firstClasses,
   onClose,
 }: {
   id: string;
@@ -86,6 +100,8 @@ export function BoardShow({
   items: BoardItem[];
   initial: BoardState;
   share: string | null;
+  /** classes that find this board in their accounts */
+  classes: string[];
   onClose: () => void;
 }) {
   const root = useRef<HTMLDivElement>(null);
@@ -96,8 +112,11 @@ export function BoardShow({
   const [size, setSize] = useState(4);
   const [panel, setPanel] = useState<"timer" | "names" | null>(null);
   const [share, setShare] = useState(firstShare);
-  const [asking, setAsking] = useState<"share" | "clear" | null>(null);
-  const [printing, setPrinting] = useState(false);
+  const [classes, setClasses] = useState(firstClasses);
+  const [asking, setAsking] = useState<"share" | "clear" | "graph" | null>(null);
+  const [figures, setFigures] = useState(false);
+  const [names, setNames] = useState(true);
+  const [making, setMaking] = useState("");
   const [full, setFull] = useState(false);
   const [saved, setSaved] = useState<"saved" | "saving" | "error">("saved");
   const [live, setLive] = useState<LiveStatus>("off");
@@ -194,7 +213,11 @@ export function BoardShow({
   const q = state.current;
   const index = items.findIndex((i) => i.id === q);
   const item = items[index];
-  const ink = state.ink[q] ?? {};
+  const pages = pagesOf(state, q);
+  const page = Math.min(state.page ?? 1, pages);
+  /** where this sheet's writing is kept */
+  const sheet = pageKey(q, page);
+  const ink = { q: state.ink[q]?.q, b: state.ink[sheet]?.b };
   const doOp = (op: BoardOp) => {
     change((s) => {
       const next = applyOp(s.ink, op);
@@ -204,30 +227,82 @@ export function BoardShow({
   };
   const write = (op: BoardOp) => {
     const before = now.current.ink[op.q]?.[op.pane] ?? [];
-    const gone = op.k === "del" ? before.filter((s) => op.ids.includes(s.id)) : [];
-    if (op.k === "del" && !gone.length) return;
-    (undo.current[op.q] ??= []).push({ op, back: back(op, gone) });
-    redo.current[op.q] = [];
+    const gone =
+      op.k === "add"
+        ? []
+        : before.filter((s) =>
+            op.k === "del" ? op.ids.includes(s.id) : op.s.some((x) => x.id === s.id),
+          );
+    if (op.k !== "add" && !gone.length) return;
+    (undo.current[q] ??= []).push({ op, back: back(op, gone) });
+    redo.current[q] = [];
     seeUndo((n) => n + 1);
     doOp(op);
   };
   const step = (from: typeof undo, to: typeof undo, way: "back" | "op") => {
     const last = from.current[q]?.pop();
     if (!last) return;
+    // the change may be on another sheet of this question: go and see it
+    const on = Number(last.op.q.split("~")[1] ?? 1);
+    if (last.op.pane === "b" && on !== page) turnPage(on);
     (to.current[q] ??= []).push(last);
     seeUndo((n) => n + 1);
     doOp(last[way]);
   };
   const clear = () => {
-    for (const pane of ["b", "q"] as Pane[]) {
-      const ids = (now.current.ink[q]?.[pane] ?? []).map((s) => s.id);
-      if (ids.length) write({ k: "del", q, pane, ids });
+    const ids = (ink.b ?? []).map((s) => s.id);
+    if (ids.length) write({ k: "del", q: sheet, pane: "b", ids });
+    else if (ink.q?.length) write({ k: "del", q, pane: "q", ids: ink.q.map((s) => s.id) });
+  };
+  const turnPage = (to: number) => {
+    change((s) => ({ ...s, page: to }));
+    tell({ k: "at", q, page: to, pages: pagesOf(now.current, q) });
+  };
+  /** a clean sheet after the last one */
+  const addPage = () => {
+    if (pages >= MAX_PAGES) return;
+    change((s) => ({
+      ...s,
+      pages: { ...s.pages, [q]: pagesOf(s, q) + 1 },
+      page: pagesOf(s, q) + 1,
+    }));
+    tell({ k: "at", q, page: pages + 1, pages: pages + 1 });
+  };
+  const dropPage = () => {
+    change((s) => ({ ...s, pages: { ...s.pages, [q]: pages - 1 }, page: pages - 1 }));
+    tell({ k: "at", q, page: pages - 1, pages: pages - 1 });
+  };
+  const drawGraph = (g: Parameters<typeof graphPieces>[0]) => {
+    setAsking(null);
+    const low = Math.max(
+      0,
+      ...(ink.b ?? []).flatMap((s) => (s.t ? [s.p[1]!] : s.p.filter((_, i) => i % 2))),
+    );
+    const r = graphPieces(g, 60, low ? low + 60 : 50, 420);
+    if (typeof r === "string") return;
+    const group = crypto.randomUUID().slice(0, 13);
+    const made = [
+      ...r.pieces.map((x) => ({ ...x, c: "#0f172a", w: x.t !== undefined ? 20 : 2.5 })),
+      ...r.curve.map((x) => ({ ...x, c: color === "#0f172a" ? "#1d4ed8" : color, w: 4 })),
+    ].map((x): BoardStroke => ({ ...x, id: crypto.randomUUID().slice(0, 13), g: group }));
+    write({ k: "add", q: sheet, pane: "b", s: made });
+    setTool("select");
+  };
+  const pdf = async () => {
+    setMaking("Đang tạo file PDF…");
+    try {
+      const { saveBoardPdf } = await import("./board-pdf");
+      await saveBoardPdf(title, items, now.current, setMaking);
+      setMaking("");
+    } catch {
+      setMaking("Không tạo được file PDF, hãy thử lại");
+      window.setTimeout(() => setMaking(""), 4000);
     }
   };
   const go = (to: string) => {
     if (to === now.current.current) return;
-    change((s) => ({ ...s, current: to }));
-    tell({ k: "at", q: to });
+    change((s) => ({ ...s, current: to, page: 1 }));
+    tell({ k: "at", q: to, page: 1, pages: pagesOf(now.current, to) });
   };
   const turn = (by: number) => {
     const list = [...items.map((i) => i.id), SCRATCH];
@@ -258,7 +333,7 @@ export function BoardShow({
   const keys = useRef<(e: KeyboardEvent) => void>(() => undefined);
   keys.current = (e) => {
     const t = e.target as HTMLElement;
-    if (asking || printing || t.closest?.("input,textarea,select,[role=dialog]")) return;
+    if (asking || t.closest?.("input,textarea,select,[role=dialog]")) return;
     const k = e.key.toLowerCase();
     if (e.ctrlKey || e.metaKey) {
       if (k === "z" && !e.shiftKey) step(undo, redo, "back");
@@ -276,7 +351,10 @@ export function BoardShow({
       arrowdown: () => scrollBoard(1),
       d: () => setTool("pen"),
       h: () => setTool("mark"),
-      k: () => setTool("line"),
+      k: () => setTool("fig:line"),
+      s: () => setTool("select"),
+      t: () => setTool("text"),
+      n: addPage,
       e: () => setTool("erase"),
       l: () => setTool("laser"),
       v: () => setTool(null),
@@ -312,16 +390,25 @@ export function BoardShow({
   );
   const pick = (t: BoardTool, label: string, icon: ReactNode, key: string) =>
     button(label, icon, () => setTool(tool === t ? null : t), { on: tool === t, key });
+  const where = (p: Pane) => (p === "b" ? sheet : q);
   const pane = (p: Pane) => ({
     width: PANE_W[p],
     strokes: ink[p] ?? [],
     tool,
     color,
     size,
-    onAdd: (s: BoardStroke) => write({ k: "add", q, pane: p, s: [s] }),
-    onErase: (ids: string[]) => write({ k: "del", q, pane: p, ids }),
+    names,
+    onAdd: (s: BoardStroke[]) => write({ k: "add", q: where(p), pane: p, s }),
+    onErase: (ids: string[]) => write({ k: "del", q: where(p), pane: p, ids }),
+    onSet: (s: BoardStroke[]) => write({ k: "set", q: where(p), pane: p, s }),
   });
   const scratch = q === SCRATCH;
+  const written = new Set(
+    Object.entries(state.ink)
+      .filter(([, i]) => i.q?.length || i.b?.length)
+      .map(([k]) => k.split("~")[0]),
+  );
+  const emptyLast = !ink.b?.length && pages > 1 && page === pages;
 
   return (
     <div ref={root} className="board-show">
@@ -334,9 +421,7 @@ export function BoardShow({
               key={i.id}
               type="button"
               aria-current={i.id === q || undefined}
-              data-written={
-                !!(state.ink[i.id]?.b?.length || state.ink[i.id]?.q?.length) || undefined
-              }
+              data-written={written.has(i.id) || undefined}
               title={i.wrong !== null ? `${i.label}: ${i.wrong}% làm sai` : i.label}
               ref={(el) => {
                 if (el && i.id === q) el.scrollIntoView?.({ block: "nearest", inline: "nearest" });
@@ -366,7 +451,7 @@ export function BoardShow({
           <Radio />
           {share ? "Học sinh đang xem được" : "Cho học sinh xem"}
         </button>
-        {button("Tải PDF", <FileDown />, () => setPrinting(true))}
+        {button("Tải PDF", <FileDown />, () => void pdf(), { off: !!making })}
         {button(full ? "Thu nhỏ" : "Toàn màn hình", full ? <Minimize /> : <Maximize />, () => {
           if (full) void document.exitFullscreen().catch(() => undefined);
           else void document.documentElement.requestFullscreen?.().catch(() => undefined);
@@ -406,7 +491,37 @@ export function BoardShow({
           </>
         )}
         <div className="board-write">
-          <InkPane key={`b-${q}`} {...pane("b")} paper={state.paper} label="Bảng viết" grow />
+          <InkPane key={`b-${sheet}`} {...pane("b")} paper={state.paper} label="Bảng viết" grow />
+          <div className="board-pages" role="group" aria-label="Trang của bảng">
+            <button
+              type="button"
+              aria-label="Trang trước"
+              disabled={page <= 1}
+              onClick={() => turnPage(page - 1)}
+            >
+              <ChevronLeft />
+            </button>
+            <span>
+              Trang {page}/{pages}
+            </span>
+            <button
+              type="button"
+              aria-label="Trang sau"
+              disabled={page >= pages}
+              onClick={() => turnPage(page + 1)}
+            >
+              <ChevronRight />
+            </button>
+            <button
+              type="button"
+              title="Thêm trang viết (phím N)"
+              disabled={pages >= MAX_PAGES}
+              onClick={addPage}
+            >
+              <Plus />
+              Thêm trang
+            </button>
+          </div>
           <div className="board-scroll">
             {button("Cuộn bảng lên", <ArrowUp />, () => scrollBoard(-1), { key: "↑" })}
             {button("Cuộn bảng xuống", <ArrowDown />, () => scrollBoard(1), { key: "↓" })}
@@ -430,7 +545,7 @@ export function BoardShow({
             className="ink"
             onClick={() => {
               setColor(c);
-              if (tool !== "line") setTool("pen");
+              if (!tool || ["mark", "erase", "laser"].includes(tool)) setTool("pen");
             }}
           >
             <b style={{ background: c }} />
@@ -449,10 +564,15 @@ export function BoardShow({
             <b style={{ width: w * 2.2, height: w * 2.2, background: "currentColor" }} />
           </button>
         ))}
-        {pick("line", "Kẻ đường thẳng", <Minus />, "K")}
+        {button("Hình vẽ sẵn", <Shapes />, () => setFigures(!figures), {
+          on: figures || !!tool?.startsWith("fig:"),
+          text: "Hình",
+        })}
+        {pick("text", "Gõ chữ, tên điểm", <Type />, "T")}
+        {pick("select", "Chọn để di chuyển, phóng to, xoay", <MousePointer2 />, "S")}
         {pick("mark", "Bút tô", <Highlighter />, "H")}
         {pick("erase", "Tẩy", <Eraser />, "E")}
-        {pick("laser", "Bút laser", <Zap />, "L")}
+        {pick("laser", "Bút laser", <CircleDot />, "L")}
         <i />
         {button("Hoàn tác", <Undo2 />, () => step(undo, redo, "back"), {
           key: "Ctrl+Z",
@@ -462,8 +582,8 @@ export function BoardShow({
           key: "Ctrl+Y",
           off: !redo.current[q]?.length,
         })}
-        {button("Xóa bảng câu này", <Trash2 />, () => setAsking("clear"), {
-          off: !ink.b?.length && !ink.q?.length,
+        {button("Xóa trang này", <Trash2 />, () => (emptyLast ? dropPage() : setAsking("clear")), {
+          off: !ink.b?.length && !ink.q?.length && !emptyLast,
         })}
         <i />
         {button("Đổi nền bảng: trắng, ô li, xanh", <Grid3x3 />, () => {
@@ -492,8 +612,8 @@ export function BoardShow({
         {button("Câu sau", <ArrowRight />, () => turn(1), { key: "→", off: scratch })}
       </footer>
       {asking === "clear" && (
-        <div className="board-ask" role="alertdialog" aria-label="Xóa bảng câu này?">
-          <p>Xóa hết nét viết của câu này? Bấm Hoàn tác để lấy lại.</p>
+        <div className="board-ask" role="alertdialog" aria-label="Xóa trang này?">
+          <p>Xóa hết nét viết của trang này? Bấm Hoàn tác để lấy lại.</p>
           <button type="button" onClick={() => setAsking(null)}>
             Hủy
           </button>
@@ -512,14 +632,34 @@ export function BoardShow({
       {asking === "share" && (
         <ShareDialog
           id={id}
+          classes={classes}
+          onClasses={setClasses}
           share={share}
           status={live}
           onChange={setShare}
           onClose={() => setAsking(null)}
         />
       )}
-      {printing && (
-        <BoardSheets title={title} items={items} state={state} onDone={() => setPrinting(false)} />
+      {asking === "graph" && <GraphAskDialog onClose={() => setAsking(null)} onDraw={drawGraph} />}
+      {figures && (
+        <FigureMenu
+          current={tool?.startsWith("fig:") ? (tool.slice(4) as FigureKind) : null}
+          names={names}
+          onNames={setNames}
+          onPick={(k) => {
+            setTool(`fig:${k}`);
+            setFigures(false);
+          }}
+          onGraph={() => {
+            setFigures(false);
+            setAsking("graph");
+          }}
+        />
+      )}
+      {making && (
+        <p className="board-making" role="status">
+          {making}
+        </p>
       )}
     </div>
   );

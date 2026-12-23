@@ -34,6 +34,7 @@ export function BoardHome() {
     items: BoardItem[];
     state: BoardState;
     share: string | null;
+    classes: string[];
   } | null>(null);
 
   const refresh = () =>
@@ -195,6 +196,7 @@ export function BoardHome() {
           items={open.items}
           initial={open.state}
           share={open.share}
+          classes={open.classes}
           onClose={() => {
             setOpen(null);
             window.setTimeout(() => void refresh(), 1500);

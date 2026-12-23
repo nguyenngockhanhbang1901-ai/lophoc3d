@@ -66,3 +66,19 @@ export const watchBoard = createServerFn({ method: "POST" })
     z.object({ key: z.string().regex(/^[0-9a-f]{32}$/), part: z.enum(["all", "state"]) }),
   )
   .handler(async ({ data }) => (await import("./board.server")).watch(data.key, data.part));
+
+export const setBoardClasses = createServerFn({ method: "POST" })
+  .middleware([requireOwner])
+  .inputValidator(z.object({ id, classes: z.array(z.string().uuid()).max(100) }))
+  .handler(async ({ data, context }) =>
+    (await import("./board.server")).setClasses(context.userId, data.id, data.classes),
+  );
+
+/** A signed-in student: the boards given to their class. */
+export const myBoards = createServerFn({ method: "POST" })
+  .inputValidator(z.object({ token: z.string().regex(/^[0-9a-f]{64}$/) }))
+  .handler(async ({ data }) => {
+    const { sessionStudent } = await import("@/lib/exam/db.server");
+    const { student } = await sessionStudent(data.token);
+    return (await import("./board.server")).boardsOfClass(student.class_id);
+  });

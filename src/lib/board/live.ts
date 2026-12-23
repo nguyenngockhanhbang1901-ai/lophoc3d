@@ -6,7 +6,7 @@ import type { BoardItem, BoardOp, Paper } from "./board";
 
 export type LiveMessage =
   | BoardOp
-  | { k: "at"; q: string }
+  | { k: "at"; q: string; page: number; pages: number }
   | { k: "paper"; paper: Paper }
   | { k: "show"; q: string; on: boolean; item: BoardItem }
   | { k: "end" };

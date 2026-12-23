@@ -1,11 +1,18 @@
 // The students' page: the board as the teacher writes, or question by question on their own.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, FileDown, Radio } from "lucide-react";
-import { PANE_W, SCRATCH, applyOp, type BoardItem, type BoardState } from "@/lib/board/board";
+import {
+  PANE_W,
+  SCRATCH,
+  applyOp,
+  pageKey,
+  pagesOf,
+  type BoardItem,
+  type BoardState,
+} from "@/lib/board/board";
 import { watchBoard } from "@/lib/board/board.functions";
 import { newReader, openLive, type LiveMessage, type LiveStatus } from "@/lib/board/live";
 import { BoardQuestion } from "./BoardQuestion";
-import { BoardSheets } from "./BoardSheets";
 import { InkPane } from "./InkPane";
 import "../slides/slides.css";
 import "./board.css";
@@ -23,7 +30,7 @@ export function BoardViewer({ shareKey }: { shareKey: string }) {
   const [live, setLive] = useState<LiveStatus>("connecting");
   /** null: with the teacher */
   const [own, setOwn] = useState<string | null>(null);
-  const [printing, setPrinting] = useState(false);
+  const [making, setMaking] = useState("");
   const reader = useRef<{ pub: string; open: (e: unknown) => Promise<LiveMessage | null> } | null>(
     null,
   );
@@ -86,7 +93,12 @@ export function BoardViewer({ shareKey }: { shareKey: string }) {
             !s
               ? s
               : m.k === "at"
-                ? { ...s, current: m.q }
+                ? {
+                    ...s,
+                    current: m.q,
+                    page: m.page,
+                    pages: { ...s.pages, [m.q]: m.pages },
+                  }
                 : m.k === "paper"
                   ? { ...s, paper: m.paper }
                   : m.k === "end"
@@ -120,6 +132,10 @@ export function BoardViewer({ shareKey }: { shareKey: string }) {
     };
   }, [shareKey, valid, load]);
 
+  /** the sheet the teacher writes on now is brought into view */
+  const follow = useCallback((el: HTMLElement | null) => {
+    el?.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
+  }, []);
   const list = useMemo(() => [...(items ?? []).map((i) => i.id), SCRATCH], [items]);
   if (error || !items || !state)
     return (
@@ -131,6 +147,18 @@ export function BoardViewer({ shareKey }: { shareKey: string }) {
   const item = items.find((i) => i.id === q);
   const ink = state.ink[q] ?? {};
   const at = list.indexOf(q);
+  const pages = pagesOf(state, q);
+  const pdf = async () => {
+    setMaking("Đang tạo file PDF…");
+    try {
+      const { saveBoardPdf } = await import("./board-pdf");
+      await saveBoardPdf(title, items, state, setMaking);
+      setMaking("");
+    } catch {
+      setMaking("Không tạo được file PDF, hãy thử lại");
+      window.setTimeout(() => setMaking(""), 4000);
+    }
+  };
   return (
     <div className="board-watch">
       <header>
@@ -145,7 +173,7 @@ export function BoardViewer({ shareKey }: { shareKey: string }) {
           <Radio />
           {own === null ? "Đang theo thầy cô" : "Quay lại theo thầy cô"}
         </button>
-        <button type="button" aria-label="Tải PDF" onClick={() => setPrinting(true)}>
+        <button type="button" aria-label="Tải PDF" disabled={!!making} onClick={() => void pdf()}>
           <FileDown />
         </button>
       </header>
@@ -162,7 +190,11 @@ export function BoardViewer({ shareKey }: { shareKey: string }) {
           {items.map((i) => (
             <option key={i.id} value={i.id}>
               {i.label}
-              {state.ink[i.id]?.b?.length ? " ✎" : ""}
+              {Object.keys(state.ink).some(
+                (k) => k.split("~")[0] === i.id && state.ink[k]?.b?.length,
+              )
+                ? " ✎"
+                : ""}
             </option>
           ))}
           <option value={SCRATCH}>Bảng nháp</option>
@@ -182,18 +214,34 @@ export function BoardViewer({ shareKey }: { shareKey: string }) {
             <BoardQuestion item={item} shown={state.shown.includes(q)} />
           </InkPane>
         )}
-        <InkPane
-          key={`b-${q}`}
-          width={PANE_W.b}
-          strokes={ink.b ?? []}
-          paper={state.paper}
-          label="Bảng của thầy cô"
-          grow
-          fit
-        />
+        <div className="grid gap-2">
+          {Array.from({ length: pages }, (_, i) => i + 1).map((n) => (
+            <section
+              key={pageKey(q, n)}
+              ref={own === null && n === (state.page ?? 1) ? follow : undefined}
+              aria-label={`Bảng, trang ${n}`}
+            >
+              {pages > 1 && (
+                <h3>
+                  Trang {n}/{pages}
+                </h3>
+              )}
+              <InkPane
+                width={PANE_W.b}
+                strokes={state.ink[pageKey(q, n)]?.b ?? []}
+                paper={state.paper}
+                label={`Bảng của thầy cô, trang ${n}`}
+                grow
+                fit
+              />
+            </section>
+          ))}
+        </div>
       </main>
-      {printing && (
-        <BoardSheets title={title} items={items} state={state} onDone={() => setPrinting(false)} />
+      {making && (
+        <p className="board-making" role="status">
+          {making}
+        </p>
       )}
     </div>
   );

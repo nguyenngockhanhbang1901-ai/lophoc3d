@@ -17,6 +17,16 @@ export const strokeSchema = z.object({
   w: z.number().min(1).max(60),
   /** highlighter */
   m: z.literal(1).optional(),
+  /** straight between its points (figures); otherwise a curve through them */
+  s: z.literal(1).optional(),
+  /** broken line (hidden edges) */
+  d: z.literal(1).optional(),
+  /** arrow head at the end; 2: at both ends */
+  a: z.union([z.literal(1), z.literal(2)]).optional(),
+  /** pieces of one figure move together */
+  g: z.string().max(24).optional(),
+  /** words, their top left corner at p, letters w high */
+  t: z.string().min(1).max(300).optional(),
 });
 export type BoardStroke = z.infer<typeof strokeSchema>;
 export type ItemInk = Partial<Record<Pane, BoardStroke[]>>;
@@ -51,10 +61,23 @@ export const boardStateSchema = z.object({
   shown: z.array(z.string().max(40)).max(MAX_ITEMS + 1),
   current: z.string().max(40),
   paper: z.enum(PAPERS),
+  /** sheets of a question's whiteboard when more than one; the others are kept as pageKey() */
+  pages: z.record(z.string().max(40), z.number().int().min(1).max(20)).optional(),
+  /** the sheet open now */
+  page: z.number().int().min(1).max(20).optional(),
   /** public key the live messages are signed with (live.ts) */
   pub: z.string().max(400).optional(),
 });
 export type BoardState = z.infer<typeof boardStateSchema>;
+export const MAX_PAGES = 20;
+/** Sheet 1 is kept under the question itself, so boards from before there were sheets still open. */
+export const pageKey = (q: string, page: number) => (page <= 1 ? q : `${q}~${page}`);
+export const pagesOf = (s: Pick<BoardState, "pages">, q: string) => s.pages?.[q] ?? 1;
+/** Every sheet of a question's whiteboard that has something on it. */
+export const sheetsOf = (s: Pick<BoardState, "pages" | "ink">, q: string): BoardStroke[][] =>
+  Array.from({ length: pagesOf(s, q) }, (_, i) => s.ink[pageKey(q, i + 1)]?.b ?? []).filter(
+    (l) => l.length,
+  );
 export const emptyState = (current: string): BoardState => ({
   ink: {},
   shown: [],
@@ -71,10 +94,17 @@ export interface BoardSummary {
   written: number;
   /** link key while students may watch */
   share: string | null;
+  /** classes that also find it in their accounts */
+  classes?: string[];
 }
 
 export const writtenCount = (s: Pick<BoardState, "ink">) =>
-  Object.entries(s.ink).filter(([k, i]) => k !== SCRATCH && (i.q?.length || i.b?.length)).length;
+  new Set(
+    Object.entries(s.ink)
+      .filter(([, i]) => i.q?.length || i.b?.length)
+      .map(([k]) => k.split("~")[0]!)
+      .filter((k) => k !== SCRATCH),
+  ).size;
 
 /** What a student may have of a question before the teacher shows the key. */
 export function forStudent(item: BoardItem, shown: boolean): BoardItem {
@@ -107,7 +137,9 @@ export const hasKey = (i: BoardItem) => {
 /** What happens on the board, for the undo list, saving and the students watching. */
 export type BoardOp =
   | { k: "add"; q: string; pane: Pane; s: BoardStroke[] }
-  | { k: "del"; q: string; pane: Pane; ids: string[] };
+  | { k: "del"; q: string; pane: Pane; ids: string[] }
+  /** strokes changed in place (moved, stretched, another colour) */
+  | { k: "set"; q: string; pane: Pane; s: BoardStroke[] };
 
 export function applyOp(ink: BoardState["ink"], op: BoardOp): BoardState["ink"] {
   const item = ink[op.q] ?? {};
@@ -118,6 +150,10 @@ export function applyOp(ink: BoardState["ink"], op: BoardOp): BoardState["ink"] 
     const fresh = op.s.filter((s) => !have.has(s.id));
     if (!fresh.length) return ink;
     next = [...now, ...fresh];
+  } else if (op.k === "set") {
+    const to = new Map(op.s.map((s) => [s.id, s]));
+    if (!now.some((s) => to.has(s.id))) return ink;
+    next = now.map((s) => to.get(s.id) ?? s);
   } else {
     const gone = new Set(op.ids);
     next = now.filter((s) => !gone.has(s.id));
@@ -161,6 +197,13 @@ export function thin(p: number[], keep = 0.5): number[] {
 export function touched(strokes: readonly BoardStroke[], x: number, y: number, reach = 10) {
   return strokes
     .filter((s) => {
+      if (s.t !== undefined)
+        return (
+          x > s.p[0]! - 6 &&
+          x < s.p[0]! + s.t.length * s.w * 0.56 + 6 &&
+          y > s.p[1]! - 4 &&
+          y < s.p[1]! + s.w * 1.3
+        );
       const r = reach + s.w / 2;
       if (s.p.length === 2) return Math.hypot(x - s.p[0]!, y - s.p[1]!) <= r;
       for (let i = 0; i + 3 < s.p.length; i += 2)
@@ -171,9 +214,14 @@ export function touched(strokes: readonly BoardStroke[], x: number, y: number, r
 }
 
 /** A curve through every point, sharp corners kept; two points are a straight line. */
-export function pathOf(p: readonly number[]): string {
+export function pathOf(p: readonly number[], straight = false): string {
   const n = p.length / 2;
   if (n < 2) return `M${p[0]} ${p[1]}l0.1 0`;
+  if (straight) {
+    let d = `M${p[0]} ${p[1]}`;
+    for (let i = 2; i + 1 < p.length; i += 2) d += `L${p[i]} ${p[i + 1]}`;
+    return p[0] === p[p.length - 2] && p[1] === p[p.length - 1] ? `${d}Z` : d;
+  }
   const f = (v: number) => Math.round(v * 10) / 10;
   /** the direction of the line at point i, zero at a corner */
   const lean = (i: number): [number, number] => {
@@ -202,8 +250,22 @@ export function pathOf(p: readonly number[]): string {
 
 export function lowest(strokes: readonly BoardStroke[]): number {
   let y = 0;
-  for (const s of strokes) for (let i = 1; i < s.p.length; i += 2) y = Math.max(y, s.p[i]!);
+  for (const s of strokes) {
+    if (s.t !== undefined) y = Math.max(y, s.p[1]! + s.w * 1.3);
+    else for (let i = 1; i < s.p.length; i += 2) y = Math.max(y, s.p[i]!);
+  }
   return y;
+}
+/** The two sides of an arrow head at the end (or the start) of a line. */
+export function headOf(p: readonly number[], w: number, start = false): string {
+  const n = p.length;
+  const [tx, ty] = start ? [p[0]!, p[1]!] : [p[n - 2]!, p[n - 1]!];
+  const [fx, fy] = start ? [p[2]!, p[3]!] : [p[n - 4]!, p[n - 3]!];
+  const a = Math.atan2(ty - fy, tx - fx);
+  const l = 9 + w * 2.2;
+  const side = (t: number) =>
+    `${Math.round((tx - l * Math.cos(a + t)) * 10) / 10} ${Math.round((ty - l * Math.sin(a + t)) * 10) / 10}`;
+  return `M${side(0.42)}L${tx} ${ty}L${side(-0.42)}`;
 }
 
 /** A ruled line nearly level or upright is made so. */

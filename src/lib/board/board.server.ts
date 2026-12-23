@@ -89,7 +89,12 @@ async function load(owner: string, id: string): Promise<{ items: BoardItem[]; st
 
 export async function read(owner: string, id: string) {
   const row = await owned(owner, id);
-  return { ...(await load(owner, id)), title: row.title, share: row.share };
+  return {
+    ...(await load(owner, id)),
+    title: row.title,
+    share: row.share,
+    classes: row.classes ?? [],
+  };
 }
 
 export async function saveState(
@@ -131,9 +136,44 @@ export async function share(owner: string, id: string, on: boolean): Promise<str
         .join("")
     : null;
   if (key) await put(`links/${key}.json`, { owner, id });
-  await changeList(owner, (l) => l.map((r) => (r.id === id ? { ...r, share: key } : r)));
+  await changeList(owner, (l) =>
+    l.map((r) => (r.id === id ? { ...r, share: key, ...(key ? {} : { classes: [] }) } : r)),
+  );
   if (row.share) await (await bucket()).remove([`links/${row.share}.json`]);
   return key;
+}
+
+/** The classes whose students find it in their accounts; the link must be open. */
+export async function setClasses(owner: string, id: string, classes: string[]) {
+  await owned(owner, id);
+  const { examDb } = await import("@/lib/exam/db.server");
+  const { data } = await examDb().from("exam_classes").select("id").eq("owner_id", owner);
+  const own = new Set(((data ?? []) as { id: string }[]).map((c) => c.id));
+  const keep = classes.filter((c) => own.has(c));
+  await changeList(owner, (l) => l.map((r) => (r.id === id ? { ...r, classes: keep } : r)));
+  return keep;
+}
+export interface StudentBoard {
+  key: string;
+  title: string;
+  at: number;
+  written: number;
+}
+/** What a student's class was given to look back at, newest first. */
+export async function boardsOfClass(classId: string): Promise<StudentBoard[]> {
+  const { examDb } = await import("@/lib/exam/db.server");
+  const { data } = await examDb()
+    .from("exam_classes")
+    .select("owner_id")
+    .eq("id", classId)
+    .maybeSingle();
+  const owner = (data as { owner_id?: string } | null)?.owner_id;
+  if (!owner) return [];
+  return (await listOf(owner)).flatMap((r) =>
+    r.share && r.classes?.includes(classId)
+      ? [{ key: r.share, title: r.title, at: r.at, written: r.written }]
+      : [],
+  );
 }
 
 /** For the students' page: never the key or solution of a question the teacher has not shown. */
