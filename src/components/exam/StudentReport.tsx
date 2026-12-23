@@ -1,9 +1,12 @@
 // Teacher: one student over time, next to the class, with the lessons they are weakest in.
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
+import { WandSparkles } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { getStudentReport } from "@/lib/exam/insights.functions";
 import type { StudentReport as Report } from "@/lib/exam/insights.server";
+import { PracticeExamDialog } from "./PracticeExamDialog";
 import { ProgressChart } from "./ProgressChart";
 import { points } from "./ScoreBars";
 import { RateBar } from "./RateBar";
@@ -18,6 +21,7 @@ export function StudentReportDialog({
   const load = useServerFn(getStudentReport);
   const [data, setData] = useState<Report | null>(null);
   const [error, setError] = useState("");
+  const [practice, setPractice] = useState(false);
   useEffect(() => {
     setData(null);
     setError("");
@@ -61,7 +65,13 @@ export function StudentReportDialog({
             )}
             {data.lessons.length > 0 && (
               <section>
-                <h3 className="mb-2 font-semibold">Theo bài học, yếu nhất ở trên</h3>
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="font-semibold">Theo bài học, yếu nhất ở trên</h3>
+                  <Button size="sm" onClick={() => setPractice(true)}>
+                    <WandSparkles />
+                    Tạo đề luyện cho em này
+                  </Button>
+                </div>
                 <ul className="grid gap-2">
                   {data.lessons.map((l) => (
                     <li key={l.lesson} className="grid gap-x-3 text-sm sm:grid-cols-[1fr_220px]">
@@ -73,6 +83,15 @@ export function StudentReportDialog({
               </section>
             )}
           </div>
+        )}
+        {practice && data && (
+          <PracticeExamDialog
+            classId={data.classId}
+            studentId={data.id}
+            name={data.name}
+            lessons={data.lessons}
+            onClose={() => setPractice(false)}
+          />
         )}
       </DialogContent>
     </Dialog>

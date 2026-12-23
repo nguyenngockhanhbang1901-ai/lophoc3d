@@ -6,6 +6,7 @@ vi.mock("./db.server", () => ({ examDb: () => db }));
 const m = await import("./insights.server");
 const { practiceList, practiceQuestion, practiceCheck } = await import("./practice.server");
 const { teacherToday } = await import("./today.server");
+const { makePracticeExam, practicePool, PRACTICE_SOURCE } = await import("./practice-exam.server");
 
 const T = "11111111-0000-4000-8000-000000000000";
 const OTHER = "99999999-0000-4000-8000-000000000000";
@@ -224,5 +225,58 @@ describe("Hôm nay", () => {
     });
     expect(t.homework).toMatchObject([{ id: "h1", sent: 2, waiting: 1, open: false }]);
     expect(await teacherToday(OTHER)).toEqual({ exams: [], homework: [] });
+  });
+});
+
+describe("practice exam of weak lessons", () => {
+  const A = { classId: "A", studentId: null };
+  const make = (over: object = {}) =>
+    makePracticeExam(T, {
+      ...A,
+      title: "Đề luyện",
+      lessons: ["Bài 17: Hàm số liên tục", "Bài 6: Cấp số cộng"],
+      counts: { mcq: 5, tf: 0, short: 0 },
+      first: "new",
+      ...over,
+    });
+  beforeEach(() => {
+    db.rows("exam_matrices").push({
+      id: "mx",
+      owner_id: T,
+      purpose: "word_exam",
+      source_bank_id: "word",
+      source_file: "de.docx",
+    });
+  });
+  it("counts what each lesson has, copies once, guessed lessons too", async () => {
+    const p = await practicePool(T, A);
+    expect(p.held).toBe(0);
+    expect(p.lessons["Bài 17: Hàm số liên tục"]).toEqual({ mcq: 1, tf: 0, short: 0, unseen: 0 });
+    expect(p.lessons["Bài 6: Cấp số cộng"]!.mcq).toBe(1);
+  });
+  it("keeps out questions of an exam still to come", async () => {
+    exam("later", "B", 5 * hour);
+    const p = await practicePool(T, A);
+    // both questions have a copy in the Word exam that 11A2 has not finished with
+    expect(p).toEqual({ lessons: {}, held: 2 });
+    await expect(make()).rejects.toThrow("Không có câu nào");
+  });
+  it("makes an ordinary fixed exam worth 10 that keeps each question's lesson", async () => {
+    const r = await make();
+    expect(r.count).toBe(2);
+    const m2 = db.rows("exam_matrices").find((x) => x["id"] === r.matrixId)!;
+    expect(m2).toMatchObject({ purpose: "word_exam", source_file: PRACTICE_SOURCE });
+    const slots = m2["slots"] as { points: number }[];
+    expect(slots.reduce((t, s) => t + s.points, 0)).toBeCloseTo(10);
+    const made = db.rows("exam_questions").filter((x) => x["bank_id"] === m2["source_bank_id"]);
+    expect(made.map((x) => x["topic"]).sort()).toEqual([
+      "Bài 17: Hàm số liên tục",
+      "Bài 6: Cấp số cộng",
+    ]);
+    // made but not given out yet: it does not hold its own questions back
+    expect((await practicePool(T, A)).held).toBe(0);
+  });
+  it("only for a student of the class", async () => {
+    await expect(make({ studentId: "b1" })).rejects.toThrow("không thuộc lớp");
   });
 });

@@ -146,6 +146,8 @@ export function ExamAssignments({ userId }: { userId: string }) {
   const [again, setAgain] = useState<AssignmentSummary | null>(null);
   /** exam to preselect in a new assignment (after making one from a Word file) */
   const [preset, setPreset] = useState<string | null>(null);
+  /** a practice exam made for one class or student (?lop=…&hs=…) */
+  const [presetFor, setPresetFor] = useState<PresetFor | null>(null);
   const [results, setResults] = useState<AssignmentSummary | null>(null);
   const [racing, setRacing] = useState<AssignmentSummary | null>(null);
   const [opening, setOpening] = useState<AssignmentSummary | null>(null);
@@ -200,6 +202,8 @@ export function ExamAssignments({ userId }: { userId: string }) {
   useEffect(() => {
     if (!fromMatrix || assignments === null) return;
     setFromMatrix(null);
+    const p = new URLSearchParams(window.location.search);
+    const classId = p.get("lop");
     window.history.replaceState(null, "", window.location.pathname);
     if (!matrices.some((m) => m.id === fromMatrix)) return;
     if (!classes.length) {
@@ -207,6 +211,7 @@ export function ExamAssignments({ userId }: { userId: string }) {
       return;
     }
     setPreset(fromMatrix);
+    setPresetFor(classId ? { classId, studentId: p.get("hs") } : null);
     setEditing("new");
   }, [fromMatrix, assignments, matrices, classes]);
 
@@ -247,6 +252,7 @@ export function ExamAssignments({ userId }: { userId: string }) {
           disabled={!classes.length || !matrices.length}
           onClick={() => {
             setPreset(null);
+            setPresetFor(null);
             setAgain(null);
             setEditing("new");
           }}
@@ -289,6 +295,7 @@ export function ExamAssignments({ userId }: { userId: string }) {
             return;
           }
           setPreset(id);
+          setPresetFor(null);
           setAgain(null);
           setEditing("new");
         }}
@@ -651,6 +658,7 @@ export function ExamAssignments({ userId }: { userId: string }) {
                 .filter((a) => again?.matrixId && a.matrixId === again.matrixId)
                 .map((a) => a.classId)}
               preset={editing === "new" ? preset : null}
+              presetFor={editing === "new" && !again ? presetFor : null}
               classes={classes}
               matrices={matrices}
               busy={busy}
@@ -876,11 +884,17 @@ function settingsAgain(s: AssignmentSettings): AssignmentSettings {
   };
 }
 
+interface PresetFor {
+  classId: string;
+  studentId: string | null;
+}
+
 function AssignmentForm({
   initial,
   again,
   givenTo,
   preset,
+  presetFor,
   classes,
   matrices,
   busy,
@@ -893,6 +907,7 @@ function AssignmentForm({
   /** classes that already had it: the first other class is proposed */
   givenTo: string[];
   preset: string | null;
+  presetFor: PresetFor | null;
   classes: ExamClassSummary[];
   matrices: MatrixRow[];
   busy: boolean;
@@ -906,6 +921,7 @@ function AssignmentForm({
     classId:
       initial?.classId ??
       (again ? classes.find((c) => !givenTo.includes(c.id))?.id : undefined) ??
+      classes.find((c) => c.id === presetFor?.classId)?.id ??
       classes[0]?.id ??
       "",
     matrixId: initial?.matrixId ?? first?.id ?? "",
@@ -928,7 +944,7 @@ function AssignmentForm({
   const set = (patch: Partial<FormValues>) => setV((x) => ({ ...x, ...patch }));
   // who gets it: the whole class, or students picked from one class or several
   const [target, setTarget] = useState<"class" | "students">(
-    initial?.settings.students ? "students" : "class",
+    initial?.settings.students || presetFor?.studentId ? "students" : "class",
   );
   const [picked, setPicked] = useState<PickedStudent[]>([]);
   // the class list may arrive after the form opened
@@ -938,10 +954,11 @@ function AssignmentForm({
   const [pickError, setPickError] = useState("");
   const loadStudents = useServerFn(listClassStudents);
   useEffect(() => {
-    const ids = initial?.settings.students;
-    if (!ids || !initial) return;
-    const cls = classes.find((c) => c.id === initial.classId);
-    loadStudents({ data: { classId: initial.classId } })
+    const ids = initial?.settings.students ?? (presetFor?.studentId ? [presetFor.studentId] : null);
+    const from = initial?.classId ?? presetFor?.classId;
+    if (!ids || !from) return;
+    const cls = classes.find((c) => c.id === from);
+    loadStudents({ data: { classId: from } })
       .then((rows) =>
         setPicked(
           rows
@@ -949,13 +966,13 @@ function AssignmentForm({
             .map((r) => ({
               id: r.id,
               fullName: r.fullName,
-              classId: initial.classId,
+              classId: from,
               className: cls?.name ?? "",
             })),
         ),
       )
       .catch(() => undefined);
-  }, [initial, classes, loadStudents]);
+  }, [initial, presetFor, classes, loadStudents]);
   const setS = (patch: Partial<AssignmentSettings>) =>
     setV((x) => ({ ...x, settings: { ...x.settings, ...patch } }));
   const locked = initial?.locked ?? false;

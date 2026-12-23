@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { slideGameSchema } from "./game";
+import { graphSchema } from "./graph";
 import { solidExtraSchema } from "@/lib/solids/extras";
 
 /**
@@ -25,6 +26,7 @@ export const ELEMENT_TYPES = [
   "shape",
   "line",
   "table",
+  "graph",
 ] as const;
 export type ElementType = (typeof ELEMENT_TYPES)[number];
 export const ANIM_MODES = ["enter", "with", "immediate"] as const;
@@ -203,6 +205,8 @@ const elementSchema = z.object({
   headStart: z.enum(ARROW_HEADS).optional(),
   headEnd: z.enum(ARROW_HEADS).optional(),
   table: tableSchema.optional(),
+  /** "graph": axes and function curves, drawn from their formulas (graph.ts) */
+  graph: graphSchema.optional(),
   valign: z.enum(["top", "middle", "bottom"]).optional(),
   /** 0–1, for a whole element */
   opacity: z.number().min(0).max(1).optional(),

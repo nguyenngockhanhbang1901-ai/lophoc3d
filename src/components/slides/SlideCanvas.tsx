@@ -17,6 +17,7 @@ import {
 } from "@/lib/slides/shapes";
 import { cqw, plainParagraphs, richHtml } from "./rich";
 import { modelName } from "@/lib/slides/model-library";
+import { GraphView } from "./GraphView";
 import { ModelView } from "./ModelView";
 import "./slides.css";
 
@@ -348,6 +349,8 @@ export function ElementView({
         <LineView el={el} />
       ) : el.type === "table" ? (
         <TableView el={el} />
+      ) : el.type === "graph" ? (
+        <GraphView el={el} live={!edit && !lite && visible} />
       ) : el.type === "image" ? (
         el.src ? (
           <ImageView el={el} />

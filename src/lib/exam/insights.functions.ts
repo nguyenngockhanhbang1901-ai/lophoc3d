@@ -72,6 +72,45 @@ export const copyQuestionsToBank = createServerFn({ method: "POST" })
     return copyToBank(context.userId, data);
   });
 
+/** Whole questions (with pictures), in the order asked: put on slides. */
+export const getQuestionBodies = createServerFn({ method: "POST" })
+  .middleware([requireOwner])
+  .inputValidator(z.object({ ids: z.array(uuid).min(1).max(20) }))
+  .handler(async ({ data, context }) => {
+    const { questionBodies } = await import("./insights.server");
+    const byId = await questionBodies(context.userId, data.ids);
+    return { bodies: data.ids.flatMap((id) => byId.get(id) ?? []) };
+  });
+
+export const getPracticePool = createServerFn({ method: "POST" })
+  .middleware([requireOwner])
+  .inputValidator(z.object({ classId: uuid, studentId: uuid.nullable() }))
+  .handler(async ({ data, context }) => {
+    const { practicePool } = await import("./practice-exam.server");
+    return practicePool(context.userId, data);
+  });
+
+export const createPracticeExam = createServerFn({ method: "POST" })
+  .middleware([requireOwner])
+  .inputValidator(
+    z.object({
+      classId: uuid,
+      studentId: uuid.nullable(),
+      title: z.string().trim().min(1).max(150),
+      lessons: z.array(z.string().max(150)).min(1).max(20),
+      counts: z.object({
+        mcq: z.number().int().min(0).max(40),
+        tf: z.number().int().min(0).max(20),
+        short: z.number().int().min(0).max(20),
+      }),
+      first: z.enum(["new", "wrong"]),
+    }),
+  )
+  .handler(async ({ data, context }) => {
+    const { makePracticeExam } = await import("./practice-exam.server");
+    return makePracticeExam(context.userId, data);
+  });
+
 // ---------- student ----------
 
 const token = z.string().regex(/^[0-9a-f]{64}$/);

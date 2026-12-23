@@ -371,6 +371,17 @@ export function ElementInspector({
         </Button>
       ) : null}
 
+      {el.type === "graph" && (
+        <div className="flex items-center gap-2">
+          <span className="min-w-0 flex-1 truncate font-mono text-sm">
+            {el.graph?.fns.map((f) => `y = ${f.expr}`).join("; ")}
+          </span>
+          <Button size="sm" onClick={onMedia}>
+            <PenLine />
+            Sửa đồ thị
+          </Button>
+        </div>
+      )}
       {el.type === "shape" && <ShapeFormat el={el} onPatch={onPatch} />}
       {(el.type === "title" || el.type === "text") && <TextBoxFormat el={el} onPatch={onPatch} />}
       {el.type === "line" && <LineFormat el={el} onPatch={onPatch} />}

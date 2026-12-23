@@ -161,3 +161,22 @@ export function moveInOrder(slide: Slide, from: number, to: number): Slide {
   next.splice(to, 0, id as string);
   return { ...slide, order: next };
 }
+
+/** Nothing was put in this box of the layout, so the show draws nothing for it. */
+const isEmpty = (el: SlideElement) =>
+  el.type === "title" || el.type === "text"
+    ? !el.text.trim() && !el.rich && !el.fill && !el.gradient && !el.stroke
+    : (el.type === "image" || el.type === "model3d") && !el.src && !el.modelId;
+
+/** The show's states: a step that would only bring empty boxes is passed over. */
+export function showTimeline(content: SlideContent): TimelineState[] {
+  const slides = new Map(content.activities.flatMap((a) => a.slides.map((s) => [s.id, s])));
+  return lessonTimeline(content).filter((state) => {
+    const slide = slides.get(state.slideId);
+    if (!slide || state.step === 0) return true;
+    const byId = new Map(slide.elements.map((e) => [e.id, e]));
+    return appearances(slide).some(
+      (a) => a.step <= state.step && state.step <= a.last && !isEmpty(byId.get(a.id)!),
+    );
+  });
+}

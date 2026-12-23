@@ -2,11 +2,13 @@
 // lessons the class is weak in, exam by exam, and the students to look after.
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { AlertTriangle, Tags } from "lucide-react";
+import { AlertTriangle, Tags, WandSparkles } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { getTeacherStats } from "@/lib/exam/insights.functions";
 import type { TeacherStats as Stats } from "@/lib/exam/insights.server";
 import { LEVEL_LABEL } from "@/lib/exam/questions";
 import { RateBar } from "./RateBar";
+import { PracticeExamDialog } from "./PracticeExamDialog";
 import { points, ScoreBars, share, SpreadLine } from "./ScoreBars";
 import { StudentReportDialog } from "./StudentReport";
 
@@ -34,6 +36,7 @@ export function TeacherStats() {
     typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("hs"),
   );
   const [allStudents, setAllStudents] = useState(false);
+  const [practice, setPractice] = useState(false);
   useEffect(() => {
     let stop = false;
     setBusy(true);
@@ -151,14 +154,28 @@ export function TeacherStats() {
           </div>
 
           <section className={card}>
-            <h2 className="font-bold">Theo bài học, yếu nhất ở trên</h2>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-bold">Theo bài học, yếu nhất ở trên</h2>
+              {data.lessons.length > 0 && (
+                <Button
+                  size="sm"
+                  disabled={!classId || busy}
+                  title={classId ? undefined : "Chọn một lớp ở trên trước"}
+                  onClick={() => setPractice(true)}
+                >
+                  <WandSparkles />
+                  {classId ? "Tạo đề luyện cho lớp này" : "Chọn một lớp để tạo đề luyện"}
+                </Button>
+              )}
+            </div>
             <p className="mb-3 text-xs text-muted-foreground">
               Phần điểm học sinh đạt được trong các câu của mỗi bài.
             </p>
             {data.unlabelled > 0.005 && (
               <p className="mb-3 flex flex-wrap items-center gap-2 rounded-md border border-amber-300 bg-amber-50 p-2 text-sm text-amber-900">
                 <Tags size={16} aria-hidden />
-                {share(data.unlabelled)} lượt trả lời thuộc câu chưa xếp bài nên chưa tính ở đây.
+                {share(data.unlabelled)} lượt trả lời thuộc câu chưa gắn bài; web tạm đoán bài theo
+                nội dung câu.
                 <a href="/ngan-hang-de?nhan=" className="font-semibold underline">
                   Gắn nhãn câu hỏi
                 </a>
@@ -294,6 +311,14 @@ export function TeacherStats() {
             </section>
           </div>
         </div>
+      )}
+      {practice && classId && data && (
+        <PracticeExamDialog
+          classId={classId}
+          name={`lớp ${classes.find((c) => c.id === classId)?.name ?? ""}`}
+          lessons={data.lessons}
+          onClose={() => setPractice(false)}
+        />
       )}
       {student && (
         <StudentReportDialog

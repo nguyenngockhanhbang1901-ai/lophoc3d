@@ -66,4 +66,32 @@ describe("Trình chiếu", () => {
     key("Escape");
     expect(onClose).toHaveBeenCalled();
   });
+
+  it("writes on a slide without moving on, keeps it there, and clears with Esc first the tool", () => {
+    const onClose = vi.fn();
+    render(<Presenter content={content} onClose={onClose} />);
+    key("d");
+    const ink = screen.getByTestId("ink");
+    // jsdom has no PointerEvent: a mouse event of the same name carries the position
+    for (const [type, x] of [
+      ["pointerdown", 1],
+      ["pointermove", 5],
+      ["pointerup", 5],
+    ] as const)
+      fireEvent(ink, new MouseEvent(type, { bubbles: true, button: 0, clientX: x, clientY: x }));
+    fireEvent.click(ink);
+    expect(shownSlide()).toContain("Một");
+    expect(ink.querySelectorAll("path")).toHaveLength(1);
+    key("ArrowRight");
+    expect(screen.getByTestId("ink").querySelectorAll("path")).toHaveLength(0);
+    key("ArrowLeft");
+    expect(screen.getByTestId("ink").querySelectorAll("path")).toHaveLength(1);
+    key("Escape");
+    expect(onClose).not.toHaveBeenCalled();
+    key("w");
+    expect(screen.getByTestId("board")).toBeTruthy();
+    key("Escape");
+    key("Escape");
+    expect(onClose).toHaveBeenCalled();
+  });
 });

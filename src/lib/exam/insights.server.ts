@@ -23,6 +23,7 @@ import {
 } from "./insights";
 import { guessLesson, lessonChoices } from "./lessons11";
 import {
+  questionBodySchema,
   questionDataSchema,
   type QuestionBody,
   type QuestionKind,
@@ -75,7 +76,7 @@ interface Loaded {
 }
 
 /** Every counted paper, oldest exam first. */
-async function loadPapers(
+export async function loadPapers(
   ownerId: string,
   opts: { classId?: string | null; since?: number | null } = {},
 ): Promise<Loaded> {
@@ -214,13 +215,15 @@ interface Question {
   level: QuestionLevel;
   /** "" = no lesson yet */
   lesson: string;
+  /** its lesson, or the one guessed from its words while the teacher has not said ("" = neither) */
+  shelf: string;
   stem: string;
   data: QuestionBody["data"] | null;
   explained: boolean;
 }
 
 /** Every question of the teacher without its pictures, and the lessons to choose from. */
-async function loadQuestions(
+export async function loadQuestions(
   ownerId: string,
 ): Promise<{ questions: Question[]; lessons: string[] }> {
   const db = examDb();
@@ -262,13 +265,16 @@ async function loadQuestions(
     ((topicRows ?? []) as { id: string; title: string; level: string }[]).map((t) => [t.id, t]),
   );
   const bankOf = new Map(banks.map((b) => [b.id, b]));
+  const lessons = lessonChoices(
+    [...topics.values()].filter((t) => t.level === "lesson").map((t) => t.title),
+  );
   return {
-    lessons: lessonChoices(
-      [...topics.values()].filter((t) => t.level === "lesson").map((t) => t.title),
-    ),
+    lessons,
     questions: rows.map((r) => {
       const bank = bankOf.get(r.bank_id);
       const data = questionDataSchema.safeParse(r.data);
+      const lesson =
+        r.topic?.trim() || (bank?.topic_id ? (topics.get(bank.topic_id)?.title ?? "").trim() : "");
       return {
         id: r.id,
         bankId: r.bank_id,
@@ -276,9 +282,11 @@ async function loadQuestions(
         inBank: bank?.purpose === "bank",
         kind: r.kind,
         level: r.level,
-        lesson:
-          r.topic?.trim() ||
-          (bank?.topic_id ? (topics.get(bank.topic_id)?.title ?? "").trim() : ""),
+        lesson,
+        shelf:
+          lesson ||
+          (data.success ? guessLesson({ stem: r.stem ?? "", data: data.data }, lessons) : null) ||
+          "",
         stem: r.stem ?? "",
         data: data.success ? data.data : null,
         explained: !!r.explained?.trim(),
@@ -345,8 +353,7 @@ export async function questionCatalog(
       level: first.level,
       mixedLevel: copies.some((q) => q.level !== first.level),
       lesson,
-      guess:
-        lesson || !first.data ? null : guessLesson({ stem: first.stem, data: first.data }, lessons),
+      guess: lesson ? null : first.shelf || null,
       stem: first.stem,
       sources: [...new Set(copies.map((q) => q.bankTitle))],
       inBank: copies.some((q) => q.inBank),
@@ -449,6 +456,25 @@ export async function copyToBank(
   return { copied, skipped };
 }
 
+/** The teacher's own questions, whole, by id; ones that are gone are left out. */
+export async function questionBodies(
+  ownerId: string,
+  ids: string[],
+): Promise<Map<string, QuestionBody>> {
+  const { data, error } = await examDb()
+    .from("exam_questions")
+    .select("id,body")
+    .eq("owner_id", ownerId)
+    .in("id", ids);
+  if (error) throw new Error("Không đọc được câu hỏi");
+  const out = new Map<string, QuestionBody>();
+  for (const q of (data ?? []) as { id: string; body: unknown }[]) {
+    const body = questionBodySchema.safeParse(q.body);
+    if (body.success) out.set(q.id, body.data);
+  }
+  return out;
+}
+
 // ---------- statistics ----------
 
 export interface LessonRate {
@@ -471,7 +497,7 @@ export interface TeacherStats {
   exams: ExamCompare[];
   lessons: LessonRate[];
   levels: { level: QuestionLevel; answers: number; rate: number }[];
-  /** share of answers whose question has no lesson yet */
+  /** share of answers whose question the teacher has not given a lesson (guessed when possible) */
   unlabelled: number;
   attention: ({ id: string; name: string; className: string } & Attention)[];
 }
@@ -540,14 +566,12 @@ export async function teacherStats(
       if (!q) continue;
       answers++;
       levels.add(q.level, it.share);
-      if (!q.lesson) {
-        unlabelled++;
-        continue;
-      }
-      lessons.add(q.lesson, it.share);
-      byClass.add(`${q.lesson}|${p.exam.classId}`, it.share);
+      if (!q.lesson) unlabelled++;
+      if (!q.shelf) continue;
+      lessons.add(q.shelf, it.share);
+      byClass.add(`${q.shelf}|${p.exam.classId}`, it.share);
       const key = q.data ? questionKey({ stem: q.stem, data: q.data }) : q.id;
-      seenIn.set(q.lesson, (seenIn.get(q.lesson) ?? new Set()).add(key));
+      seenIn.set(q.shelf, (seenIn.get(q.shelf) ?? new Set()).add(key));
     }
 
   // the same exam given to several classes sits on one row; given twice to a class: two rows
@@ -624,6 +648,7 @@ export interface ProgressPoint {
 export interface StudentReport {
   id: string;
   name: string;
+  classId: string;
   className: string;
   points: ProgressPoint[];
   mean: number | null;
@@ -656,7 +681,7 @@ export async function studentReport(
   const lessons = new Tally();
   for (const p of own)
     for (const it of p.items) {
-      const lesson = info.get(it.questionId)?.lesson;
+      const lesson = info.get(it.questionId)?.shelf;
       if (lesson) lessons.add(lesson, it.share);
     }
   const sat = data.exams.filter((e) => satBy(e, data.papers, data.students));
@@ -665,6 +690,7 @@ export async function studentReport(
   return {
     id: me.id,
     name: me.name,
+    classId,
     className: data.classes[0]?.name ?? "",
     points: own.map((p) => ({
       assignmentId: p.exam.id,

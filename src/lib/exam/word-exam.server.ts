@@ -19,6 +19,8 @@ export interface WordExamInput {
   /** points of each question; đúng/sai with statementPoints is scored statement by statement */
   questions: {
     level: QuestionLevel;
+    /** the lesson it is about, kept on the question ("" when not said) */
+    lesson?: string | undefined;
     body: QuestionBody;
     points: number;
     statementPoints?: number[] | null | undefined;
@@ -68,7 +70,7 @@ export async function createWordExam(ownerId: string, input: WordExamInput): Pro
         bank_id: bankId,
         kind: body.data.kind,
         level: q.level,
-        topic: "",
+        topic: (q.lesson ?? "").slice(0, 150),
         body,
         position: i,
         updated_at: now,

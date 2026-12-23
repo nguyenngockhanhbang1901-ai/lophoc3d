@@ -28,6 +28,8 @@ import {
   Play,
   Plus,
   FileUp,
+  ChartSpline,
+  Library,
   Presentation,
   Redo2,
   RotateCcw,
@@ -39,6 +41,7 @@ import { supabase } from "@/integrations/supabase/client";
 import {
   addActivity,
   addElement,
+  insertSlidesAfter,
   addSlide,
   deleteActivity,
   deleteElement,
@@ -121,7 +124,10 @@ const RIBBON_TABS: [RibbonTab, string][] = [
 import { SlideStage } from "./SlideStage";
 import { ElementInspector } from "./ElementInspector";
 import { AnimationPanel } from "./AnimationPanel";
+import { BankSlidesDialog } from "./BankSlidesDialog";
+import { GraphDialog } from "./GraphDialog";
 import { ShapeMenu, TableMenu } from "./InsertMenus";
+import { questionSlides } from "@/lib/slides/question-slides";
 import { ImportPptxDialog } from "./ImportPptxDialog";
 import { LayoutPicker } from "./LayoutPicker";
 import { MediaDialog, type MediaKind, type MediaLibrary, type MediaPick } from "./MediaDialog";
@@ -133,6 +139,8 @@ import {
   saveMedia,
 } from "@/lib/slides/media-library";
 import { domMeasure } from "./measure";
+import type { Graph } from "@/lib/slides/graph";
+import type { QuestionBody } from "@/lib/exam/questions";
 import { GameDialog } from "./GameDialog";
 import { gameSummary } from "@/lib/slides/game";
 import { SolidExtrasDialog } from "../solids/SolidExtrasDialog";
@@ -216,6 +224,8 @@ export function SlideEditor({
   const [show, setShow] = useState<{ from: string | null } | null>(null);
   const [editRequest, setEditRequest] = useState<string | null>(null);
   const [gameOpen, setGameOpen] = useState(false);
+  const [graphFor, setGraphFor] = useState<{ elementId: string | null } | null>(null);
+  const [bankOpen, setBankOpen] = useState(false);
   const [solidFor, setSolidFor] = useState<string | null>(null);
   const pending = useRef<Pending | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -501,7 +511,32 @@ export function SlideEditor({
     setElementId(newId);
     setTab("format");
   }
+  /** New graph (no element yet) or the one being changed. */
+  function saveGraph(graph: Graph) {
+    const target = graphFor;
+    setGraphFor(null);
+    if (!slide || !target) return;
+    if (!target.elementId) return insertKind("graph", { graph });
+    const el = elementById(target.elementId);
+    if (el) edit((c) => replaceElement(c, slide.id, { ...el, graph }));
+  }
+  function insertQuestions(bodies: QuestionBody[], opts: { solution: boolean; numbered: boolean }) {
+    setBankOpen(false);
+    if (!slide) return;
+    const sid = slide.id;
+    const made = bodies.flatMap((b, i) =>
+      questionSlides(
+        b,
+        { label: opts.numbered ? `Câu ${i + 1}` : "", solution: opts.solution },
+        measure,
+      ),
+    );
+    edit((c) => insertSlidesAfter(c, sid, made));
+    if (made[0]) setSelectedId(made[0].id);
+    setElementId(null);
+  }
   function openMediaFor(el: SlideElement) {
+    if (el.type === "graph") return setGraphFor({ elementId: el.id });
     if (el.type !== "image" && el.type !== "model3d") return;
     const empty = !el.src && !el.modelId;
     setMedia({
@@ -672,6 +707,9 @@ export function SlideEditor({
       {tool("Mô hình 3D", <BoxIcon />, () => onAddElement("model3d"))}
       <ShapeMenu onInsert={insertKind} />
       <TableMenu onInsert={insertKind} />
+      {tool("Đồ thị", <ChartSpline />, () => setGraphFor({ elementId: null }), {
+        title: "Vẽ đồ thị hàm số từ công thức",
+      })}
     </>
   );
   const ribbon: Record<RibbonTab, ReactNode> = {
@@ -771,6 +809,13 @@ export function SlideEditor({
             tool("Slide mới", <Plus />, () => setLayoutFor({ activityId: found.activity.id })),
           )}
         {group("Chèn", insertTools)}
+        {slide &&
+          group(
+            "Câu hỏi",
+            tool("Từ ngân hàng đề", <Library />, () => setBankOpen(true), {
+              title: "Đưa câu của Ngân hàng đề vào thành slide",
+            }),
+          )}
         {slide &&
           group(
             "Bài tập",
@@ -1186,6 +1231,17 @@ export function SlideEditor({
             setElementId(newId);
           }}
         />
+      ) : null}
+      {graphFor && slide ? (
+        <GraphDialog
+          initial={graphFor.elementId ? elementById(graphFor.elementId)?.graph : undefined}
+          box={(graphFor.elementId && elementById(graphFor.elementId)) || { w: 45, h: 64 }}
+          onClose={() => setGraphFor(null)}
+          onSave={saveGraph}
+        />
+      ) : null}
+      {bankOpen && slide ? (
+        <BankSlidesDialog onClose={() => setBankOpen(false)} onInsert={insertQuestions} />
       ) : null}
       {gameOpen && slide && slideId ? (
         <GameDialog

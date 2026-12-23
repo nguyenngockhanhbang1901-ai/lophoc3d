@@ -3,10 +3,20 @@
 // a slide number then Enter jumps there, Home / End go to the first / last slide, Esc ends.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, LayoutGrid, X } from "lucide-react";
-import { lessonTimeline } from "@/lib/slides/animation";
+import { showTimeline } from "@/lib/slides/animation";
 import { allSlides } from "@/lib/slides/model";
 import type { SlideContent } from "@/lib/slides/types";
 import { SlideCanvas } from "./SlideCanvas";
+import {
+  BOARD,
+  Countdown,
+  InkLayer,
+  RandomName,
+  ToolButtons,
+  useInk,
+  type Panel,
+  type Tool,
+} from "./PresenterTools";
 
 /**
  * Asks the browser for full screen. Browsers only allow it straight from a click or key press,
@@ -30,7 +40,7 @@ export function Presenter({
   startSlideId?: string | undefined;
   onClose: () => void;
 }) {
-  const timeline = useMemo(() => lessonTimeline(content), [content]);
+  const timeline = useMemo(() => showTimeline(content), [content]);
   const slides = useMemo(() => allSlides(content), [content]);
   const [at, setAt] = useState(() =>
     Math.max(0, startSlideId ? timeline.findIndex((t) => t.slideId === startSlideId) : 0),
@@ -38,6 +48,15 @@ export function Presenter({
   const [typed, setTyped] = useState("");
   const [bar, setBar] = useState(true);
   const [grid, setGrid] = useState(false);
+  const [tool, setTool] = useState<Tool>(null);
+  const [color, setColor] = useState("#dc2626");
+  const [board, setBoard] = useState(false);
+  const [panel, setPanel] = useState<Panel>(null);
+  // the clock goes on running under the name picker
+  const [clock, setClock] = useState(false);
+  const [moved, setMoved] = useState({ x: 0, y: 0 });
+  const drag = useRef<{ x: number; y: number } | null>(null);
+  const { ink, change } = useInk();
   const hide = useRef<number | undefined>(undefined);
   const last = timeline.length - 1;
   const state = timeline[Math.min(at, last)];
@@ -47,6 +66,13 @@ export function Presenter({
     if (document.fullscreenElement) void document.exitFullscreen?.().catch(() => {});
     onClose();
   }, [onClose]);
+  const inkKey = board ? BOARD : (slide?.id ?? "");
+  const undoInk = useCallback(() => change(inkKey, (s) => s.slice(0, -1)), [change, inkKey]);
+  const openPanel = (p: Panel) => {
+    if (p === "timer") setClock(true);
+    else if (p === null && panel === "timer") setClock(false);
+    setPanel(p);
+  };
   const goSlide = useCallback(
     (n: number) => {
       const i = timeline.findIndex((t) => t.slideIndex === n);
@@ -71,6 +97,29 @@ export function Presenter({
         return;
       }
       const k = e.key;
+      // typing in one of the panels
+      if ((e.target as HTMLElement | null)?.closest?.("input,select")) return;
+      const letter = e.ctrlKey || e.metaKey || e.altKey ? "" : k.toLowerCase();
+      const pick = ({ d: "pen", h: "mark", e: "erase", l: "laser" } as const)[letter];
+      if (pick) return setTool((t) => (t === pick ? null : pick));
+      if (letter === "w") return setBoard((b) => !b);
+      if (letter === "t") {
+        setClock(true);
+        return setPanel("timer");
+      }
+      if (letter === "r") return setPanel("names");
+      if (k.toLowerCase() === "z") return undoInk();
+      if (k === "Escape" && (tool || board)) {
+        setTool(null);
+        setBoard(false);
+        return;
+      }
+      // Enter and space press a panel's button; every other key still moves the lesson
+      if (
+        (k === "Enter" || k === " ") &&
+        (e.target as HTMLElement | null)?.closest?.(".slide-presenter-panel")
+      )
+        return;
       if (/^[0-9]$/.test(k)) {
         setTyped((t) => (t + k).slice(-4));
         return;
@@ -94,7 +143,7 @@ export function Presenter({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [grid, typed, last, slides.length, goSlide, close]);
+  }, [grid, typed, last, slides.length, goSlide, close, tool, board, undoInk]);
 
   // the small bar shows on mouse movement and hides again
   const wake = () => {
@@ -121,12 +170,47 @@ export function Presenter({
     >
       <div
         className="slide-presenter-frame"
-        onClick={() => setAt((a) => Math.min(last, a + 1))}
+        onClick={() => !board && setAt((a) => Math.min(last, a + 1))}
         data-testid="presenter-slide"
       >
         <SlideCanvas key={slide.id} slide={slide} step={state.step} />
+        {board && <div className="slide-board" data-testid="board" />}
+        <InkLayer
+          strokes={ink[inkKey] ?? []}
+          tool={tool}
+          color={color}
+          onChange={(fn) => change(inkKey, fn)}
+        />
       </div>
-      <div className="slide-presenter-bar" data-shown={bar || undefined}>
+      <div
+        className="slide-presenter-panels"
+        style={{ transform: `translate(${moved.x}px, ${moved.y}px)` }}
+        // the panels can be dragged off what they cover
+        onPointerDown={(e) => {
+          if ((e.target as HTMLElement).closest("button,input,select")) return;
+          e.currentTarget.setPointerCapture?.(e.pointerId);
+          drag.current = { x: e.clientX - moved.x, y: e.clientY - moved.y };
+        }}
+        onPointerMove={(e) => {
+          if (drag.current)
+            setMoved({ x: e.clientX - drag.current.x, y: e.clientY - drag.current.y });
+        }}
+        onPointerUp={() => (drag.current = null)}
+        onPointerCancel={() => (drag.current = null)}
+        // after a click in a panel, Enter goes back to moving the lesson on
+        onClick={(e) => (e.target as HTMLElement).closest("button")?.blur()}
+      >
+        {clock && (
+          <Countdown
+            onClose={() => {
+              setClock(false);
+              if (panel === "timer") setPanel(null);
+            }}
+          />
+        )}
+        {panel === "names" && <RandomName onClose={() => setPanel(null)} />}
+      </div>
+      <div className="slide-presenter-bar" data-shown={bar || tool || undefined}>
         <button
           type="button"
           aria-label="Bước trước"
@@ -145,6 +229,19 @@ export function Presenter({
         >
           <ChevronRight />
         </button>
+        <ToolButtons
+          tool={tool}
+          setTool={setTool}
+          color={color}
+          setColor={setColor}
+          board={board}
+          setBoard={setBoard}
+          panel={panel === "names" ? panel : clock ? "timer" : null}
+          setPanel={openPanel}
+          written={(ink[inkKey] ?? []).length > 0}
+          onUndo={undoInk}
+          onClear={() => change(inkKey, () => [])}
+        />
         <button
           type="button"
           aria-label="Chọn slide"

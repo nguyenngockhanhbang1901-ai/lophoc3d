@@ -675,3 +675,175 @@
 .katex .mord.text {
   font-family: "Times New Roman", Tinos, "Liberation Serif", serif;
 }
+/* function graphs */
+.slide-graph {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+.slide-graph-legend {
+  position: absolute;
+  top: 0;
+  right: 0;
+  max-width: 48%;
+  padding: 0.2em 0.5em;
+  background: rgba(255, 255, 255, 0.88);
+  border-radius: 0.3em;
+  line-height: 1.5;
+}
+.slide-graph-params {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  padding: 0.2em 0.5em;
+  background: rgba(255, 255, 255, 0.9);
+  border-radius: 0.3em;
+  color: #0f172a;
+}
+.slide-graph-params label {
+  display: flex;
+  align-items: center;
+  gap: 0.3em;
+  white-space: nowrap;
+}
+.slide-graph-params input {
+  width: 10em;
+  height: 1.8em;
+  margin-left: 0.4em;
+  cursor: pointer;
+}
+/* tools of the slide show */
+.slide-presenter-frame {
+  position: relative;
+}
+.slide-ink {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.slide-ink[data-tool] {
+  pointer-events: auto;
+  touch-action: none;
+  cursor: crosshair;
+}
+.slide-ink[data-tool="laser"] {
+  cursor: none;
+}
+.slide-board {
+  position: absolute;
+  inset: 0;
+  background: #fff;
+}
+.slide-presenter-bar {
+  flex-wrap: wrap;
+  max-width: calc(100vw - 32px);
+}
+.slide-presenter-bar button[aria-pressed="true"] {
+  background: #fff;
+  color: #111;
+}
+.slide-presenter-ink {
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  border: 2px solid #fff;
+}
+.slide-presenter-bar button[aria-pressed="true"] .slide-presenter-ink {
+  border-color: #111;
+}
+.slide-presenter-sep {
+  width: 1px;
+  height: 18px;
+  margin: 0 4px;
+  background: rgba(255, 255, 255, 0.35);
+}
+.slide-presenter-panels {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  display: grid;
+  gap: 10px;
+  justify-items: end;
+  cursor: move;
+  touch-action: none;
+}
+.slide-presenter-panel {
+  position: relative;
+  min-width: 230px;
+  max-width: min(420px, calc(100vw - 32px));
+  padding: 14px 18px;
+  border-radius: 14px;
+  background: rgba(17, 24, 39, 0.94);
+  color: #fff;
+  font-size: 15px;
+  text-align: center;
+}
+.slide-presenter-panel[data-over] {
+  background: #b91c1c;
+}
+.slide-presenter-panel .close {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  padding: 4px;
+  opacity: 0.7;
+}
+.slide-presenter-panel svg {
+  width: 16px;
+  height: 16px;
+}
+.slide-presenter-panel .clock {
+  font-size: 64px;
+  font-weight: 700;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+.slide-presenter-panel .name {
+  margin: 10px 0;
+  font-size: 34px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.slide-presenter-panel .name[data-rolling] {
+  opacity: 0.55;
+}
+.slide-presenter-panel .row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+.slide-presenter-panel .row button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 34px;
+  padding: 4px 12px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.16);
+  font-weight: 600;
+}
+.slide-presenter-panel .row button:hover {
+  background: rgba(255, 255, 255, 0.28);
+}
+.slide-presenter-panel button:disabled {
+  opacity: 0.45;
+}
+.slide-presenter-panel input,
+.slide-presenter-panel select {
+  height: 34px;
+  padding: 0 8px;
+  border-radius: 8px;
+  background: #fff;
+  color: #111;
+}
+.slide-presenter-panel input {
+  width: 110px;
+}
+.slide-presenter-panel small {
+  display: block;
+  margin-top: 8px;
+  opacity: 0.75;
+}

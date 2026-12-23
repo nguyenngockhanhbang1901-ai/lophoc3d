@@ -1,5 +1,6 @@
 import { clampBox } from "./boxes";
 import { RUN_KEYS, richWithText, withoutRunFormat } from "./rich-text";
+import { newGraph } from "./graph";
 import { newTable, tableText } from "./table-ops";
 import { autoOrder, moveInOrder, resetAutomatic, resolveOrder, setAnimMode } from "./animation";
 import { DEFAULT_LAYOUT_ID, applyLayout, defaultStyle, restoreLayout } from "./layouts";
@@ -102,6 +103,7 @@ const FREE_BOXES: Record<ElementType, Box> = {
   shape: { x: 35, y: 30, w: 30, h: 30 },
   line: { x: 30, y: 45, w: 40, h: 0.5 },
   table: { x: 15, y: 25, w: 70, h: 40 },
+  graph: { x: 27.5, y: 20, w: 45, h: 64 },
 };
 /** A free element (not bound to a layout slot); `offset` cascades several new ones so they do not stack exactly. */
 export function newElement(
@@ -135,6 +137,7 @@ const KIND_DEFAULTS: Partial<Record<ElementType, () => Partial<SlideElement>>> =
     valign: "middle",
   }),
   line: () => ({ stroke: "#111827", strokeW: 3 }),
+  graph: () => ({ graph: newGraph(), fontSize: 18 }),
   table: () => {
     const table = newTable(3, 3);
     return { table, fontSize: 18, text: tableText(table) };
@@ -273,6 +276,19 @@ export function duplicateSlide(
       order: original.order.map((i) => renamed.get(i)).filter((i): i is string => Boolean(i)),
     };
     return { ...a, slides: [...a.slides.slice(0, index + 1), copy, ...a.slides.slice(index + 1)] };
+  });
+}
+/** Puts ready-made slides right after one, as many as the activity still has room for. */
+export function insertSlidesAfter(
+  content: SlideContent,
+  slideId: string,
+  slides: Slide[],
+): SlideContent {
+  return mapActivityOfSlide(content, slideId, (a) => {
+    const room = slides.slice(0, MAX_SLIDES_PER_ACTIVITY - a.slides.length);
+    if (!room.length) return a;
+    const at = a.slides.findIndex((s) => s.id === slideId) + 1;
+    return { ...a, slides: [...a.slides.slice(0, at), ...room, ...a.slides.slice(at)] };
   });
 }
 /** The last slide of an activity cannot be deleted, for the same reason as activities. */

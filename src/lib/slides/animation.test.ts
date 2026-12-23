@@ -3,6 +3,7 @@ import {
   appearances,
   autoOrder,
   lessonTimeline,
+  showTimeline,
   moveInOrder,
   resolveOrder,
   resetAutomatic,
@@ -10,6 +11,7 @@ import {
   stepCount,
   visibleIds,
 } from "./animation";
+import { addElement, newSlideContent } from "./model";
 import type { Slide, SlideElement, SlideContent } from "./types";
 
 const el = (
@@ -172,5 +174,17 @@ describe("Từng đoạn (paragraph by paragraph)", () => {
     expect(shownParagraphs(slide, 2).get("list")).toBe(3);
     expect(shownParagraphs(slide, 3).has("list")).toBe(false);
     expect(shownParagraphs(slide, 0).has("list")).toBe(false);
+  });
+});
+
+describe("showTimeline", () => {
+  it("does not spend an Enter on the layout's empty boxes", () => {
+    const c = newSlideContent();
+    const id = c.activities[0]!.slides[0]!.id;
+    expect(showTimeline(c)).toHaveLength(1);
+    const full = addElement(c, id, "text", () => "chữ", { text: "Có chữ" });
+    const states = showTimeline(full);
+    expect(states).toHaveLength(2);
+    expect(visibleIds(full.activities[0]!.slides[0]!, states[1]!.step).has("chữ")).toBe(true);
   });
 });
