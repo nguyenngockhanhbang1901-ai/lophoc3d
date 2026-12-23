@@ -23,10 +23,12 @@ import { Route as NganHangDeRouteImport } from './routes/ngan-hang-de'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as SoDiemRouteImport } from './routes/so-diem'
 import { Route as SoanBaiRouteImport } from './routes/soan-bai'
+import { Route as SuaBaiRouteImport } from './routes/sua-bai'
 import { Route as ThietBiRouteImport } from './routes/thiet-bi'
 import { Route as ThongKeRouteImport } from './routes/thong-ke'
 import { Route as TrinhChieuRouteImport } from './routes/trinh-chieu'
 import { Route as XemBaiRouteImport } from './routes/xem-bai'
+import { Route as XemSuaBaiRouteImport } from './routes/xem-sua-bai'
 import { Route as ChuNhiemIndexRouteImport } from './routes/chu-nhiem.index'
 import { Route as ChuNhiemBaoCaoRouteImport } from './routes/chu-nhiem.bao-cao'
 import { Route as ChuNhiemChuyenCanRouteImport } from './routes/chu-nhiem.chuyen-can'
@@ -106,6 +108,11 @@ const SoanBaiRoute = SoanBaiRouteImport.update({
   path: '/soan-bai',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SuaBaiRoute = SuaBaiRouteImport.update({
+  id: '/sua-bai',
+  path: '/sua-bai',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ThietBiRoute = ThietBiRouteImport.update({
   id: '/thiet-bi',
   path: '/thiet-bi',
@@ -124,6 +131,11 @@ const TrinhChieuRoute = TrinhChieuRouteImport.update({
 const XemBaiRoute = XemBaiRouteImport.update({
   id: '/xem-bai',
   path: '/xem-bai',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const XemSuaBaiRoute = XemSuaBaiRouteImport.update({
+  id: '/xem-sua-bai',
+  path: '/xem-sua-bai',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ChuNhiemIndexRoute = ChuNhiemIndexRouteImport.update({
@@ -182,10 +194,12 @@ export interface FileRoutesByFullPath {
   '/reset-password': typeof ResetPasswordRoute
   '/so-diem': typeof SoDiemRoute
   '/soan-bai': typeof SoanBaiRoute
+  '/sua-bai': typeof SuaBaiRoute
   '/thiet-bi': typeof ThietBiRoute
   '/thong-ke': typeof ThongKeRoute
   '/trinh-chieu': typeof TrinhChieuRoute
   '/xem-bai': typeof XemBaiRoute
+  '/xem-sua-bai': typeof XemSuaBaiRoute
   '/chu-nhiem/bao-cao': typeof ChuNhiemBaoCaoRoute
   '/chu-nhiem/chuyen-can': typeof ChuNhiemChuyenCanRoute
   '/chu-nhiem/danh-gia': typeof ChuNhiemDanhGiaRoute
@@ -210,10 +224,12 @@ export interface FileRoutesByTo {
   '/reset-password': typeof ResetPasswordRoute
   '/so-diem': typeof SoDiemRoute
   '/soan-bai': typeof SoanBaiRoute
+  '/sua-bai': typeof SuaBaiRoute
   '/thiet-bi': typeof ThietBiRoute
   '/thong-ke': typeof ThongKeRoute
   '/trinh-chieu': typeof TrinhChieuRoute
   '/xem-bai': typeof XemBaiRoute
+  '/xem-sua-bai': typeof XemSuaBaiRoute
   '/chu-nhiem/bao-cao': typeof ChuNhiemBaoCaoRoute
   '/chu-nhiem/chuyen-can': typeof ChuNhiemChuyenCanRoute
   '/chu-nhiem/danh-gia': typeof ChuNhiemDanhGiaRoute
@@ -239,10 +255,12 @@ export interface FileRoutesById {
   '/reset-password': typeof ResetPasswordRoute
   '/so-diem': typeof SoDiemRoute
   '/soan-bai': typeof SoanBaiRoute
+  '/sua-bai': typeof SuaBaiRoute
   '/thiet-bi': typeof ThietBiRoute
   '/thong-ke': typeof ThongKeRoute
   '/trinh-chieu': typeof TrinhChieuRoute
   '/xem-bai': typeof XemBaiRoute
+  '/xem-sua-bai': typeof XemSuaBaiRoute
   '/chu-nhiem/bao-cao': typeof ChuNhiemBaoCaoRoute
   '/chu-nhiem/chuyen-can': typeof ChuNhiemChuyenCanRoute
   '/chu-nhiem/danh-gia': typeof ChuNhiemDanhGiaRoute
@@ -269,10 +287,12 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/so-diem'
     | '/soan-bai'
+    | '/sua-bai'
     | '/thiet-bi'
     | '/thong-ke'
     | '/trinh-chieu'
     | '/xem-bai'
+    | '/xem-sua-bai'
     | '/chu-nhiem/bao-cao'
     | '/chu-nhiem/chuyen-can'
     | '/chu-nhiem/danh-gia'
@@ -297,10 +317,12 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/so-diem'
     | '/soan-bai'
+    | '/sua-bai'
     | '/thiet-bi'
     | '/thong-ke'
     | '/trinh-chieu'
     | '/xem-bai'
+    | '/xem-sua-bai'
     | '/chu-nhiem/bao-cao'
     | '/chu-nhiem/chuyen-can'
     | '/chu-nhiem/danh-gia'
@@ -325,10 +347,12 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/so-diem'
     | '/soan-bai'
+    | '/sua-bai'
     | '/thiet-bi'
     | '/thong-ke'
     | '/trinh-chieu'
     | '/xem-bai'
+    | '/xem-sua-bai'
     | '/chu-nhiem/bao-cao'
     | '/chu-nhiem/chuyen-can'
     | '/chu-nhiem/danh-gia'
@@ -354,10 +378,12 @@ export interface RootRouteChildren {
   ResetPasswordRoute: typeof ResetPasswordRoute
   SoDiemRoute: typeof SoDiemRoute
   SoanBaiRoute: typeof SoanBaiRoute
+  SuaBaiRoute: typeof SuaBaiRoute
   ThietBiRoute: typeof ThietBiRoute
   ThongKeRoute: typeof ThongKeRoute
   TrinhChieuRoute: typeof TrinhChieuRoute
   XemBaiRoute: typeof XemBaiRoute
+  XemSuaBaiRoute: typeof XemSuaBaiRoute
   ChuNhiemBaoCaoRoute: typeof ChuNhiemBaoCaoRoute
   ChuNhiemChuyenCanRoute: typeof ChuNhiemChuyenCanRoute
   ChuNhiemDanhGiaRoute: typeof ChuNhiemDanhGiaRoute
@@ -468,6 +494,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SoanBaiRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/sua-bai': {
+      id: '/sua-bai'
+      path: '/sua-bai'
+      fullPath: '/sua-bai'
+      preLoaderRoute: typeof SuaBaiRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/thiet-bi': {
       id: '/thiet-bi'
       path: '/thiet-bi'
@@ -494,6 +527,13 @@ declare module '@tanstack/react-router' {
       path: '/xem-bai'
       fullPath: '/xem-bai'
       preLoaderRoute: typeof XemBaiRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/xem-sua-bai': {
+      id: '/xem-sua-bai'
+      path: '/xem-sua-bai'
+      fullPath: '/xem-sua-bai'
+      preLoaderRoute: typeof XemSuaBaiRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/chu-nhiem/': {
@@ -570,10 +610,12 @@ const rootRouteChildren: RootRouteChildren = {
   ResetPasswordRoute: ResetPasswordRoute,
   SoDiemRoute: SoDiemRoute,
   SoanBaiRoute: SoanBaiRoute,
+  SuaBaiRoute: SuaBaiRoute,
   ThietBiRoute: ThietBiRoute,
   ThongKeRoute: ThongKeRoute,
   TrinhChieuRoute: TrinhChieuRoute,
   XemBaiRoute: XemBaiRoute,
+  XemSuaBaiRoute: XemSuaBaiRoute,
   ChuNhiemBaoCaoRoute: ChuNhiemBaoCaoRoute,
   ChuNhiemChuyenCanRoute: ChuNhiemChuyenCanRoute,
   ChuNhiemDanhGiaRoute: ChuNhiemDanhGiaRoute,

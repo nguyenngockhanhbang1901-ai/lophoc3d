@@ -28,7 +28,7 @@ export interface PageInfo {
 type PdfJs = typeof import("pdfjs-dist/legacy/build/pdf.mjs");
 let pdfjsPromise: Promise<PdfJs> | null = null;
 
-async function pdfjs(): Promise<PdfJs> {
+export async function pdfjs(): Promise<PdfJs> {
   pdfjsPromise ??= (async () => {
     const lib = await import("pdfjs-dist/legacy/build/pdf.mjs");
     const worker = (await import("pdfjs-dist/legacy/build/pdf.worker.min.mjs?url")).default;
