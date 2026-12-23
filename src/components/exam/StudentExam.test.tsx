@@ -141,6 +141,45 @@ describe("student exam screens", () => {
     expect(screen.getByText("7,5")).toBeTruthy();
   });
 
+  it("asks Android students to turn chat bubbles off before they can start", async () => {
+    const ua = vi
+      .spyOn(navigator, "userAgent", "get")
+      .mockReturnValue("Mozilla/5.0 (Linux; Android 14; SM-A155F) Chrome/140 Mobile Safari/537.36");
+    fns.assignmentRules.mockResolvedValue({
+      id: "a1",
+      title: "Kiểm tra 15 phút",
+      className: "11A1",
+      opensAt: now,
+      closesAt: later,
+      durationMinutes: 15,
+      questionCount: 1,
+      partCounts: { mcq: 1, tf: 0, short: 0 },
+      state: "open",
+      serverNow: now,
+      maxAttempts: 1,
+      attemptsUsed: 0,
+      inProgressId: null,
+      settings: DEFAULT_SETTINGS,
+      canStart: true,
+      blocked: null,
+    });
+    render(
+      <ExamFlow
+        token={"a".repeat(64)}
+        assignmentId="a1"
+        studentName="An"
+        studentUsername="an0001"
+        onExit={() => undefined}
+      />,
+    );
+    const start = await screen.findByRole<HTMLButtonElement>("button", { name: "Bắt đầu làm bài" });
+    fireEvent.click(screen.getByLabelText(/đồng ý với các quy tắc/));
+    expect(start.disabled).toBe(true);
+    fireEvent.click(screen.getByLabelText("Em đã tắt bong bóng chat."));
+    expect(start.disabled).toBe(false);
+    ua.mockRestore();
+  });
+
   it("covers the paper when the student leaves, warns on edits and offers a new exam when cancelled", async () => {
     const base = {
       id: "t2",
@@ -214,6 +253,16 @@ describe("student exam screens", () => {
     await screen.findByText(/lần cảnh báo thứ 1/);
     fireEvent.click(screen.getByRole("button", { name: "Tiếp tục làm bài" }));
     expect(screen.queryByText("Em đã rời khỏi bài thi")).toBeNull();
+
+    // a chat bubble that takes the focus without any event counts too
+    const focus = vi.spyOn(document, "hasFocus").mockReturnValue(true);
+    await act(async () => void (await new Promise((r) => setTimeout(r, 400))));
+    focus.mockReturnValue(false);
+    await screen.findByText("Em đã rời khỏi bài thi", {}, { timeout: 2_500 });
+    expect(fns.reportLeave).toHaveBeenCalledTimes(2);
+    focus.mockReturnValue(true);
+    fireEvent.click(screen.getByRole("button", { name: "Tiếp tục làm bài" }));
+    focus.mockRestore();
 
     // changing answers after finishing: one warning, then the attempt is cancelled
     fns.saveAnswer.mockResolvedValueOnce({

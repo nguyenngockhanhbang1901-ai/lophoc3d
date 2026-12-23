@@ -8,6 +8,35 @@ export const REGION_CAPTURE_MS = 8_000;
 /** Phones take a screenshot with a three-finger swipe; nothing on the paper needs three fingers. */
 export const CAPTURE_FINGERS = 3;
 
+/** Away this long without the browser saying so (a chat bubble, a floating app): it counts. */
+export const SILENT_LEAVE_MS = 1_000;
+
+/**
+ * Watches for the page losing the focus without any event, as some phones do when a chat bubble
+ * is opened over it. `look` is called with the focus now and says once, per loss, that the
+ * student left. A browser that never says it has the focus is never believed; after coming back
+ * the focus must be seen again first, so one loss is never counted twice.
+ */
+export function focusWatch() {
+  let seen = false;
+  let lostAt: number | null = null;
+  return {
+    look(focused: boolean, now: number): boolean {
+      if (focused) {
+        seen = true;
+        lostAt = null;
+        return false;
+      }
+      if (!seen) return false;
+      lostAt ??= now;
+      if (now - lostAt < SILENT_LEAVE_MS) return false;
+      seen = false;
+      lostAt = null;
+      return true;
+    },
+  };
+}
+
 interface Key {
   key: string;
   ctrlKey: boolean;

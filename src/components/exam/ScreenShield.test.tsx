@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { ScreenShield } from "./ScreenShield";
-import { CAPTURE_MS, REGION_CAPTURE_MS, captureKeyMs } from "@/lib/exam/screen-shield";
+import { CAPTURE_MS, REGION_CAPTURE_MS, captureKeyMs, focusWatch } from "@/lib/exam/screen-shield";
 
 const key = (key: string, o = {}) => ({
   key,
@@ -78,5 +78,28 @@ describe("black screen on capture", () => {
     render(<ScreenShield active={false} />);
     window.dispatchEvent(new Event("blur"));
     expect(black()).toBe(false);
+  });
+});
+
+describe("focusWatch", () => {
+  it("counts a loss without an event once, after a second, and again only after coming back", () => {
+    const w = focusWatch();
+    expect(w.look(false, 0)).toBe(false); // focus never seen: not believed
+    expect(w.look(false, 9_000)).toBe(false);
+    w.look(true, 10_000);
+    expect(w.look(false, 10_250)).toBe(false);
+    expect(w.look(false, 11_000)).toBe(false);
+    expect(w.look(false, 11_250)).toBe(true);
+    expect(w.look(false, 20_000)).toBe(false);
+    w.look(true, 21_000);
+    w.look(false, 21_250);
+    expect(w.look(false, 22_250)).toBe(true);
+  });
+  it("lets a short blink pass", () => {
+    const w = focusWatch();
+    w.look(true, 0);
+    w.look(false, 250);
+    w.look(true, 1_000);
+    expect(w.look(false, 1_500)).toBe(false);
   });
 });

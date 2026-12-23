@@ -34,11 +34,13 @@ import {
   type MyAssignment,
 } from "@/lib/exam/attempt.functions";
 import { ScreenShield } from "./ScreenShield";
+import { focusWatch } from "@/lib/exam/screen-shield";
 import { ReviewView } from "./StudentHistory";
 import {
   DROP_OUTCOME_LABEL,
   DROP_THRESHOLD_MS,
   HEARTBEAT_MS,
+  hasChatBubbles,
   isMobileUserAgent,
   isPhoneUserAgent,
   type ViolationKind,
@@ -384,6 +386,9 @@ function RulesScreen({
   const loadRules = useServerFn(assignmentRules);
   const [rules, setRules] = useState<AssignmentRules | null>(null);
   const [agreed, setAgreed] = useState(false);
+  // chat bubbles cannot be seen or closed by a web page: the student is asked to turn them off
+  const bubbles = hasChatBubbles(navigator.userAgent);
+  const [bubblesOff, setBubblesOff] = useState(false);
   const [check, setCheck] = useState<{ fullscreen: boolean; online: boolean } | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -438,7 +443,7 @@ function RulesScreen({
         ]
       : []),
     "Phải làm bài ở chế độ toàn màn hình; thoát toàn màn hình là một lần cảnh báo.",
-    `Không chuyển tab, không mở ứng dụng khác; mỗi lần là một cảnh báo. Quá ${s.maxWarnings} lần cảnh báo thì bị tự động thu bài.`,
+    `Không chuyển tab, không mở ứng dụng khác, không mở bong bóng chat (Zalo, Messenger); mỗi lần là một cảnh báo. Quá ${s.maxWarnings} lần cảnh báo thì bị tự động thu bài.`,
     ...(rules.stationSeconds != null
       ? [
           `Bài làm theo kiểu chạy trạm: mỗi câu (câu đúng/sai: mỗi ý) có thời gian riêng, đồng hồ của câu hiện ở góc trên. Hết giờ của câu thì bài tự chuyển sang câu (ý) tiếp theo; làm xong sớm thì em bấm “Sang câu tiếp”. Câu đã qua không sửa lại được. Tổng thời gian tối đa ${formatSeconds(rules.stationSeconds)}; hết câu cuối bài tự nộp.`,
@@ -549,6 +554,28 @@ function RulesScreen({
             <span>Em đã đọc và đồng ý với các quy tắc làm bài ở trên.</span>
           </label>
         )}
+        {!resume && bubbles && (
+          <div className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
+            <p className="font-semibold">Tắt bong bóng chat trước khi làm bài</p>
+            <ol className="mt-1 list-decimal space-y-1 pl-5">
+              <li>Kéo các bong bóng Zalo, Messenger đang hiện xuống dấu X để đóng.</li>
+              <li>
+                Mở Cài đặt của điện thoại, tìm chữ “bong bóng” hoặc “thông báo nổi” rồi tắt đi. Hoặc
+                bật chế độ Không làm phiền.
+              </li>
+            </ol>
+            <p className="mt-1">Đang làm bài mà mở bong bóng chat là bị một lần cảnh báo.</p>
+            <label className="mt-2 flex items-start gap-2 font-medium">
+              <input
+                type="checkbox"
+                className="mt-1"
+                checked={bubblesOff}
+                onChange={(ev) => setBubblesOff(ev.target.checked)}
+              />
+              <span>Em đã tắt bong bóng chat.</span>
+            </label>
+          </div>
+        )}
         {error && <p className="error-note">{error}</p>}
         {rules.blocked && !resume && (
           <p className="text-sm text-muted-foreground">{rules.blocked}.</p>
@@ -569,7 +596,7 @@ function RulesScreen({
             busy ||
             mobileBlocked ||
             phoneOnlyBlocked ||
-            (!resume && (!agreed || !rules.canStart || opensIn > 0))
+            (!resume && (!agreed || (bubbles && !bubblesOff) || !rules.canStart || opensIn > 0))
           }
           onClick={() => {
             setBusy(true);
@@ -1004,7 +1031,13 @@ function ExamRunner({
     document.addEventListener("visibilitychange", onVisibility);
     window.addEventListener("blur", onBlur);
     document.addEventListener("fullscreenchange", onFullscreen);
+    // a chat bubble opened over the page may take the focus without a blur event
+    const watch = focusWatch();
+    const t = window.setInterval(() => {
+      if (watch.look(document.hasFocus(), Date.now())) leave("window_blur");
+    }, 250);
     return () => {
+      window.clearInterval(t);
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("blur", onBlur);
       document.removeEventListener("fullscreenchange", onFullscreen);
@@ -1245,7 +1278,7 @@ function ExamRunner({
               ? "Em đã thoát chế độ toàn màn hình."
               : away.kind === "tab_hidden"
                 ? "Em đã chuyển sang tab hoặc ứng dụng khác."
-                : "Em đã rời khỏi cửa sổ bài thi."}{" "}
+                : "Em đã mở bong bóng chat, thanh thông báo hoặc ứng dụng khác."}{" "}
             Đây là lần cảnh báo thứ {away.count ?? violations + 1}
             {` / ${view.settings.maxWarnings}`}. Quá {view.settings.maxWarnings} lần, bài sẽ bị thu.
           </p>

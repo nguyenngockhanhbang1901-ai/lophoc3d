@@ -115,6 +115,11 @@ export function inAppBrowser(ua: string): string | null {
 export const IN_APP_MESSAGE =
   "Hãy mở trang này bằng Chrome hoặc Safari để đăng nhập và làm bài (không làm trong Zalo, Facebook).";
 
+/** Android draws chat bubbles (Messenger, Zalo) over every app; iPhone and iPad do not. */
+export function hasChatBubbles(ua: string): boolean {
+  return /Android/i.test(ua);
+}
+
 /** Phones only: tablets (iPad, Android without "Mobile") and computers are not phones. */
 export function isPhoneUserAgent(ua: string): boolean {
   if (/iPad|Tablet|Kindle|Silk/i.test(ua)) return false;
