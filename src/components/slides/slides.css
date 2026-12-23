@@ -817,6 +817,14 @@
   font-size: 23px;
   line-height: 1.4;
 }
+.slide-presenter-panel .names[data-many="lots"] {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 2px 14px;
+  max-height: 62vh;
+  overflow-y: auto;
+  font-size: 19px;
+}
 .slide-presenter-panel .names[data-rolling] {
   opacity: 0.55;
 }
@@ -863,6 +871,11 @@
   align-items: center;
   gap: 8px;
   white-space: nowrap;
+}
+.slide-presenter-panel .stepper input {
+  width: 62px;
+  text-align: center;
+  font-weight: 700;
 }
 .slide-presenter-panel .row .stepper button {
   min-height: 30px;

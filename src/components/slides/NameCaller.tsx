@@ -6,13 +6,13 @@ import { Minus, Plus, X } from "lucide-react";
 import { listBooks, recordBehavior, undoBehavior } from "@/lib/gradebook/gradebook.functions";
 import {
   CALL_KINDS,
-  MAX_CALL,
   pickNames,
   shuffled,
   splitGroups,
   today,
   type Person,
 } from "@/lib/slides/names";
+import { NumberInput } from "../exam/NumberInput";
 import { useNames } from "./use-names";
 
 export function NameCaller({ onClose }: { onClose: () => void }) {
@@ -117,6 +117,8 @@ export function NameCaller({ onClose }: { onClose: () => void }) {
     }
   };
   const shown = rolling ?? who.map((p) => p.name);
+  // any number up to the whole class
+  const everybody = present?.length || 100;
   const calledHere = new Set(n.called.filter((id) => present?.some((p) => p.id === id))).size;
   const stepper = (label: string, value: number, max: number, set: (v: number) => void) => (
     <span className="stepper">
@@ -128,9 +130,15 @@ export function NameCaller({ onClose }: { onClose: () => void }) {
       >
         <Minus />
       </button>
-      <b>
-        {value} {label}
-      </b>
+      <NumberInput
+        label={`Số ${label}`}
+        integer
+        min={label === "nhóm" ? 2 : 1}
+        max={Math.max(max, 2)}
+        value={value}
+        onChange={set}
+      />
+      <b>{label}</b>
       <button
         type="button"
         aria-label={`Thêm ${label}`}
@@ -145,7 +153,7 @@ export function NameCaller({ onClose }: { onClose: () => void }) {
     <section
       className="slide-presenter-panel"
       aria-label="Gọi tên ngẫu nhiên"
-      data-wide={groups ? "true" : undefined}
+      data-wide={groups || shown.length > 8 ? "true" : undefined}
     >
       <button type="button" className="close" aria-label="Đóng gọi tên" onClick={onClose}>
         <X />
@@ -169,8 +177,10 @@ export function NameCaller({ onClose }: { onClose: () => void }) {
           ))}
         </select>
         {splitting
-          ? stepper("nhóm", size, 12, setSize)
-          : stepper("em", plan.count, MAX_CALL, (count) => n.setPlan({ count }))}
+          ? stepper("nhóm", size, everybody, setSize)
+          : stepper("em", Math.min(plan.count, everybody), everybody, (count) =>
+              n.setPlan({ count }),
+            )}
       </div>
       {n.classes?.length === 0 && <p>Chưa có lớp nào.</p>}
       {groups ? (
@@ -187,7 +197,7 @@ export function NameCaller({ onClose }: { onClose: () => void }) {
       ) : (
         <ul
           className="names"
-          data-many={shown.length > 3 ? "true" : undefined}
+          data-many={shown.length > 8 ? "lots" : shown.length > 3 ? "true" : undefined}
           data-rolling={rolling ? "true" : undefined}
           aria-live="polite"
         >

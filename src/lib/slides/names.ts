@@ -10,7 +10,6 @@ export const CALL_LABEL: Record<CallKind, string> = {
   mix: "Mỗi lượt có cả em điểm cao và em điểm thấp",
   list: "Gọi đúng các em tôi chọn trước",
 };
-export const MAX_CALL = 10;
 
 export interface Person {
   id: string;
@@ -25,6 +24,7 @@ export interface Hints {
 export const NO_HINTS: Hints = { means: {}, spoke: {} };
 
 export interface CallPlan {
+  /** as many as the teacher wants; more than the class means the whole class */
   count: number;
   /** the same student may come up again right away */
   repeat: boolean;
@@ -84,7 +84,7 @@ export function pickNames(
   hints: Hints = NO_HINTS,
   random: () => number = Math.random,
 ): { who: Person[]; called: string[] } {
-  const want = Math.min(Math.max(1, plan.count), MAX_CALL, list.length);
+  const want = Math.min(Math.max(1, plan.count), list.length);
   const who: Person[] = [];
   let round = [...called];
   const means = [...list]
@@ -184,7 +184,7 @@ export function readNames(): NameStore {
           ...DEFAULT_PLAN,
           ...p,
           kind: CALL_KINDS.includes(p.kind) ? p.kind : "even",
-          count: Math.min(MAX_CALL, Math.max(1, Math.round(p.count) || 1)),
+          count: Math.max(1, Math.round(p.count) || 1),
         },
       ]),
     );

@@ -75,6 +75,11 @@ describe("pickNames", () => {
     const b = pickNames(list, p, a.called);
     expect(b.who.some((x) => ["s7", "s2"].includes(x.id))).toBe(false);
   });
+  it("takes any number, up to the whole class", () => {
+    const big = Array.from({ length: 45 }, (_, i) => ({ id: `b${i}`, name: `Em ${i}` }));
+    expect(pickNames(big, plan({ count: 27 }), []).who).toHaveLength(27);
+    expect(new Set(pickNames(big, plan({ count: 99 }), ["b1"]).who).size).toBe(45);
+  });
   it("copes with small and empty classes", () => {
     expect(pickNames([], plan({}), []).who).toEqual([]);
     expect(pickNames(list.slice(0, 2), plan({ count: 5 }), []).who).toHaveLength(2);

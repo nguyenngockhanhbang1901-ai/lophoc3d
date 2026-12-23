@@ -2,10 +2,11 @@
 import { useMemo, useState } from "react";
 import { X } from "lucide-react";
 import { nameKey } from "@/lib/exam/accounts";
-import { CALL_KINDS, CALL_LABEL, MAX_CALL } from "@/lib/slides/names";
+import { CALL_KINDS, CALL_LABEL } from "@/lib/slides/names";
 import { points } from "../exam/ScoreBars";
 import { Button } from "../ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../ui/dialog";
+import { NumberInput } from "../exam/NumberInput";
 import { Input } from "../ui/input";
 import { useNames } from "./use-names";
 
@@ -45,17 +46,16 @@ export function NameSettings({ onClose }: { onClose: () => void }) {
             </label>
             <label className="flex items-center gap-2">
               Mỗi lượt gọi
-              <select
-                className="entry-select !w-auto"
+              <NumberInput
+                label="Số em mỗi lượt gọi"
+                integer
+                className="h-9 w-20"
+                min={1}
+                max={n.present?.length || 100}
                 value={plan.count}
-                onChange={(e) => n.setPlan({ count: Number(e.target.value) })}
-              >
-                {Array.from({ length: MAX_CALL }, (_, i) => (
-                  <option key={i} value={i + 1}>
-                    {i + 1} em
-                  </option>
-                ))}
-              </select>
+                onChange={(count) => n.setPlan({ count })}
+              />
+              em
             </label>
             <label className="flex items-center gap-2">
               <input
