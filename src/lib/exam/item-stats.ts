@@ -29,6 +29,15 @@ export interface StudentOnQuestion {
   share: number;
 }
 
+/** One statement (ý) of a đúng/sai question, among the students who answered the question. */
+export interface StatementStat {
+  right: number;
+  /** names */
+  wrong: string[];
+  /** answered the question but left this statement out */
+  blank: string[];
+}
+
 export interface QuestionStat {
   questionId: string;
   kind: QuestionKind;
@@ -44,6 +53,8 @@ export interface QuestionStat {
   blank: number;
   /** mcq only: how many chose each option (question's own A–D) */
   choices: number[] | null;
+  /** đúng/sai only: ý a–d in the question's own order (null where it has no key) */
+  statements: (StatementStat | null)[] | null;
   students: StudentOnQuestion[];
 }
 
@@ -77,6 +88,7 @@ export function questionStats(
           wrong: 0,
           blank: 0,
           choices: item.kind === "mcq" ? [0, 0, 0, 0] : null,
+          statements: null,
           students: [],
         };
         stats.set(item.questionId, s);
@@ -97,6 +109,20 @@ export function questionStats(
       if (verdict !== "blank") s.answered++;
       if (s.choices && original?.kind === "mcq" && original.choice !== null)
         s.choices[original.choice] = (s.choices[original.choice] ?? 0) + 1;
+      const key = s.body?.data;
+      if (key?.kind === "tf") {
+        s.statements ??= key.correct.map((c) =>
+          c === null ? null : { right: 0, wrong: [], blank: [] },
+        );
+        if (original?.kind === "tf" && verdict !== "blank")
+          s.statements.forEach((x, k) => {
+            if (!x) return;
+            const c = original.choices[k] ?? null;
+            if (c === null) x.blank.push(paper.fullName);
+            else if (c === key.correct[k]) x.right++;
+            else x.wrong.push(paper.fullName);
+          });
+      }
       s.students.push({
         studentId: paper.studentId,
         fullName: paper.fullName,
@@ -106,16 +132,31 @@ export function questionStats(
       });
     });
   }
+  const names = (list: string[]) => [...list].sort((a, b) => a.localeCompare(b, "vi"));
   const byName = (a: StudentOnQuestion, b: StudentOnQuestion) =>
     a.fullName.localeCompare(b.fullName, "vi");
   return [...stats.values()]
-    .map((s) => ({ ...s, students: s.students.sort(byName) }))
+    .map((s) => ({
+      ...s,
+      statements:
+        s.statements?.map((x) => x && { ...x, wrong: names(x.wrong), blank: names(x.blank) }) ??
+        null,
+      students: s.students.sort(byName),
+    }))
     .sort((a, b) => a.order - b.order || a.questionId.localeCompare(b.questionId));
 }
 
 /** Share of students who answered (0–1); 0 when nobody did. */
 export function rate(part: number, of: number): number {
   return of > 0 ? part / of : 0;
+}
+
+/** The statement fewest students got right; null when everyone got everything or on a tie of all. */
+export function hardestStatement(q: Pick<QuestionStat, "statements" | "answered">): number | null {
+  const list = (q.statements ?? []).flatMap((s, i) => (s ? [{ i, right: s.right }] : []));
+  const low = Math.min(...list.map((x) => x.right));
+  if (!list.length || low >= q.answered || list.every((x) => x.right === low)) return null;
+  return list.find((x) => x.right === low)!.i;
 }
 
 export function percent(x: number): string {

@@ -10,6 +10,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type ReactNode,
 } from "react";
 import {
   fitPercent,
@@ -179,9 +180,12 @@ export function OptionMediaView({ media }: { media: QuestionMedia | null | undef
 export function QuestionView({
   body,
   showAnswer = false,
+  underStatement,
 }: {
   body: QuestionBody;
   showAnswer?: boolean;
+  /** đúng/sai: something under each statement (the teacher's per-statement rates) */
+  underStatement?: (index: number) => ReactNode;
 }) {
   const d = body.data;
   const pictures = optionMediaOf(body);
@@ -213,6 +217,7 @@ export function QuestionView({
               <div className="min-w-0 flex-1">
                 <ExamMath text={s} />
                 <OptionMediaView media={pictures[i]} />
+                {underStatement?.(i)}
               </div>
               {showAnswer && d.correct[i] !== null && (
                 <span

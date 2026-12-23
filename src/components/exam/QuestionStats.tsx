@@ -10,6 +10,7 @@ import { percent, rate, type QuestionStat, type Verdict } from "@/lib/exam/item-
 import { KIND_LABEL, OPTION_LETTERS } from "@/lib/exam/questions";
 import { itemLabels } from "@/lib/exam/review";
 import { ExamMath, QuestionView } from "./ExamMath";
+import { StatementLine, StatementRate } from "./StatementRates";
 import { QuestionStatsFull } from "./QuestionStatsFull";
 
 function message(e: unknown): string {
@@ -159,6 +160,7 @@ export function QuestionStats({ assignmentId }: { assignmentId: string }) {
                         ) : (
                           <span className="text-muted-foreground">(câu hỏi đã bị xóa)</span>
                         )}
+                        <StatementLine q={q} />
                       </td>
                       <td className="p-2 text-right tabular-nums">
                         {q.answered}/{q.seen}
@@ -217,7 +219,15 @@ function Detail({ q }: { q: QuestionStat }) {
   return (
     <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       <div className="rounded-md border bg-card p-3">
-        {q.body ? <QuestionView body={q.body} showAnswer /> : <p>(Câu hỏi đã bị xóa)</p>}
+        {q.body ? (
+          <QuestionView
+            body={q.body}
+            showAnswer
+            underStatement={(i) => <StatementRate q={q} index={i} />}
+          />
+        ) : (
+          <p>(Câu hỏi đã bị xóa)</p>
+        )}
         {q.choices && (
           <div className="mt-3 grid gap-1 text-sm">
             <span className="font-medium">Số em chọn từng phương án</span>
@@ -234,7 +244,9 @@ function Detail({ q }: { q: QuestionStat }) {
                       style={{ width: `${rate(n, q.answered) * 100}%` }}
                     />
                   </div>
-                  <span className="w-16 text-right tabular-nums text-muted-foreground">{n} em</span>
+                  <span className="w-24 text-right tabular-nums text-muted-foreground">
+                    {n} em · {percent(rate(n, q.answered))}
+                  </span>
                 </div>
               );
             })}

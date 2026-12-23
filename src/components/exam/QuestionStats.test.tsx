@@ -25,6 +25,7 @@ const q = (id: string, stem: string, correct: number, wrong: number) => ({
   wrong,
   blank: 0,
   choices: [correct, wrong, 0, 0],
+  statements: null,
   students: [
     ...Array.from({ length: correct }, (_, i) => ({
       studentId: `c${i}`,

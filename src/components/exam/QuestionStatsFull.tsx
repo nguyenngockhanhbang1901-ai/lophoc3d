@@ -6,6 +6,7 @@ import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { percent, rate, wrongGroups, type QuestionStat } from "@/lib/exam/item-stats";
 import { KIND_LABEL, OPTION_LETTERS } from "@/lib/exam/questions";
+import { StatementRate } from "./StatementRates";
 import { QuestionView } from "./ExamMath";
 
 function groupTitle(kind: QuestionStat["kind"], answer: string): string {
@@ -103,7 +104,15 @@ export function QuestionStatsFull({
       </header>
       <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <section className="overflow-y-auto p-6 text-[1.75rem] leading-relaxed">
-          {q.body ? <QuestionView body={q.body} showAnswer /> : <p>(Câu hỏi đã bị xóa)</p>}
+          {q.body ? (
+            <QuestionView
+              body={q.body}
+              showAnswer
+              underStatement={(i) => <StatementRate key={q.questionId} q={q} index={i} large />}
+            />
+          ) : (
+            <p>(Câu hỏi đã bị xóa)</p>
+          )}
         </section>
         <aside className="grid content-start gap-3 overflow-y-auto border-l bg-muted/30 p-3 text-sm">
           <div className="grid grid-cols-3 gap-1 text-center">
@@ -145,7 +154,7 @@ export function QuestionStatsFull({
                     key={i}
                     className={`flex-1 rounded border px-1 py-0.5 tabular-nums ${key ? "border-green-400 bg-green-100 font-semibold text-green-900" : "bg-card"}`}
                   >
-                    {OPTION_LETTERS[i]}: {n}
+                    {OPTION_LETTERS[i]}: {n} · {percent(rate(n, q.answered))}
                   </span>
                 );
               })}

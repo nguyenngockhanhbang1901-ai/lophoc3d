@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import type { QuestionBody } from "./questions";
-import { questionStats, wrongGroups, type Verdict } from "./item-stats";
+import { hardestStatement, questionStats, wrongGroups, type Verdict } from "./item-stats";
 
 const Q1 = "11111111-1111-4111-8111-111111111111";
 const Q2 = "22222222-2222-4222-8222-222222222222";
@@ -66,6 +66,26 @@ it("counts answers per question in the question's own order and lists who got wh
   );
   expect(stats.map((s) => s.questionId)).toEqual([Q1, Q2]);
   const [mcq, tf] = stats;
+  // Bình (shown d, c → original d, c): said d đúng (wrong) and c đúng (right), left a and b out
+  expect(tf!.statements).toEqual([
+    { right: 1, wrong: [], blank: ["Bình"] },
+    { right: 1, wrong: [], blank: ["Bình"] },
+    { right: 2, wrong: [], blank: [] },
+    { right: 1, wrong: ["Bình"], blank: [] },
+  ]);
+  expect(mcq!.statements).toBeNull();
+  expect(
+    hardestStatement({
+      answered: 5,
+      statements: [4, 2, 5, 5].map((right) => ({ right, wrong: [], blank: [] })),
+    }),
+  ).toBe(1);
+  expect(
+    hardestStatement({
+      answered: 5,
+      statements: [5, 5, 5, 5].map((right) => ({ right, wrong: [], blank: [] })),
+    }),
+  ).toBeNull();
   expect(mcq).toMatchObject({
     seen: 3,
     answered: 2,
