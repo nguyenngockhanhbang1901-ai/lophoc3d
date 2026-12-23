@@ -91,6 +91,8 @@ function Portal() {
   const [notices, setNotices] = useState<Notice[] | null>(null);
   const [noticesSeen, setNoticesSeen] = useState(0);
   const [tab, setTab] = useState("home");
+  /** "Sửa bài" chosen on an exam: opens inside Bài tập về nhà */
+  const [fixing, setFixing] = useState<string | null>(null);
   const [lessonToOpen, setLessonToOpen] = useState<string | null>(null);
 
   const signOut = useCallback((why = "") => {
@@ -216,6 +218,7 @@ function Portal() {
 
   const pick = (v: string) => {
     setTab(v);
+    setFixing(null);
     if (v === "notices") setNoticesSeen((n) => n + 1);
   };
   const doLogout = () => {
@@ -340,9 +343,19 @@ function Portal() {
             />
           )}
           {tab === "assigned" && (
-            <AssignedList token={token} student={profile.username} onOpen={setOpenAssignment} />
+            <AssignedList
+              token={token}
+              student={profile.username}
+              onOpen={setOpenAssignment}
+              onFix={(id) => {
+                setTab("homework");
+                setFixing(id);
+              }}
+            />
           )}
-          {tab === "homework" && <StudentHomeworkList token={token} />}
+          {tab === "homework" && (
+            <StudentHomeworkList key={fixing ?? "all"} token={token} initial={fixing} />
+          )}
           {tab === "history" && (
             <div className="space-y-6">
               <section>

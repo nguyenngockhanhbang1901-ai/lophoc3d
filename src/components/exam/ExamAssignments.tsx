@@ -37,9 +37,14 @@ import {
 import { WordExams } from "./WordExams";
 import { StudentPicker, type PickedStudent } from "./StudentPicker";
 import { listClassStudents } from "@/lib/exam/classes.functions";
+import { CorrectionDialog } from "@/components/homework/CorrectionDialog";
+import { deleteHomework, saveCorrection } from "@/lib/homework/homework.functions";
 import { ExamRace } from "./ExamRace";
 import { QuestionStats } from "./QuestionStats";
 // the print view and the camera scanner (QR reader) load only when a paper exam needs them
+const HomeworkResults = lazy(() =>
+  import("@/components/homework/TeacherHomework").then((m) => ({ default: m.HomeworkResults })),
+);
 const PaperPrint = lazy(() => import("./PaperExam").then((m) => ({ default: m.PaperPrint })));
 const ScanPhotos = lazy(() => import("./ScanPhotos").then((m) => ({ default: m.ScanPhotos })));
 const PaperScanner = lazy(() => import("./PaperExam").then((m) => ({ default: m.PaperScanner })));
@@ -156,6 +161,11 @@ export function ExamAssignments({ userId }: { userId: string }) {
     mode: "print" | "scan" | "photos";
   } | null>(null);
   const linkFn = useServerFn(setGradebookLink);
+  /** "Sửa bài tập": the deadline dialog, or what students sent */
+  const [correcting, setCorrecting] = useState<AssignmentSummary | null>(null);
+  const [corrections, setCorrections] = useState<AssignmentSummary | null>(null);
+  const correctFn = useServerFn(saveCorrection);
+  const correctOff = useServerFn(deleteHomework);
 
   const load = useCallback(async () => {
     try {
@@ -331,6 +341,57 @@ export function ExamAssignments({ userId }: { userId: string }) {
                         Sửa mức cộng/trừ
                       </button>
                     )}
+                    <label
+                      className="mt-1 flex w-fit cursor-pointer items-center gap-x-1.5 text-xs font-normal"
+                      title="Học sinh làm lại những câu mình sai ra vở rồi chụp ảnh gửi lên"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={!!a.correction}
+                        disabled={busy}
+                        onChange={() => {
+                          if (!a.correction) {
+                            setError("");
+                            setCorrecting(a);
+                          } else if (
+                            window.confirm(
+                              `Tắt sửa bài tập của “${a.title}”?${a.correction.sent ? ` Ảnh bài sửa của ${a.correction.sent} em và điểm, nhận xét phần sửa bài sẽ bị xóa, không khôi phục được.` : ""} Bài thi và điểm thi giữ nguyên.`,
+                            )
+                          )
+                            void run(async () => {
+                              await correctOff({ data: { id: a.id } });
+                              setNotice(`Đã tắt sửa bài tập của “${a.title}”.`);
+                              await load();
+                            });
+                        }}
+                      />
+                      Sửa bài tập
+                    </label>
+                    {a.correction && (
+                      <div className="flex flex-wrap items-center gap-x-2 text-xs font-normal">
+                        <span className="text-muted-foreground">
+                          hạn {formatTime(a.correction.closesAt)}
+                        </span>
+                        <button
+                          type="button"
+                          className="text-primary underline"
+                          onClick={() => setCorrections(a)}
+                        >
+                          Xem bài sửa ({a.correction.sent} em đã gửi)
+                        </button>
+                        <button
+                          type="button"
+                          className="text-primary underline"
+                          disabled={busy}
+                          onClick={() => {
+                            setError("");
+                            setCorrecting(a);
+                          }}
+                        >
+                          Đổi hạn
+                        </button>
+                      </div>
+                    )}
                   </td>
                   <td className="p-2">
                     {a.className}
@@ -481,7 +542,42 @@ export function ExamAssignments({ userId }: { userId: string }) {
         </DialogContent>
       </Dialog>
 
+      {correcting && (
+        <CorrectionDialog
+          assignment={correcting}
+          busy={busy}
+          error={error}
+          onClose={() => setCorrecting(null)}
+          onSave={(v) =>
+            void run(async () => {
+              await correctFn({ data: { assignmentId: correcting.id, ...v } });
+              setNotice(
+                `Đã ${correcting.correction ? "lưu" : "bật"} sửa bài tập của “${correcting.title}”, hạn nộp ${formatTime(v.closesAt)}.`,
+              );
+              setCorrecting(null);
+              await load();
+            })
+          }
+        />
+      )}
+
       <Suspense fallback={null}>
+        {corrections?.correction && (
+          <HomeworkResults
+            homework={{
+              id: corrections.id,
+              title: `Sửa bài: ${corrections.title}`,
+              className: corrections.className,
+              closesAt: corrections.correction.closesAt,
+              questions: [],
+              correction: true,
+            }}
+            onClose={() => {
+              setCorrections(null);
+              void load();
+            }}
+          />
+        )}
         {paper?.mode === "print" && (
           <PaperPrint assignmentId={paper.a.id} onClose={() => setPaper(null)} />
         )}

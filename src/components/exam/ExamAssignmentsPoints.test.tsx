@@ -8,6 +8,10 @@ const fns = vi.hoisted(() => ({
   setGradebookLink: vi.fn(),
   gradebookTargets: vi.fn(),
 }));
+vi.mock("@/lib/homework/homework.functions", () => ({
+  deleteHomework: vi.fn(),
+  saveCorrection: vi.fn(),
+}));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (f: unknown) => f }));
 vi.mock("@/lib/exam/assignments.functions", () => ({
   ...fns,

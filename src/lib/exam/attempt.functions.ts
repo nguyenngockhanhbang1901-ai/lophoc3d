@@ -50,6 +50,8 @@ export interface MyAssignment {
   grant: { expiresAt: string | null } | null;
   /** names the paper this device should have mixed and ready; null when there is none */
   mix: string | null;
+  /** "Sửa bài": wrong questions to redo on paper and send in, still open */
+  fix: { done: number; total: number; closesAt: string } | null;
 }
 
 export interface AssignmentRules {
@@ -286,6 +288,13 @@ export const myAssignments = createServerFn({ method: "POST" })
       deadline_at: string;
     };
     const mine = (attempts ?? []) as A[];
+    const { myHomework } = await import("@/lib/homework/homework.server");
+    // never keeps a student from their exams
+    const fixes = new Map(
+      (await myHomework(student).catch(() => []))
+        .filter((h) => h.correction && h.state === "open")
+        .map((h) => [h.id, { done: h.done, total: h.total, closesAt: h.closesAt }]),
+    );
     const { mixKey } = await import("./local-paper.server");
     const mixes = new Map(
       await Promise.all(
@@ -343,6 +352,7 @@ export const myAssignments = createServerFn({ method: "POST" })
             ).kind === "allowed",
           grant: grantOf.get(a.id) ?? null,
           mix: mixes.get(a.id) ?? null,
+          fix: fixes.get(a.id) ?? null,
         };
       }),
     };

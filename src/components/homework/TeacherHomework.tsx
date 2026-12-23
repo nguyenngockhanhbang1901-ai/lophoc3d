@@ -55,17 +55,11 @@ import { OPTION_LETTERS, STATEMENT_LETTERS } from "@/lib/exam/questions";
 import { ExamMath, QuestionMediaView } from "@/components/exam/ExamMath";
 import { ImportWord } from "@/components/exam/ImportWord";
 import { QuestionEditor } from "@/components/exam/QuestionEditor";
+import { ReviewQuestionCard } from "@/components/exam/ExamReview";
+import { fromLocalInput, toLocalInput } from "./local-time";
 
 function message(e: unknown): string {
   return e instanceof Error ? e.message : "Có lỗi, hãy thử lại";
-}
-
-/** <input type="datetime-local"> in Việt Nam time, and back. */
-function toLocalInput(iso: string): string {
-  return new Date(new Date(iso).getTime() + 7 * 3600_000).toISOString().slice(0, 16);
-}
-function fromLocalInput(value: string): string {
-  return new Date(`${value}:00+07:00`).toISOString();
 }
 
 const when = new Intl.DateTimeFormat("vi-VN", {
@@ -712,7 +706,18 @@ function EssayEditor({
 
 // ---------- results ----------
 
-function HomeworkResults({ homework, onClose }: { homework: HwSummary; onClose: () => void }) {
+/** What the results screen needs to know: a homework, or "Sửa bài" of an exam. */
+export type ResultsOf = Pick<HwSummary, "id" | "title" | "className" | "closesAt" | "questions"> & {
+  correction?: boolean;
+};
+
+export function HomeworkResults({
+  homework,
+  onClose,
+}: {
+  homework: ResultsOf;
+  onClose: () => void;
+}) {
   const load = useServerFn(homeworkResults);
   const [rows, setRows] = useState<HwResultRow[] | null>(null);
   const [error, setError] = useState("");
@@ -739,6 +744,8 @@ function HomeworkResults({ homework, onClose }: { homework: HwSummary; onClose: 
         <DialogDescription>
           Lớp {homework.className} · Đóng {fmtWhen(homework.closesAt)}. Bấm vào tên học sinh để xem
           từng câu, ảnh bài làm và cho điểm.
+          {homework.correction &&
+            " Mỗi em chỉ có những câu mình làm sai trong bài thi; điểm ở đây không đổi điểm bài thi."}
         </DialogDescription>
         {error && <p className="text-sm text-destructive">{error}</p>}
         {!rows ? (
@@ -750,7 +757,7 @@ function HomeworkResults({ homework, onClose }: { homework: HwSummary; onClose: 
                 <tr className="border-b bg-muted/40 text-left text-xs">
                   <th className="p-2">#</th>
                   <th className="p-2">Học sinh</th>
-                  <th className="p-2">Đã làm</th>
+                  <th className="p-2">{homework.correction ? "Đã sửa" : "Đã làm"}</th>
                   <th className="p-2">Ảnh</th>
                   {gradable && <th className="p-2">Trắc nghiệm (máy chấm)</th>}
                   <th className="p-2">Điểm GV</th>
@@ -769,9 +776,13 @@ function HomeworkResults({ homework, onClose }: { homework: HwSummary; onClose: 
                       {r.fullName}
                     </td>
                     <td
-                      className={`p-2 ${r.done === 0 ? "text-destructive" : r.done < r.total ? "text-amber-700" : "text-emerald-700"}`}
+                      className={`p-2 ${r.nothing ? "text-muted-foreground" : r.done === 0 ? "text-destructive" : r.done < r.total ? "text-amber-700" : "text-emerald-700"}`}
                     >
-                      {r.done}/{r.total}
+                      {r.nothing === "no_exam"
+                        ? "Chưa có bài thi"
+                        : r.nothing === "all_right"
+                          ? "Đúng hết"
+                          : `${r.done}/${r.total} câu`}
                     </td>
                     <td className="p-2">{r.photos}</td>
                     {gradable && <td className="p-2">{fmtMark(r.objectiveScore)}</td>}
@@ -819,7 +830,7 @@ function StudentWork({
   onClose,
   onMarked,
 }: {
-  homework: HwSummary;
+  homework: ResultsOf;
   row: HwResultRow;
   position: string;
   onPrev: (() => void) | undefined;
@@ -887,7 +898,11 @@ function StudentWork({
           </Button>
         </div>
         <DialogDescription>
-          Đã làm {row.done}/{row.total} câu
+          {row.nothing === "no_exam"
+            ? "Học sinh chưa có bài thi được tính điểm nên không có câu cần sửa."
+            : row.nothing === "all_right"
+              ? "Học sinh làm đúng hết, không có câu cần sửa."
+              : `${homework.correction ? "Đã sửa" : "Đã làm"} ${row.done}/${row.total} câu`}
           {row.objectiveScore !== null ? ` · Trắc nghiệm: ${fmtMark(row.objectiveScore)} điểm` : ""}
         </DialogDescription>
         {!items ? (
@@ -906,12 +921,19 @@ function StudentWork({
                       : "border-red-400";
               return (
                 <li key={q.id} className={`rounded-lg border-2 p-3 ${tone}`}>
-                  <div className="flex gap-1.5">
-                    <b className="shrink-0">Câu {i + 1}.</b>
-                    <div className="min-w-0 flex-1 text-sm">
-                      <ExamMath text={q.stem} />
+                  {it.fix ? (
+                    <>
+                      <ReviewQuestionCard label={it.fix.label} q={it.fix.review} />
+                      <p className="mt-2 text-sm font-semibold">Bài sửa của học sinh</p>
+                    </>
+                  ) : (
+                    <div className="flex gap-1.5">
+                      <b className="shrink-0">Câu {i + 1}.</b>
+                      <div className="min-w-0 flex-1 text-sm">
+                        <ExamMath text={q.stem} />
+                      </div>
                     </div>
-                  </div>
+                  )}
                   {q.data.kind === "essay" ? (
                     it.photos.length ? (
                       <div className="mt-2 flex flex-wrap gap-2">

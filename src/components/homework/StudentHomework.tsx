@@ -65,11 +65,18 @@ async function shrinkPhoto(file: File): Promise<string> {
   }
 }
 
-export function StudentHomeworkList({ token }: { token: string }) {
+export function StudentHomeworkList({
+  token,
+  initial = null,
+}: {
+  token: string;
+  /** open this one straight away ("Sửa bài" pressed on an exam) */
+  initial?: string | null;
+}) {
   const load = useServerFn(myHomework);
   const [list, setList] = useState<MyHwItem[] | null>(null);
   const [error, setError] = useState("");
-  const [open, setOpen] = useState<string | null>(null);
+  const [open, setOpen] = useState<string | null>(initial);
   const refresh = useCallback(async () => {
     try {
       setList(await load({ data: { token } }));
@@ -131,7 +138,8 @@ export function StudentHomeworkList({ token }: { token: string }) {
             </div>
             <p className={`mt-1 text-sm ${late ? "text-amber-700" : "text-muted-foreground"}`}>
               <Clock className="mr-1 inline size-3.5" />
-              Hạn nộp {fmtWhen(h.closesAt)} · Đã làm {h.done}/{h.total} câu
+              Hạn nộp {fmtWhen(h.closesAt)} · {h.correction ? "Đã sửa" : "Đã làm"} {h.done}/
+              {h.total} câu
               {h.objectiveScore !== null ? ` · Trắc nghiệm ${fmtMark(h.objectiveScore)} điểm` : ""}
             </p>
           </button>
@@ -189,7 +197,9 @@ function StudentHomeworkView({
             <h2 className="text-lg font-semibold">{view.title}</h2>
             <p className={`text-sm ${open ? "text-emerald-700" : "text-muted-foreground"}`}>
               {open
-                ? `Hạn nộp ${fmtWhen(view.closesAt)}. Câu trắc nghiệm được lưu ngay khi chọn; câu tự luận bấm “Gửi bài” để chụp ảnh bài làm của câu đó.`
+                ? view.correction
+                  ? `Đây là ${view.items.length} câu em làm sai trong bài thi. Em làm lại từng câu ra vở, viết đủ lời giải, rồi bấm “Gửi bài” ở câu đó để chụp ảnh. Hạn nộp ${fmtWhen(view.closesAt)}.`
+                  : `Hạn nộp ${fmtWhen(view.closesAt)}. Câu trắc nghiệm được lưu ngay khi chọn; câu tự luận bấm “Gửi bài” để chụp ảnh bài làm của câu đó.`
                 : `Đã đóng bài lúc ${fmtWhen(view.closesAt)}, không gửi thêm được.`}
             </p>
             {view.note && <p className="mt-1 text-sm">Lời nhắn của thầy cô: {view.note}</p>}
@@ -299,14 +309,34 @@ function HomeworkQuestion({
 
   return (
     <li className={`rounded-lg border-2 bg-card p-3 ${tone}`}>
-      <div className="flex gap-1.5">
-        <b className="shrink-0">Câu {n}.</b>
-        <div className="min-w-0 flex-1">
+      <div className={item.fix ? "flex flex-wrap items-center gap-1.5" : "flex gap-1.5"}>
+        <b className="shrink-0">{item.fix ? item.fix.label : `Câu ${n}`}.</b>
+        <div className={item.fix ? "order-last w-full" : "min-w-0 flex-1"}>
           <ExamMath text={q.stem} />
           <QuestionMediaView media={q.media} />
         </div>
-        {done && <span className="shrink-0 text-xs text-emerald-700">✓ đã làm</span>}
+        {done && (
+          <span className="shrink-0 text-xs text-emerald-700">✓ đã {item.fix ? "gửi" : "làm"}</span>
+        )}
       </div>
+      {item.fix && (
+        <div className="mt-2 text-sm">
+          <div className="grid gap-1.5">
+            {[...item.fix.options, ...item.fix.statements].map((t, i) => (
+              <div key={i} className="flex gap-2">
+                <b>
+                  {item.fix!.options.length ? `${OPTION_LETTERS[i]}.` : `${STATEMENT_LETTERS[i]})`}
+                </b>
+                <span className="min-w-0">
+                  <ExamMath text={t} />
+                  <OptionMediaView media={item.fix!.optionMedia[i] ?? null} />
+                </span>
+              </div>
+            ))}
+          </div>
+          <p className="mt-2 rounded bg-amber-50 px-2 py-1 text-amber-900">{item.fix.mistake}</p>
+        </div>
+      )}
 
       {q.kind === "mcq" && (
         <div className="mt-2 grid gap-1.5 sm:grid-cols-2">
@@ -454,7 +484,11 @@ function HomeworkQuestion({
                 />
                 <Button disabled={busy} onClick={() => camera.current?.click()}>
                   {busy ? <Loader2 className="animate-spin" /> : <Camera />}
-                  {photos.length ? "Gửi thêm ảnh câu này" : `Gửi bài câu ${n}`}
+                  {photos.length
+                    ? "Gửi thêm ảnh câu này"
+                    : item.fix
+                      ? "Gửi bài câu này"
+                      : `Gửi bài câu ${n}`}
                 </Button>
                 <Button
                   variant="outline"
@@ -465,7 +499,8 @@ function HomeworkQuestion({
                   <ImagePlus /> Chọn ảnh có sẵn
                 </Button>
                 <span className="text-xs text-muted-foreground">
-                  Chỉ chụp phần bài làm của câu {n}; tối đa {MAX_PHOTOS_PER_QUESTION} ảnh.
+                  Chỉ chụp phần bài làm của câu {item.fix ? "này" : n}; tối đa{" "}
+                  {MAX_PHOTOS_PER_QUESTION} ảnh.
                 </span>
               </div>
             ) : (

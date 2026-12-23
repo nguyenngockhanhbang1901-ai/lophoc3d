@@ -4,7 +4,8 @@
 // slide-activity GameQuestions, so the Word importer, the editor and the grading rules are shared.
 import { z } from "zod";
 import { TF_SHARES_THPT } from "@/lib/exam/grading";
-import { OPTION_LETTERS } from "@/lib/exam/questions";
+import { OPTION_LETTERS, STATEMENT_LETTERS } from "@/lib/exam/questions";
+import type { ReviewQuestion } from "@/lib/exam/review";
 import { gameQuestionSchema, type GameQuestion } from "@/lib/slides/game";
 import { isCorrect, publicQuestion, tfRight, type PublicQuestion } from "@/lib/slides/game-run";
 
@@ -110,6 +111,33 @@ export function progress(
 export type HwPublicQuestion = PublicQuestion & { id: string };
 export function hwPublicQuestion(q: GameQuestion): HwPublicQuestion {
   return { ...publicQuestion(q), id: q.id };
+}
+
+/**
+ * "Sửa bài": what the student answered in the exam, without giving the key away (for đúng/sai
+ * only how many statements were right, never which).
+ */
+export function mistakeText(q: {
+  answer: ReviewQuestion["answer"];
+  correct: ReviewQuestion["correct"];
+}): string {
+  const { answer, correct } = q;
+  if (!answer || (answer.kind === "mcq" && answer.choice === null))
+    return "Trong bài thi em chưa trả lời câu này.";
+  if (answer.kind === "tf") {
+    const right =
+      correct.kind === "tf"
+        ? answer.choices.filter((c, i) => c !== null && c === correct.values[i]).length
+        : 0;
+    const mine = answer.choices.map(
+      (c, i) => `${STATEMENT_LETTERS[i]}) ${c === null ? "chưa chọn" : c ? "Đúng" : "Sai"}`,
+    );
+    return `Trong bài thi em chọn ${mine.join(", ")}: đúng ${right}/4 ý.`;
+  }
+  const mine = answer.kind === "mcq" ? OPTION_LETTERS[answer.choice!] : answer.text.trim();
+  return mine
+    ? `Trong bài thi em ${answer.kind === "mcq" ? "chọn" : "điền"} ${mine}: chưa đúng.`
+    : "Trong bài thi em chưa trả lời câu này.";
 }
 
 /** Kinds in the list, for the teacher's summary ("5 trắc nghiệm, 2 tự luận"). */

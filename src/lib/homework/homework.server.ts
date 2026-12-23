@@ -17,11 +17,21 @@ import {
   hwState,
   objectiveScore,
   progress,
+  mistakeText,
   questionShare,
   type HwPublicQuestion,
   type HwState,
   type ShowKey,
 } from "./homework";
+
+import { correctText, type ReviewQuestion } from "@/lib/exam/review";
+import {
+  correctionExams,
+  examIsFor,
+  isCorrection,
+  wrongAsHomework,
+  wrongInFull,
+} from "./correction.server";
 
 const BUCKET = "homework-photos";
 const LINK_SECONDS = 3600;
@@ -39,6 +49,8 @@ export interface HwRow {
   show_key: ShowKey;
   created_at: string;
   updated_at: string;
+  /** a student's view of "Sửa bài": `questions` are the ones they got wrong */
+  correction?: boolean;
 }
 
 interface SubmissionRow {
@@ -173,7 +185,8 @@ export async function listHomework(ownerId: string): Promise<HwSummary[]> {
     .order("created_at", { ascending: false })
     .limit(200);
   if (error) throw new Error("Chưa đọc được bài tập về nhà");
-  const rows = (data ?? []) as unknown as HwRow[];
+  // "Sửa bài" of an exam is looked after from the exam itself
+  const rows = ((data ?? []) as unknown as HwRow[]).filter((r) => !isCorrection(r));
   if (!rows.length) return [];
   const ids = rows.map((r) => r.id);
   const classIds = [...new Set(rows.map((r) => r.class_id))];
@@ -350,18 +363,27 @@ export interface HwResultRow {
   teacherNote: string;
   photos: number;
   updatedAt: string | null;
+  /** "Sửa bài": why there is nothing to correct */
+  nothing?: "no_exam" | "all_right";
 }
 
 export async function homeworkResults(
   ownerId: string,
   id: string,
 ): Promise<{ homework: HwSummary; rows: HwResultRow[] }> {
-  const all = await listHomework(ownerId);
-  const homework = all.find((h) => h.id === id);
+  const row = await ownedHomework(ownerId, id);
+  const exam = isCorrection(row) ? ((await correctionExams([id])).get(id) ?? null) : null;
+  const homework = exam
+    ? correctionSummary(row, await ownedClass(ownerId, row.class_id))
+    : (await listHomework(ownerId)).find((h) => h.id === id);
   if (!homework) throw new Error("Không tìm thấy bài tập");
   const roster = await classRoster(ownerId, homework.classId);
   const targets = new Set(homework.targetIds);
-  const students = homework.targetAll ? roster : roster.filter((s) => targets.has(s.id));
+  const students = exam
+    ? roster.filter((s) => examIsFor(exam, s.id))
+    : homework.targetAll
+      ? roster
+      : roster.filter((s) => targets.has(s.id));
   const db = examDb();
   const [{ data: subs }, { data: photos }] = await Promise.all([
     db.from("hw_submissions").select("*").eq("assignment_id", id),
@@ -384,7 +406,12 @@ export async function homeworkResults(
   const rows = students.map((s): HwResultRow => {
     const sub = subOf.get(s.id);
     const counts = photoCounts.get(s.id) ?? {};
-    const { done, total } = progress(homework.questions, sub?.answers ?? {}, counts);
+    const wrong = exam?.students.get(s.id);
+    const { done, total } = progress(
+      exam ? (wrong ? wrongAsHomework(wrong) : []) : homework.questions,
+      sub?.answers ?? {},
+      counts,
+    );
     const times = [sub?.updated_at, lastPhoto.get(s.id)].filter(Boolean) as string[];
     return {
       studentId: s.id,
@@ -396,12 +423,36 @@ export async function homeworkResults(
       teacherNote: sub?.teacher_note ?? "",
       photos: Object.values(counts).reduce((a, b) => a + b, 0),
       updatedAt: times.sort().pop() ?? null,
+      ...(exam && !wrong ? { nothing: "no_exam" as const } : {}),
+      ...(exam && wrong && !total ? { nothing: "all_right" as const } : {}),
     };
   });
   return { homework, rows };
 }
 
+/** A correction as the teacher's results screen names it. */
+function correctionSummary(r: HwRow, cls: { id: string; name: string }): HwSummary {
+  return {
+    id: r.id,
+    title: r.title,
+    note: r.note,
+    classId: cls.id,
+    className: cls.name,
+    opensAt: r.opens_at,
+    closesAt: r.closes_at,
+    state: hwState(r.opens_at, r.closes_at),
+    targetAll: true,
+    targetIds: [],
+    showKey: r.show_key,
+    questions: [],
+    assigned: 0,
+    started: 0,
+  };
+}
+
 export interface HwQuestionWork {
+  /** "Sửa bài": the exam question as the student answered it */
+  fix?: { label: string; review: ReviewQuestion };
   question: GameQuestion;
   answer: string | null;
   /** 0–1 earned, null for essays / no key */
@@ -444,14 +495,19 @@ export async function homeworkWork(
   const s = sub as unknown as SubmissionRow | null;
   const list = (photos ?? []) as PhotoRow[];
   const links = await photoLinks(list.map((p) => p.path));
+  const exam = isCorrection(hw) ? (await correctionExams([id], studentId)).get(id) : undefined;
+  const wrong = exam?.students.get(studentId);
+  const full = exam && wrong ? await wrongInFull(exam, wrong) : null;
   return {
     fullName: student.full_name,
     teacherScore: num(s?.teacher_score),
     teacherNote: s?.teacher_note ?? "",
     objectiveScore: num(s?.objective_score),
-    items: hw.questions.map((q) => {
+    items: (wrong ? wrongAsHomework(wrong) : hw.questions).map((q) => {
       const answer = s?.answers?.[q.id] ?? null;
+      const fix = full?.get(q.id);
       return {
+        ...(fix ? { fix } : {}),
         question: q,
         answer,
         share: questionShare(q, answer ?? undefined),
@@ -526,9 +582,22 @@ async function studentHomeworkRows(student: StudentLike): Promise<HwRow[]> {
     ((mine ?? []) as { assignment_id: string }[]).map((t) => t.assignment_id),
   );
   // whole-class homework, or homework this student was picked for
-  return ((data ?? []) as unknown as HwRow[]).filter((h) =>
+  const rows = ((data ?? []) as unknown as HwRow[]).filter((h) =>
     forStudent(h, student, targets.has(h.id) ? new Set([student.id]) : new Set()),
   );
+  const exams = await correctionExams(
+    rows.filter(isCorrection).map((r) => r.id),
+    student.id,
+  );
+  // "Sửa bài": this student's wrong questions, once the exam is over for everyone
+  return rows.flatMap((r) => {
+    if (!isCorrection(r)) return [r];
+    const exam = exams.get(r.id);
+    const wrong = exam?.students.get(student.id);
+    if (!exam || !wrong?.indexes.length || Date.now() < new Date(exam.closesAt).getTime())
+      return [];
+    return [{ ...r, questions: wrongAsHomework(wrong), correction: true }];
+  });
 }
 
 async function studentHomework(student: StudentLike, id: string): Promise<HwRow> {
@@ -540,6 +609,8 @@ async function studentHomework(student: StudentLike, id: string): Promise<HwRow>
 
 export interface MyHwItem {
   id: string;
+  /** "Sửa bài" of the exam with this id */
+  correction: boolean;
   title: string;
   opensAt: string;
   closesAt: string;
@@ -574,6 +645,7 @@ export async function myHomework(student: StudentLike): Promise<MyHwItem[]> {
     const state = hwState(r.opens_at, r.closes_at);
     return {
       id: r.id,
+      correction: !!r.correction,
       title: r.title,
       opensAt: r.opens_at,
       closesAt: r.closes_at,
@@ -595,9 +667,18 @@ export interface MyHwQuestion {
   key: string | null;
   explanation: string | null;
   share: number | null;
+  /** "Sửa bài": the exam question as it was, and what the student answered (no key) */
+  fix: {
+    label: string;
+    options: string[];
+    statements: string[];
+    optionMedia: ReviewQuestion["optionMedia"];
+    mistake: string;
+  } | null;
 }
 
 export interface MyHwView {
+  correction: boolean;
   id: string;
   title: string;
   note: string;
@@ -633,7 +714,11 @@ export async function openMyHomework(student: StudentLike, id: string): Promise<
   const links = await photoLinks(list.map((p) => p.path));
   const state = hwState(hw.opens_at, hw.closes_at);
   const reveal = state === "closed" && hw.show_key === "after_close";
+  const exam = hw.correction ? (await correctionExams([id], student.id)).get(id) : undefined;
+  const wrong = exam?.students.get(student.id);
+  const full = exam && wrong ? await wrongInFull(exam, wrong) : null;
   return {
+    correction: !!hw.correction,
     id: hw.id,
     title: hw.title,
     note: hw.note,
@@ -646,7 +731,29 @@ export async function openMyHomework(student: StudentLike, id: string): Promise<
     objectiveScore: reveal ? num(s?.objective_score) : null,
     items: hw.questions.map((q) => {
       const answer = s?.answers?.[q.id] ?? null;
+      const fix = full?.get(q.id);
+      if (fix) {
+        const r = fix.review;
+        return {
+          question: { id: q.id, kind: "essay" as const, stem: r.stem, media: r.media },
+          answer: null,
+          photos: list
+            .filter((p) => p.question_id === q.id)
+            .map((p) => ({ id: p.id, url: links.get(p.path) ?? "" })),
+          key: reveal ? correctText(r.correct) || null : null,
+          explanation: reveal ? r.explanation || null : null,
+          share: null,
+          fix: {
+            label: fix.label,
+            options: r.options,
+            statements: r.statements,
+            optionMedia: r.optionMedia,
+            mistake: mistakeText(r),
+          },
+        };
+      }
       return {
+        fix: null,
         question: hwPublicQuestion(q),
         answer,
         photos: list

@@ -164,11 +164,14 @@ export function AssignedList({
   token,
   student = "",
   onOpen,
+  onFix,
 }: {
   token: string;
   /** login name: papers mixed on this device are kept per student */
   student?: string;
   onOpen: (assignmentId: string) => void;
+  /** "Sửa bài" of this exam */
+  onFix?: (assignmentId: string) => void;
 }) {
   const load = useServerFn(myAssignments);
   const [rows, setRows] = useState<MyAssignment[] | null>(null);
@@ -262,7 +265,18 @@ export function AssignedList({
                 )}
               </div>
             </div>
-            {state === "closed" && !a.inProgressId && !a.canStart ? (
+            {a.fix && onFix && (
+              <div className="grid w-full gap-1 text-center sm:w-auto sm:justify-items-end">
+                <Button onClick={() => onFix(a.id)}>
+                  Sửa bài ({a.fix.total} câu sai)
+                  <ArrowRight />
+                </Button>
+                <span className="text-xs text-muted-foreground">
+                  Đã gửi {a.fix.done}/{a.fix.total} · hạn {formatTime(a.fix.closesAt)}
+                </span>
+              </div>
+            )}
+            {a.fix && onFix ? null : state === "closed" && !a.inProgressId && !a.canStart ? (
               // nothing left to do here: the paper is looked back at in Kết quả học tập
               <span className="text-xs text-muted-foreground">
                 Đã đóng · xem lại bài ở mục Kết quả học tập

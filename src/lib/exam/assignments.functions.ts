@@ -66,6 +66,8 @@ export interface AssignmentSummary {
   finishedCount: number;
   /** attempts exist: matrix and duration can no longer change */
   locked: boolean;
+  /** "Sửa bài tập": students send in the questions they got wrong, worked out on paper */
+  correction: import("@/lib/homework/correction.server").CorrectionState | null;
   /** the exam as given: kind and points of each question (points can still change) */
   slots: { kind: "mcq" | "tf" | "short"; points: number; statementPoints: number[] | null }[];
 }
@@ -123,6 +125,8 @@ export const listAssignments = createServerFn({ method: "POST" })
             ? db.from("exam_paper_sheets").select("assignment_id").in("assignment_id", paperIds)
             : Promise.resolve({ data: [] }),
         ]);
+      const { correctionStates } = await import("@/lib/homework/correction.server");
+      const corrections = await correctionStates(rows.map((r) => r.id));
       const printed = new Set(
         ((sheets ?? []) as { assignment_id: string }[]).map((r) => r.assignment_id),
       );
@@ -159,6 +163,7 @@ export const listAssignments = createServerFn({ method: "POST" })
           durationMinutes: r.duration_minutes,
           maxAttempts: r.max_attempts,
           questionCount: Array.isArray(r.slots) ? r.slots.length : 0,
+          correction: corrections.get(r.id) ?? null,
           settings: readSettings(r.settings),
           state: windowState(r.opens_at, r.closes_at, now),
           studentCount: perClass.get(r.class_id) ?? 0,
@@ -350,6 +355,11 @@ export const deleteAssignment = createServerFn({ method: "POST" })
   .inputValidator(z.object({ id: uuid }))
   .handler(async ({ data, context }) => {
     const { examDb } = await import("./db.server");
+    // its "Sửa bài" (same id) goes with it, photos included
+    const { deleteHomework } = await import("@/lib/homework/homework.server");
+    await deleteHomework(context.userId, data.id).catch((e: unknown) => {
+      if (!(e instanceof Error) || !/Không tìm thấy/.test(e.message)) throw e;
+    });
     const { data: gone, error } = await examDb()
       .from("exam_assignments")
       .delete()

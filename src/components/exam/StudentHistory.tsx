@@ -104,6 +104,7 @@ export function ReviewView({ token, attemptId }: { token: string; attemptId: str
     labels: string[];
     keyHidden: boolean;
     keyFrom: string | null;
+    fixUntil: string | null;
     questions: ReviewQuestion[];
   } | null>(null);
   const [error, setError] = useState("");
@@ -126,9 +127,11 @@ export function ReviewView({ token, attemptId }: { token: string; attemptId: str
       {!data && !error && <p>Đang tải…</p>}
       {data?.keyHidden && (
         <p className="text-sm text-muted-foreground">
-          {data.keyFrom
-            ? `Bài chưa đóng nên chưa hiện đáp án. Đáp án hiện khi giáo viên đóng bài (chậm nhất ${new Date(data.keyFrom).toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" })}).`
-            : "Giáo viên chỉ cho xem lại bài làm, không hiện đáp án và đúng/sai."}
+          {data.fixUntil
+            ? `Em đang sửa bài này nên chưa hiện đáp án (đến ${new Date(data.fixUntil).toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" })}). Vào mục Bài thi, bấm “Sửa bài” để làm lại các câu sai.`
+            : data.keyFrom
+              ? `Bài chưa đóng nên chưa hiện đáp án. Đáp án hiện khi giáo viên đóng bài (chậm nhất ${new Date(data.keyFrom).toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" })}).`
+              : "Giáo viên chỉ cho xem lại bài làm, không hiện đáp án và đúng/sai."}
         </p>
       )}
       {data?.questions.map((q, i) => (

@@ -45,7 +45,7 @@ interface DropRow {
   outcome: string;
 }
 
-async function questionsOf(attempt: AttemptRow, scale: number): Promise<ReviewQuestion[]> {
+export async function questionsOf(attempt: AttemptRow, scale: number): Promise<ReviewQuestion[]> {
   const [bodies, answers] = await Promise.all([
     loadBodies(attempt.items.map((i) => i.questionId)),
     loadAnswers(attempt.id, attempt.items.length),
@@ -425,6 +425,8 @@ export async function studentReview(
   keyHidden: boolean;
   /** paper_then_key before closing: when the key will show */
   keyFrom: string | null;
+  /** "Sửa bài" is on until then: no key meanwhile */
+  fixUntil: string | null;
   questions: ReviewQuestion[];
 }> {
   const db = examDb();
@@ -451,14 +453,23 @@ export async function studentReview(
         : "Giáo viên không cho xem lại bài này",
     );
   const questions = await questionsOf(attempt, s.scale);
-  const showKey = reviewShowsKey(s.review, m.closes_at, now);
+  // while wrong questions are being redone ("Sửa bài") the key waits until that is over
+  const { data: fix } = await db
+    .from("hw_assignments")
+    .select("closes_at")
+    .eq("id", attempt.assignment_id)
+    .maybeSingle();
+  const fixUntil = (fix as { closes_at: string } | null)?.closes_at ?? null;
+  const fixing = fixUntil !== null && now < new Date(fixUntil).getTime();
+  const showKey = !fixing && reviewShowsKey(s.review, m.closes_at, now);
   return {
     title: m.title,
     score: attempt.score === null ? null : Number(attempt.score),
     scale: s.scale,
     labels: itemLabels(attempt.items.map((i) => i.kind)),
     keyHidden: !showKey,
-    keyFrom: !showKey && s.review === "paper_then_key" ? m.closes_at : null,
+    fixUntil: fixing ? fixUntil : null,
+    keyFrom: !showKey && !fixing && s.review === "paper_then_key" ? m.closes_at : null,
     questions: showKey ? questions : questions.map(withoutKey),
   };
 }

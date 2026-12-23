@@ -116,6 +116,23 @@ export const markHomework = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+/** "Sửa bài tập" of an online exam: on (or its deadline changed). Off = deleteHomework. */
+export const saveCorrection = createServerFn({ method: "POST" })
+  .middleware([requireOwner])
+  .inputValidator(
+    z.object({
+      assignmentId: uuid,
+      closesAt: iso,
+      note: z.string().max(2000),
+      showKey: z.enum(SHOW_KEY),
+    }),
+  )
+  .handler(async ({ data, context }): Promise<{ ok: true }> => {
+    const m = await import("./correction.server");
+    await m.saveCorrection(context.userId, data);
+    return { ok: true };
+  });
+
 // ---------- student ----------
 
 async function student(t: string) {
