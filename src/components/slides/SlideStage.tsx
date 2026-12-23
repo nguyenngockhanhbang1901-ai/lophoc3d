@@ -16,6 +16,7 @@ import {
   type Guides,
   type Handle,
 } from "@/lib/slides/boxes";
+import { groupShift } from "@/lib/slides/group";
 import type { Box, Slide, SlideElement } from "@/lib/slides/types";
 import { isTextElement } from "@/lib/slides/fit";
 import { SlideCanvas, textStyle } from "./SlideCanvas";
@@ -31,7 +32,8 @@ type Drag = {
   thin: boolean;
 };
 /** Text boxes and drawn shapes take typing in place. */
-const typable = (el: SlideElement) => isTextElement(el) || el.type === "shape";
+const typable = (el: SlideElement) => (isTextElement(el) && !el.aligned) || el.type === "shape";
+const NO_GROUP: readonly string[] = [];
 const NO_GUIDES: Guides = { vertical: [], horizontal: [] };
 const boxStyle = (b: Box): CSSProperties => ({
   left: `${b.x}%`,
@@ -59,6 +61,10 @@ export function SlideStage({
   onDuplicate,
   onActivate,
   editRequest = null,
+  group = NO_GROUP,
+  onGroup,
+  onMoveGroup,
+  onDeleteGroup,
 }: {
   slide: Slide;
   selectedId: string | null;
@@ -72,6 +78,11 @@ export function SlideStage({
   onActivate: (el: SlideElement) => void;
   /** Id of a text box that should open for typing right away (a box just added). */
   editRequest?: string | null;
+  /** two elements or more chosen together (Shift + click, or a frame drawn around them) */
+  group?: readonly string[];
+  onGroup?: (ids: string[]) => void;
+  onMoveGroup?: (dx: number, dy: number) => void;
+  onDeleteGroup?: () => void;
 }) {
   const wrap = useRef<HTMLDivElement>(null);
   const drag = useRef<Drag | null>(null);
@@ -80,14 +91,29 @@ export function SlideStage({
   const draftRef = useRef(draft);
   draftRef.current = draft;
 
-  const selected = slide.elements.find((e) => e.id === selectedId) ?? null;
-  const drawn: Slide = draft
+  const many = group.length > 1;
+  // dragging the group: how far; drawing a frame: the frame; both live only while dragging
+  const groupDrag = useRef<{ startX: number; startY: number; id: string } | null>(null);
+  const [shift, setShift] = useState<{ dx: number; dy: number } | null>(null);
+  const frameDrag = useRef<{ startX: number; startY: number; x: number; y: number } | null>(null);
+  const [frame, setFrame] = useState<Box | null>(null);
+  const live = useRef({ shift, frame });
+  live.current = { shift, frame };
+  const selected = many ? null : (slide.elements.find((e) => e.id === selectedId) ?? null);
+  const drawn: Slide = shift
     ? {
         ...slide,
-        elements: slide.elements.map((e) => (e.id === draft.id ? { ...e, ...draft.box } : e)),
+        elements: slide.elements.map((e) =>
+          group.includes(e.id) ? { ...e, x: e.x + shift.dx, y: e.y + shift.dy } : e,
+        ),
       }
-    : slide;
-  const shown = drawn.elements.find((e) => e.id === selectedId) ?? null;
+    : draft
+      ? {
+          ...slide,
+          elements: slide.elements.map((e) => (e.id === draft.id ? { ...e, ...draft.box } : e)),
+        }
+      : slide;
+  const shown = many ? null : (drawn.elements.find((e) => e.id === selectedId) ?? null);
 
   useEffect(() => {
     const el = editRequest ? slide.elements.find((e) => e.id === editRequest) : undefined;
@@ -101,7 +127,7 @@ export function SlideStage({
     setEditing((cur) => (cur && slide.elements.some((e) => e.id === cur.id) ? cur : null));
   }, [slide]);
 
-  function percent(clientX: number, clientY: number, from: Drag) {
+  function percent(clientX: number, clientY: number, from: { startX: number; startY: number }) {
     const canvas = wrap.current?.querySelector(".slide-canvas");
     const r = canvas?.getBoundingClientRect();
     if (!r || !r.width || !r.height) return { dx: 0, dy: 0 };
@@ -113,6 +139,23 @@ export function SlideStage({
 
   useEffect(() => {
     function onMove(e: globalThis.PointerEvent) {
+      if (groupDrag.current) {
+        const by = percent(e.clientX, e.clientY, groupDrag.current);
+        const boxes = slide.elements.filter((x) => group.includes(x.id)).map(pick);
+        setShift(groupShift(boxes, by.dx, by.dy));
+        return;
+      }
+      if (frameDrag.current) {
+        const f = frameDrag.current;
+        const { dx, dy } = percent(e.clientX, e.clientY, f);
+        setFrame({
+          x: Math.min(f.x, f.x + dx),
+          y: Math.min(f.y, f.y + dy),
+          w: Math.abs(dx),
+          h: Math.abs(dy),
+        });
+        return;
+      }
       const d = drag.current;
       if (!d) return;
       const { dx, dy } = percent(e.clientX, e.clientY, d);
@@ -138,6 +181,28 @@ export function SlideStage({
       setDraft({ id: d.id, ...next });
     }
     function onUp() {
+      if (groupDrag.current) {
+        const { id } = groupDrag.current;
+        groupDrag.current = null;
+        const by = live.current.shift;
+        setShift(null);
+        if (by && Math.abs(by.dx) + Math.abs(by.dy) > 0.05) onMoveGroup?.(by.dx, by.dy);
+        // a click without moving picks that one out of the group
+        else onSelect(id);
+        return;
+      }
+      if (frameDrag.current) {
+        frameDrag.current = null;
+        const f = live.current.frame;
+        setFrame(null);
+        if (!f || f.w + f.h < 1) return;
+        const inside = slide.elements
+          .filter((x) => x.x < f.x + f.w && x.x + x.w > f.x && x.y < f.y + f.h && x.y + x.h > f.y)
+          .map((x) => x.id);
+        if (inside.length > 1) onGroup?.(inside);
+        else if (inside[0]) onSelect(inside[0]);
+        return;
+      }
       const d = drag.current;
       drag.current = null;
       const done = draftRef.current;
@@ -159,7 +224,7 @@ export function SlideStage({
       window.removeEventListener("pointerup", onUp);
       window.removeEventListener("pointercancel", onUp);
     };
-  }, [slide, onCommitBox]);
+  }, [slide, onCommitBox, group, onMoveGroup, onGroup, onSelect]);
 
   function onPointerDown(e: PointerEvent<HTMLDivElement>) {
     if (e.button !== 0) return;
@@ -177,9 +242,28 @@ export function SlideStage({
     if (!el) {
       if (editing) commitEditing();
       onSelect(null);
+      const r = onGroup && wrap.current?.querySelector(".slide-canvas")?.getBoundingClientRect();
+      if (r && r.width && r.height)
+        frameDrag.current = {
+          startX: e.clientX,
+          startY: e.clientY,
+          x: ((e.clientX - r.left) / r.width) * 100,
+          y: ((e.clientY - r.top) / r.height) * 100,
+        };
       return;
     }
     if (editing && editing.id !== el.id) commitEditing();
+    if (onGroup && !handle && (e.shiftKey || e.ctrlKey || e.metaKey)) {
+      e.preventDefault();
+      const now = many ? [...group] : selectedId ? [selectedId] : [];
+      onGroup(now.includes(el.id) ? now.filter((x) => x !== el.id) : [...now, el.id]);
+      return;
+    }
+    if (many && group.includes(el.id)) {
+      e.preventDefault();
+      groupDrag.current = { startX: e.clientX, startY: e.clientY, id: el.id };
+      return;
+    }
     if (el.id !== selectedId) onSelect(el.id);
     e.preventDefault();
     drag.current = {
@@ -219,7 +303,12 @@ export function SlideStage({
       onSelect(slide.elements[next]!.id);
       return;
     }
-    if (!selected) return;
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "a" && onGroup) {
+      e.preventDefault();
+      onGroup(slide.elements.map((x) => x.id));
+      return;
+    }
+    if (!selected && !many) return;
     const step = e.shiftKey ? 5 : 0.5;
     const moves: Record<string, [number, number]> = {
       ArrowLeft: [-step, 0],
@@ -228,6 +317,17 @@ export function SlideStage({
       ArrowDown: [0, step],
     };
     const mv = moves[e.key];
+    if (many) {
+      if (mv) {
+        e.preventDefault();
+        onMoveGroup?.(mv[0], mv[1]);
+      } else if (e.key === "Delete" || e.key === "Backspace") {
+        e.preventDefault();
+        onDeleteGroup?.();
+      } else if (e.key === "Escape") onSelect(null);
+      return;
+    }
+    if (!selected) return;
     if (mv) {
       e.preventDefault();
       onCommitBox(selected.id, nudge(pick(selected), mv[0], mv[1]));
@@ -291,6 +391,19 @@ export function SlideStage({
             ))}
           </div>
         )}
+        {many &&
+          drawn.elements
+            .filter((el) => group.includes(el.id))
+            .map((el) => (
+              <div
+                key={`g-${el.id}`}
+                className="slide-selection"
+                data-testid="slide-group-item"
+                data-el-id={el.id}
+                style={boxStyle(el)}
+              />
+            ))}
+        {frame && <div className="slide-frame-select" style={boxStyle(frame)} />}
         {draft?.guides.vertical.map((x) => (
           <span key={`v${x}`} className="slide-guide" data-dir="v" style={{ left: `${x}%` }} />
         ))}

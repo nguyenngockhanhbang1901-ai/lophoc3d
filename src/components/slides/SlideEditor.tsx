@@ -29,7 +29,14 @@ import {
   Plus,
   FileUp,
   ChartSpline,
+  CircleDot,
+  Diff,
+  ListChecks,
+  Shapes,
+  TrendingUp,
+  Video,
   Dices,
+  Files,
   Library,
   Presentation,
   Redo2,
@@ -76,6 +83,7 @@ import {
   type SlideContent,
   type SlideElement,
 } from "@/lib/slides/model";
+import type { Slide } from "@/lib/slides/types";
 import { appearances, stepCount } from "@/lib/slides/animation";
 import { fitElement, markCustom, refitSlide, type Measure } from "@/lib/slides/fit";
 import { getLayout } from "@/lib/slides/layouts";
@@ -128,6 +136,19 @@ import { AnimationPanel } from "./AnimationPanel";
 import { BankSlidesDialog } from "./BankSlidesDialog";
 import { GraphDialog } from "./GraphDialog";
 import { NameSettings } from "./NameSettings";
+import { GroupPanel } from "./GroupPanel";
+import { SpecialDialog, type SpecialKind, type SpecialResult } from "./SpecialDialogs";
+import { TakeSlidesDialog } from "./TakeSlidesDialog";
+import { imageFileToDataUrl } from "./media-files";
+import {
+  CLIP_MARK,
+  deleteMany,
+  freshSlide,
+  holdClip,
+  moveMany,
+  pasteElements,
+  readClip,
+} from "@/lib/slides/group";
 import { ShapeMenu, TableMenu } from "./InsertMenus";
 import { questionSlides } from "@/lib/slides/question-slides";
 import { ImportPptxDialog } from "./ImportPptxDialog";
@@ -176,6 +197,14 @@ function withMedia(el: SlideElement, pick: MediaPick, kind: MediaKind): SlideEle
     ...(pick.alt ? { alt: pick.alt } : {}),
   };
 }
+
+const pictureRatio = (src: string) =>
+  new Promise<number>((done) => {
+    const img = new Image();
+    img.onload = () => done(img.naturalWidth / (img.naturalHeight || 1) || 1.5);
+    img.onerror = () => done(1.5);
+    img.src = src;
+  });
 
 export const AUTOSAVE_DELAY_MS = 800;
 type Status = "idle" | "saving" | "saved" | "error";
@@ -229,6 +258,13 @@ export function SlideEditor({
   const [graphFor, setGraphFor] = useState<{ elementId: string | null } | null>(null);
   const [bankOpen, setBankOpen] = useState(false);
   const [namesOpen, setNamesOpen] = useState(false);
+  const [takeOpen, setTakeOpen] = useState(false);
+  const [special, setSpecial] = useState<{ kind: SpecialKind; elementId: string | null } | null>(
+    null,
+  );
+  /** two elements or more chosen together; then `elementId` is null */
+  const [groupIds, setGroupIds] = useState<string[]>([]);
+  const [pasteError, setPasteError] = useState("");
   const [solidFor, setSolidFor] = useState<string | null>(null);
   const pending = useRef<Pending | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -252,6 +288,24 @@ export function SlideEditor({
     [client, userId],
   );
   const selectedEl = slide?.elements.find((e) => e.id === elementId) ?? null;
+  const groupEls = useMemo(
+    () => slide?.elements.filter((e) => groupIds.includes(e.id)) ?? [],
+    [slide, groupIds],
+  );
+  const chosenIds = useMemo(() => groupEls.map((e) => e.id), [groupEls]);
+  const chooseOne = useCallback((id: string | null) => {
+    setGroupIds([]);
+    setElementId(id);
+  }, []);
+  const chooseGroup = useCallback((ids: string[]) => {
+    setGroupIds(ids.length > 1 ? ids : []);
+    setElementId(ids.length === 1 ? ids[0]! : null);
+    if (ids.length > 1) setTab("format");
+  }, []);
+  // anything that selects one element (adding, a click in a panel) lets the group go
+  useEffect(() => {
+    if (elementId) setGroupIds([]);
+  }, [elementId]);
   const numbers = useMemo(
     () =>
       new Map(
@@ -411,6 +465,9 @@ export function SlideEditor({
     queueSave(rowFor(next));
     return next;
   }
+  /** the newest `edit`, for work that ends after the screen was drawn again (a picture shrunk) */
+  const latestEdit = useRef(edit);
+  latestEdit.current = edit;
   function stepHistory(fn: (h: History<SlideContent>) => History<SlideContent>) {
     if (!hist || !activeKey) return;
     const next = fn(hist);
@@ -426,6 +483,7 @@ export function SlideEditor({
   // A new slide starts with nothing selected and no preview running.
   useEffect(() => {
     setElementId(null);
+    setGroupIds([]);
     setPreviewStep(null);
   }, [slideId]);
 
@@ -467,6 +525,110 @@ export function SlideEditor({
     return () => window.removeEventListener("keydown", on);
   }, []);
 
+  // Ctrl+C, X, V: chosen elements, or the whole slide when none is; pictures and text from anywhere
+  const clipboard = useRef<(e: ClipboardEvent) => void>(() => {});
+  clipboard.current = (e: ClipboardEvent) => {
+    const t = e.target as HTMLElement | null;
+    if (
+      !slide ||
+      show ||
+      t?.closest("input, textarea, select, [contenteditable='true'], [role='dialog']")
+    )
+      return;
+    const sid = slide.id;
+    if (e.type !== "paste") {
+      // words marked with the mouse are copied as usual
+      if (window.getSelection()?.toString()) return;
+      const els = groupEls.length ? groupEls : selectedEl ? [selectedEl] : [];
+      const mark = holdClip(
+        els.length ? { kind: "elements", elements: els } : { kind: "slides", slides: [slide] },
+      );
+      e.clipboardData?.setData("text/plain", mark);
+      e.preventDefault();
+      if (e.type === "cut" && els.length) removeMany(els.map((x) => x.id));
+      return;
+    }
+    const data = e.clipboardData;
+    if (!data) return;
+    const words = data.getData("text/plain");
+    if (words.startsWith(CLIP_MARK)) {
+      e.preventDefault();
+      const clip = readClip(words);
+      if (!clip) setPasteError("Phần đã chép không còn trên máy này, hãy chép lại.");
+      else if (clip.kind === "slides") putSlides(clip.slides.map((s) => freshSlide(s)));
+      else {
+        let ids: string[] = [];
+        edit((c) => {
+          const r = pasteElements(c, sid, clip.elements);
+          ids = r.ids;
+          return r.content;
+        });
+        chooseGroup(ids);
+      }
+      return;
+    }
+    const picture = [...data.files].find((f) => f.type.startsWith("image/"));
+    if (picture) {
+      e.preventDefault();
+      setPasteError("");
+      void pastePicture(picture, sid);
+    } else if (words.trim()) {
+      e.preventDefault();
+      insertKind("text", { text: words.trim().slice(0, MAX_TEXT_LENGTH) });
+    }
+  };
+  useEffect(() => {
+    const on = (e: ClipboardEvent) => clipboard.current(e);
+    for (const t of ["copy", "cut", "paste"] as const) window.addEventListener(t, on);
+    return () => {
+      for (const t of ["copy", "cut", "paste"] as const) window.removeEventListener(t, on);
+    };
+  }, []);
+  /** The picture keeps its shape, at most 60 × 70 % of the slide, in the middle. */
+  async function pastePicture(file: File, sid: string) {
+    try {
+      const src = await imageFileToDataUrl(file);
+      const ratio = await pictureRatio(src);
+      const w = Math.min(60, (70 * ratio * 9) / 16);
+      const h = (w * 16) / 9 / ratio;
+      const newId = randomId();
+      latestEdit.current((c) => {
+        const added = addElement(c, sid, "image", () => newId, { src });
+        const el = findSlide(added, sid)?.slide.elements.find((x) => x.id === newId);
+        return el
+          ? replaceElement(added, sid, {
+              ...el,
+              ...clampBox({ x: 50 - w / 2, y: 50 - h / 2, w, h }),
+            })
+          : added;
+      });
+      setElementId(newId);
+      setTab("format");
+    } catch (err) {
+      setPasteError(err instanceof Error ? err.message : "Không dán được ảnh");
+    }
+  }
+  function putSlides(slides: Slide[]) {
+    if (!slide || !slides[0]) return;
+    const sid = slide.id;
+    if (edit((c) => insertSlidesAfter(c, sid, slides))) setSelectedId(slides[0].id);
+  }
+  function removeMany(ids: string[]) {
+    if (!slide) return;
+    edit((c) => deleteMany(c, slide.id, ids));
+    chooseOne(null);
+  }
+  function duplicateGroup() {
+    if (!slide) return;
+    let ids: string[] = [];
+    edit((c) => {
+      const r = pasteElements(c, slide.id, groupEls);
+      ids = r.ids;
+      return r.content;
+    });
+    chooseGroup(ids);
+  }
+
   /**
    * Every change to one element goes through here: text is fitted to its box, and a change that
    * would push a layout box's content out of its frame asks first. "Đồng ý" keeps it (the box
@@ -507,10 +669,23 @@ export function SlideEditor({
     setTab("format");
   }
   /** Shapes, lines and tables go straight onto the slide, selected, with their format open. */
-  function insertKind(type: ElementType, init: ElementPatch) {
+  function insertKind(type: ElementType, init: ElementPatch, size: { h?: number } = {}) {
     if (!slide) return;
+    const sid = slide.id;
     const newId = randomId();
-    edit((c) => addElement(c, slide.id, type, () => newId, init));
+    edit((c) => {
+      const added = addElement(c, sid, type, () => newId, init);
+      const el = findSlide(added, sid)?.slide.elements.find((e) => e.id === newId);
+      return el && (size.h || el.aligned)
+        ? // a worked solution starts wide enough, as tall as its lines
+          replaceElement(added, sid, {
+            ...el,
+            ...(el.aligned
+              ? fitElement(findSlide(added, sid)!.slide, { ...el, x: 8, y: 22, w: 84 }, measure).el
+              : clampBox({ x: el.x, y: el.y, w: el.w, h: size.h! })),
+          })
+        : added;
+    });
     setElementId(newId);
     setTab("format");
   }
@@ -522,6 +697,22 @@ export function SlideEditor({
     if (!target.elementId) return insertKind("graph", { graph });
     const el = elementById(target.elementId);
     if (el) edit((c) => replaceElement(c, slide.id, { ...el, graph }));
+  }
+  function saveSpecial(r: SpecialResult) {
+    const target = special;
+    setSpecial(null);
+    if (!slide || !target) return;
+    if (!target.elementId) {
+      const table = r.patch.vartable;
+      // a sign table is only as tall as its rows
+      return insertKind(
+        r.type,
+        r.patch,
+        table && !table.fn ? { h: 10 + 9 * table.rows.length } : {},
+      );
+    }
+    const el = elementById(target.elementId);
+    if (el) propose({ ...el, ...patchFor(el, r.patch) });
   }
   function insertQuestions(bodies: QuestionBody[], opts: { solution: boolean; numbered: boolean }) {
     setBankOpen(false);
@@ -540,6 +731,14 @@ export function SlideEditor({
   }
   function openMediaFor(el: SlideElement) {
     if (el.type === "graph") return setGraphFor({ elementId: el.id });
+    if (
+      el.type === "video" ||
+      el.type === "geogebra" ||
+      el.type === "vartable" ||
+      el.type === "trig"
+    )
+      return setSpecial({ kind: el.type, elementId: el.id });
+    if (el.aligned) return setSpecial({ kind: "steps", elementId: el.id });
     if (el.type !== "image" && el.type !== "model3d") return;
     const empty = !el.src && !el.modelId;
     setMedia({
@@ -710,9 +909,6 @@ export function SlideEditor({
       {tool("Mô hình 3D", <BoxIcon />, () => onAddElement("model3d"))}
       <ShapeMenu onInsert={insertKind} />
       <TableMenu onInsert={insertKind} />
-      {tool("Đồ thị", <ChartSpline />, () => setGraphFor({ elementId: null }), {
-        title: "Vẽ đồ thị hàm số từ công thức",
-      })}
     </>
   );
   const ribbon: Record<RibbonTab, ReactNode> = {
@@ -809,9 +1005,46 @@ export function SlideEditor({
           found &&
           group(
             "Slide",
-            tool("Slide mới", <Plus />, () => setLayoutFor({ activityId: found.activity.id })),
+            <>
+              {tool("Slide mới", <Plus />, () => setLayoutFor({ activityId: found.activity.id }))}
+              {tool("Từ bài khác", <Files />, () => setTakeOpen(true), {
+                title: "Chép slide từ một bài học khác",
+              })}
+            </>,
           )}
         {group("Chèn", insertTools)}
+        {group(
+          "Toán",
+          <>
+            {tool("Đồ thị", <ChartSpline />, () => setGraphFor({ elementId: null }), {
+              title: "Vẽ đồ thị hàm số từ công thức",
+            })}
+            {tool(
+              "Lời giải",
+              <ListChecks />,
+              () => setSpecial({ kind: "steps", elementId: null }),
+              {
+                title: "Lời giải hiện từng dòng, dấu bằng thẳng hàng",
+              },
+            )}
+            {tool("Bảng biến thiên", <TrendingUp />, () =>
+              setSpecial({ kind: "vartable", elementId: null }),
+            )}
+            {tool("Bảng xét dấu", <Diff />, () =>
+              setSpecial({ kind: "signtable", elementId: null }),
+            )}
+            {tool("Đường tròn lượng giác", <CircleDot />, () =>
+              setSpecial({ kind: "trig", elementId: null }),
+            )}
+          </>,
+        )}
+        {group(
+          "Từ mạng",
+          <>
+            {tool("Video YouTube", <Video />, () => setSpecial({ kind: "video", elementId: null }))}
+            {tool("GeoGebra", <Shapes />, () => setSpecial({ kind: "geogebra", elementId: null }))}
+          </>,
+        )}
         {slide &&
           group(
             "Câu hỏi",
@@ -999,6 +1232,11 @@ export function SlideEditor({
           </Button>
         )}
       </div>
+      {pasteError && (
+        <p className="error-note" role="alert">
+          {pasteError}
+        </p>
+      )}
       {unreadable > 0 && (
         <p className="text-sm text-muted-foreground" role="note">
           {unreadable} bài học có dữ liệu không đọc được nên chưa hiện trong danh sách; dữ liệu đó
@@ -1076,7 +1314,13 @@ export function SlideEditor({
                         slide={slide}
                         selectedId={elementId}
                         numbers={tab === "anim" ? numbers : NO_NUMBERS}
-                        onSelect={setElementId}
+                        onSelect={chooseOne}
+                        group={chosenIds}
+                        onGroup={chooseGroup}
+                        onMoveGroup={(dx, dy) =>
+                          edit((c) => moveMany(c, slide.id, chosenIds, dx, dy))
+                        }
+                        onDeleteGroup={() => removeMany(chosenIds)}
                         onCommitBox={commitBox}
                         onCommitText={commitText}
                         onDelete={removeElement}
@@ -1087,9 +1331,10 @@ export function SlideEditor({
                     )}
                   </div>
                   <p className="ppt-hint">
-                    Bấm đúp vào chữ để sửa · Tab chọn lần lượt từng phần tử (kể cả phần tử bị che) ·
-                    kéo ô vuông để đổi kích thước (Shift giữ tỉ lệ) · mũi tên để dịch · Delete để
-                    xóa · Alt để đặt tự do · F5 / Shift+F5 để trình chiếu
+                    Bấm đúp vào chữ để sửa · Shift + bấm để chọn nhiều phần tử · Ctrl + V để dán ảnh
+                    · Tab chọn lần lượt từng phần tử (kể cả phần tử bị che) · kéo ô vuông để đổi
+                    kích thước (Shift giữ tỉ lệ) · mũi tên để dịch · Delete để xóa · Alt để đặt tự
+                    do · F5 / Shift+F5 để trình chiếu
                   </p>
                 </>
               )}
@@ -1139,23 +1384,34 @@ export function SlideEditor({
                       </TabsTrigger>
                     </TabsList>
                     <TabsContent value="format" className="mt-3">
-                      <ElementInspector
-                        slide={slide}
-                        el={selectedEl}
-                        onPatch={patchSelected}
-                        onBox={(box) => selectedEl && commitBox(selectedEl.id, box)}
-                        onLayer={(to) =>
-                          selectedEl && edit((c) => reorderElement(c, slide.id, selectedEl.id, to))
-                        }
-                        onDuplicate={() => selectedEl && copyElement(selectedEl.id)}
-                        onDelete={() => selectedEl && removeElement(selectedEl.id)}
-                        onMedia={() => selectedEl && openMediaFor(selectedEl)}
-                        onSolid={() => selectedEl && setSolidFor(selectedEl.id)}
-                        onBackground={(bg) => edit((c) => setSlideBackground(c, slide.id, bg))}
-                        onBackgroundAll={() => edit((c) => setBackgroundEverywhere(c, slide.bg))}
-                        richRequest={richFor}
-                        onRichDone={() => setRichFor(null)}
-                      />
+                      {chosenIds.length > 1 ? (
+                        <GroupPanel
+                          slideId={slide.id}
+                          elements={groupEls}
+                          onEdit={edit}
+                          onDuplicate={duplicateGroup}
+                          onDelete={() => removeMany(chosenIds)}
+                        />
+                      ) : (
+                        <ElementInspector
+                          slide={slide}
+                          el={selectedEl}
+                          onPatch={patchSelected}
+                          onBox={(box) => selectedEl && commitBox(selectedEl.id, box)}
+                          onLayer={(to) =>
+                            selectedEl &&
+                            edit((c) => reorderElement(c, slide.id, selectedEl.id, to))
+                          }
+                          onDuplicate={() => selectedEl && copyElement(selectedEl.id)}
+                          onDelete={() => selectedEl && removeElement(selectedEl.id)}
+                          onMedia={() => selectedEl && openMediaFor(selectedEl)}
+                          onSolid={() => selectedEl && setSolidFor(selectedEl.id)}
+                          onBackground={(bg) => edit((c) => setSlideBackground(c, slide.id, bg))}
+                          onBackgroundAll={() => edit((c) => setBackgroundEverywhere(c, slide.bg))}
+                          richRequest={richFor}
+                          onRichDone={() => setRichFor(null)}
+                        />
+                      )}
                     </TabsContent>
                     <TabsContent value="anim" className="mt-3">
                       <AnimationPanel
@@ -1246,6 +1502,25 @@ export function SlideEditor({
           onSave={saveGraph}
         />
       ) : null}
+      {special && slide && (
+        <SpecialDialog
+          key={`${special.kind}-${special.elementId ?? ""}`}
+          kind={special.kind}
+          el={special.elementId ? elementById(special.elementId) : null}
+          onSave={saveSpecial}
+          onClose={() => setSpecial(null)}
+        />
+      )}
+      {takeOpen && (
+        <TakeSlidesDialog
+          lessons={lessons.filter((l) => l.lesson_key !== activeKey)}
+          onClose={() => setTakeOpen(false)}
+          onTake={(slides) => {
+            setTakeOpen(false);
+            putSlides(slides);
+          }}
+        />
+      )}
       {namesOpen && <NameSettings onClose={() => setNamesOpen(false)} />}
       {bankOpen && slide ? (
         <BankSlidesDialog onClose={() => setBankOpen(false)} onInsert={insertQuestions} />

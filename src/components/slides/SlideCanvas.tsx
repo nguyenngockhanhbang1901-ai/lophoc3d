@@ -15,7 +15,10 @@ import {
   shapePath,
   type HeadShape,
 } from "@/lib/slides/shapes";
-import { cqw, plainParagraphs, richHtml } from "./rich";
+import { cqw, fontFallback, plainParagraphs, richHtml, stepsHtml } from "./rich";
+import { GeoGebraView, VideoView } from "./EmbedView";
+import { TrigView } from "./TrigView";
+import { VarTableView } from "./VarTableView";
 import { modelName } from "@/lib/slides/model-library";
 import { GraphView } from "./GraphView";
 import { ModelView } from "./ModelView";
@@ -28,7 +31,10 @@ export function textSizeCqw(el: Pick<SlideElement, "fontSize" | "fit" | "type">)
   return Math.round(((base * (el.fit ?? 1)) / (REFERENCE_WIDTH / 100)) * 1000) / 1000;
 }
 export function textStyle(
-  el: Pick<SlideElement, "fontSize" | "fit" | "type" | "bold" | "italic" | "align" | "color">,
+  el: Pick<
+    SlideElement,
+    "fontSize" | "fit" | "type" | "bold" | "italic" | "align" | "color" | "font"
+  >,
 ): CSSProperties {
   return {
     fontSize: `${textSizeCqw(el)}cqw`,
@@ -36,6 +42,9 @@ export function textStyle(
     fontStyle: el.italic ? "italic" : "normal",
     textAlign: el.align ?? "left",
     ...(el.color ? { color: el.color } : {}),
+    ...(el.font
+      ? { fontFamily: `'${el.font.replace(/[^\p{L}\p{N} -]/gu, "")}',${fontFallback(el.font)}` }
+      : {}),
   };
 }
 
@@ -85,9 +94,13 @@ function TextBody({
   el,
   shown,
 }: {
-  el: Pick<SlideElement, "text" | "rich" | "byParagraph" | "fit">;
+  el: Pick<SlideElement, "text" | "rich" | "byParagraph" | "fit" | "aligned">;
   shown: number | undefined;
 }) {
+  if (el.aligned)
+    return (
+      <div className="slide-rich" dangerouslySetInnerHTML={{ __html: stepsHtml(el.text, shown) }} />
+    );
   if (el.rich || (el.byParagraph && shown !== undefined))
     return (
       <div
@@ -351,6 +364,14 @@ export function ElementView({
         <TableView el={el} />
       ) : el.type === "graph" ? (
         <GraphView el={el} live={!edit && !lite && visible} />
+      ) : el.type === "vartable" ? (
+        <VarTableView el={el} />
+      ) : el.type === "trig" ? (
+        <TrigView el={el} live={!edit && !lite && visible} />
+      ) : el.type === "video" ? (
+        <VideoView el={el} live={!edit && !lite && visible} />
+      ) : el.type === "geogebra" ? (
+        <GeoGebraView el={el} live={!edit && !lite && visible} />
       ) : el.type === "image" ? (
         el.src ? (
           <ImageView el={el} />

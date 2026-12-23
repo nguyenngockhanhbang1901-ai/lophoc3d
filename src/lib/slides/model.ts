@@ -1,6 +1,8 @@
 import { clampBox } from "./boxes";
 import { RUN_KEYS, richWithText, withoutRunFormat } from "./rich-text";
 import { newGraph } from "./graph";
+import { newTrig } from "./trig";
+import { newVarTable } from "./var-table";
 import { newTable, tableText } from "./table-ops";
 import { autoOrder, moveInOrder, resetAutomatic, resolveOrder, setAnimMode } from "./animation";
 import { DEFAULT_LAYOUT_ID, applyLayout, defaultStyle, restoreLayout } from "./layouts";
@@ -95,6 +97,10 @@ export function parseSlideContent(raw: unknown): SlideContent | null {
   return migrateV1(raw);
 }
 
+/** Whether the lesson would be read back after saving. */
+export const slideContentCheck = (content: SlideContent) =>
+  slideContentSchema.safeParse(content).success;
+
 const FREE_BOXES: Record<ElementType, Box> = {
   title: { x: 5, y: 5, w: 90, h: 15 },
   text: { x: 25, y: 40, w: 50, h: 15 },
@@ -104,6 +110,10 @@ const FREE_BOXES: Record<ElementType, Box> = {
   line: { x: 30, y: 45, w: 40, h: 0.5 },
   table: { x: 15, y: 25, w: 70, h: 40 },
   graph: { x: 27.5, y: 20, w: 45, h: 64 },
+  video: { x: 20, y: 20, w: 60, h: 60 },
+  geogebra: { x: 12, y: 14, w: 76, h: 76 },
+  vartable: { x: 12, y: 30, w: 76, h: 44 },
+  trig: { x: 16, y: 16, w: 68, h: 72 },
 };
 /** A free element (not bound to a layout slot); `offset` cascades several new ones so they do not stack exactly. */
 export function newElement(
@@ -138,6 +148,8 @@ const KIND_DEFAULTS: Partial<Record<ElementType, () => Partial<SlideElement>>> =
   }),
   line: () => ({ stroke: "#111827", strokeW: 3 }),
   graph: () => ({ graph: newGraph(), fontSize: 18 }),
+  vartable: () => ({ vartable: newVarTable("variation"), fontSize: 24 }),
+  trig: () => ({ trig: newTrig(), fontSize: 20 }),
   table: () => {
     const table = newTable(3, 3);
     return { table, fontSize: 18, text: tableText(table) };

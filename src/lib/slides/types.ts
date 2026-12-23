@@ -1,6 +1,9 @@
 import { z } from "zod";
 import { slideGameSchema } from "./game";
 import { graphSchema } from "./graph";
+import { trigSchema } from "./trig";
+import { varTableSchema } from "./var-table";
+import { videoSchema, geogebraSchema } from "./embeds";
 import { solidExtraSchema } from "@/lib/solids/extras";
 
 /**
@@ -27,6 +30,10 @@ export const ELEMENT_TYPES = [
   "line",
   "table",
   "graph",
+  "video",
+  "geogebra",
+  "vartable",
+  "trig",
 ] as const;
 export type ElementType = (typeof ELEMENT_TYPES)[number];
 export const ANIM_MODES = ["enter", "with", "immediate"] as const;
@@ -207,6 +214,17 @@ const elementSchema = z.object({
   table: tableSchema.optional(),
   /** "graph": axes and function curves, drawn from their formulas (graph.ts) */
   graph: graphSchema.optional(),
+  /** "video": a YouTube film, "geogebra": a GeoGebra activity (only their ids, see embeds.ts) */
+  video: videoSchema.optional(),
+  geogebra: geogebraSchema.optional(),
+  /** "vartable": bảng biến thiên / bảng xét dấu */
+  vartable: varTableSchema.optional(),
+  /** "trig": the unit circle with an angle to drag */
+  trig: trigSchema.optional(),
+  /** text: a worked solution, its lines lined up at their = or ⇔ sign */
+  aligned: z.boolean().optional(),
+  /** font of the whole element (runs of rich text may have their own) */
+  font: z.string().max(60).optional(),
   valign: z.enum(["top", "middle", "bottom"]).optional(),
   /** 0–1, for a whole element */
   opacity: z.number().min(0).max(1).optional(),
@@ -230,16 +248,41 @@ const slideSchema = z.object({
   game: slideGameSchema.optional(),
   /** background colour, gradient or picture (white when absent) */
   bg: backgroundSchema.optional(),
+  /** the teacher's own notes: shown on the teacher's screen only, never sent to students */
+  notes: z.string().max(MAX_TEXT_LENGTH).optional(),
 });
 const activitySchema = z.object({
   id: z.string().min(1),
   title: z.string().max(150),
   slides: z.array(slideSchema).max(MAX_SLIDES_PER_ACTIVITY),
 });
+/** "Bộ màu" of the lesson, kept so new slides get it too (theme.ts). */
+const themeSchema = z.object({
+  id: z.string().max(40),
+  bg: backgroundSchema.optional(),
+  title: color,
+  text: color,
+  font: z.string().max(60).optional(),
+});
+export type SlideTheme = z.infer<typeof themeSchema>;
+/** How far a class has got in the lesson. */
+const taughtSchema = z.object({
+  classId: z.string().max(60),
+  name: z.string().max(60),
+  slideId: z.string().max(80),
+  /** slide number when it was written down */
+  n: z.number().int().min(1).max(100_000),
+  day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+});
+export type Taught = z.infer<typeof taughtSchema>;
 export const slideContentSchema = z.object({
   kind: z.literal("slides"),
   version: z.literal(SLIDE_CONTENT_VERSION),
   activities: z.array(activitySchema).max(MAX_ACTIVITIES),
+  theme: themeSchema.optional(),
+  /** "Thư mục" the lesson is filed under */
+  folder: z.string().max(100).optional(),
+  taught: z.array(taughtSchema).max(60).optional(),
 });
 
 export type SlideElement = z.infer<typeof elementSchema>;

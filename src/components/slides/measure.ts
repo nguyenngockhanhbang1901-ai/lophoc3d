@@ -1,4 +1,4 @@
-import { mathHtml, richHtml } from "./rich";
+import { mathHtml, richHtml, stepsHtml } from "./rich";
 import { REFERENCE_WIDTH, type SlideElement } from "@/lib/slides/types";
 import type { Measure } from "@/lib/slides/fit";
 import { textSizeCqw } from "./SlideCanvas";
@@ -34,6 +34,10 @@ export const domMeasure: Measure = (el: SlideElement) => {
   probe.style.fontSize = `${(textSizeCqw(el) * REFERENCE_WIDTH) / 100}px`;
   probe.style.fontWeight = (el.bold ?? el.type === "title") ? "700" : "400";
   probe.style.fontStyle = el.italic ? "italic" : "normal";
-  probe.innerHTML = el.rich ? richHtml(el.rich, el.fit ?? 1) : mathHtml(el.text || " ");
+  probe.innerHTML = el.aligned
+    ? stepsHtml(el.text)
+    : el.rich
+      ? richHtml(el.rich, el.fit ?? 1)
+      : mathHtml(el.text || " ");
   return (probe.scrollHeight / REFERENCE_HEIGHT) * 100;
 };

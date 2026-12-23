@@ -203,17 +203,18 @@ export function stripGames<T>(content: T): T {
   if (!content || typeof content !== "object") return content;
   const c = content as { activities?: unknown };
   if (!Array.isArray(c.activities)) return content;
+  const { folder: _folder, taught: _taught, ...lesson } = c as Record<string, unknown>;
   const out = {
-    ...c,
-    activities: c.activities.map((a: unknown) => {
+    ...lesson,
+    activities: (c.activities as unknown[]).map((a: unknown) => {
       if (!a || typeof a !== "object" || !Array.isArray((a as { slides?: unknown }).slides))
         return a;
       const act = a as { slides: unknown[] };
       return {
         ...act,
         slides: act.slides.map((s) => {
-          if (!s || typeof s !== "object" || !("game" in s)) return s;
-          const { game: _game, ...rest } = s as Record<string, unknown>;
+          if (!s || typeof s !== "object" || !("game" in s || "notes" in s)) return s;
+          const { game: _game, notes: _notes, ...rest } = s as Record<string, unknown>;
           return rest;
         }),
       };

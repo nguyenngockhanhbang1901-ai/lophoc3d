@@ -803,3 +803,108 @@ describe("Thư viện hình ảnh", () => {
     );
   });
 });
+
+describe("Chọn nhiều, chép và dán", () => {
+  const setup = async () => {
+    const c = newSlideContent();
+    const s = c.activities[0]!.slides[0]!;
+    const el = (id: string, x: number) => ({
+      id,
+      type: "shape" as const,
+      shape: "rect" as const,
+      text: id,
+      anim: "enter" as const,
+      x,
+      y: 60,
+      w: 10,
+      h: 10,
+    });
+    s.elements = [el("mot", 10), el("hai", 40)];
+    s.order = ["mot", "hai"];
+    const store = makeStore([
+      { owner_id: "u", lesson_key: "slides:a", title: "A", content: c, created_at: "1" },
+      {
+        owner_id: "u",
+        lesson_key: "slides:b",
+        title: "Bài B",
+        content: newSlideContent(),
+        created_at: "2",
+      },
+    ]);
+    const view = render(
+      <SlideEditor userId="u" client={store as unknown as SlideStore} measure={() => 1} />,
+    );
+    await screen.findByTestId("slide-canvas", {}, { timeout: 3000 }).catch(() => null);
+    await waitFor(() => expect(view.container.querySelector("[data-el-id='mot']")).toBeTruthy());
+    const stage = screen.getByRole("application");
+    const down = (id: string, more = {}) =>
+      fireEvent(
+        stage.querySelector(`[data-el-id='${id}']`)!,
+        new MouseEvent("pointerdown", { bubbles: true, cancelable: true, button: 0, ...more }),
+      );
+    return { view, stage, down };
+  };
+  const clip = () => {
+    const data: Record<string, string> = {};
+    return {
+      files: [] as File[],
+      getData: (t: string) => data[t] ?? "",
+      setData: (t: string, v: string) => void (data[t] = v),
+    };
+  };
+  const send = (type: string, clipboardData: ReturnType<typeof clip>) => {
+    const e = new Event(type, { bubbles: true, cancelable: true });
+    Object.defineProperty(e, "clipboardData", { value: clipboardData });
+    act(() => void document.body.dispatchEvent(e));
+  };
+
+  it("Shift chooses several: they move, line up, copy and go together", async () => {
+    const { stage, down } = await setup();
+    down("mot");
+    down("hai", { shiftKey: true });
+    expect(screen.getByText("Đang chọn 2 phần tử")).toBeTruthy();
+    fireEvent.keyDown(stage, { key: "ArrowDown" });
+    const top = (id: string) =>
+      stage.querySelector<HTMLElement>(`.slide-el[data-el-id='${id}']`)!.style.top;
+    expect([top("mot"), top("hai")]).toEqual(["60.5%", "60.5%"]);
+    const c = clip();
+    send("copy", c);
+    send("paste", c);
+    expect(stage.querySelectorAll(".slide-el")).toHaveLength(4);
+    expect(screen.getByText("Đang chọn 2 phần tử")).toBeTruthy();
+    fireEvent.keyDown(stage, { key: "Delete" });
+    expect(stage.querySelectorAll(".slide-el")).toHaveLength(2);
+  });
+  it("pastes a picture and, with nothing chosen, copies the whole slide", async () => {
+    const { stage } = await setup();
+    vi.stubGlobal(
+      "Image",
+      class {
+        onload: (() => void) | null = null;
+        naturalWidth = 200;
+        naturalHeight = 100;
+        set src(_v: string) {
+          setTimeout(() => this.onload?.());
+        }
+      },
+    );
+    const c = clip();
+    c.files = [new File(["x"], "a.png", { type: "image/png" })];
+    send("paste", c);
+    await waitFor(() => expect(stage.querySelector("img[src*='UPLOADED']")).toBeTruthy());
+    vi.unstubAllGlobals();
+    fireEvent.keyDown(stage, { key: "Escape" });
+    const s = clip();
+    send("copy", s);
+    send("paste", s);
+    await waitFor(() => expect(document.querySelectorAll(".ppt-thumb")).toHaveLength(2));
+  });
+  it("takes slides out of another lesson", async () => {
+    await setup();
+    fireEvent.click(screen.getByRole("tab", { name: "Chèn" }));
+    fireEvent.click(screen.getByRole("button", { name: /Từ bài khác/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Slide 1" }));
+    fireEvent.click(screen.getByRole("button", { name: "Chép 1 slide" }));
+    await waitFor(() => expect(document.querySelectorAll(".ppt-thumb")).toHaveLength(2));
+  });
+});

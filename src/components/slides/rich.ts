@@ -1,5 +1,6 @@
 import katex from "katex";
 import { katexReady } from "@/lib/katex-text";
+import { stepLine } from "@/lib/slides/steps";
 import { BULLET_NUMBERS, REFERENCE_WIDTH, type Paragraph, type TextRun } from "@/lib/slides/types";
 
 /**
@@ -180,4 +181,20 @@ export function richHtml(paras: readonly Paragraph[], fit = 1, shown?: number): 
 /** Plain text (lines = paragraphs) as the same paragraph markup, for showing it line by line. */
 export function plainParagraphs(text: string): Paragraph[] {
   return text.split("\n").map((t) => ({ runs: [{ t }] }));
+}
+
+/** A worked solution (one line of maths a line, see steps.ts), its signs under one another. */
+export function stepsHtml(text: string, shown?: number): string {
+  const tex = (t: string) => (t ? mathHtml(`$\\displaystyle ${t}$`) : "");
+  return `<div class="slide-steps">${text
+    .split("\n")
+    .map((line, i) => {
+      const hidden = shown !== undefined && i >= shown ? ' data-hidden="true"' : "";
+      const s = stepLine(line);
+      if ("words" in s)
+        return `<div class="st-words"${hidden}>${mathHtml(s.words) || "&#8203;"}</div>`;
+      const note = s.note ? `<span class="st-note">${mathHtml(s.note)}</span>` : "";
+      return `<div class="st-left"${hidden}>${tex(s.left)}</div><div${hidden}>${tex(s.sign)}</div><div${hidden}>${tex(s.right)}${note}</div>`;
+    })
+    .join("")}</div>`;
 }

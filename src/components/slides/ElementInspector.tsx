@@ -371,6 +371,22 @@ export function ElementInspector({
         </Button>
       ) : null}
 
+      {(["video", "geogebra", "vartable", "trig"].includes(el.type) || el.aligned) && (
+        <Button size="sm" className="self-start" onClick={onMedia}>
+          <PenLine />
+          {el.aligned ? "Sửa lời giải" : `Sửa ${TYPE_NAMES[el.type]}`}
+        </Button>
+      )}
+      {(el.type === "graph" || el.type === "vartable" || el.type === "trig") && (
+        <NumberField
+          label="Cỡ chữ"
+          value={el.fontSize ?? 20}
+          min={8}
+          max={80}
+          step={1}
+          onChange={(fontSize) => onPatch({ fontSize })}
+        />
+      )}
       {el.type === "graph" && (
         <div className="flex items-center gap-2">
           <span className="min-w-0 flex-1 truncate font-mono text-sm">
