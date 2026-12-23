@@ -128,14 +128,24 @@ function BookCard({ book }: { book: StudentBook }) {
           title={book.bonus.column ? `Tính vào cột ${book.bonus.column}` : undefined}
         >
           <p className="text-xs font-medium text-emerald-800">Điểm cộng</p>
-          <p className="text-lg font-bold text-emerald-700">+{formatNumber(book.bonus.plus)}</p>
+          <p className="text-lg font-bold text-emerald-700">
+            {book.bonus.plus ? `+${formatNumber(book.bonus.plus)}` : "—"}
+          </p>
         </div>
         <div
-          className="rounded-lg border border-red-200 bg-red-50 p-2 text-center"
+          className={`rounded-lg border p-2 text-center ${book.bonus.minus ? "border-red-200 bg-red-50" : "bg-background"}`}
           title={book.bonus.column ? `Tính vào cột ${book.bonus.column}` : undefined}
         >
-          <p className="text-xs font-medium text-red-800">Điểm trừ</p>
-          <p className="text-lg font-bold text-red-700">−{formatNumber(book.bonus.minus)}</p>
+          <p
+            className={`text-xs font-medium ${book.bonus.minus ? "text-red-800" : "text-muted-foreground"}`}
+          >
+            Điểm trừ
+          </p>
+          <p
+            className={`text-lg font-bold ${book.bonus.minus ? "text-red-700" : "text-muted-foreground"}`}
+          >
+            {book.bonus.minus ? `−${formatNumber(book.bonus.minus)}` : "—"}
+          </p>
         </div>
       </div>
       <footer className="flex flex-wrap items-center gap-3 border-t bg-emerald-50/40 px-4 py-3">

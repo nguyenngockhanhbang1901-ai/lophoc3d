@@ -76,11 +76,74 @@ describe("studentGrades", () => {
     expect(b!.average).toBe(8.3);
   });
 
+  it("settles first, so a stale penalty the teacher's book no longer has is not shown", async () => {
+    book("k1", 1);
+    score("k1", AN, "tx2", 7);
+    db.rows("exam_students").push({ id: AN, class_id: C, owner_id: T });
+    // left behind by an earlier rule: 6.43 used to cost a point
+    db.rows("gb_bonus").push({
+      book_id: "k1",
+      student_id: AN,
+      plus: 0,
+      minus: 0,
+      auto_plus: 0,
+      auto_minus: 1,
+      converted: 0,
+    });
+    const exam = (score: number) => {
+      db.tables.set("exam_attempts", [
+        {
+          id: "t1",
+          assignment_id: "e1",
+          student_id: AN,
+          attempt_no: 1,
+          status: "submitted",
+          score,
+          counts_toward_attempts: true,
+        },
+      ]);
+    };
+    db.rows("exam_assignments").push({
+      id: "e1",
+      class_id: C,
+      title: "Đề 2",
+      settings: {
+        bonus: {
+          bookId: "11111111-0000-4000-8000-000000000000",
+          tiers: [
+            { from: 7, to: 8, points: 1 },
+            { from: 0, under: 5, points: -1 },
+          ],
+        },
+      },
+    });
+    const id = "11111111-0000-4000-8000-000000000000";
+    for (const t of ["gb_books", "gb_scores", "gb_bonus"])
+      for (const r of db.rows(t)) r[t === "gb_books" ? "id" : "book_id"] = id;
+    const me = { id: AN, class_id: C, owner_id: T };
+    exam(6.43);
+    let [b] = await studentGrades(me);
+    expect(b!.bonus).toMatchObject({ plus: 0, minus: 0 });
+    expect(b!.marks[1]!.value).toBe(7);
+    exam(4.29);
+    [b] = await studentGrades(me);
+    expect(b!.bonus).toMatchObject({ plus: 0, minus: 1 });
+    expect(b!.marks[1]!.value).toBe(6);
+  });
+
   it("final averages give a rank and a year average", async () => {
     book("k1", 1);
     book("k2", 2);
     for (const k of ["k1", "k2"]) {
       score(k, AN, "tx1", 8);
+      db.rows("gb_subscores").push({
+        book_id: k,
+        student_id: AN,
+        column_key: "tx1",
+        slot: 0,
+        num: 8,
+        green: false,
+      });
       score(k, AN, "tx2", 8);
       score(k, AN, "gk", 8);
       score(k, AN, "ck", k === "k1" ? 5 : 8);

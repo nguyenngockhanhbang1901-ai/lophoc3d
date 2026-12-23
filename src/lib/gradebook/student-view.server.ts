@@ -1,5 +1,6 @@
 import { examDb } from "@/lib/exam/db.server";
 import type { BonusTotals, SubCell } from "./scores";
+import { refreshBookById } from "./subscores.server";
 import { studentBook, type StudentBook, type StudentBookSource } from "./student-view";
 
 const n = (v: number | string | null) => (v === null ? null : Number(v));
@@ -11,15 +12,23 @@ export async function studentGrades(student: {
   owner_id: string;
 }): Promise<StudentBook[]> {
   const db = examDb();
-  const { data: books, error } = await db
-    .from("gb_books")
-    .select("id,subject,semester,school_year,columns,bonus_target")
-    .eq("class_id", student.class_id)
-    .eq("owner_id", student.owner_id);
-  if (error) throw new Error("Chưa tải được sổ điểm, hãy thử lại");
-  const list = (books ?? []) as StudentBookSource[];
+  const readBooks = async () => {
+    const { data, error } = await db
+      .from("gb_books")
+      .select("id,subject,semester,school_year,columns,bonus_target")
+      .eq("class_id", student.class_id)
+      .eq("owner_id", student.owner_id);
+    if (error) throw new Error("Chưa tải được sổ điểm, hãy thử lại");
+    return (data ?? []) as StudentBookSource[];
+  };
+  let list = await readBooks();
   if (!list.length) return [];
   const ids = list.map((b) => b.id);
+  // settle this student first, as opening the book does for the teacher: both must read the same
+  // bonus and penalty. If that fails the stored marks are still shown.
+  await Promise.all(ids.map((id) => refreshBookById(id, [student.id]).catch(() => undefined)));
+  // a new green 10 may have added a sub-score column
+  list = await readBooks();
   const [scores, bonus, subs] = await Promise.all([
     db
       .from("gb_scores")
