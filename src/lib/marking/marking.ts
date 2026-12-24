@@ -24,6 +24,12 @@ export const itemSchema = z.object({
   key: z.string().max(400),
   /** steps and their points, for written answers */
   guide: z.string().max(4000),
+  /** where the key came from; "ai": nobody but the AI has solved it */
+  from: z.enum(["file", "ai"]).optional(),
+  /** the AI's own worked solution, for the teacher to check */
+  solution: z.string().max(4000).optional(),
+  /** the AI's own answer when it differs from the key in the file */
+  other: z.string().max(400).optional(),
 });
 export type Item = z.infer<typeof itemSchema>;
 export const sheetSchema = z.object({
@@ -46,6 +52,8 @@ export const jobSchema = z.object({
   wishes: z.string().max(1500),
   model: z.enum(["careful", "quick"]),
   sheets: z.array(sheetSchema).max(24),
+  /** the teacher has checked the key: no paper is marked before that */
+  confirmed: z.boolean().optional(),
 });
 export type Job = z.infer<typeof jobSchema>;
 
@@ -238,13 +246,19 @@ const kindOf = (v: unknown): ItemKind =>
 export const RUBRIC_SYSTEM =
   "Bạn là giáo viên Toán THPT Việt Nam lập đáp án và thang điểm để chấm bài viết tay. " +
   "Đọc đề, đáp án, thang điểm giáo viên gửi (chữ và ảnh). Chữ nằm giữa ⟦ và ⟧ là chữ được gạch chân hoặc tô đỏ: đó là phương án đúng. " +
-  "Nếu tài liệu có đáp án thì lấy đúng như vậy; câu nào không có đáp án thì tự giải thật cẩn thận. " +
+  'Nếu tài liệu có đáp án của câu thì dap_an lấy đúng như vậy và nguon là "file"; câu nào không có đáp án thì tự giải thật cẩn thận, ghi kết quả vào dap_an và nguon là "ai". ' +
   "Nếu có nhiều mã đề thì mỗi mã đề một phần tử; nếu không ghi mã đề thì để ma rỗng. " +
   'id của câu: phần La Mã, dấu chấm, số câu, ví dụ "I.1", "II.2", "IV.1". Phần I là trắc nghiệm nhiều lựa chọn, II là đúng sai, III là trả lời ngắn, IV là tự luận, trừ khi đề đánh số khác. ' +
   'loai: "tn" (dap_an một chữ A-D), "ds" (dap_an 4 chữ Đ hoặc S theo thứ tự a b c d, ví dụ "ĐSĐĐ"), "tln" (dap_an là số), "tl" (dap_an là kết quả cuối, huong_dan ghi từng bước kèm điểm, ví dụ "Viết được định lí côsin 0,25; thay số ra kết quả 0,25"). ' +
   "diem là điểm tối đa của câu, tổng một đề thường là 10. Nếu đề không ghi điểm: mỗi câu tn 0,25; mỗi câu ds 1; mỗi câu tln 0,5; phần còn lại chia đều cho tự luận. " +
   "Viết công thức bằng chữ thường dễ đọc (√, ², ≤, vectơ GA), không dùng LaTeX. " +
-  'Chỉ trả về JSON: {"de":[{"ma":"104","cau":[{"id":"I.1","loai":"tn","diem":0.25,"dap_an":"D","huong_dan":""}]}]}';
+  'Chỉ trả về JSON: {"de":[{"ma":"104","cau":[{"id":"I.1","loai":"tn","diem":0.25,"dap_an":"D","huong_dan":"","nguon":"file"}]}]}';
+/** Added when the teacher asks the AI to solve every question. */
+export const SOLVE_ALL =
+  "Hãy TỰ GIẢI tất cả các câu, kể cả câu đã có đáp án trong tài liệu, không dựa vào đáp án đó. " +
+  "Giải xong thì kiểm tra lại bằng cách thứ hai (thay số, thử lại, xét trường hợp đặc biệt). " +
+  'Mỗi câu thêm "loi_giai": lời giải ngắn gọn đủ để giáo viên kiểm tra, tối đa 80 từ với câu tn, ds, tln (câu ds nêu lí do từng ý a, b, c, d), đầy đủ các bước với câu tl; ' +
+  'và "ai_dap_an": đáp án bạn tự giải ra. Câu có đáp án trong tài liệu vẫn giữ dap_an của tài liệu, dù bạn giải ra khác.';
 
 export const PAPER_SYSTEM =
   "Bạn là giáo viên Toán THPT Việt Nam chấm bài làm viết tay của một học sinh. Các ảnh là các trang của cùng một bài, theo thứ tự. " +
@@ -314,6 +328,17 @@ const idOf = (v: unknown) =>
     .replace(/^[ivx]+/i, (r) => r.toUpperCase())
     .slice(0, 20);
 
+/** The AI's own answer is not the one in the file (written answers only by their letters). */
+function differs(kind: ItemKind, key: string, own: string): boolean {
+  if (!key || !own) return false;
+  if (kind !== "essay") return shareByKey({ id: "", kind, key, max: 1, guide: "" }, own) !== 1;
+  const bare = (s: string) =>
+    stripMarks(s)
+      .toLowerCase()
+      .replace(/[\s.,;$]/g, "");
+  return bare(key) !== bare(own);
+}
+
 export function parseRubric(text: string): Sheet[] {
   const root = readJson(text);
   const list = arr(rec(root)["de"]).length ? arr(rec(root)["de"]) : arr(root);
@@ -335,6 +360,11 @@ export function parseRubric(text: string): Sheet[] {
                 max: Math.min(100, Math.max(0, num(r["diem"]) ?? 0)),
                 key: str(r["dap_an"], 400),
                 guide: str(r["huong_dan"], 4000),
+                from: r["nguon"] === "file" ? ("file" as const) : ("ai" as const),
+                ...(str(r["loi_giai"], 4000) ? { solution: str(r["loi_giai"], 4000) } : {}),
+                ...(differs(kindOf(r["loai"]), str(r["dap_an"], 400), str(r["ai_dap_an"], 400))
+                  ? { other: str(r["ai_dap_an"], 400) }
+                  : {}),
               },
             ];
           })
@@ -448,6 +478,17 @@ export function recheck(paper: Paper, items: readonly Item[]): Paper {
 export function doubts(p: Paper): number {
   return p.checked ? 0 : p.results.filter((r) => !r.sure).length;
 }
+/** Why papers cannot be marked yet; "" when the key is ready and confirmed. */
+export function keyProblem(job: Job): string {
+  if (!job.sheets.length) return "Chưa có đáp án";
+  const bad = job.sheets.map(sheetProblem).find(Boolean);
+  if (bad) return bad;
+  if (job.sheets.length > 1 && job.sheets.some((s) => !s.code.trim()))
+    return "Có nhiều đề thì đề nào cũng cần mã";
+  return job.confirmed ? "" : "Chưa xác nhận đáp án";
+}
+/** Checked by the teacher: from now on this is simply the key. */
+export const confirmKey = (job: Job): Job => ({ ...job, confirmed: true });
 export function sheetProblem(s: Sheet): string {
   const ids = s.items.map((i) => i.id);
   const twice = ids.find((id, i) => ids.indexOf(id) !== i);

@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   applyReply,
+  confirmKey,
   guessStudent,
+  jobSchema,
+  keyProblem,
   newPaper,
   outOfTen,
   paperSchema,
@@ -160,12 +163,52 @@ it("reads the key the AI wrote down", () => {
     {
       code: "104",
       items: [
-        { id: "I.1", kind: "mcq", max: 0.25, key: "D", guide: "" },
-        { id: "IV.2", kind: "essay", max: 0.5, key: "3/5", guide: "a" },
+        { id: "I.1", kind: "mcq", max: 0.25, key: "D", guide: "", from: "ai" },
+        { id: "IV.2", kind: "essay", max: 0.5, key: "3/5", guide: "a", from: "ai" },
       ],
     },
   ]);
   expect(sheetProblem({ code: "", items: [it1("tf", "ĐS")] })).toContain("I.1");
+});
+
+it("shows where the AI's own answer differs, and marks nothing before the teacher confirms", () => {
+  const q = (id: string, loai: string, dap_an: string, ai_dap_an: string) => ({
+    id,
+    loai,
+    diem: 1,
+    dap_an,
+    ai_dap_an,
+    nguon: "file",
+    loi_giai: "Vì…",
+  });
+  const sheets = parseRubric(
+    JSON.stringify({
+      de: [
+        {
+          ma: "",
+          cau: [
+            q("I.1", "tn", "D", "C"),
+            q("I.2", "tn", "D", "D."),
+            q("II.1", "ds", "ĐSĐĐ", "Đ-S-Đ-Đ"),
+            q("III.1", "tln", "0,5", "1/2"),
+            q("IV.1", "tl", "S = 300√3", "S=300√3."),
+          ],
+        },
+      ],
+    }),
+  );
+  expect(sheets[0]!.items.map((i) => i.other)).toEqual([
+    "C",
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+  ]);
+  expect(sheets[0]!.items[0]).toMatchObject({ key: "D", from: "file", solution: "Vì…" });
+  const job = { title: "a", classId: null, wishes: "", model: "careful" as const, sheets };
+  expect(keyProblem(job)).toBe("Chưa xác nhận đáp án");
+  expect(keyProblem(confirmKey(job))).toBe("");
+  expect(jobSchema.safeParse(confirmKey(job)).success).toBe(true);
 });
 
 it("finds the student by the written name", () => {

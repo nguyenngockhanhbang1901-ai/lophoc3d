@@ -5,6 +5,7 @@ import {
   Camera,
   Download,
   FileUp,
+  ImagePlus,
   Merge,
   RotateCw,
   Send,
@@ -25,7 +26,8 @@ import {
   recheck,
   rubricText,
   sheetFor,
-  sheetProblem,
+  keyProblem as problemOf,
+  SOLVE_ALL,
   totalOf,
   vn,
   type Job,
@@ -47,10 +49,9 @@ import {
 import { inParallel } from "@/lib/offline/offline";
 import { paperFileNames, safeFileName, saveBlob, zipPapers } from "@/lib/offline/download";
 import { AiKeyField, useHomeroomAi } from "../homeroom/AiDraft";
-import { NumberInput } from "../exam/NumberInput";
 import { Button } from "../ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../ui/dialog";
-import { CameraCapture } from "./CameraCapture";
+import { CameraCapture, MOST_PAGES, type Frame } from "./CameraCapture";
 import { KeyEditor } from "./KeyEditor";
 import { PaperReview } from "./PaperReview";
 import { paperPdf } from "./paint";
@@ -77,8 +78,11 @@ export function MarkingRoom({ id, onBack }: { id: string; onBack: () => void }) 
   const [error, setError] = useState("");
   const [busy, setBusy] = useState("");
   const [saving, setSaving] = useState(0);
-  const [camera, setCamera] = useState(false);
-  const [each, setEach] = useState(2);
+  const [camera, setCamera] = useState<{ key: string; adding: boolean } | null>(null);
+  /** pages on their way to the server, by frame (a student, or a paper without a class) */
+  const [coming, setComing] = useState<Record<string, number>>({});
+  /** without a class: papers about to be taken */
+  const [fresh, setFresh] = useState<string[]>([]);
   const [open, setOpen] = useState<string | null>(null);
   const [marking, setMarking] = useState<Set<string>>(new Set());
   const [dropping, setDropping] = useState<Paper | null>(null);
@@ -187,24 +191,28 @@ export function MarkingRoom({ id, onBack }: { id: string; onBack: () => void }) 
       await wait(15_000 * (i + 1));
     }
   };
-  const readKey = async (files: File[], text: string) => {
+  const readKey = async (files: File[], text: string, solve: boolean) => {
     setError("");
     stop.current = false;
     setBusy("Đang đọc file…");
     try {
       const src = await readSources(files, setBusy);
-      setBusy("AI đang lập đáp án…");
+      setBusy(solve ? "AI đang giải từng câu, có thể mất vài phút…" : "AI đang đọc đáp án…");
       const r = await ask({
         task: "rubric",
         model: job!.model,
-        prompt: [src.text, text.trim()].filter(Boolean).join("\n\n").slice(0, 110_000),
+        prompt: [solve && SOLVE_ALL, src.text, text.trim()]
+          .filter(Boolean)
+          .join("\n\n")
+          .slice(0, 110_000),
         images: await Promise.all(src.photos.map((p) => base64Of(p.blob))),
       });
       if (r.error) throw new Error(r.error);
       const sheets = parseRubric(r.text);
       if (!sheets.length)
         throw new Error("AI chưa đọc được đáp án. Hãy thử lại hoặc gửi file rõ hơn.");
-      changeJob({ ...jobNow.current!, sheets });
+      // only a suggestion until the teacher confirms it
+      changeJob({ ...jobNow.current!, sheets, confirmed: false });
     } catch (e) {
       setError(message(e));
     } finally {
@@ -294,45 +302,104 @@ export function MarkingRoom({ id, onBack }: { id: string; onBack: () => void }) 
 
   // ---- photos
   const adding = useRef(0);
-  const addPaper = async (pages: Photo[]): Promise<Paper | null> => {
-    const pid = crypto.randomUUID();
+  const send = async (pid: string, pages: Photo[]): Promise<Paper["pages"]> => {
+    const slots = await markingPhotoSlots({ data: { id, paper: pid, count: pages.length } });
+    await Promise.all(
+      slots.map(async (s, i) => {
+        for (let t = 0; ; t++) {
+          const { error: e } = await supabase.storage
+            .from(BUCKET)
+            .uploadToSignedUrl(s.path, s.token, pages[i]!.blob, { contentType: "image/jpeg" });
+          if (!e) return;
+          if (t >= 2) throw new Error("Không gửi được ảnh, hãy kiểm tra mạng rồi chụp lại bài này");
+          await wait(1000 * (t + 1));
+        }
+      }),
+    );
+    slots.forEach((s, i) => blobs.current.set(s.path, Promise.resolve(pages[i]!.blob)));
+    setUrls((u) => ({
+      ...u,
+      ...Object.fromEntries(slots.map((s, i) => [s.path, pages[i]!.url])),
+    }));
+    return slots.map((s, i) => ({ path: s.path, w: pages[i]!.w, h: pages[i]!.h }));
+  };
+  const keep = (list: Paper[]) => {
+    now.current = [...list].sort((a, b) => a.at - b.at);
+    setPapers(now.current);
+  };
+  const addPaper = async (
+    pages: Photo[],
+    studentId: string | null = null,
+    pid: string = crypto.randomUUID(),
+  ) => {
     adding.current = Math.max(Date.now(), adding.current + 1);
-    const at = adding.current;
+    const paper = { ...newPaper(pid, [], adding.current), studentId };
+    paper.pages = await send(pid, pages);
+    await saveMarkedPaper({ data: { id, paper } });
+    keep([...now.current, paper]);
+  };
+  /** Other pages for a paper: whatever was marked on the old ones no longer holds. */
+  const setPages = (p: Paper, pages: Paper["pages"]) =>
+    put({
+      ...newPaper(p.id, pages, p.at),
+      studentId: p.studentId,
+    });
+
+  const inClass = useMemo(() => new Set(roster.map((s) => s.id)), [roster]);
+  const paperOf = (key: string) =>
+    now.current.find((p) => (inClass.has(key) ? p.studentId === key : p.id === key));
+  // one frame's pages go up one after another, so a second page always finds the first
+  const line = useRef(new Map<string, Promise<unknown>>());
+  const queue = (key: string, pages: number, task: () => Promise<void>) => {
+    const count = (n: number) => setComing((c) => ({ ...c, [key]: (c[key] ?? 0) + n }));
+    count(pages);
     setSaving((n) => n + 1);
+    const run = (line.current.get(key) ?? Promise.resolve())
+      .then(task)
+      .catch((e) => setError(message(e)))
+      .finally(() => {
+        count(-pages);
+        setSaving((n) => n - 1);
+      });
+    line.current.set(key, run);
+    return run;
+  };
+  const addTo = (key: string, photos: Photo[]) => {
+    if (fresh.includes(key)) setFresh((l) => [...l, crypto.randomUUID()]);
+    return queue(key, photos.length, async () => {
+      const p = paperOf(key);
+      if (!p)
+        return addPaper(photos, inClass.has(key) ? key : null, inClass.has(key) ? undefined : key);
+      if (p.pages.length + photos.length > MOST_PAGES)
+        throw new Error(`Mỗi bài nhiều nhất ${MOST_PAGES} trang`);
+      const more = await send(p.id, photos);
+      const last = paperOf(key) ?? p;
+      setPages(last, [...last.pages, ...more]);
+    });
+  };
+  const undo = (key: string) =>
+    void queue(key, 0, async () => {
+      const p = paperOf(key);
+      if (!p) return;
+      if (p.pages.length > 1) setPages(p, p.pages.slice(0, -1));
+      else await removeOne(p, false);
+    });
+  const openCamera = (key?: string, more = false) => {
+    if (key) return setCamera({ key, adding: more });
+    if (roster.length) {
+      const first = roster.find((s) => !papers.some((p) => p.studentId === s.id));
+      return setCamera({ key: (first ?? roster[0]!).id, adding: false });
+    }
+    const two = [crypto.randomUUID(), crypto.randomUUID()];
+    setFresh(two);
+    setCamera({ key: two[0]!, adding: false });
+  };
+  const chooseFor = async (key: string, files: File[]) => {
+    setError("");
     try {
-      const slots = await markingPhotoSlots({ data: { id, paper: pid, count: pages.length } });
-      await Promise.all(
-        slots.map(async (s, i) => {
-          for (let t = 0; ; t++) {
-            const { error: e } = await supabase.storage
-              .from(BUCKET)
-              .uploadToSignedUrl(s.path, s.token, pages[i]!.blob, { contentType: "image/jpeg" });
-            if (!e) return;
-            if (t >= 2)
-              throw new Error("Không gửi được ảnh, hãy kiểm tra mạng rồi chụp lại bài này");
-            await wait(1000 * (t + 1));
-          }
-        }),
-      );
-      const paper = newPaper(
-        pid,
-        slots.map((s, i) => ({ path: s.path, w: pages[i]!.w, h: pages[i]!.h })),
-        at,
-      );
-      await saveMarkedPaper({ data: { id, paper } });
-      slots.forEach((s, i) => blobs.current.set(s.path, Promise.resolve(pages[i]!.blob)));
-      setUrls((u) => ({
-        ...u,
-        ...Object.fromEntries(slots.map((s, i) => [s.path, pages[i]!.url])),
-      }));
-      now.current = [...now.current, paper].sort((a, b) => a.at - b.at);
-      setPapers(now.current);
-      return paper;
+      await addTo(key, await photosFrom(files, () => undefined, MOST_PAGES));
     } catch (e) {
       setError(message(e));
-      return null;
-    } finally {
-      setSaving((n) => n - 1);
     }
   };
   const addFiles = async (files: File[]) => {
@@ -340,12 +407,9 @@ export function MarkingRoom({ id, onBack }: { id: string; onBack: () => void }) 
     setBusy("Đang đọc…");
     try {
       const all = await photosFrom(files, setBusy);
-      const size = Math.min(12, Math.max(1, each));
-      const groups: Photo[][] = [];
-      for (let i = 0; i < all.length; i += size) groups.push(all.slice(i, i + size));
-      for (const [i, g] of groups.entries()) {
-        setBusy(`Đang gửi bài ${i + 1}/${groups.length}…`);
-        await addPaper(g);
+      for (const [i, one] of all.entries()) {
+        setBusy(`Đang gửi bài ${i + 1}/${all.length}…`);
+        await addPaper([one]);
       }
     } catch (e) {
       setError(message(e));
@@ -359,13 +423,7 @@ export function MarkingRoom({ id, onBack }: { id: string; onBack: () => void }) 
     try {
       const pages: Photo[] = [];
       for (const x of p.pages) pages.push(await turned(await photo(x.path)));
-      // new names, so no old picture is shown from a cache; the old ones go once these are safe
-      const made = await addPaper(pages);
-      if (!made) return;
-      put({ ...made, at: p.at, studentId: p.studentId });
-      await removeOne(p, false);
-      now.current = [...now.current].sort((x, y) => x.at - y.at);
-      setPapers(now.current);
+      setPages(p, await send(p.id, pages));
     } catch (e) {
       setError(message(e));
     } finally {
@@ -378,9 +436,9 @@ export function MarkingRoom({ id, onBack }: { id: string; onBack: () => void }) 
     await deleteMarkedPaper({ data: { id, paper: p.id, keepPhotos } });
   };
   const join = async (p: Paper) => {
-    const i = now.current.findIndex((x) => x.id === p.id);
-    const before = now.current[i - 1];
-    if (!before || before.pages.length + p.pages.length > 12) return;
+    const loose = now.current.filter((x) => !x.studentId);
+    const before = loose[loose.findIndex((x) => x.id === p.id) - 1];
+    if (!before || before.pages.length + p.pages.length > MOST_PAGES) return;
     try {
       // the pages are saved in their new place before the old one goes
       const next = newPaper(before.id, [...before.pages, ...p.pages], before.at);
@@ -497,16 +555,160 @@ export function MarkingRoom({ id, onBack }: { id: string; onBack: () => void }) 
       <p className="text-muted-foreground">Đang mở…</p>
     );
 
-  const keyProblem = !job.sheets.length
-    ? "Chưa có đáp án"
-    : job.sheets.map(sheetProblem).find(Boolean) ||
-      (job.sheets.length > 1 && job.sheets.some((s) => !s.code.trim())
-        ? "Có mã đề chưa ghi mã"
-        : "");
+  const keyProblem = problemOf(job);
   const shown = papers.findIndex((p) => p.id === open);
   const seen = papers[shown];
   const unsure = done.filter((p) => doubts(p) > 0).length;
   const unnamed = done.filter((p) => !p.studentId).length;
+
+  const loose = papers.filter((p) => !p.studentId || !inClass.has(p.studentId));
+  const frames: Frame[] = roster.length
+    ? roster.map((s) => ({
+        key: s.id,
+        name: s.fullName,
+        pages:
+          papers.filter((p) => p.studentId === s.id).reduce((n, p) => n + p.pages.length, 0) +
+          (coming[s.id] ?? 0),
+      }))
+    : [...papers.map((p) => p.id), ...fresh.filter((k) => !papers.some((p) => p.id === k))].map(
+        (key, i) => ({
+          key,
+          name: `Bài ${i + 1}`,
+          pages: (papers.find((p) => p.id === key)?.pages.length ?? 0) + (coming[key] ?? 0),
+        }),
+      );
+  const without = frames.filter((f) => !f.pages).length;
+  /** more pages for a frame: taken now, or pictures already on this device */
+  const more = (key: string, name: string, some: boolean) => (
+    <>
+      <Button
+        size="sm"
+        variant="outline"
+        disabled={!!busy}
+        aria-label={`${some ? "Chụp thêm trang" : "Chụp bài"} ${name}`}
+        onClick={() => openCamera(key, some)}
+      >
+        <Camera />
+        {some ? "Thêm trang" : "Chụp"}
+      </Button>
+      <Button asChild size="icon" variant="ghost" className="size-8" title="Chọn ảnh có sẵn">
+        <label className={busy ? "pointer-events-none opacity-50" : "cursor-pointer"}>
+          <ImagePlus />
+          <input
+            type="file"
+            multiple
+            accept=".pdf,image/*"
+            className="sr-only"
+            aria-label={`Chọn ảnh cho ${name}`}
+            onChange={(e) => {
+              const l = Array.from(e.target.files ?? []);
+              e.target.value = "";
+              if (l.length) void chooseFor(key, l);
+            }}
+          />
+        </label>
+      </Button>
+    </>
+  );
+  const row = (p: Paper, i: number) => {
+    const t = totalOf(p.results, itemsFor(p));
+    const n = doubts(p);
+    const name = nameFor(p) || `Bài ${i + 1}`;
+    const key = p.studentId && inClass.has(p.studentId) ? p.studentId : p.id;
+    // the name on the paper is somebody else's in this class
+    const other = p.studentId && p.name ? guessStudent(p.name, roster) : null;
+    return (
+      <li key={p.id} className="flex flex-wrap items-center gap-2 p-2 text-sm">
+        <button
+          type="button"
+          className="flex min-w-0 flex-1 basis-full items-center gap-3 text-left sm:basis-0"
+          onClick={() => setOpen(p.id)}
+        >
+          <span className="flex shrink-0 gap-1">
+            {p.pages.slice(0, 3).map((x) => (
+              <img
+                key={x.path}
+                src={urls[x.path]}
+                alt=""
+                loading="lazy"
+                className="h-14 w-11 rounded border object-cover"
+              />
+            ))}
+          </span>
+          <span className="min-w-0">
+            <b className="block truncate">{name}</b>
+            <span className="text-xs text-muted-foreground">
+              {p.pages.length} trang
+              {(coming[key] ?? 0) > 0 && ", đang gửi thêm…"}
+              {p.code && ` · mã ${p.code}`}
+              {p.status === "done" && !p.studentId && " · chưa chọn học sinh"}
+              {p.studentId && twice.has(p.studentId) && " · em này có hai bài"}
+              {marking.has(p.id) && " · đang chấm…"}
+            </span>
+            {other && other !== p.studentId && (
+              <span className="block text-xs text-amber-800">
+                Trên giấy ghi: {p.name}, hãy kiểm tra
+              </span>
+            )}
+            {p.status === "error" && !marking.has(p.id) && (
+              <span className="block text-xs text-destructive">{p.error}</span>
+            )}
+          </span>
+        </button>
+        {n > 0 && (
+          <span className="rounded bg-amber-100 px-1.5 text-xs text-amber-900">
+            {n} chỗ cần xem
+          </span>
+        )}
+        {p.checked && <span className="text-xs text-green-700">đã xem</span>}
+        {p.status === "done" ? (
+          <>
+            {/* a page that was forgotten: the paper is marked again with it */}
+            {!p.checked && more(key, name, true)}
+            <b className="w-12 text-right text-lg text-red-700">{vn(t.got)}</b>
+          </>
+        ) : (
+          <>
+            {more(key, name, true)}
+            {!p.studentId && loose.indexOf(p) > 0 && (
+              <Button
+                size="icon"
+                variant="ghost"
+                className="size-8"
+                title="Gộp vào bài ngay trên (cùng một em)"
+                aria-label="Gộp vào bài trên"
+                disabled={!!busy}
+                onClick={() => void join(p)}
+              >
+                <Merge />
+              </Button>
+            )}
+            <Button
+              size="icon"
+              variant="ghost"
+              className="size-8"
+              title="Xoay ảnh"
+              aria-label="Xoay ảnh"
+              disabled={!!busy}
+              onClick={() => void turn(p)}
+            >
+              <RotateCw />
+            </Button>
+          </>
+        )}
+        <Button
+          size="icon"
+          variant="ghost"
+          className="size-8"
+          aria-label={`Xóa bài ${name}`}
+          disabled={!!busy}
+          onClick={() => setDropping(p)}
+        >
+          <Trash2 />
+        </Button>
+      </li>
+    );
+  };
 
   return (
     <div className="mx-auto grid max-w-5xl gap-4">
@@ -568,7 +770,7 @@ export function MarkingRoom({ id, onBack }: { id: string; onBack: () => void }) 
         <>
           <section className="grid gap-3 rounded-lg border bg-card p-4">
             <div className="flex flex-wrap items-center gap-2">
-              <Button disabled={!!busy} onClick={() => setCamera(true)}>
+              <Button disabled={!!busy} onClick={() => openCamera()}>
                 <Camera />
                 Chụp bài
               </Button>
@@ -589,23 +791,12 @@ export function MarkingRoom({ id, onBack }: { id: string; onBack: () => void }) 
                   />
                 </label>
               </Button>
-              <label className="flex items-center gap-2 text-sm">
-                mỗi em
-                <NumberInput
-                  className="h-9 w-16"
-                  label="Số trang mỗi em"
-                  min={1}
-                  max={12}
-                  integer
-                  value={each}
-                  onChange={setEach}
-                />
-                trang
-              </label>
             </div>
             <p className="text-sm text-muted-foreground">
-              Có thể chụp bằng điện thoại rồi mở trang này trên máy tính để xem. Khi chấm, ảnh bài
-              làm được gửi tới Google Gemini bằng khóa của bạn.
+              Mỗi em 1 trang; em viết nhiều hơn thì bấm Thêm trang ở tên em đó.
+              {roster.length > 0 &&
+                " Nút Chọn ảnh hoặc PDF nhận cả xấp bài, web đọc tên trên giấy để xếp vào đúng em."}{" "}
+              Khi chấm, ảnh được gửi tới Google Gemini bằng khóa của bạn.
             </p>
             {papers.length > 0 && (
               <div className="flex flex-wrap items-center gap-2 border-t pt-3">
@@ -666,102 +857,59 @@ export function MarkingRoom({ id, onBack }: { id: string; onBack: () => void }) 
               </p>
             )}
           </section>
-          {papers.length === 0 ? (
+          {!roster.length && !papers.length && (
             <p className="rounded-lg border border-dashed p-10 text-center text-muted-foreground">
-              Chưa có bài nào. Chụp từng bài, hoặc chọn file PDF quét cả lớp.
+              Chưa có bài nào. Bấm Chụp bài, hoặc chọn file PDF quét cả lớp.
             </p>
-          ) : (
-            <ul className="divide-y rounded-lg border bg-card" aria-label="Bài làm">
-              {papers.map((p, i) => {
-                const t = totalOf(p.results, itemsFor(p));
-                const n = doubts(p);
-                return (
-                  <li key={p.id} className="flex flex-wrap items-center gap-2 p-2 text-sm">
-                    <button
-                      type="button"
-                      className="flex min-w-0 flex-1 items-center gap-3 text-left"
-                      onClick={() => setOpen(p.id)}
-                    >
-                      <img
-                        src={urls[p.pages[0]!.path]}
-                        alt=""
-                        loading="lazy"
-                        className="h-14 w-11 shrink-0 rounded border object-cover"
-                      />
-                      <span className="min-w-0">
-                        <b className="block truncate">{nameFor(p) || `Bài ${i + 1}`}</b>
+          )}
+          {loose.length > 0 && (
+            <section className="grid gap-1">
+              {roster.length > 0 && (
+                <h3 className="text-sm font-semibold">Chưa biết của ai ({loose.length})</h3>
+              )}
+              <ul className="divide-y rounded-lg border bg-card" aria-label="Bài làm">
+                {loose.map((p) => row(p, papers.indexOf(p)))}
+              </ul>
+            </section>
+          )}
+          {roster.length > 0 && (
+            <section className="grid gap-1">
+              <h3 className="text-sm font-semibold">
+                Cả lớp: {roster.length - without} em có bài
+                {without > 0 && `, ${without} em chưa có`}
+              </h3>
+              <ul className="divide-y rounded-lg border bg-card" aria-label="Bài theo tên">
+                {roster.map((s) => {
+                  const own = papers.filter((p) => p.studentId === s.id);
+                  if (own.length) return own.map((p) => row(p, papers.indexOf(p)));
+                  return (
+                    <li key={s.id} className="flex items-center gap-2 p-2 text-sm">
+                      <span className="grid h-14 w-11 shrink-0 place-items-center rounded border border-dashed text-muted-foreground">
+                        –
+                      </span>
+                      <span className="min-w-0 flex-1 pl-1">
+                        <b className="block truncate">{s.fullName}</b>
                         <span className="text-xs text-muted-foreground">
-                          {p.pages.length} trang
-                          {p.code && ` · mã ${p.code}`}
-                          {p.status === "done" && !p.studentId && " · chưa chọn học sinh"}
-                          {p.studentId && twice.has(p.studentId) && " · trùng học sinh"}
-                          {marking.has(p.id) && " · đang chấm…"}
+                          {(coming[s.id] ?? 0) > 0 ? "đang gửi…" : "chưa có bài"}
                         </span>
-                        {p.status === "error" && !marking.has(p.id) && (
-                          <span className="block text-xs text-destructive">{p.error}</span>
-                        )}
                       </span>
-                    </button>
-                    {n > 0 && (
-                      <span className="rounded bg-amber-100 px-1.5 text-xs text-amber-900">
-                        {n} chỗ cần xem
-                      </span>
-                    )}
-                    {p.checked && <span className="text-xs text-green-700">đã xem</span>}
-                    {p.status === "done" && (
-                      <b className="w-12 text-right text-lg text-red-700">{vn(t.got)}</b>
-                    )}
-                    {p.status !== "done" && (
-                      <>
-                        {i > 0 && papers[i - 1]!.status !== "done" && (
-                          <Button
-                            size="icon"
-                            variant="ghost"
-                            className="size-8"
-                            title="Gộp vào bài ngay trên (cùng một em)"
-                            aria-label="Gộp vào bài trên"
-                            disabled={!!busy}
-                            onClick={() => void join(p)}
-                          >
-                            <Merge />
-                          </Button>
-                        )}
-                        <Button
-                          size="icon"
-                          variant="ghost"
-                          className="size-8"
-                          title="Xoay ảnh"
-                          aria-label="Xoay ảnh"
-                          disabled={!!busy}
-                          onClick={() => void turn(p)}
-                        >
-                          <RotateCw />
-                        </Button>
-                      </>
-                    )}
-                    <Button
-                      size="icon"
-                      variant="ghost"
-                      className="size-8"
-                      aria-label={`Xóa bài ${i + 1}`}
-                      disabled={!!busy}
-                      onClick={() => setDropping(p)}
-                    >
-                      <Trash2 />
-                    </Button>
-                  </li>
-                );
-              })}
-            </ul>
+                      {more(s.id, s.fullName, false)}
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
           )}
         </>
       )}
 
       {camera && (
         <CameraCapture
-          first={papers.length + 1}
-          onPaper={(l) => void addPaper(l)}
-          onClose={() => setCamera(false)}
+          frames={frames}
+          start={camera}
+          onShot={(key, p) => void addTo(key, [p])}
+          onUndo={undo}
+          onClose={() => setCamera(null)}
         />
       )}
       {seen && (

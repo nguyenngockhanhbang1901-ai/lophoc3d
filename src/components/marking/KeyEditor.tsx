@@ -1,10 +1,12 @@
 // The key and the points a class's papers are marked with: read from the teacher's files by the
 // AI, then looked through and corrected here before any paper is marked.
 import { useState } from "react";
-import { Copy, FileUp, Plus, Sparkles, Trash2, X } from "lucide-react";
+import { CircleCheck, Copy, FileUp, Plus, Sparkles, Trash2, X } from "lucide-react";
 import {
   KIND_NAME,
   KINDS,
+  confirmKey,
+  keyProblem,
   sheetProblem,
   vn,
   type Item,
@@ -38,7 +40,7 @@ export function KeyEditor({
   job: Job;
   busy: string;
   /** reads files and pasted text into sheets */
-  onRead: (files: File[], text: string) => Promise<void>;
+  onRead: (files: File[], text: string, solve: boolean) => Promise<void>;
   onChange: (job: Job) => void;
 }) {
   const [files, setFiles] = useState<File[]>([]);
@@ -48,16 +50,24 @@ export function KeyEditor({
   const sheet = job.sheets[n];
   const setSheets = (sheets: Sheet[]) => onChange({ ...job, sheets });
   const setSheet = (s: Sheet) => setSheets(job.sheets.map((x, i) => (i === n ? s : x)));
-  const setItem = (i: number, v: Partial<Item>) =>
+  const setItem = (i: number, v: { [K in keyof Item]?: Item[K] | undefined }) =>
     sheet &&
-    setSheet({ ...sheet, items: sheet.items.map((x, k) => (k === i ? { ...x, ...v } : x)) });
+    setSheet({
+      ...sheet,
+      items: sheet.items.map((x, k) => (k === i ? ({ ...x, ...v } as Item) : x)),
+    });
   const total = sheet?.items.reduce((s, i) => s + i.max, 0) ?? 0;
   const problem = sheet ? sheetProblem(sheet) : "";
+  const all = job.sheets.flatMap((s) => s.items);
+  const solved = all.filter((i) => i.from === "ai").length;
+  const clash = all.filter((i) => i.other).length;
+  /** what stands in the way of confirming */
+  const waiting = keyProblem({ ...job, confirmed: true });
 
   return (
     <div className="grid gap-4">
       <section className="grid gap-3 rounded-lg border bg-card p-4">
-        <h3 className="font-semibold">Gửi đề, đáp án và thang điểm</h3>
+        <h3 className="font-semibold">Gửi đề (có đáp án, thang điểm thì gửi kèm)</h3>
         <label
           className="flex cursor-pointer items-center gap-3 rounded-lg border-2 border-dashed p-4 text-sm hover:bg-muted"
           onDragOver={(e) => e.preventDefault()}
@@ -104,10 +114,18 @@ export function KeyEditor({
         <div className="flex flex-wrap items-center gap-3">
           <Button
             disabled={!!busy || (!files.length && !text.trim())}
-            onClick={() => void onRead(files, text)}
+            onClick={() => void onRead(files, text, true)}
           >
             <Sparkles />
-            {busy || "Đọc đáp án bằng AI"}
+            {busy || "AI giải và gợi ý đáp án"}
+          </Button>
+          <Button
+            variant="outline"
+            disabled={!!busy || (!files.length && !text.trim())}
+            title="Nhanh hơn: chỉ chép đáp án có sẵn, câu nào thiếu AI mới giải"
+            onClick={() => void onRead(files, text, false)}
+          >
+            Chỉ lấy đáp án có trong file
           </Button>
           {!sheet && (
             <Button
@@ -129,7 +147,9 @@ export function KeyEditor({
           <div>
             <h3 className="font-semibold">Đáp án và thang điểm</h3>
             <p className="text-sm text-muted-foreground">
-              Hãy xem kỹ và sửa chỗ sai. Bài của cả lớp được chấm theo bảng này.
+              {job.confirmed
+                ? "Đã xác nhận. Bài của cả lớp được chấm theo bảng này."
+                : "Đây mới là gợi ý. Hãy kiểm tra, sửa chỗ sai rồi bấm Xác nhận ở cuối bảng."}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -242,6 +262,41 @@ export function KeyEditor({
                     <Trash2 />
                   </Button>
                 </div>
+                {(it.other || (it.from === "ai" && !job.confirmed)) && (
+                  <p className="flex flex-wrap items-center gap-2 text-xs text-amber-900">
+                    <span className="rounded bg-amber-100 px-1.5 py-0.5">
+                      {it.other
+                        ? `AI giải ra ${it.other}, khác đáp án trong file`
+                        : "AI tự giải, cần kiểm tra"}
+                    </span>
+                    {it.other && (
+                      <>
+                        <button
+                          type="button"
+                          className="underline"
+                          onClick={() => setItem(i, { key: it.other!, other: undefined })}
+                        >
+                          Lấy {it.other}
+                        </button>
+                        <button
+                          type="button"
+                          className="underline"
+                          onClick={() => setItem(i, { other: undefined })}
+                        >
+                          Giữ {it.key}
+                        </button>
+                      </>
+                    )}
+                  </p>
+                )}
+                {it.solution && (
+                  <details className="text-sm">
+                    <summary className="cursor-pointer text-primary">Lời giải của AI</summary>
+                    <p className="mt-1 whitespace-pre-line rounded-md bg-muted p-2">
+                      {it.solution}
+                    </p>
+                  </details>
+                )}
                 {it.kind === "essay" && (
                   <Textarea
                     rows={2}
@@ -280,6 +335,22 @@ export function KeyEditor({
             <Plus />
             Thêm câu
           </Button>
+          {!job.confirmed && (
+            <div className="flex flex-wrap items-center gap-3 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+              <p className="min-w-52 flex-1">
+                {solved > 0
+                  ? `${solved} câu do AI tự giải${clash ? `, ${clash} câu AI ra khác đáp án trong file` : ""}. AI có thể giải sai, hãy xem lời giải trước khi xác nhận.`
+                  : clash
+                    ? `${clash} câu AI ra khác đáp án trong file, hãy xem lại.`
+                    : "Xem lại một lượt rồi xác nhận."}
+                {waiting && ` ${waiting}.`}
+              </p>
+              <Button disabled={!!waiting} onClick={() => onChange(confirmKey(job))}>
+                <CircleCheck />
+                Xác nhận đáp án
+              </Button>
+            </div>
+          )}
         </section>
       )}
 

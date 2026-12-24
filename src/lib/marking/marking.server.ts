@@ -1,7 +1,7 @@
 // "Chấm bài viết tay" in the private Storage bucket "hand-marking" (made on first use, no schema
 // change): <owner>/list.json, <owner>/<job>/job.json, <owner>/<job>/papers/<paper>.json (one file
 // a paper, so the phone that takes pictures and the computer that marks never overwrite each
-// other) and the photos <owner>/<job>/img/<paper>-<n>.jpg.
+// other) and the photos <owner>/<job>/img/<paper>-<code>.jpg.
 import { jobSchema, paperSchema, type Job, type JobSummary, type Paper } from "./marking";
 
 export const MARKING_BUCKET = "hand-marking";
@@ -115,8 +115,9 @@ export async function photoSlots(owner: string, id: string, paper: string, count
   await owned(owner, id);
   const b = await bucket();
   return Promise.all(
-    Array.from({ length: count }, async (_, n) => {
-      const path = `${owner}/${id}/img/${paper}-${n}.jpg`;
+    Array.from({ length: count }, async () => {
+      // a new name each time: pages are added to a paper later on
+      const path = `${owner}/${id}/img/${paper}-${crypto.randomUUID().slice(0, 8)}.jpg`;
       const { data, error } = await b.createSignedUploadUrl(path, { upsert: true });
       if (error || !data) throw new Error("Không tạo được đường gửi ảnh");
       return { path, token: data.token };
