@@ -19,7 +19,7 @@ export const listBoards = createServerFn({ method: "POST" })
 
 export const createBoard = createServerFn({ method: "POST" })
   .middleware([requireOwner])
-  .inputValidator(z.object({ title, items: z.array(boardItemSchema).min(1).max(MAX_ITEMS) }))
+  .inputValidator(z.object({ title, items: z.array(boardItemSchema).max(MAX_ITEMS) }))
   .handler(async ({ data, context }) =>
     (await import("./board.server")).create(context.userId, data.title, data.items),
   );

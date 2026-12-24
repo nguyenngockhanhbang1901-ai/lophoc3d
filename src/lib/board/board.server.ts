@@ -3,6 +3,7 @@
 // links/<share key>.json saying whose lesson a student's link opens.
 import type { z } from "zod";
 import {
+  SCRATCH,
   boardItemSchema,
   boardStateSchema,
   emptyState,
@@ -68,7 +69,7 @@ export async function create(owner: string, title: string, items: BoardItem[]) {
   await ensure();
   const id = crypto.randomUUID();
   await put(`${owner}/${id}/items.json`, items);
-  await put(`${owner}/${id}/state.json`, emptyState(items[0]!.id));
+  await put(`${owner}/${id}/state.json`, emptyState(items[0]?.id ?? SCRATCH));
   await changeList(owner, (l) => [
     { id, title, at: Date.now(), count: items.length, written: 0, share: null },
     ...l,
@@ -82,9 +83,11 @@ async function load(owner: string, id: string): Promise<{ items: BoardItem[]; st
     get(`${owner}/${id}/state.json`),
   ]);
   const items = boardItemSchema.array().safeParse(i);
-  if (!items.success || !items.data.length) throw new Error("Không đọc được bài sửa này");
+  if (!items.success) throw new Error("Không đọc được bài sửa này");
   const state = boardStateSchema.safeParse(s);
-  return { items: items.data, state: state.success ? state.data : emptyState(items.data[0]!.id) };
+  // never an empty board in its place: it would be saved over the writing
+  if (!state.success) throw new Error("Chưa đọc được nét viết của bài này, hãy thử lại");
+  return { items: items.data, state: state.data };
 }
 
 export async function read(owner: string, id: string) {

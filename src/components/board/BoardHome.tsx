@@ -1,8 +1,14 @@
-// "Sửa bài trực tuyến": the teacher's boards.
+// "Bảng viết và sửa bài": a blank board for any lesson, or a board beside the questions of an exam.
 import { useEffect, useState } from "react";
-import { Pencil, Plus, Presentation, Trash2 } from "lucide-react";
+import { FileUp, Pencil, Presentation, Trash2 } from "lucide-react";
 import type { BoardItem, BoardState, BoardSummary } from "@/lib/board/board";
-import { deleteBoard, listBoards, readBoard, renameBoard } from "@/lib/board/board.functions";
+import {
+  createBoard,
+  deleteBoard,
+  listBoards,
+  readBoard,
+  renameBoard,
+} from "@/lib/board/board.functions";
 import { Button } from "../ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../ui/dialog";
 import { Input } from "../ui/input";
@@ -54,6 +60,21 @@ export function BoardHome() {
       setBusy("");
     }
   };
+  const blank = async () => {
+    setError("");
+    setBusy("blank");
+    try {
+      const { id } = await createBoard({
+        data: { title: `Bảng viết ngày ${when.format(Date.now())}`, items: [] },
+      });
+      setOpen({ id, ...(await readBoard({ data: { id } })) });
+      void refresh();
+    } catch (e) {
+      setError(message(e));
+    } finally {
+      setBusy("");
+    }
+  };
   const settle = async () => {
     const a = asking;
     if (!a) return;
@@ -74,12 +95,39 @@ export function BoardHome() {
     <div className="mx-auto grid max-w-4xl gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-muted-foreground">
-          Đưa đề lên, viết lời giải từng câu trên bảng. Học sinh xem trực tiếp và xem lại bằng link.
+          Mở bảng trắng để dạy bất cứ bài gì, hoặc đưa đề lên để sửa từng câu. Học sinh xem trực
+          tiếp và xem lại bằng link.
         </p>
-        <Button onClick={() => setAdding(true)}>
-          <Plus />
-          Bài sửa mới
-        </Button>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <button
+          type="button"
+          disabled={!!busy}
+          className="flex items-center gap-4 rounded-xl border-2 border-primary bg-primary/5 p-4 text-left hover:bg-primary/10 disabled:opacity-60"
+          onClick={() => void blank()}
+        >
+          <Presentation className="size-9 shrink-0 text-primary" />
+          <span>
+            <b className="block text-lg">{busy === "blank" ? "Đang mở bảng…" : "Mở bảng trắng"}</b>
+            <span className="text-sm text-muted-foreground">
+              Vào viết ngay, dùng cho mọi bài dạy. Không cần gửi đề.
+            </span>
+          </span>
+        </button>
+        <button
+          type="button"
+          disabled={!!busy}
+          className="flex items-center gap-4 rounded-xl border p-4 text-left hover:bg-muted disabled:opacity-60"
+          onClick={() => setAdding(true)}
+        >
+          <FileUp className="size-9 shrink-0 text-primary" />
+          <span>
+            <b className="block text-lg">Sửa bài theo đề</b>
+            <span className="text-sm text-muted-foreground">
+              Gửi Word, PDF, ảnh hoặc lấy đề đã giao. Đề hiện bên cạnh bảng.
+            </span>
+          </span>
+        </button>
       </div>
       {error && (
         <p className="error-note" role="alert">
@@ -88,10 +136,9 @@ export function BoardHome() {
       )}
       {!list && !error && <p className="text-muted-foreground">Đang tải…</p>}
       {list?.length === 0 && (
-        <div className="grid justify-items-center gap-3 rounded-lg border border-dashed p-10 text-center">
-          <Presentation className="size-8 text-primary" />
-          <p>Chưa có bài sửa nào. Bấm “Bài sửa mới” rồi chọn file đề Word, PDF hoặc ảnh chụp.</p>
-        </div>
+        <p className="rounded-lg border border-dashed p-8 text-center text-muted-foreground">
+          Chưa có bảng nào. Bảng đã viết được lưu ở đây để mở lại.
+        </p>
       )}
       {!!list?.length && (
         <ul className="divide-y rounded-lg border bg-card">
@@ -105,7 +152,8 @@ export function BoardHome() {
               >
                 <span className="block font-semibold">{b.title}</span>
                 <span className="text-sm text-muted-foreground">
-                  {when.format(b.at)} · đã viết {b.written}/{b.count} câu
+                  {when.format(b.at)} ·{" "}
+                  {b.count ? `đã viết ${b.written}/${b.count} câu` : "bảng trắng"}
                   {b.share && " · học sinh xem được bằng link"}
                 </span>
               </button>
@@ -148,9 +196,7 @@ export function BoardHome() {
       {asking && (
         <Dialog open onOpenChange={(o) => !o && setAsking(null)}>
           <DialogContent className="max-w-md">
-            <DialogTitle>
-              {asking.act === "delete" ? "Xóa bài sửa?" : "Đổi tên bài sửa"}
-            </DialogTitle>
+            <DialogTitle>{asking.act === "delete" ? "Xóa bảng này?" : "Đổi tên"}</DialogTitle>
             <DialogDescription>
               {asking.act === "delete"
                 ? `“${asking.row.title}” cùng toàn bộ nét viết sẽ mất, không lấy lại được. Link của học sinh cũng ngừng.`
@@ -166,7 +212,7 @@ export function BoardHome() {
               {asking.act === "rename" && (
                 <Input
                   autoFocus
-                  aria-label="Tên bài sửa"
+                  aria-label="Tên bảng"
                   maxLength={150}
                   value={name}
                   onChange={(e) => setName(e.target.value)}

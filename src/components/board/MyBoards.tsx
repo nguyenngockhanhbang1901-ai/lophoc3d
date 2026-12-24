@@ -20,7 +20,7 @@ export function MyBoards({ token }: { token: string }) {
     <section className="site-card p-4">
       <h2 className="mb-2 flex items-center gap-2 font-semibold">
         <Presentation size={18} />
-        Bài thầy cô đã sửa
+        Bảng viết của thầy cô
       </h2>
       <ul className="grid gap-1">
         {list.slice(0, 20).map((b) => (
@@ -33,7 +33,8 @@ export function MyBoards({ token }: { token: string }) {
             >
               <span className="font-medium text-primary">{b.title}</span>
               <span className="shrink-0 text-muted-foreground">
-                {b.written} câu · {day.format(b.at)}
+                {b.written > 0 && `${b.written} câu · `}
+                {day.format(b.at)}
               </span>
             </a>
           </li>

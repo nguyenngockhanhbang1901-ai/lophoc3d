@@ -63,3 +63,15 @@ it("saves, shares without the key, and closes the link", async () => {
   expect(await m.remove("gv", id)).toEqual([]);
   expect([...files.keys()]).toEqual(["gv/list.json"]);
 });
+
+it("a blank board needs no questions, and unreadable writing is never replaced by nothing", async () => {
+  const { id } = await m.create("gv", "Bảng viết", []);
+  const b = await m.read("gv", id);
+  expect([b.items, b.state.current]).toEqual([[], "nhap"]);
+  const stroke = { id: "s", p: [1, 2, 3, 4], c: "#dc2626", w: 4 };
+  await m.saveState("gv", id, { ...b.state, ink: { nhap: { b: [stroke] } } });
+  const key = (await m.share("gv", id, true))!;
+  expect((await m.watch(key, "all")).state.ink["nhap"]!.b).toEqual([stroke]);
+  files.set(`gv/${id}/state.json`, "{");
+  await expect(m.read("gv", id)).rejects.toThrow("Chưa đọc được");
+});

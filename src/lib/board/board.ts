@@ -6,6 +6,7 @@ import { questionBodySchema, type QuestionBody } from "@/lib/exam/questions";
 export const PANE_W = { q: 620, b: 1000 } as const;
 export type Pane = keyof typeof PANE_W;
 /** The rough sheet after the last question. */
+/** The board without a question: beside the questions of an exam, or all there is ("Bảng trắng"). */
 export const SCRATCH = "nhap";
 export const MAX_ITEMS = 150;
 
@@ -124,14 +125,14 @@ export const boardStateSchema = z.object({
   current: z.string().max(40),
   paper: z.enum(PAPERS),
   /** sheets of a question's whiteboard when more than one; the others are kept as pageKey() */
-  pages: z.record(z.string().max(40), z.number().int().min(1).max(20)).optional(),
+  pages: z.record(z.string().max(40), z.number().int().min(1).max(60)).optional(),
   /** the sheet open now */
-  page: z.number().int().min(1).max(20).optional(),
+  page: z.number().int().min(1).max(60).optional(),
   /** public key the live messages are signed with (live.ts) */
   pub: z.string().max(400).optional(),
 });
 export type BoardState = z.infer<typeof boardStateSchema>;
-export const MAX_PAGES = 20;
+export const MAX_PAGES = 60;
 /** Sheet 1 is kept under the question itself, so boards from before there were sheets still open. */
 export const pageKey = (q: string, page: number) => (page <= 1 ? q : `${q}~${page}`);
 export const pagesOf = (s: Pick<BoardState, "pages">, q: string) => s.pages?.[q] ?? 1;

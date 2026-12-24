@@ -736,3 +736,7 @@
   font-family: "Times New Roman", serif;
   font-style: italic;
 }
+
+.board-watch > main[data-blank] {
+  grid-template-columns: minmax(0, 1fr);
+}

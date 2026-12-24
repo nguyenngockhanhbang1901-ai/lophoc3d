@@ -369,6 +369,11 @@ export function BoardShow({
   };
   const turn = (by: number) => {
     const list = [...items.map((i) => i.id), SCRATCH];
+    if (!items.length) {
+      const to = page + by;
+      if (to >= 1 && to <= pages) turnPage(to);
+      return;
+    }
     const next = list[list.indexOf(now.current.current) + by];
     if (next) go(next);
   };
@@ -528,9 +533,11 @@ export function BoardShow({
               {i.label.replace(/^Câu\s+/i, "")}
             </button>
           ))}
-          <button type="button" aria-current={scratch || undefined} onClick={() => go(SCRATCH)}>
-            Nháp
-          </button>
+          {items.length > 0 && (
+            <button type="button" aria-current={scratch || undefined} onClick={() => go(SCRATCH)}>
+              Nháp
+            </button>
+          )}
         </nav>
         <span className="saved" role="status" data-state={saved}>
           {saved === "saved"
@@ -690,8 +697,9 @@ export function BoardShow({
         </div>
       )}
       <footer>
-        {button("Câu trước", <ArrowLeft />, () => turn(-1), { key: "←", off: index === 0 })}
-        <i />
+        {items.length > 0 &&
+          button("Câu trước", <ArrowLeft />, () => turn(-1), { key: "←", off: index === 0 })}
+        {items.length > 0 && <i />}
         {pick("pen", "Bút viết", <Pen />, "D")}
         {COLORS.map(([c, name]) => (
           <button
@@ -783,8 +791,9 @@ export function BoardShow({
             key: "A",
             text: shown ? "Ẩn đáp án" : "Hiện đáp án",
           })}
-        <i />
-        {button("Câu sau", <ArrowRight />, () => turn(1), { key: "→", off: scratch })}
+        {items.length > 0 && <i />}
+        {items.length > 0 &&
+          button("Câu sau", <ArrowRight />, () => turn(1), { key: "→", off: scratch })}
       </footer>
       {asking === "clear" && (
         <div className="board-ask" role="alertdialog" aria-label="Xóa trang này?">

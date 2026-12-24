@@ -177,38 +177,40 @@ export function BoardViewer({ shareKey }: { shareKey: string }) {
           <FileDown />
         </button>
       </header>
-      <nav aria-label="Các câu">
-        <button
-          type="button"
-          aria-label="Câu trước"
-          disabled={at <= 0}
-          onClick={() => setOwn(list[at - 1]!)}
-        >
-          <ArrowLeft />
-        </button>
-        <select aria-label="Chọn câu" value={q} onChange={(e) => setOwn(e.target.value)}>
-          {items.map((i) => (
-            <option key={i.id} value={i.id}>
-              {i.label}
-              {Object.keys(state.ink).some(
-                (k) => k.split("~")[0] === i.id && state.ink[k]?.b?.length,
-              )
-                ? " ✎"
-                : ""}
-            </option>
-          ))}
-          <option value={SCRATCH}>Bảng nháp</option>
-        </select>
-        <button
-          type="button"
-          aria-label="Câu sau"
-          disabled={at >= list.length - 1}
-          onClick={() => setOwn(list[at + 1]!)}
-        >
-          <ArrowRight />
-        </button>
-      </nav>
-      <main>
+      {items.length > 0 && (
+        <nav aria-label="Các câu">
+          <button
+            type="button"
+            aria-label="Câu trước"
+            disabled={at <= 0}
+            onClick={() => setOwn(list[at - 1]!)}
+          >
+            <ArrowLeft />
+          </button>
+          <select aria-label="Chọn câu" value={q} onChange={(e) => setOwn(e.target.value)}>
+            {items.map((i) => (
+              <option key={i.id} value={i.id}>
+                {i.label}
+                {Object.keys(state.ink).some(
+                  (k) => k.split("~")[0] === i.id && state.ink[k]?.b?.length,
+                )
+                  ? " ✎"
+                  : ""}
+              </option>
+            ))}
+            <option value={SCRATCH}>Bảng nháp</option>
+          </select>
+          <button
+            type="button"
+            aria-label="Câu sau"
+            disabled={at >= list.length - 1}
+            onClick={() => setOwn(list[at + 1]!)}
+          >
+            <ArrowRight />
+          </button>
+        </nav>
+      )}
+      <main data-blank={!items.length || undefined}>
         {item && (
           <InkPane key={`q-${q}`} width={PANE_W.q} strokes={ink.q ?? []} label="Đề bài" fit>
             <BoardQuestion item={item} shown={state.shown.includes(q)} />
