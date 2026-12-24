@@ -14,6 +14,19 @@ export function withTimeout<T>(request: Promise<T>, ms: number): Promise<T> {
   });
 }
 
+/**
+ * The app itself said no (its messages are Vietnamese), as opposed to a request that got lost or
+ * a server that was too busy to answer: only the latter are worth trying again as they are.
+ */
+export function isRefusal(e: unknown): boolean {
+  return (
+    e instanceof Error &&
+    !isNetworkError(e) &&
+    /[à-ỹđ]/i.test(e.message) &&
+    !/^Không (lưu|nộp|tải)/.test(e.message)
+  );
+}
+
 /** The request never got an answer (as opposed to the server refusing it). */
 export function isNetworkError(e: unknown): boolean {
   return (

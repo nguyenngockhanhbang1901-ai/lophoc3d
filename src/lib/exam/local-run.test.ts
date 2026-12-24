@@ -148,7 +148,7 @@ function phone() {
   };
   /** the page is closed and opened again */
   const reload = async () => LocalRun.open([...kept.values()][0] as RunRecord, store, send, clocks);
-  return { net, clock, start, reload, kept };
+  return { net, clock, start, reload, kept, store };
 }
 const mc = (choice: number) => ({ kind: "mcq" as const, choice });
 
@@ -359,6 +359,27 @@ describe("chạy trạm without a network", () => {
     const view = await run.view();
     expect(row(id).items.map((i) => i.stationSeconds)).toEqual(view.station!.seconds);
     expect(row(id).deadline_at).toBe(view.deadlineAt);
+  });
+
+  it("goes on at the first tap when the phone's storage is stuck or full", async () => {
+    for (const put of [
+      () => new Promise<void>(() => undefined),
+      () => Promise.reject(new DOMException("full", "QuotaExceededError")),
+    ]) {
+      const p = phone();
+      const { run } = await p.start(seed(STATION));
+      p.net.up = false;
+      p.store.put = put;
+      p.clock.now += 5_000.6;
+      await run.save(0, mc(2));
+      const moved = await run.skip(0, mc(1));
+      // over at the very moment it was tapped, not a fraction of a millisecond later
+      const at = new Date(moved.serverNow).getTime() - T0;
+      expect(at).toBeGreaterThanOrEqual(moved.station.seconds[0]![0]! * 1000);
+      expect(moved.reachedIndex).toBe(1);
+      expect(await run.pulse()).toMatchObject({ status: "in_progress", drop: null });
+      expect((await run.view()).answers[0]).toEqual(mc(1));
+    }
   });
 
   it("gives no time back when the phone's clock is set back", async () => {

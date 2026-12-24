@@ -25,6 +25,11 @@ export function ScreenShield({ active }: { active: boolean }) {
       state.gone = true;
       draw();
     };
+    // only the page itself losing the focus: an answer button losing it to the next one tapped
+    // passes through here too, and must neither flash black nor swallow that tap
+    const onBlur = (e: Event) => {
+      if (!(e.target instanceof Element)) gone();
+    };
     const back = () => {
       if (document.hidden) return;
       state.gone = false;
@@ -56,7 +61,7 @@ export function ScreenShield({ active }: { active: boolean }) {
       draw();
     }, 200);
     draw();
-    window.addEventListener("blur", gone, true);
+    window.addEventListener("blur", onBlur, true);
     window.addEventListener("pagehide", gone, true);
     window.addEventListener("focus", back);
     document.addEventListener("visibilitychange", onVisibility, true);
@@ -67,7 +72,7 @@ export function ScreenShield({ active }: { active: boolean }) {
     el.addEventListener("click", onTap);
     return () => {
       window.clearInterval(timer);
-      window.removeEventListener("blur", gone, true);
+      window.removeEventListener("blur", onBlur, true);
       window.removeEventListener("pagehide", gone, true);
       window.removeEventListener("focus", back);
       document.removeEventListener("visibilitychange", onVisibility, true);

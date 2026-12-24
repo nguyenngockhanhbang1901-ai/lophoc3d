@@ -2,6 +2,7 @@
 // One record per student and assignment, so students sharing a phone never meet each other's.
 import type { StudentAnswer } from "./grading";
 import type { LocalEvent } from "./local-events";
+import { withTimeout } from "./request";
 
 export interface MixedPaper {
   mix: string;
@@ -65,8 +66,20 @@ function open(): Promise<IDBDatabase> {
   });
 }
 
+/** Some phones leave a database request hanging for good: give up on it and open again. */
+const STORE_MS = 2_500;
+
 let handle: Promise<IDBDatabase> | null = null;
-async function run<T>(
+function run<T>(
+  mode: IDBTransactionMode,
+  work: (store: IDBObjectStore) => IDBRequest<T>,
+): Promise<T> {
+  return withTimeout(attempt(mode, work), STORE_MS).catch((e: unknown) => {
+    handle = null;
+    throw e;
+  });
+}
+async function attempt<T>(
   mode: IDBTransactionMode,
   work: (store: IDBObjectStore) => IDBRequest<T>,
 ): Promise<T> {

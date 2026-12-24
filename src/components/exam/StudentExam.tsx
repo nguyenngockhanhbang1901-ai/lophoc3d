@@ -54,7 +54,7 @@ import {
   type StudentQuestion,
 } from "@/lib/exam/assignment";
 import type { StudentAnswer } from "@/lib/exam/grading";
-import { isNetworkError, withTimeout } from "@/lib/exam/request";
+import { isNetworkError, isRefusal, withTimeout } from "@/lib/exam/request";
 import { mixAhead, resumeExam, startExam, type Started } from "@/lib/exam/local-client";
 import type { LocalRun } from "@/lib/exam/local-run";
 import { OPTION_LETTERS, STATEMENT_LETTERS } from "@/lib/exam/questions";
@@ -711,6 +711,12 @@ function ExamRunner({
   const [opened, setOpened] = useState(0);
   const [saving, setSaving] = useState(0);
   const [offline, setOffline] = useState(false);
+  /** no answer from the server; a paper running on this device needs none, so says nothing */
+  const noNetwork = useCallback(() => {
+    if (local) return;
+    setOffline(true);
+    setOfflineSince((x) => x ?? Date.now());
+  }, [local]);
   const [confirmSubmit, setConfirmSubmit] = useState(false);
   const [error, setError] = useState("");
   const [result, setResult] = useState<{
@@ -932,8 +938,8 @@ function ExamRunner({
                 setError(text);
                 return;
               }
-              setOffline(true);
-              setOfflineSince((x) => x ?? Date.now());
+              // the server did answer, only not with a yes: that is not a lost connection
+              if (!isRefusal(e)) noNetwork();
               // keep the newest answer and try again shortly
               await new Promise((res) => window.setTimeout(res, 3000));
             }
@@ -946,7 +952,7 @@ function ExamRunner({
       inflight.current.set(i, run);
       return run;
     },
-    [saveFn, token, attemptId, device, closedByServer, stationMode],
+    [saveFn, token, attemptId, device, closedByServer, stationMode, noNetwork],
   );
 
   // heartbeat: tells the server the screen is still here; a gap is a lost connection
@@ -973,26 +979,19 @@ function ExamRunner({
           if (stopped) return;
           const text = message(e);
           if (/thiết bị khác/i.test(text)) setError(text);
-          else {
-            setOffline(true);
-            setOfflineSince((x) => x ?? Date.now());
-          }
+          else if (!isRefusal(e)) noNetwork();
         });
     };
     const t = window.setInterval(beat, HEARTBEAT_MS);
-    const goneOffline = () => {
-      setOffline(true);
-      setOfflineSince((x) => x ?? Date.now());
-    };
-    window.addEventListener("offline", goneOffline);
+    window.addEventListener("offline", noNetwork);
     window.addEventListener("online", beat);
     return () => {
       stopped = true;
       window.clearInterval(t);
-      window.removeEventListener("offline", goneOffline);
+      window.removeEventListener("offline", noNetwork);
       window.removeEventListener("online", beat);
     };
-  }, [active, pulseFn, token, attemptId, device, closedByServer]);
+  }, [active, pulseFn, token, attemptId, device, closedByServer, local, noNetwork]);
 
   // leaving the exam: one violation per episode, whichever events signal it
   const awayRef = useRef(false);
@@ -1088,12 +1087,21 @@ function ExamRunner({
    * "Sang câu tiếp": end the open step now. The answer on screen goes with the request, and a
    * request that gets lost is sent again while the step is still open.
    */
+  const draftReady =
+    !!station?.step && view?.kinds[station.step.index] === "short" && shortDraft.trim() !== "";
+  const stepReady =
+    draftReady || (!!station && stepAnswered(answers[stationIndex], stationStatement));
   const stepNow = useRef(-1);
   stepNow.current = station?.step ? station.stepNo : -1;
   async function skipStep() {
     if (!station?.step || skipping === station.stepNo) return;
     const { stepNo } = station;
     const at = station.step.index;
+    // a number typed in but not confirmed yet goes along: tapping "Sang câu tiếp" confirms it
+    const typed: StudentAnswer | null = draftReady
+      ? { kind: "short", text: shortDraft.trim() }
+      : null;
+    if (typed) answer(typed);
     setSkipping(stepNo);
     setSkipSlow(false);
     setError("");
@@ -1103,7 +1111,7 @@ function ExamRunner({
       if (saved) await Promise.race([saved, new Promise((res) => window.setTimeout(res, 1500))]);
       while (stepNow.current === stepNo) {
         try {
-          const sent = answersNow.current[at] ?? null;
+          const sent = typed ?? answersNow.current[at] ?? null;
           const r = await withTimeout(
             skipFn({ data: { token, attemptId, device, stepNo, answer: sent } }),
             REQUEST_MS,
@@ -1118,7 +1126,7 @@ function ExamRunner({
           if (r.status !== "in_progress") closedByServer();
           return;
         } catch (e) {
-          if (!isNetworkError(e)) throw e;
+          if (isRefusal(e)) throw e;
           setSkipSlow(true);
           await new Promise((res) => window.setTimeout(res, 1000));
         }
@@ -1560,9 +1568,9 @@ function ExamRunner({
                   ? skipSlow
                     ? "Mạng chậm, đang thử chuyển lại…"
                     : "Đang chuyển…"
-                  : !stepAnswered(answers[stationIndex], stationStatement)
+                  : !stepReady
                     ? q?.kind === "short"
-                      ? "Nhập đáp án rồi bấm Xác nhận để sang tiếp."
+                      ? "Nhập đáp án để sang tiếp."
                       : "Chọn đáp án để sang tiếp."
                     : "Bấm nút bên cạnh để sang tiếp ngay."}
               </span>
@@ -1570,12 +1578,9 @@ function ExamRunner({
           </span>
           {station && !station.done && (
             <Button
-              disabled={
-                skipping === station.stepNo ||
-                !stepAnswered(answers[stationIndex], stationStatement)
-              }
+              disabled={skipping === station.stepNo || !stepReady}
               title={
-                stepAnswered(answers[stationIndex], stationStatement)
+                stepReady
                   ? "Sang câu (ý) sau ngay; câu (ý) này không quay lại sửa được nữa"
                   : "Trả lời câu (ý) này rồi mới sang tiếp được"
               }

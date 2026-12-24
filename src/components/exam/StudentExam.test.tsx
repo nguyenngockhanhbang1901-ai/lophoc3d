@@ -702,4 +702,78 @@ describe("student exam screens", () => {
       }),
     });
   });
+
+  it("chạy trạm: a typed answer goes along with the first tap; a busy server is tried again", async () => {
+    vi.clearAllMocks();
+    const start = new Date(Date.now() - 1_000).toISOString();
+    const station = (first: number) => ({ seconds: [[first], [60]], startedAt: start });
+    fns.attemptView.mockResolvedValue({
+      id: "t3",
+      title: "Chạy trạm",
+      status: "in_progress",
+      serverNow: new Date().toISOString(),
+      deadlineAt: later,
+      kinds: ["short", "mcq"],
+      points: [0.5, 0.25],
+      reachedIndex: 0,
+      answers: [null, null],
+      settings: DEFAULT_SETTINGS,
+      score: null,
+      correctCount: null,
+      assignmentId: "a1",
+      violationCount: 0,
+      disconnectCount: 0,
+      editWarned: false,
+      drop: null,
+      retake: null,
+      station: station(60),
+    });
+    fns.startAttempt.mockResolvedValue({ attemptId: "t3" });
+    fns.attemptQuestion.mockImplementation(({ data }: { data: { index: number } }) =>
+      Promise.resolve(
+        data.index === 0
+          ? { kind: "short", stem: "Câu điền số", media: null }
+          : { kind: "mcq", stem: "Câu chọn", media: null, options: ["P1", "P2", "P3", "P4"] },
+      ),
+    );
+    fns.saveAnswer.mockResolvedValue({
+      reachedIndex: 0,
+      completedAll: false,
+      editWarning: false,
+      status: "in_progress",
+      drop: null,
+    });
+    fns.skipStationStep.mockReset();
+    fns.skipStationStep.mockRejectedValueOnce(new Error("Internal Server Error"));
+    fns.skipStationStep.mockImplementation(() =>
+      Promise.resolve({
+        status: "in_progress",
+        serverNow: new Date().toISOString(),
+        deadlineAt: later,
+        reachedIndex: 1,
+        station: station(0.5),
+      }),
+    );
+    render(
+      <ExamFlow
+        token={"a".repeat(64)}
+        assignmentId="a1"
+        studentName="Nguyễn Văn An"
+        studentUsername="annv0001"
+        onExit={() => undefined}
+      />,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Làm tiếp" }));
+    await screen.findByText("Câu điền số");
+    const skip = screen.getByRole("button", { name: /Sang câu tiếp/ }) as HTMLButtonElement;
+    expect(skip.disabled).toBe(true);
+    fireEvent.change(screen.getByPlaceholderText("Nhập đáp án"), { target: { value: "2,5" } });
+    expect(skip.disabled).toBe(false);
+    fireEvent.click(skip);
+    await screen.findByText("Câu chọn", {}, { timeout: 4000 });
+    expect(fns.skipStationStep).toHaveBeenCalledTimes(2);
+    expect(fns.skipStationStep).toHaveBeenLastCalledWith({
+      data: expect.objectContaining({ stepNo: 0, answer: { kind: "short", text: "2,5" } }),
+    });
+  });
 });

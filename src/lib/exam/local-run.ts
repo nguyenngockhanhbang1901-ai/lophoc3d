@@ -40,6 +40,8 @@ export interface Clocks {
 const browserClocks: Clocks = { wall: () => Date.now(), steady: () => performance.now() };
 
 const SYNC_MS = 12_000;
+/** longest wait for the device's storage */
+const STORE_MS = 6_000;
 /**
  * Closed for longer than this counts as leaving the exam. The time is known to within one pulse
  * (5 s), so a page closed for under 10 s, a slip of the finger, never counts.
@@ -52,7 +54,8 @@ export class LocalRun {
   private questions: StudentQuestion[];
   private base: { elapsed: number; wall: number; steady: number };
   private busy: Promise<SyncReply | null> | null = null;
-  private saving: Promise<void> = Promise.resolve();
+  private saving: Promise<void> | null = null;
+  private unsaved = false;
   private last: SyncReply | null = null;
   private waiters: ((r: SyncReply) => void)[] = [];
 
@@ -140,7 +143,8 @@ export class LocalRun {
   elapsed(): number {
     const wall = this.clocks.wall() - this.base.wall;
     const steady = this.clocks.steady() - this.base.steady;
-    return this.base.elapsed + Math.max(0, wall, steady);
+    // whole milliseconds, as in every time sent: a step ended now is over now, not 0.4 ms later
+    return Math.floor(this.base.elapsed + Math.max(0, wall, steady));
   }
   private get started() {
     return new Date(this.r.startedAt).getTime();
@@ -163,13 +167,27 @@ export class LocalRun {
     return this.r.reached;
   }
 
+  /**
+   * Keep the paper on the device. The paper in memory is the one that counts: a phone whose
+   * storage is full, slow or stuck must never stop the student, so this never fails, never waits
+   * long, and what the student does never waits for it.
+   */
   private persist(): Promise<void> {
     this.r = { ...this.r, elapsed: this.elapsed(), wall: this.clocks.wall() };
-    const copy = this.r;
-    // one write after another, so an older state never lands last
-    this.saving = this.saving
-      .catch(() => undefined)
-      .then(() => this.store.put(runKey(copy.student, copy.assignmentId), copy));
+    this.unsaved = true;
+    // one write after another, always the newest state, so an older one never lands last
+    this.saving ??= (async () => {
+      while (this.unsaved) {
+        this.unsaved = false;
+        const copy = this.r;
+        await withTimeout(
+          this.store.put(runKey(copy.student, copy.assignmentId), copy),
+          STORE_MS,
+        ).catch(() => undefined);
+      }
+    })().finally(() => {
+      this.saving = null;
+    });
     return this.saving;
   }
 
@@ -227,7 +245,7 @@ export class LocalRun {
     this.take(index, answer, at);
     this.add({ type: "answer", at, index, answer });
     const warning = this.r.seconds ? false : this.afterAnswer(index, answer, at);
-    await this.persist();
+    void this.persist();
     void this.sync();
     return this.outcome(warning);
   };
@@ -301,7 +319,7 @@ export class LocalRun {
       this.add({ type: "skip", at, index, stepNo, answer: this.r.answers[index] ?? null });
       this.r = { ...this.r, seconds, skipped };
       this.r = { ...this.r, deadline: stationTotalMs(this.items()) };
-      await this.persist();
+      void this.persist();
       void this.sync();
     }
     return {
@@ -324,7 +342,7 @@ export class LocalRun {
   /** back in the exam after leaving it */
   back = () => {
     this.r = { ...this.r, away: false };
-    void this.persist().catch(() => undefined);
+    void this.persist();
   };
 
   leave = async (kind: LeaveKind, awayMs: number | null, at = this.elapsed()) => {
@@ -338,7 +356,7 @@ export class LocalRun {
         violations,
         ...(violations > maxWarnings ? { status: "violation" as const } : {}),
       };
-      await this.persist();
+      void this.persist();
       void this.sync();
     }
     return { violationCount: this.r.violations, maxWarnings, status: this.r.status };
@@ -346,7 +364,7 @@ export class LocalRun {
 
   /** Every few seconds: keep the time on the device, tell the server, never report a lost network. */
   pulse = async () => {
-    if (!this.finished) await this.persist().catch(() => undefined);
+    if (!this.finished) void this.persist();
     void this.sync();
     return { status: this.r.status, serverNow: this.serverNow, drop: null };
   };
@@ -382,7 +400,7 @@ export class LocalRun {
 
   /** The server has everything: nothing is kept on the device any more. */
   async forget() {
-    await this.saving.catch(() => undefined);
+    await this.saving;
     await this.store.remove(runKey(this.r.student, this.r.assignmentId)).catch(() => undefined);
   }
 
@@ -416,14 +434,14 @@ export class LocalRun {
         // over here but not there (the rules counted differently): hand in what the server has
         if (this.finished && reply.status === "in_progress" && !this.r.queue.length)
           this.add({ type: "finish", at: Math.min(this.elapsed(), this.r.deadline) });
-        if (batch.length) await this.persist().catch(() => undefined);
+        if (batch.length) void this.persist();
       } while (this.r.queue.length);
       this.lastOk = true;
       this.last = reply;
       if (reply.status !== "in_progress") {
         // the server closed it: handed in from here, or the teacher closed the exam
         this.r = { ...this.r, status: reply.status, sent: true };
-        await this.persist().catch(() => undefined);
+        void this.persist();
         for (const w of this.waiters.splice(0)) w(reply);
       }
       return reply;

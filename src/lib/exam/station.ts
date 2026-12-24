@@ -90,6 +90,9 @@ export function isStationAttempt(items: readonly StationItem[]): boolean {
   return items.length > 0 && items.every((i) => Array.isArray(i.stationSeconds));
 }
 
+/** Whole milliseconds: 57.325 * 1000 is a little over 57325, which held a skipped step open. */
+const wholeMs = (seconds: number | undefined) => Math.round((seconds ?? 0) * 1000);
+
 export function stationSteps(items: readonly StationItem[]): StationStep[] {
   const steps: StationStep[] = [];
   let t = 0;
@@ -97,12 +100,12 @@ export function stationSteps(items: readonly StationItem[]): StationStep[] {
     const secs = item.stationSeconds ?? [];
     if (item.kind === "tf")
       for (let s = 0; s < 4; s++) {
-        const d = (secs[s] ?? secs[0] ?? 0) * 1000;
+        const d = wholeMs(secs[s] ?? secs[0]);
         steps.push({ index, statement: s, startMs: t, endMs: t + d });
         t += d;
       }
     else {
-      const d = (secs[0] ?? 0) * 1000;
+      const d = wholeMs(secs[0]);
       steps.push({ index, statement: null, startMs: t, endMs: t + d });
       t += d;
     }

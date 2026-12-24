@@ -57,6 +57,20 @@ describe("black screen on capture", () => {
     expect(black()).toBe(false);
   });
 
+  it("stays clear when one answer button loses the focus to the next one tapped", () => {
+    render(
+      <>
+        <ScreenShield active />
+        <button>A</button>
+        <button>B</button>
+      </>,
+    );
+    screen.getByText("A").focus();
+    screen.getByText("B").focus();
+    fireEvent.blur(screen.getByText("B"));
+    expect(black()).toBe(false);
+  });
+
   it("is black for a three-finger swipe, not for two fingers", () => {
     render(<ScreenShield active />);
     const touch = (type: string, n: number) => {
