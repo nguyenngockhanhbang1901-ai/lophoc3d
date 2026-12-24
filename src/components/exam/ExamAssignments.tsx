@@ -1,3 +1,4 @@
+import { partText } from "@/lib/exam/openings";
 import { Fragment, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import {
@@ -1904,6 +1905,8 @@ function LiveCell({ attempt, now }: { attempt: StudentResult["attempts"][number]
 
 const TIMELINE_TONE: Record<AttemptDetail["timeline"][number]["kind"], string> = {
   start: "bg-blue-500",
+  open: "border border-blue-400 bg-transparent",
+  blank: "bg-orange-500",
   answer: "bg-muted-foreground/40",
   edit: "bg-amber-500",
   completed: "bg-blue-500",
@@ -1917,6 +1920,33 @@ const CLOCK = new Intl.DateTimeFormat("vi-VN", {
   minute: "2-digit",
   second: "2-digit",
 });
+
+/** The questions left without an answer, and when each was in front of the student. */
+function BlankList({ blanks, labels }: { blanks: AttemptDetail["blanks"]; labels: string[] }) {
+  if (!blanks.length) return null;
+  const when = (at: string | null) => (at ? CLOCK.format(new Date(at)) : "");
+  return (
+    <div className="rounded-lg border border-orange-300 bg-orange-50 p-3 text-sm text-orange-950">
+      <p className="mb-1 font-semibold">Câu bỏ trống, không có đáp án</p>
+      <ul className="grid gap-0.5">
+        {blanks.map((b, i) => (
+          <li key={i}>
+            <b>
+              {labels[b.index] ?? `Câu ${b.index + 1}`}
+              {partText(b.statements)}
+            </b>
+            {": "}
+            {b.why === "unseen"
+              ? "bài kết thúc trước khi mở tới câu này"
+              : b.why === "unknown"
+                ? "không chọn đáp án (bài làm trước khi có ghi giờ mở câu)"
+                : `mở lúc ${when(b.openedAt)}, ${b.why === "time" ? "hết giờ" : "bài kết thúc"} lúc ${when(b.closedAt)}, không chọn đáp án`}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
 
 function AttemptDetailView({
   student,
@@ -2059,23 +2089,34 @@ function AttemptDetailView({
             </Button>
           </div>
           {tab === "timeline" ? (
-            <ol className="grid gap-1 text-sm">
-              {detail.timeline.map((e, i) => (
-                <li key={i} className="flex items-start gap-2">
-                  <span
-                    className={`mt-1.5 size-2 shrink-0 rounded-full ${TIMELINE_TONE[e.kind]}`}
-                  />
-                  <span className="w-16 shrink-0 font-mono text-xs text-muted-foreground">
-                    {CLOCK.format(new Date(e.at))}
-                  </span>
-                  <span
-                    className={e.kind === "edit" || e.kind === "violation" ? "font-medium" : ""}
-                  >
-                    {e.text}
-                  </span>
-                </li>
-              ))}
-            </ol>
+            <div className="grid gap-3">
+              {!paper && <BlankList blanks={detail.blanks} labels={detail.labels} />}
+              <ol className="grid gap-1 text-sm">
+                {detail.timeline.map((e, i) => (
+                  <li key={i} className="flex items-start gap-2">
+                    <span
+                      className={`mt-1.5 size-2 shrink-0 rounded-full ${TIMELINE_TONE[e.kind]}`}
+                    />
+                    <span className="w-16 shrink-0 font-mono text-xs text-muted-foreground">
+                      {CLOCK.format(new Date(e.at))}
+                    </span>
+                    <span
+                      className={
+                        e.kind === "blank"
+                          ? "font-medium text-orange-700"
+                          : e.kind === "open"
+                            ? "text-muted-foreground"
+                            : e.kind === "edit" || e.kind === "violation"
+                              ? "font-medium"
+                              : ""
+                      }
+                    >
+                      {e.text}
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            </div>
           ) : (
             <div className="grid gap-2">
               <PaperSummaryView questions={detail.questions} labels={detail.labels} />

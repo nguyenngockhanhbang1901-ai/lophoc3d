@@ -138,6 +138,11 @@ describe("student exam screens", () => {
       fireEvent.click(screen.getAllByRole("button", { name: "Nộp bài" }).at(-1)!),
     );
     await screen.findByText("Em đã nộp bài");
+    // when each question was first on screen goes along, for the teacher's timeline
+    const told = [...fns.attemptPulse.mock.calls, ...fns.submitAttempt.mock.calls].flatMap(
+      ([a]) => (a as { data: { opens?: { index: number }[] } }).data.opens ?? [],
+    );
+    expect(told.map((o) => o.index)).toEqual([0, 1]);
     expect(screen.getByText("7,5")).toBeTruthy();
   });
 

@@ -21,6 +21,7 @@ import {
   isLocalAttempt,
   loadBodies,
   recordAnswer,
+  recordOpens,
   reportViolation,
   saveLatest,
   skipStation,
@@ -222,6 +223,7 @@ export async function applyLocalEvents(
     try {
       if (e.type === "answer") await recordAnswer(attempt, e.index, e.answer, at);
       else if (e.type === "skip") await skipStation(attempt, e.stepNo, at, e.answer);
+      else if (e.type === "open") await recordOpens(attempt, [{ index: e.index, at }]);
       else if (e.type === "leave")
         await reportViolation(attempt, e.kind as ViolationKind, e.awayMs, at);
       else {

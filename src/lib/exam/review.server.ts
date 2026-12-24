@@ -5,6 +5,7 @@ import { assignedStudents, readSettings, scoreAttempt, type AttemptStatus } from
 import { loadAnswers, loadBodies, type AttemptRow } from "./attempt.server";
 import { examDb } from "./db.server";
 import type { StudentAnswer } from "./grading";
+import { blanks, isOpenMark, openings, type Blank } from "./openings";
 import { studentAnswerSchema } from "./assignment";
 import {
   answerLog,
@@ -86,6 +87,8 @@ export interface AttemptDetail {
   questions: ReviewQuestion[];
   log: LoggedAnswer[];
   timeline: TimelineEntry[];
+  /** questions and statements left without an answer, with when they were open */
+  blanks: Blank[];
 }
 
 /** Everything about one attempt, for its teacher. */
@@ -121,6 +124,38 @@ export async function teacherAttemptDetail(
   const scale = readSettings((a as { settings: unknown } | null)?.settings).scale;
   const labels = itemLabels(attempt.items.map((i) => i.kind));
   const log = answerLog(parseEvents(events ?? []), attempt.completed_all_at);
+  const questions = await questionsOf(attempt, scale);
+  const running = attempt.status === "in_progress";
+  // a paper collected long after its time was over ended with its time
+  const endedAt = new Date(
+    running
+      ? Date.now()
+      : Math.min(
+          Date.parse(attempt.finished_at ?? attempt.deadline_at),
+          Date.parse(attempt.deadline_at),
+        ),
+  ).toISOString();
+  const paper = !!readSettings((a as { settings: unknown } | null)?.settings).paper;
+  const opened = paper
+    ? []
+    : openings({
+        items: attempt.items,
+        startedAt: attempt.started_at,
+        endedAt,
+        marks: ((events ?? []) as { item_index: number; answer: unknown; at: string }[])
+          .filter((e) => isOpenMark(e.answer))
+          .map((e) => ({ index: e.item_index, at: new Date(e.at).toISOString() })),
+      });
+  const blank = paper
+    ? []
+    : blanks({
+        items: attempt.items,
+        answers: questions.map((q) => q.answer),
+        opened,
+        reached: attempt.reached_index,
+        endedAt,
+        running,
+      });
   return {
     id: attempt.id,
     attemptNo: attempt.attempt_no,
@@ -137,8 +172,9 @@ export async function teacherAttemptDetail(
     editCount: attempt.edit_count ?? 0,
     userAgent: attempt.user_agent ?? "",
     labels,
-    questions: await questionsOf(attempt, scale),
+    questions,
     log,
+    blanks: blank,
     timeline: attemptTimeline({
       startedAt: attempt.started_at,
       completedAllAt: attempt.completed_all_at,
@@ -146,6 +182,8 @@ export async function teacherAttemptDetail(
       status: attempt.status,
       labels,
       log,
+      opened,
+      blank,
       violations: (violations ?? []) as ViolationRow[],
       drops: (drops ?? []) as DropRow[],
     }),

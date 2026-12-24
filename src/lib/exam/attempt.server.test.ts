@@ -390,6 +390,8 @@ describe("looking back at attempts", () => {
     expect(d.timeline.map((e) => e.kind)).toContain("violation");
     expect(d.timeline.at(-1)!.kind).toBe("finish");
 
+    expect(d.blanks).toEqual([]);
+
     const r = await teacherAssignmentReport(OWNER, a.id);
     expect(r.attempts).toHaveLength(1);
     expect(r.edits).toHaveLength(1);

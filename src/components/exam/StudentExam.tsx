@@ -853,6 +853,30 @@ function ExamRunner({
     setTfStep(first < 0 ? 0 : first);
   }, [index, stationMode]);
 
+  // when each question was first in front of the student, told with the next signal, so the
+  // teacher can see it was opened even when nothing was chosen
+  const seen = useRef(new Set<number>());
+  const opens = useRef<{ index: number; t: number }[]>([]);
+  const shownNow = !!view && !result && !stationMode && questions.has(index);
+  useEffect(() => {
+    if (!shownNow || seen.current.has(index)) return;
+    seen.current.add(index);
+    if (local) local.opened(index);
+    else opens.current.push({ index, t: Date.now() });
+  }, [shownNow, index, local]);
+  /** what to send of it, and what to do once it has arrived */
+  const takeOpens = useCallback(() => {
+    const sent = [...opens.current];
+    return {
+      data: sent.length
+        ? { opens: sent.map((o) => ({ index: o.index, ago: Math.max(0, Date.now() - o.t) })) }
+        : {},
+      done: () => {
+        opens.current = opens.current.filter((o) => !sent.includes(o));
+      },
+    };
+  }, []);
+
   const finishRef = useRef<() => Promise<void>>(async () => undefined);
   const finish = useCallback(async () => {
     if (submitting.current) return;
@@ -867,7 +891,10 @@ function ExamRunner({
         )
           .then(() => pending.current.get(i) === a && pending.current.delete(i))
           .catch(() => undefined);
-      const r = await withTimeout(submitFn({ data: { token, attemptId, device } }), SUBMIT_MS);
+      const r = await withTimeout(
+        submitFn({ data: { token, attemptId, device, ...takeOpens().data } }),
+        SUBMIT_MS,
+      );
       if (r.status === "submitted" || r.status === "timeout") {
         setResult(r);
         if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
@@ -876,7 +903,7 @@ function ExamRunner({
       setError(message(e));
       submitting.current = false;
     }
-  }, [saveFn, submitFn, token, attemptId, device, closedByServer]);
+  }, [saveFn, submitFn, token, attemptId, device, closedByServer, takeOpens]);
 
   finishRef.current = finish;
   // time up: hand in automatically
@@ -961,8 +988,10 @@ function ExamRunner({
     if (!active) return;
     let stopped = false;
     const beat = () => {
-      withTimeout(pulseFn({ data: { token, attemptId, device } }), REQUEST_MS)
+      const told = takeOpens();
+      withTimeout(pulseFn({ data: { token, attemptId, device, ...told.data } }), REQUEST_MS)
         .then((r) => {
+          told.done();
           if (stopped) return;
           setOffline(false);
           setOfflineSince(null);
@@ -991,7 +1020,7 @@ function ExamRunner({
       window.removeEventListener("offline", noNetwork);
       window.removeEventListener("online", beat);
     };
-  }, [active, pulseFn, token, attemptId, device, closedByServer, local, noNetwork]);
+  }, [active, pulseFn, token, attemptId, device, closedByServer, local, noNetwork, takeOpens]);
 
   // leaving the exam: one violation per episode, whichever events signal it
   const awayRef = useRef(false);

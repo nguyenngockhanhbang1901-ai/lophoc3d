@@ -21,6 +21,8 @@ export const localEventSchema = z.discriminatedUnion("type", [
     kind: z.enum(["fullscreen_exit", "tab_hidden", "window_blur"]),
     awayMs: z.number().min(0).max(1e9).nullable(),
   }),
+  /** a question shown for the first time */
+  z.object({ type: z.literal("open"), at, index }),
   z.object({ type: z.literal("finish"), at }),
 ]);
 export type LocalEvent = z.infer<typeof localEventSchema>;

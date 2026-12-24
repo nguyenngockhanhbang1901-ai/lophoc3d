@@ -4,6 +4,7 @@
 // the Excel export all describe an attempt the same way.
 import type { AssignmentSettings, AttemptStatus, ItemResult } from "./assignment";
 import type { StudentAnswer } from "./grading";
+import { partText, type Blank, type Opening } from "./openings";
 import type { DrawnItem } from "./matrix";
 import {
   optionMediaOf,
@@ -201,7 +202,8 @@ export function answerLog(events: AnswerEvent[], completedAllAt: string | null):
 
 export interface TimelineEntry {
   at: string;
-  kind: "start" | "answer" | "edit" | "completed" | "violation" | "drop" | "finish";
+  kind:
+    "start" | "open" | "answer" | "blank" | "edit" | "completed" | "violation" | "drop" | "finish";
   text: string;
 }
 
@@ -241,6 +243,8 @@ export function attemptTimeline(input: {
   status: AttemptStatus;
   labels: string[];
   log: LoggedAnswer[];
+  opened?: Opening[];
+  blank?: Blank[];
   violations: { kind: string; at: string; counted: boolean }[];
   drops: {
     started_at: string;
@@ -251,6 +255,26 @@ export function attemptTimeline(input: {
   }[];
 }): TimelineEntry[] {
   const list: TimelineEntry[] = [{ at: input.startedAt, kind: "start", text: "Bắt đầu làm bài" }];
+  const label = (i: number) => input.labels[i] ?? `Câu ${i + 1}`;
+  for (const o of input.opened ?? [])
+    list.push({
+      at: o.at,
+      kind: "open",
+      text: `Mở ${label(o.index)}${partText(o.statement === null ? [] : [o.statement])}`,
+    });
+  for (const b of input.blank ?? []) {
+    if (!b.openedAt || !b.closedAt) continue;
+    const spent = seconds(ms(b.closedAt) - ms(b.openedAt));
+    list.push({
+      at: b.closedAt,
+      kind: "blank",
+      text: `${label(b.index)}${partText(b.statements)}: ${
+        b.why === "time"
+          ? `hết giờ của ${b.statements.length ? "ý" : "câu"} (${spent})`
+          : `bài kết thúc (đã mở ${spent})`
+      }, không chọn đáp án`,
+    });
+  }
   for (const l of input.log)
     list.push({
       at: l.at,
@@ -283,10 +307,13 @@ export function attemptTimeline(input: {
     start: 0,
     answer: 1,
     edit: 1,
-    completed: 2,
-    violation: 1,
-    drop: 1,
-    finish: 3,
+    blank: 2,
+    violation: 2,
+    drop: 2,
+    // a question opens at the very moment the one before it is over
+    open: 3,
+    completed: 4,
+    finish: 5,
   };
   return list.sort((a, b) => ms(a.at) - ms(b.at) || order[a.kind] - order[b.kind]);
 }

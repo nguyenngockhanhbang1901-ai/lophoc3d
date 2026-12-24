@@ -4,6 +4,7 @@
 import { examDb } from "./db.server";
 import {
   answerComplete,
+  questionFetchable,
   readSettings,
   scoreAttempt,
   studentAnswerSchema,
@@ -37,6 +38,7 @@ import {
   stationTotalMs,
   stepAnswered,
 } from "./station";
+import { OPEN_MARK } from "./openings";
 
 /** Seconds of network delay tolerated after the deadline for answers already on their way. */
 export const GRACE_MS = 5_000;
@@ -476,6 +478,28 @@ export async function recordAnswer(
     }
   }
   return { reachedIndex: reached, completedAll, editWarning: false, status: "in_progress" };
+}
+
+/**
+ * Keep when questions were first shown, beside the answers (the teacher's timeline reads them).
+ * "Chạy trạm" needs none: its times are in the paper. Never stops anything when it fails.
+ */
+export async function recordOpens(
+  attempt: AttemptRow,
+  opens: { index: number; at: number }[],
+): Promise<void> {
+  if (attempt.status !== "in_progress" || isStationAttempt(attempt.items)) return;
+  const start = new Date(attempt.started_at).getTime();
+  // the answer that opens a question may still be on its way: one ahead is fine
+  const rows = opens
+    .filter((o) => questionFetchable(o.index, attempt.reached_index, attempt.items.length))
+    .map((o) => ({
+      attempt_id: attempt.id,
+      item_index: o.index,
+      answer: OPEN_MARK,
+      at: new Date(Math.max(start, o.at)).toISOString(),
+    }));
+  if (rows.length) await examDb().from("exam_answer_events").insert(rows);
 }
 
 /**

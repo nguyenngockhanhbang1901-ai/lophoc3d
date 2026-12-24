@@ -679,9 +679,29 @@ export const skipStationStep = createServerFn({ method: "POST" })
     },
   );
 
+/** questions shown since the last signal, and how long ago (the phone's own clock is not trusted) */
+const opens = z
+  .array(
+    z.object({ index: z.number().int().min(0).max(199), ago: z.number().min(0).max(86_400_000) }),
+  )
+  .max(200)
+  .optional();
+async function keepOpens(
+  attempt: import("./attempt.server").AttemptRow,
+  list: { index: number; ago: number }[] | undefined,
+) {
+  if (!list?.length) return;
+  const { recordOpens } = await import("./attempt.server");
+  const now = Date.now();
+  await recordOpens(
+    attempt,
+    list.map((o) => ({ index: o.index, at: now - o.ago })),
+  ).catch(() => undefined);
+}
+
 /** The exam screen's "still here" signal; also how a lost connection is noticed. */
 export const attemptPulse = createServerFn({ method: "POST" })
-  .inputValidator(z.object({ token, attemptId: uuid, device }))
+  .inputValidator(z.object({ token, attemptId: uuid, device, opens }))
   .handler(
     async ({
       data,
@@ -689,7 +709,10 @@ export const attemptPulse = createServerFn({ method: "POST" })
       const { attempt, drop } = await ownAttempt(data.token, data.attemptId, data.device);
       // "chạy trạm": the teacher's live table follows the clock even when nobody answers
       const { syncStation } = await import("./attempt.server");
-      await syncStation(attempt).catch(() => undefined);
+      await Promise.all([
+        syncStation(attempt).catch(() => undefined),
+        keepOpens(attempt, data.opens),
+      ]);
       return { status: attempt.status, serverNow: new Date().toISOString(), drop };
     },
   );
@@ -715,7 +738,7 @@ export const reportLeave = createServerFn({ method: "POST" })
   );
 
 export const submitAttempt = createServerFn({ method: "POST" })
-  .inputValidator(z.object({ token, attemptId: uuid, device }))
+  .inputValidator(z.object({ token, attemptId: uuid, device, opens }))
   .handler(
     async ({
       data,
@@ -729,6 +752,7 @@ export const submitAttempt = createServerFn({ method: "POST" })
           correctCount: attempt.correct_count,
         };
       const late = Date.now() > new Date(attempt.deadline_at).getTime() + GRACE_MS;
+      await keepOpens(attempt, data.opens);
       const done = await finishAttempt(attempt, late ? "timeout" : "submitted");
       if (!done) {
         const again = await ownAttempt(data.token, data.attemptId);

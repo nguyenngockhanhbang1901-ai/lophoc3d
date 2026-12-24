@@ -362,6 +362,14 @@ export class LocalRun {
     return { violationCount: this.r.violations, maxWarnings, status: this.r.status };
   };
 
+  /** A question is in front of the student ("chạy trạm": the clock already tells). */
+  opened = (index: number) => {
+    if (this.finished || this.r.seconds) return;
+    this.add({ type: "open", at: this.elapsed(), index });
+    void this.persist();
+    void this.sync();
+  };
+
   /** Every few seconds: keep the time on the device, tell the server, never report a lost network. */
   pulse = async () => {
     if (!this.finished) void this.persist();

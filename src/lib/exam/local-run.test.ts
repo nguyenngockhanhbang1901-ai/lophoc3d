@@ -283,6 +283,40 @@ describe("a paper that goes on without a network", () => {
   });
 });
 
+describe("when each question was opened", () => {
+  it("is kept without a network, and the teacher sees the one left blank", async () => {
+    const p = phone();
+    const { id, run } = await p.start(seed());
+    p.net.up = false;
+    run.opened(0);
+    p.clock.now += 10_000;
+    await run.save(0, mc(1));
+    p.clock.now += 5_000;
+    run.opened(1);
+    p.clock.now += 24_000;
+    await run.submit(10);
+    p.net.up = true;
+    await run.whenSent();
+    const { teacherAttemptDetail } = await import("./review.server");
+    const d = await teacherAttemptDetail(OWNER, id);
+    const at = (s: number) => new Date(T0 + s * 1000).toISOString();
+    expect(d.timeline.map((e) => [Date.parse(e.at) - T0, e.kind])).toEqual([
+      [0, "start"],
+      [0, "open"],
+      [10_000, "answer"],
+      [15_000, "open"],
+      [39_000, "blank"],
+      [39_000, "finish"],
+    ]);
+    expect(d.blanks).toEqual([
+      { index: 1, statements: [], openedAt: at(15), closedAt: at(39), why: "end" },
+      { index: 2, statements: [], openedAt: null, closedAt: null, why: "unseen" },
+    ]);
+    // a mark is never taken for an answer
+    expect(await loadAnswers(id, 3)).toEqual([mc(1), null, null]);
+  });
+});
+
 describe("closing the page and opening it again", () => {
   it("counts as leaving once it was closed for a while, a quick reload does not", async () => {
     const p = phone();
