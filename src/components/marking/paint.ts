@@ -4,6 +4,7 @@ import {
   HAND,
   PHOTO,
   PRINT,
+  SOFT,
   WIDTH,
   layoutPaper,
   type Heading,
@@ -47,7 +48,9 @@ export async function paint(sheet: Sheet1, photo: Blob): Promise<HTMLCanvasEleme
     if (s.t === "path") {
       g.strokeStyle = s.color;
       g.lineWidth = s.w;
+      g.globalAlpha = s.soft ? SOFT : 1;
       g.stroke(new Path2D(s.d));
+      g.globalAlpha = 1;
     } else {
       g.fillStyle = s.color;
       g.font = fontOf(s.size, s.hand, s.bold);

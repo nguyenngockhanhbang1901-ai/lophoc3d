@@ -28,7 +28,8 @@ import {
   sheetFor,
   keyProblem as problemOf,
   SOLVE_ALL,
-  totalOf,
+  byHand,
+  paperTotal,
   vn,
   type Job,
   type Paper,
@@ -343,6 +344,8 @@ export function MarkingRoom({ id, onBack }: { id: string; onBack: () => void }) 
     put({
       ...newPaper(p.id, pages, p.at),
       studentId: p.studentId,
+      // a page more or less: the pen's strokes on the others stay where they are
+      ink: p.ink?.filter((s) => pages[s.page]?.path === p.pages[s.page]?.path),
     });
 
   const inClass = useMemo(() => new Set(roster.map((s) => s.id)), [roster]);
@@ -512,7 +515,7 @@ export function MarkingRoom({ id, onBack }: { id: string; onBack: () => void }) 
           papers: list.map((p) => ({
             studentId: p.studentId!,
             pages: p.pages.length,
-            score: outOfTen(totalOf(p.results, itemsFor(p))),
+            score: outOfTen(paperTotal(p, itemsFor(p))),
           })),
         },
       });
@@ -611,7 +614,7 @@ export function MarkingRoom({ id, onBack }: { id: string; onBack: () => void }) 
     </>
   );
   const row = (p: Paper, i: number) => {
-    const t = totalOf(p.results, itemsFor(p));
+    const t = paperTotal(p, itemsFor(p));
     const n = doubts(p);
     const name = nameFor(p) || `Bài ${i + 1}`;
     const key = p.studentId && inClass.has(p.studentId) ? p.studentId : p.id;
@@ -643,6 +646,7 @@ export function MarkingRoom({ id, onBack }: { id: string; onBack: () => void }) 
               {p.code && ` · mã ${p.code}`}
               {p.status === "done" && !p.studentId && " · chưa chọn học sinh"}
               {p.studentId && twice.has(p.studentId) && " · em này có hai bài"}
+              {p.status !== "done" && byHand(p) && " · có nét bút của bạn"}
               {marking.has(p.id) && " · đang chấm…"}
             </span>
             {other && other !== p.studentId && (
@@ -793,7 +797,8 @@ export function MarkingRoom({ id, onBack }: { id: string; onBack: () => void }) 
               </Button>
             </div>
             <p className="text-sm text-muted-foreground">
-              Mỗi em 1 trang; em viết nhiều hơn thì bấm Thêm trang ở tên em đó.
+              Bấm vào bài để viết, chấm bằng bút lúc nào cũng được, trước hoặc sau khi AI chấm. Mỗi
+              em 1 trang; em viết nhiều hơn thì bấm Thêm trang ở tên em đó.
               {roster.length > 0 &&
                 " Nút Chọn ảnh hoặc PDF nhận cả xấp bài, web đọc tên trên giấy để xếp vào đúng em."}{" "}
               Khi chấm, ảnh được gửi tới Google Gemini bằng khóa của bạn.

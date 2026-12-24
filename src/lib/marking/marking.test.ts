@@ -1,13 +1,16 @@
 import { describe, expect, it } from "vitest";
 import {
   applyReply,
+  byHand,
   confirmKey,
   guessStudent,
   jobSchema,
   keyProblem,
   newPaper,
+  onStroke,
   outOfTen,
   paperSchema,
+  paperTotal,
   parseRubric,
   recheck,
   rubricText,
@@ -343,5 +346,57 @@ describe("written solutions, step by step", () => {
     expect(applyReply(paper(), sheets, said([{ doc: "S", diem: 0.25 }]))!.results[0]!.sure).toBe(
       false,
     );
+  });
+});
+
+describe("the teacher's pen and the AI on one paper", () => {
+  const ink = [{ page: 0, color: "#c81e2b", w: 4, p: [100, 100, 300, 100] }];
+  const stamp = {
+    id: "m",
+    item: "",
+    page: 0,
+    kind: "check" as const,
+    x0: 0.5,
+    x1: 0.5,
+    y0: 0.5,
+    y1: 0.5,
+  };
+  it("without a key: stamped points add up out of ten, a written mark wins", () => {
+    const p = {
+      ...paper(),
+      marks: [
+        { ...stamp, points: 0.5 },
+        { ...stamp, id: "n", points: -0.25 },
+      ],
+    };
+    expect(paperTotal(p, [])).toEqual({ got: 0.25, max: 10 });
+    expect(paperTotal({ ...p, own: 7.5 }, [])).toEqual({ got: 7.5, max: 10 });
+    expect(paperTotal({ ...p, own: 40 }, []).got).toBe(10);
+    expect(byHand(p)).toBe(true);
+    expect(byHand(paper())).toBe(false);
+  });
+  it("the AI marking afterwards keeps the writing and pays nothing twice", () => {
+    const p = applyReply(
+      { ...paper(), ink, own: 2, marks: [{ ...stamp, points: 0.5 }] },
+      [sheet],
+      reply([{ id: "I.1", doc: "D" }]),
+    )!;
+    expect(p.ink).toEqual(ink);
+    expect(p.own).toBe(2);
+    expect(p.marks[0]).toEqual(stamp);
+    expect(paperTotal({ ...p, own: undefined }, sheet.items).got).toBe(0.25);
+    expect(paperSchema.safeParse(p).success).toBe(true);
+  });
+  it("the writing is drawn with the paper and can be rubbed out", () => {
+    const [one, two] = layoutPaper(
+      { ...paper(), ink },
+      [],
+      { title: "", name: "", date: "" },
+      () => 10,
+    );
+    expect(one!.shapes.filter((s) => s.t === "path" && s.w === 4)).toHaveLength(1);
+    expect(two!.shapes.filter((s) => s.t === "path" && s.w === 4)).toHaveLength(0);
+    expect(onStroke(ink[0]!, 200, 108)).toBe(true);
+    expect(onStroke(ink[0]!, 200, 140)).toBe(false);
   });
 });

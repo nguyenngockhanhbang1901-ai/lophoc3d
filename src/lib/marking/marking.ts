@@ -75,6 +75,8 @@ export const markSchema = z.object({
   y1: share,
   /** the step of a written solution this sign is about */
   step: z.number().int().min(0).max(19).optional(),
+  /** points the teacher stamped here, given or taken; they are added to the total */
+  points: z.number().min(-10).max(10).optional(),
 });
 export type Mark = z.infer<typeof markSchema>;
 export const resultSchema = z.object({
@@ -99,6 +101,17 @@ export const resultSchema = z.object({
     .optional(),
 });
 export type Result = z.infer<typeof resultSchema>;
+/** A stroke of the teacher's pen, in the drawing's units (the photo is 1000 wide, 0 is its top). */
+export const inkSchema = z.object({
+  page: z.number().int().min(0).max(30),
+  color: z.string().regex(/^#[0-9a-f]{6}$/),
+  w: z.number().min(0.5).max(60),
+  /** a marker one can read through */
+  soft: z.boolean().optional(),
+  p: z.array(z.number().min(-3000).max(20000)).min(2).max(6000),
+});
+export type Ink = z.infer<typeof inkSchema>;
+export const MAX_INK = 1500;
 export const paperSchema = z.object({
   id: z.string().uuid(),
   at: z.number(),
@@ -114,6 +127,9 @@ export const paperSchema = z.object({
   code: z.string().max(20),
   results: z.array(resultSchema).max(80),
   marks: z.array(markSchema).max(300),
+  ink: z.array(inkSchema).max(MAX_INK).optional(),
+  /** the mark the teacher wrote down, instead of the one added up */
+  own: points.optional(),
   comment: z.string().max(1200),
   /** the teacher has looked it through */
   checked: z.boolean(),
@@ -256,6 +272,29 @@ export function totalOf(results: readonly Result[], items: readonly Item[]): Tot
     got: cents(items.reduce((s, i) => s + (by.get(i.id) ?? 0), 0)),
     max: cents(items.reduce((s, i) => s + i.max, 0)),
   };
+}
+/** The teacher has written on it: pen, signs or a mark of their own. */
+export const byHand = (p: Paper) =>
+  p.own !== undefined || !!p.ink?.length || p.marks.some((m) => !m.item);
+/** The mark on a paper: the teacher's own, else questions and stamped points added up. */
+export function paperTotal(p: Paper, items: readonly Item[]): Total {
+  const t = totalOf(p.results, items);
+  const max = t.max || 10;
+  const stamped = p.marks.reduce((s, m) => s + (m.points ?? 0), 0);
+  return { got: Math.min(max, Math.max(0, p.own ?? cents(t.got + stamped))), max };
+}
+/** Near enough to a stroke to rub it out. */
+export function onStroke(s: Ink, x: number, y: number, reach = 14): boolean {
+  const r = reach + s.w / 2;
+  for (let i = 0; i < s.p.length; i += 2) {
+    const [ax, ay] = [s.p[i]!, s.p[i + 1]!];
+    const [bx, by] = [s.p[i + 2] ?? ax, s.p[i + 3] ?? ay];
+    const [dx, dy] = [bx - ax, by - ay];
+    const l = dx * dx + dy * dy;
+    const t = l ? Math.min(1, Math.max(0, ((x - ax) * dx + (y - ay) * dy) / l)) : 0;
+    if (Math.hypot(x - ax - t * dx, y - ay - t * dy) <= r) return true;
+  }
+  return false;
 }
 /** The mark out of ten, for the gradebook. */
 export function outOfTen(t: Total): number | null {
@@ -506,7 +545,9 @@ export function applyReply(paper: Paper, sheets: readonly Sheet[], text: string)
     };
   const by = new Map(said.map((c) => [idOf(rec(c)["id"]), rec(c)]));
   const results: Result[] = [];
-  const marks: Mark[] = [];
+  // everything the teacher wrote stays; stamped points give way to the questions' own, or the
+  // same answer would be paid twice
+  const marks: Mark[] = paper.marks.filter((m) => !m.item).map(({ points: _paid, ...m }) => m);
   for (const item of sheet.items) {
     const c = by.get(item.id);
     const got = str(c?.["doc"], 300);
@@ -593,6 +634,7 @@ const missedNote = (item: Item, got: string) =>
 
 /** Another code for a paper already read: answers with a key are compared again. */
 export function recheck(paper: Paper, items: readonly Item[]): Paper {
+  if (!paper.results.length) return paper; // marked by hand
   const had = new Map(paper.results.map((r) => [r.id, r]));
   return {
     ...paper,

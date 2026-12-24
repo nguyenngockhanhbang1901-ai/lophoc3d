@@ -36,7 +36,8 @@
   inset: 0;
   z-index: 50;
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   background: #e8edf4;
 }
 .review-body {
@@ -47,7 +48,7 @@
 .review-paper,
 .review-side {
   min-height: 0;
-  overflow-y: auto;
+  overflow: auto;
 }
 .review-side {
   border-left: 1px solid var(--border);
@@ -87,4 +88,11 @@
 }
 .camera-shot:active {
   background: #cbd5e1;
+}
+.review-wide {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+}
+.review-wide .review-side {
+  display: none;
 }

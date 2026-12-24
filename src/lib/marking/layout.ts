@@ -1,11 +1,23 @@
 // How a marked paper looks: the photo, red ticks and crosses on it, points and remarks in the
 // margin beside it, and the box with the mark on top of the first page. Pure: a list of strokes
 // and words that the screen (SVG) and the PDF (canvas) both draw. Units: the photo is 1000 wide.
-import { partOf, totalOf, vn, type Item, type Mark, type Paper } from "./marking";
+import { pathOf } from "@/lib/board/board";
+import {
+  byHand,
+  paperTotal,
+  partOf,
+  totalOf,
+  vn,
+  type Item,
+  type Mark,
+  type Paper,
+} from "./marking";
 
 export const PHOTO = 1000;
 export const MARGIN = 390;
 export const WIDTH = PHOTO + MARGIN;
+/** how much of a marker's colour shows */
+export const SOFT = 0.35;
 export const RED = "#c81e2b";
 export const GREEN = "#15803d";
 export const INK = "#1f2937";
@@ -13,7 +25,7 @@ export const HAND = '"Patrick Hand"';
 export const PRINT = '"Be Vietnam Pro", Arial, sans-serif';
 
 export type Shape =
-  | { t: "path"; d: string; color: string; w: number; mark?: string }
+  | { t: "path"; d: string; color: string; w: number; mark?: string; soft?: boolean }
   | {
       t: "text";
       x: number;
@@ -105,7 +117,8 @@ export function layoutPaper(
   let lastPage = 0;
   let lastY = 0;
   const told = new Set<string>();
-  for (const i of items) {
+  // a paper marked by hand says nothing about single questions
+  for (const i of paper.results.length ? items : []) {
     const r = byId.get(i.id);
     const own = paper.marks.filter((m) => m.item === i.id);
     const photoH = (p: number) => (paper.pages[p]!.h / paper.pages[p]!.w) * PHOTO;
@@ -179,7 +192,9 @@ export function layoutPaper(
     });
   }
 
-  const total = totalOf(paper.results, items);
+  const total = paperTotal(paper, items);
+  /** nothing given yet: the box stays empty for the teacher */
+  const open = paper.status !== "done" && !byHand(paper) && !paper.results.length;
   return paper.pages.map((page, n) => {
     const shapes: Shape[] = [];
     const photoH = (page.h / page.w) * PHOTO;
@@ -193,7 +208,7 @@ export function layoutPaper(
         shapes.push({ t: "text", x, y: 36, s, size: 19, color: INK, hand: false });
       small(22, "Điểm");
       small(626, "Lời phê");
-      const big = vn(total.got);
+      const big = open ? "" : vn(total.got);
       shapes.push({
         t: "text",
         x: 112,
@@ -204,13 +219,15 @@ export function layoutPaper(
         hand: true,
         mid: true,
       });
-      const rx = Math.max(56, measure(big, 66, true, false) / 2 + 20);
-      shapes.push({
-        t: "path",
-        d: `M${112 + rx * 0.7} ${62}C${112 + rx * 0.2} 38 ${112 - rx} 44 ${112 - rx} 84C${112 - rx} 126 ${112 + rx} 128 ${112 + rx} 84C${112 + rx} 56 ${112 + rx * 0.3} 46 ${112 - rx * 0.5} 52`,
-        color: RED,
-        w: 3.4,
-      });
+      if (!open) {
+        const rx = Math.max(56, measure(big, 66, true, false) / 2 + 20);
+        shapes.push({
+          t: "path",
+          d: `M${112 + rx * 0.7} ${62}C${112 + rx * 0.2} 38 ${112 - rx} 44 ${112 - rx} 84C${112 - rx} 126 ${112 + rx} 128 ${112 + rx} 84C${112 + rx} 56 ${112 + rx * 0.3} 46 ${112 - rx * 0.5} 52`,
+          color: RED,
+          w: 3.4,
+        });
+      }
       shapes.push({
         t: "text",
         x: 178,
@@ -255,6 +272,15 @@ export function layoutPaper(
         shapes.push({ t: "text", x: 626, y: 68 + k * 33, s, size: 30, color: RED, hand: true }),
       );
     }
+    for (const s of paper.ink ?? [])
+      if (s.page === n)
+        shapes.push({
+          t: "path",
+          d: pathOf(s.p.map((v, i) => (i % 2 ? Math.round((v + top) * 10) / 10 : v))),
+          color: s.color,
+          w: s.w,
+          ...(s.soft ? { soft: true } : {}),
+        });
     for (const m of paper.marks) {
       if (m.page !== n) continue;
       const { x, y } = signAt(m, photoH);
@@ -267,13 +293,14 @@ export function layoutPaper(
         if (x1 - x0 > 14) draw(wave(x0, x1, top + m.y1 * photoH + 3), 2.4);
       } else draw(ask(x, top + y, 1.1));
       // the points earned at this step, beside the sign as a teacher writes them
+      const stamp = m.step === undefined ? (m.points ?? 0) : 0;
       const earned = m.step === undefined ? 0 : (byId.get(m.item)?.steps?.[m.step]?.score ?? 0);
-      if (earned > 0)
+      if (earned > 0 || stamp)
         shapes.push({
           t: "text",
           x: Math.min(PHOTO - 48, x + (m.kind === "check" ? 38 : 28)),
           y: top + y + 20,
-          s: vn(earned),
+          s: stamp ? `${stamp > 0 ? "+" : "−"}${vn(Math.abs(stamp))}` : vn(earned),
           size: 28,
           color: RED,
           hand: true,
