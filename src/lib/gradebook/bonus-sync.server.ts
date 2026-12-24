@@ -5,7 +5,7 @@
 import { examDb } from "@/lib/exam/db.server";
 import { bonusTotals, examBonuses } from "@/lib/exam/counted.server";
 import { vnToday } from "@/lib/homeroom/periods";
-import { DEFAULT_POINTS, type BehaviorKind, type BonusRule } from "./scores";
+import { pointsOf, unitKind, type BehaviorKind, type BonusRule } from "./scores";
 
 export interface SyncBook {
   id: string;
@@ -66,7 +66,8 @@ export async function syncBonus(
   minus: number,
 ): Promise<void> {
   const db = examDb();
-  const points = { ...DEFAULT_POINTS, ...(book.bonus_rule?.points ?? {}) };
+  const points = pointsOf(book.bonus_rule);
+  const [riseBy, fallBy] = [unitKind(book.bonus_rule, true), unitKind(book.bonus_rule, false)];
   const [{ data: evs, error }, { data: row }, exams] = await Promise.all([
     db
       .from("hr_behavior_events")
@@ -97,10 +98,14 @@ export async function syncBonus(
     );
   const side = (positive: boolean) =>
     events
-      .filter((e) => (positive ? points[e.kind] > 0 : points[e.kind] < 0))
-      .map((e) => ({ id: e.id, weight: Math.abs(points[e.kind]), own: e.owner_id === ownerId }));
-  const up = planSide(side(true), r2(plus + converted - exam.plus), points.phat_bieu);
-  const down = planSide(side(false), r2(minus - exam.minus), -points.khong_lam_bai);
+      .filter((e) => (positive ? (points[e.kind] ?? 0) > 0 : (points[e.kind] ?? 0) < 0))
+      .map((e) => ({
+        id: e.id,
+        weight: Math.abs(points[e.kind] ?? 0),
+        own: e.owner_id === ownerId,
+      }));
+  const up = planSide(side(true), r2(plus + converted - exam.plus), riseBy?.points ?? 0);
+  const down = planSide(side(false), r2(minus - exam.minus), -(fallBy?.points ?? 0));
 
   const remove = [...up.remove, ...down.remove];
   if (remove.length) {
@@ -122,7 +127,10 @@ export async function syncBonus(
       subject: book.subject,
       note: "Sửa từ sổ điểm",
     }));
-  const add = [...make("phat_bieu", up.add), ...make("khong_lam_bai", down.add)];
+  const add = [
+    ...(riseBy ? make(riseBy.kind, up.add) : []),
+    ...(fallBy ? make(fallBy.kind, down.add) : []),
+  ];
   if (add.length) {
     const { error: e } = await db.from("hr_behavior_events").insert(add);
     if (e) throw new Error("Không lưu được ghi nhận");
@@ -157,9 +165,8 @@ export async function recordsFromManual(
     converted: number;
   }[],
 ): Promise<string[]> {
-  const points = { ...DEFAULT_POINTS, ...(book.bonus_rule?.points ?? {}) };
-  const up = points.phat_bieu;
-  const down = -points.khong_lam_bai;
+  const up = unitKind(book.bonus_rule, true)?.points ?? 0;
+  const down = -(unitKind(book.bonus_rule, false)?.points ?? 0);
   const changed: string[] = [];
   for (const b of rows) {
     if (!((up > 0 && b.plus >= up - 1e-9) || (down > 0 && b.minus >= down - 1e-9))) continue;

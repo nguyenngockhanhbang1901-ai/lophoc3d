@@ -2,7 +2,7 @@
 // in-class records, attendance and incidents add or subtract, and the total maps to a level.
 import { z } from "zod";
 import type { AbsenceRecord } from "./attendance";
-import type { BehaviorKind } from "@/lib/gradebook/scores";
+import type { BehaviorKind, BuiltInKind } from "@/lib/gradebook/scores";
 import type { Level } from "./evaluation";
 
 export const weeklyRuleSchema = z.object({
@@ -54,7 +54,7 @@ export interface WeekScore {
   lines: WeekLine[];
 }
 
-const BEHAVIOR_LINE: Record<BehaviorKind, string> = {
+const BEHAVIOR_LINE: Record<BuiltInKind, string> = {
   phat_bieu: "Phát biểu",
   len_bang: "Lên bảng",
   lam_tot: "Làm tốt nhiệm vụ",
@@ -78,8 +78,10 @@ export function weekScore(
   rule: WeeklyRule,
 ): WeekScore {
   const lines: WeekLine[] = [];
-  const counts = new Map<BehaviorKind, number>();
-  for (const k of behavior) counts.set(k, (counts.get(k) ?? 0) + 1);
+  const counts = new Map<BuiltInKind, number>();
+  // the teacher's own items belong to a subject's book, not to the class's weekly points
+  for (const k of behavior)
+    if (k in BEHAVIOR_LINE) counts.set(k as BuiltInKind, (counts.get(k as BuiltInKind) ?? 0) + 1);
   for (const [k, n] of counts) {
     let pts = n * rule[k];
     if (k === "phat_bieu" && rule.phat_bieu_cap > 0 && pts > rule.phat_bieu_cap)

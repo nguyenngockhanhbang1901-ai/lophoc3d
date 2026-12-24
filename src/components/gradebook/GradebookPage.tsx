@@ -43,7 +43,13 @@ import {
   type ExportSlot,
 } from "@/lib/gradebook/smas-plan";
 import { SmasExportDialog } from "./SmasExportDialog";
-import { effectiveValues, isNumeric, termAverage, totalBonus } from "@/lib/gradebook/scores";
+import {
+  bookItems,
+  effectiveValues,
+  isNumeric,
+  termAverage,
+  totalBonus,
+} from "@/lib/gradebook/scores";
 import { downloadTable, fileSafe } from "@/components/homeroom/sheets";
 import { BonusDialog, BookSettingsDialog, NewBookDialog, SmasImportDialog } from "./BookDialogs";
 import { BehaviorPanel } from "./BehaviorPanel";
@@ -452,6 +458,7 @@ export function GradebookPage() {
               query={query}
               note="Chạm một lần = một lần ghi nhận. Ghi nhận cũng hiện ở trang thi đua của giáo viên chủ nhiệm."
               onRecorded={() => void refreshBook()}
+              items={bookItems(data.book.bonusRule)}
             />
           </TabsContent>
         </Tabs>

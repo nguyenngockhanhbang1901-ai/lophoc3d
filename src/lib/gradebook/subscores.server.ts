@@ -8,7 +8,7 @@ import { examDb } from "@/lib/exam/db.server";
 import { bonusTotals, examBonuses } from "@/lib/exam/counted.server";
 import { periodRange, vnToday } from "@/lib/homeroom/periods";
 import {
-  DEFAULT_POINTS,
+  pointsOf,
   MAX_SUBS,
   addGreens,
   autoBonus,
@@ -266,7 +266,7 @@ export async function refreshBook(
     counts.set(e.student_id, c);
   }
   const bonus = new Map(((bonusRows.data ?? []) as BonusRow[]).map((b) => [b.student_id, b]));
-  const points = { ...DEFAULT_POINTS, ...(book.bonus_rule?.points ?? {}) };
+  const points = pointsOf(book.bonus_rule);
   const target = bonusColumn(book);
 
   // 1) automatic bonus and the green 10s it becomes

@@ -5,7 +5,14 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireOwner } from "@/lib/owner-middleware";
-import { totalBonus, type BehaviorKind, type BookColumn } from "@/lib/gradebook/scores";
+import {
+  bookItems,
+  labelOf,
+  totalBonus,
+  type BehaviorKind,
+  type BonusRule,
+  type BookColumn,
+} from "@/lib/gradebook/scores";
 import type { Level } from "./evaluation";
 import { DEFAULT_WEEKLY_RULE, weeklyRuleSchema, type WeeklyRule } from "./weekly";
 
@@ -156,6 +163,8 @@ export interface ClassEvent {
   studentId: string;
   day: string;
   kind: BehaviorKind;
+  /** as the subject's book names it */
+  label: string;
   subject: string;
 }
 
@@ -173,6 +182,15 @@ export const behaviorRange = createServerFn({ method: "POST" })
       .gte("day", data.from)
       .lte("day", data.to);
     if (error) throw new Error(NOT_READY);
+    const { data: books } = await (
+      await db()
+    )
+      .from("gb_books")
+      .select("subject,bonus_rule")
+      .eq("class_id", data.classId);
+    const items = ((books ?? []) as { subject: string; bonus_rule: BonusRule | null }[]).flatMap(
+      (b) => bookItems(b.bonus_rule).map((i) => ({ ...i, subject: b.subject })),
+    );
     return (
       (rows ?? []) as {
         id: string;
@@ -186,6 +204,10 @@ export const behaviorRange = createServerFn({ method: "POST" })
       studentId: r.student_id,
       day: r.day,
       kind: r.kind,
+      label: labelOf(
+        r.kind,
+        items.filter((i) => i.subject === r.subject),
+      ),
       subject: r.subject,
     }));
   });

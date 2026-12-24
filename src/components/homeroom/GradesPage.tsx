@@ -36,7 +36,7 @@ import {
   type Level,
   type SubjectResult,
 } from "@/lib/homeroom/evaluation";
-import { BEHAVIOR_LABEL, BEHAVIOR_POSITIVE, type BehaviorKind } from "@/lib/gradebook/scores";
+import { isGood } from "@/lib/gradebook/scores";
 import { commentPrompt, type StudentFacts } from "@/lib/homeroom/ai";
 import type { AbsenceRecord } from "@/lib/homeroom/attendance";
 import { AiKeyField, useHomeroomAi } from "./AiDraft";
@@ -195,8 +195,8 @@ export function GradesPage({ cls }: HomeroomContext) {
         speak++;
         continue;
       }
-      const label = BEHAVIOR_LABEL[e.kind as BehaviorKind];
-      const bag = BEHAVIOR_POSITIVE[e.kind as BehaviorKind] ? good : bad;
+      const label = e.label;
+      const bag = isGood(e.kind) ? good : bad;
       bag[label] = (bag[label] ?? 0) + 1;
     }
     const inc = incidents.filter((i) => i.studentId === studentId && inTerm(i.day));

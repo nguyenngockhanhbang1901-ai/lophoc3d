@@ -37,7 +37,6 @@ import {
 } from "@/lib/homeroom/periods";
 import { byGivenName, isActive } from "@/lib/homeroom/profiles";
 import { LEVELS, LEVEL_LABEL, type Level } from "@/lib/homeroom/evaluation";
-import { BEHAVIOR_LABEL, type BehaviorKind } from "@/lib/gradebook/scores";
 import { speakText, summarize, type ReportInput, type StudentSummary } from "@/lib/homeroom/report";
 import { errorText, type HomeroomContext } from "./HomeroomFrame";
 import { downloadTable, fileSafe, printPages, printTable } from "./sheets";
@@ -58,12 +57,8 @@ function weeksText(s: StudentSummary): string {
 }
 
 function process(s: StudentSummary): string {
-  const kinds = (Object.entries(s.kinds) as [BehaviorKind, number][]).filter(
-    ([k]) => k !== "phat_bieu",
-  );
-  return kinds.length
-    ? kinds.map(([k, n]) => `${BEHAVIOR_LABEL[k]} ${n}`).join("; ")
-    : "Không có ghi nhận";
+  const kinds = s.records.filter((r) => !r.speak);
+  return kinds.length ? kinds.map((r) => `${r.label} ${r.count}`).join("; ") : "Không có ghi nhận";
 }
 
 function absenceText(s: StudentSummary): string {
@@ -137,10 +132,7 @@ function factsOf(
 ): StudentFacts {
   const good: Record<string, number> = {};
   const bad: Record<string, number> = {};
-  for (const [k, n] of Object.entries(s.kinds) as [BehaviorKind, number][]) {
-    if (k === "phat_bieu") continue;
-    (["len_bang", "lam_tot"].includes(k) ? good : bad)[BEHAVIOR_LABEL[k]] = n;
-  }
+  for (const r of s.records) if (!r.speak) (r.good ? good : bad)[r.label] = r.count;
   return {
     period,
     subjects: [

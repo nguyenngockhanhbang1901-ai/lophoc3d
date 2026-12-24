@@ -6,7 +6,8 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireOwner } from "@/lib/owner-middleware";
 import {
-  BEHAVIOR_KINDS,
+  kindSchema,
+  shareItems,
   isNumeric,
   bonusRuleSchema,
   shownBonus,
@@ -211,6 +212,7 @@ export const createBook = createServerFn({ method: "POST" })
         semester: data.semester,
         school_year: data.schoolYear,
         columns: data.columns,
+        ...(await usualRule(context.userId)),
       })
       .select("id")
       .single();
@@ -218,6 +220,22 @@ export const createBook = createServerFn({ method: "POST" })
     if (error || !row) throw new Error(NOT_READY);
     return { id: (row as { id: string }).id };
   });
+
+/** A new book records the same things as the teacher's latest one with a list of its own. */
+async function usualRule(ownerId: string): Promise<{ bonus_rule?: BonusRule }> {
+  const { data } = await (
+    await db()
+  )
+    .from("gb_books")
+    .select("bonus_rule")
+    .eq("owner_id", ownerId)
+    .order("updated_at", { ascending: false })
+    .limit(20);
+  const rule = ((data ?? []) as { bonus_rule: BonusRule | null }[]).find(
+    (b) => b.bonus_rule?.items,
+  )?.bonus_rule;
+  return rule ? { bonus_rule: { ...rule, items: rule.items!.filter((i) => !i.off) } } : {};
+}
 
 export const updateBook = createServerFn({ method: "POST" })
   .middleware([requireOwner])
@@ -227,6 +245,8 @@ export const updateBook = createServerFn({ method: "POST" })
       columns: columnsSchema.optional(),
       bonusTarget: z.string().max(20).nullable().optional(),
       bonusRule: bonusRuleSchema.nullable().optional(),
+      /** the same list of things to record in every other book of the teacher */
+      everywhere: z.boolean().optional(),
     }),
   )
   .handler(async ({ data, context }) => {
@@ -300,6 +320,28 @@ export const updateBook = createServerFn({ method: "POST" })
     };
     for (const t of turn) await (t.split ? splitColumn : mergeColumn)(next, context.userId, t.key);
     await settle(next);
+    const items = data.bonusRule?.items;
+    if (data.everywhere && items) {
+      const { data: others } = await (
+        await db()
+      )
+        .from("gb_books")
+        .select("*")
+        .eq("owner_id", context.userId)
+        .neq("id", book.id);
+      const active = items.filter((i) => !i.off);
+      for (const o of (others ?? []) as (typeof book)[]) {
+        const rule = shareItems(o.bonus_rule, active);
+        const { error: e } = await (
+          await db()
+        )
+          .from("gb_books")
+          .update({ bonus_rule: rule })
+          .eq("id", o.id);
+        if (e) throw new Error("Đã lưu sổ này nhưng chưa chép được sang các sổ khác, hãy lưu lại");
+        await settle({ ...o, bonus_rule: rule });
+      }
+    }
     return { ok: true };
   });
 
@@ -721,6 +763,7 @@ export const importSmas = createServerFn({ method: "POST" })
           subject: data.subject,
           semester: data.semester,
           columns: data.columns,
+          ...(await usualRule(context.userId)),
         })
         .select("id")
         .single();
@@ -831,7 +874,7 @@ export const recordBehavior = createServerFn({ method: "POST" })
     z.object({
       classId: uuid,
       studentId: uuid,
-      kind: z.enum(BEHAVIOR_KINDS),
+      kind: kindSchema,
       subject: z.string().trim().max(60),
       day,
       note: z.string().trim().max(200).default(""),
@@ -918,7 +961,7 @@ export const setBehaviorCount = createServerFn({ method: "POST" })
     z.object({
       classId: uuid,
       studentId: uuid,
-      kind: z.enum(BEHAVIOR_KINDS),
+      kind: kindSchema,
       subject: z.string().trim().max(60),
       day,
       count: z.number().int().min(0).max(50),

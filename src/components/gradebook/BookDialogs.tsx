@@ -21,10 +21,9 @@ import {
   type BookData,
 } from "@/lib/gradebook/gradebook.functions";
 import {
-  BEHAVIOR_KINDS,
-  BEHAVIOR_LABEL,
-  BEHAVIOR_POSITIVE,
-  DEFAULT_POINTS,
+  bookItems,
+  editItems,
+  labelOf,
   DEFAULT_RULE,
   defaultColumns,
   formatNumber,
@@ -32,7 +31,8 @@ import {
   shownBonus,
   parseScore,
   subLabels,
-  type BonusRule,
+  type BehaviorKind,
+  type ItemEdit,
   type BookColumn,
 } from "@/lib/gradebook/scores";
 import { bookColumnsFrom, type SmasTab } from "@/lib/gradebook/smas";
@@ -47,6 +47,7 @@ import {
 } from "@/lib/gradebook/smas-plan";
 import { bulkChoices } from "./BulkEntryDialog";
 import { nameKey } from "@/lib/exam/accounts";
+import { BonusItems, itemsProblem, newKind, rowOf } from "./BonusItems";
 import { errorText, toBase64 } from "./files";
 import type { Student } from "./ScoreGrid";
 
@@ -602,7 +603,19 @@ export function BookSettingsDialog({
   const remove = useServerFn(deleteBook);
   const [columns, setColumns] = useState<BookColumn[]>(data.book.columns);
   const [target, setTarget] = useState<string>(data.book.bonusTarget ?? "");
-  const [rule, setRule] = useState<BonusRule>(data.book.bonusRule ?? DEFAULT_RULE);
+  const before = useMemo(() => bookItems(data.book.bonusRule), [data.book.bonusRule]);
+  const [rows, setRows] = useState<ItemEdit[]>(() =>
+    before.filter((i) => !i.off).map((i) => rowOf(i)),
+  );
+  const [everywhere, setEverywhere] = useState(false);
+  /** how often each thing was recorded this term */
+  const used = useMemo(() => {
+    const m = new Map<BehaviorKind, number>();
+    for (const c of Object.values(data.counts))
+      for (const [k, n] of Object.entries(c) as [BehaviorKind, number][])
+        m.set(k, (m.get(k) ?? 0) + n);
+    return m;
+  }, [data.counts]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const tx = columns.filter((c) => c.kind === "tx");
@@ -772,29 +785,26 @@ export function BookSettingsDialog({
               trừ đi phần trừ vượt quá 10 thì tự thành một điểm phụ 10 (tô xanh) ở cột nhận điểm
               cộng.
             </p>
-            <div className="grid grid-cols-2 gap-x-4 gap-y-1">
-              {BEHAVIOR_KINDS.map((k) => (
-                <label key={k} className="flex items-center justify-between gap-2">
-                  <span className={BEHAVIOR_POSITIVE[k] ? "text-emerald-700" : "text-red-700"}>
-                    {BEHAVIOR_LABEL[k]}
-                  </span>
-                  <Input
-                    aria-label={`Điểm mỗi lần ${BEHAVIOR_LABEL[k]}`}
-                    className="h-8 w-16 text-center"
-                    inputMode="decimal"
-                    defaultValue={formatPoints(rule.points?.[k] ?? DEFAULT_POINTS[k])}
-                    onBlur={(e) => {
-                      const n = Number(e.target.value.replace(",", ".").replace("−", "-"));
-                      if (!Number.isFinite(n) || n < -10 || n > 10) {
-                        e.target.value = formatPoints(rule.points?.[k] ?? DEFAULT_POINTS[k]);
-                        return;
-                      }
-                      setRule({ ...rule, points: { ...(rule.points ?? {}), [k]: n } });
-                    }}
-                  />
-                </label>
-              ))}
-            </div>
+            <BonusItems
+              before={before}
+              rows={rows}
+              used={(k) => used.get(k) ?? 0}
+              onChange={setRows}
+            />
+            <label className="flex items-start gap-2 border-t pt-2">
+              <input
+                type="checkbox"
+                className="mt-1"
+                checked={everywhere}
+                onChange={(e) => setEverywhere(e.target.checked)}
+              />
+              <span>
+                Dùng danh sách này cho tất cả sổ điểm của tôi
+                <span className="block text-xs text-muted-foreground">
+                  Tên mục và số điểm ở các sổ khác đổi theo. Lượt đã ghi trước đó vẫn được tính.
+                </span>
+              </span>
+            </label>
           </section>
 
           {error ? <p className="text-destructive">{error}</p> : null}
@@ -824,13 +834,17 @@ export function BookSettingsDialog({
               <Button
                 disabled={busy}
                 onClick={() => {
+                  const bad = itemsProblem(rows);
+                  if (bad) return setError(bad);
                   setBusy(true);
+                  const items = editItems(before, rows, (k) => (used.get(k) ?? 0) > 0, newKind);
                   void update({
                     data: {
                       bookId: data.book.id,
+                      everywhere,
                       columns,
                       bonusTarget: target || null,
-                      bonusRule: rule,
+                      bonusRule: { ...(data.book.bonusRule ?? DEFAULT_RULE), items },
                     },
                   })
                     .then(onSaved)
@@ -849,8 +863,6 @@ export function BookSettingsDialog({
     </Dialog>
   );
 }
-
-const formatPoints = (n: number) => (n > 0 ? `+${n}` : String(n)).replace(".", ",");
 
 // ---------- bonus / penalty of one student ----------
 
@@ -947,8 +959,8 @@ export function BonusDialog({
             <p className="font-medium">Ghi nhận học kỳ này (tự cộng/trừ theo Cài đặt sổ):</p>
             <p>
               {Object.entries(counts).length
-                ? (Object.entries(counts) as [keyof typeof BEHAVIOR_LABEL, number][])
-                    .map(([k, n]) => `${BEHAVIOR_LABEL[k]} ${n}`)
+                ? (Object.entries(counts) as [BehaviorKind, number][])
+                    .map(([k, n]) => `${labelOf(k, bookItems(data.book.bonusRule))} ${n}`)
                     .join(" · ")
                 : "Chưa có"}
             </p>

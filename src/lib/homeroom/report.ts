@@ -2,13 +2,13 @@
 // records, incidents, locked weekly levels and the scores entered during the period.
 import type { AbsenceRecord } from "./attendance";
 import type { BehaviorKind, BookColumn } from "@/lib/gradebook/scores";
-import { BEHAVIOR_POSITIVE } from "@/lib/gradebook/scores";
+import { isGood, labelOf } from "@/lib/gradebook/scores";
 import type { Level } from "./evaluation";
 import type { Range } from "./periods";
 
 export interface ReportInput {
   absences: AbsenceRecord[];
-  events: { studentId: string; day: string; kind: BehaviorKind; subject: string }[];
+  events: { studentId: string; day: string; kind: BehaviorKind; label?: string; subject: string }[];
   incidents: { studentId: string; day: string; type: "khen" | "vi_pham"; content: string }[];
   weekly: { studentId: string; weekStart: string; level: Level; points: number }[];
   books: {
@@ -35,7 +35,8 @@ export interface StudentSummary {
   speakBySubject: Record<string, number>;
   good: number;
   bad: number;
-  kinds: Partial<Record<BehaviorKind, number>>;
+  /** by the name it was recorded under */
+  records: { label: string; good: boolean; speak: boolean; count: number }[];
   khen: string[];
   viPham: string[];
   weeks: { weekStart: string; level: Level; points: number }[];
@@ -50,7 +51,7 @@ const empty = (): StudentSummary => ({
   speakBySubject: {},
   good: 0,
   bad: 0,
-  kinds: {},
+  records: [],
   khen: [],
   viPham: [],
   weeks: [],
@@ -79,8 +80,12 @@ export function summarize(
   for (const e of input.events) {
     const s = out.get(e.studentId);
     if (!s || !inR(e.day)) continue;
-    s.kinds[e.kind] = (s.kinds[e.kind] ?? 0) + 1;
-    if (BEHAVIOR_POSITIVE[e.kind]) s.good++;
+    const name = e.label ?? labelOf(e.kind);
+    const good = isGood(e.kind);
+    const had = s.records.find((r) => r.label === name && r.good === good);
+    if (had) had.count++;
+    else s.records.push({ label: name, good, speak: e.kind === "phat_bieu", count: 1 });
+    if (good) s.good++;
     else s.bad++;
     if (e.kind === "phat_bieu") {
       s.speak++;

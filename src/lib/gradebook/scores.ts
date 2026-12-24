@@ -62,7 +62,10 @@ export const isNumeric = (c: BookColumn) => c.kind === "tx" || c.kind === "gk" |
  */
 export function parseScore(text: string): number | null | "invalid" {
   // "7," (comma typed, no decimals yet) is 7,0
-  const t = text.trim().replace(",", ".").replace(/^(\d{1,2})\.$/, "$1");
+  const t = text
+    .trim()
+    .replace(",", ".")
+    .replace(/^(\d{1,2})\.$/, "$1");
   if (!t) return null;
   if (/^\d{2,3}$/.test(t)) {
     if (t === "10" || t === "100") return 10;
@@ -166,8 +169,15 @@ export const BEHAVIOR_KINDS = [
   "khong_chuan_bi",
   "mat_trat_tu",
 ] as const;
-export type BehaviorKind = (typeof BEHAVIOR_KINDS)[number];
-export const BEHAVIOR_LABEL: Record<BehaviorKind, string> = {
+export type BuiltInKind = (typeof BEHAVIOR_KINDS)[number];
+/** The six that were always there, and the teacher's own ("cong_…" adds, "tru_…" takes off). */
+export type BehaviorKind = BuiltInKind | `cong_${string}` | `tru_${string}`;
+const isBuiltIn = (k: string): k is BuiltInKind =>
+  (BEHAVIOR_KINDS as readonly string[]).includes(k);
+export const kindSchema = z.custom<BehaviorKind>(
+  (v) => typeof v === "string" && (isBuiltIn(v) || /^(cong|tru)_[a-z]{4,20}$/.test(v)),
+);
+export const BEHAVIOR_LABEL: Record<BuiltInKind, string> = {
   phat_bieu: "Phát biểu",
   len_bang: "Lên bảng",
   lam_tot: "Làm tốt nhiệm vụ",
@@ -176,7 +186,7 @@ export const BEHAVIOR_LABEL: Record<BehaviorKind, string> = {
   khong_chuan_bi: "Làm thiếu/chép thiếu bài",
   mat_trat_tu: "Mất trật tự",
 };
-export const BEHAVIOR_POSITIVE: Record<BehaviorKind, boolean> = {
+const POSITIVE: Record<BuiltInKind, boolean> = {
   phat_bieu: true,
   len_bang: true,
   lam_tot: true,
@@ -185,16 +195,36 @@ export const BEHAVIOR_POSITIVE: Record<BehaviorKind, boolean> = {
   mat_trat_tu: false,
 };
 
+/** Does a record of this kind add points? */
+export const isGood = (k: BehaviorKind): boolean =>
+  isBuiltIn(k) ? POSITIVE[k] : k.startsWith("cong_");
+
+/** One thing the teacher records in class, as named and weighed in this book. */
+export const bonusItemSchema = z.object({
+  kind: kindSchema,
+  label: z.string().trim().min(1).max(40),
+  points: z.number().min(-10).max(10),
+  /** no longer offered; what was recorded with it still counts under its old name */
+  off: z.boolean().optional(),
+});
+export type BonusItem = z.infer<typeof bonusItemSchema>;
+
 export const bonusRuleSchema = z.object({
   enabled: z.boolean(),
-  plusKinds: z.array(z.enum(BEHAVIOR_KINDS)),
+  plusKinds: z.array(kindSchema),
   plusEvery: z.number().int().min(1).max(50),
   plusStep: z.number().min(0.05).max(5),
-  minusKinds: z.array(z.enum(BEHAVIOR_KINDS)),
+  minusKinds: z.array(kindSchema),
   minusEvery: z.number().int().min(1).max(50),
   minusStep: z.number().min(0.05).max(5),
   /** points each record adds (or takes off) at once; missing kinds use DEFAULT_POINTS */
   points: z.record(z.enum(BEHAVIOR_KINDS), z.number().min(-10).max(10)).optional(),
+  /** the teacher's own list, once they changed it; it then decides names and points */
+  items: z
+    .array(bonusItemSchema)
+    .max(60)
+    .refine((l) => new Set(l.map((i) => i.kind)).size === l.length)
+    .optional(),
 });
 export type BonusRule = z.infer<typeof bonusRuleSchema>;
 
@@ -319,7 +349,7 @@ export function subValue(cells: SubCell[], mode: "avg" | "sum", net = 0): number
 }
 
 export type BonusPoints = Partial<Record<BehaviorKind, number>>;
-export const DEFAULT_POINTS: Record<BehaviorKind, number> = {
+export const DEFAULT_POINTS: Record<BuiltInKind, number> = {
   phat_bieu: 1,
   len_bang: 1,
   lam_tot: 2,
@@ -328,12 +358,90 @@ export const DEFAULT_POINTS: Record<BehaviorKind, number> = {
   mat_trat_tu: -1,
 };
 
+/** Everything this book records or once recorded, in the teacher's order. */
+export function bookItems(rule: BonusRule | null | undefined): BonusItem[] {
+  const l = rule?.items ?? [];
+  const had = new Set(l.map((i) => i.kind));
+  return [
+    ...l,
+    ...BEHAVIOR_KINDS.filter((k) => !had.has(k)).map((k) => ({
+      kind: k,
+      label: BEHAVIOR_LABEL[k],
+      points: rule?.points?.[k] ?? DEFAULT_POINTS[k],
+      ...(rule?.items ? { off: true } : {}),
+    })),
+  ];
+}
+export const pointsOf = (rule: BonusRule | null | undefined): BonusPoints =>
+  Object.fromEntries(bookItems(rule).map((i) => [i.kind, i.points]));
+export function labelOf(k: BehaviorKind, items: readonly BonusItem[] = []): string {
+  return items.find((i) => i.kind === k)?.label ?? (isBuiltIn(k) ? BEHAVIOR_LABEL[k] : "Mục khác");
+}
+/** The kind a typed rise (or fall) of the bonus is written down as. */
+export function unitKind(rule: BonusRule | null | undefined, good: boolean): BonusItem | null {
+  const l = bookItems(rule).filter((i) => !i.off && (good ? i.points > 0 : i.points < 0));
+  const usual = good ? "phat_bieu" : "khong_lam_bai";
+  return l.find((i) => i.kind === usual) ?? l[0] ?? null;
+}
+
+/** A row of the settings: what stood there before, and what the teacher typed. */
+export interface ItemEdit {
+  /** null: a new one */
+  was: BonusItem | null;
+  good: boolean;
+  label: string;
+  /** without a sign */
+  points: number;
+  /** a new name for records already made: only the wording changes, not the matter */
+  sameThing?: boolean;
+}
+/**
+ * The list after the teacher's changes. Records keep the meaning they were made with: an item
+ * renamed to something else after it was used stays, switched off, and a new one takes its place.
+ */
+export function editItems(
+  before: readonly BonusItem[],
+  rows: readonly ItemEdit[],
+  used: (k: BehaviorKind) => boolean,
+  newKind: (good: boolean) => BehaviorKind,
+): BonusItem[] {
+  const out: BonusItem[] = [];
+  const gone = new Map(before.map((i) => [i.kind, i]));
+  // what adds stands before what takes off, as on the buttons
+  for (const r of [...rows].sort((a, b) => Number(b.good) - Number(a.good))) {
+    const label = r.label.trim();
+    const points = r.good ? Math.abs(r.points) : -Math.abs(r.points);
+    const same =
+      r.was &&
+      (label === r.was.label || r.sameThing || (!isBuiltIn(r.was.kind) && !used(r.was.kind)));
+    if (r.was && same) gone.delete(r.was.kind);
+    out.push({ kind: r.was && same ? r.was.kind : newKind(r.good), label, points });
+  }
+  // taken off the list: kept for the records made with them; an own one never used just goes
+  for (const i of gone.values())
+    if (isBuiltIn(i.kind) || used(i.kind)) out.push({ ...i, off: true });
+  return out;
+}
+/** Another book of the teacher takes over the list, keeping what its own records need. */
+export function shareItems(theirs: BonusRule | null, items: readonly BonusItem[]): BonusRule {
+  const here = new Set(items.map((i) => i.kind));
+  return {
+    ...(theirs ?? DEFAULT_RULE),
+    items: [
+      ...items,
+      ...bookItems(theirs)
+        .filter((i) => !here.has(i.kind))
+        .map((i) => ({ ...i, off: true })),
+    ].slice(0, 60),
+  };
+}
+
 /** Every record counts at once: plus = sum of positive points, minus = sum of negative ones. */
 export function autoBonus(counts: Counts, points: BonusPoints): Bonus {
   let plus = 0;
   let minus = 0;
-  for (const k of BEHAVIOR_KINDS) {
-    const p = (points[k] ?? DEFAULT_POINTS[k]) * (counts[k] ?? 0);
+  for (const [k, n] of Object.entries(counts) as [BehaviorKind, number][]) {
+    const p = (points[k] ?? (isBuiltIn(k) ? DEFAULT_POINTS[k] : 0)) * n;
     if (p > 0) plus += p;
     else minus -= p;
   }

@@ -6,8 +6,9 @@ import { ChevronDown, Plus } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import { saveScores, type BookData } from "@/lib/gradebook/gradebook.functions";
 import {
-  BEHAVIOR_LABEL,
-  BEHAVIOR_POSITIVE,
+  bookItems,
+  isGood,
+  labelOf,
   effectiveValues,
   formatNumber,
   formatScore,
@@ -19,6 +20,7 @@ import {
   shownBonus,
   totalBonus,
   type BehaviorKind,
+  type BonusItem,
   type SubCell,
   type BookColumn,
   type Values,
@@ -58,7 +60,10 @@ export function studentValues(data: BookData) {
   return { raw, txt, bonus, totals, subs };
 }
 
-function countsText(c: Partial<Record<BehaviorKind, number>> | undefined): {
+function countsText(
+  c: Partial<Record<BehaviorKind, number>> | undefined,
+  items: BonusItem[],
+): {
   good: number;
   bad: number;
   title: string;
@@ -67,9 +72,9 @@ function countsText(c: Partial<Record<BehaviorKind, number>> | undefined): {
   let bad = 0;
   const parts: string[] = [];
   for (const [k, n] of Object.entries(c ?? {}) as [BehaviorKind, number][]) {
-    if (BEHAVIOR_POSITIVE[k]) good += n;
+    if (isGood(k)) good += n;
     else bad += n;
-    parts.push(`${BEHAVIOR_LABEL[k]}: ${n}`);
+    parts.push(`${labelOf(k, items)}: ${n}`);
   }
   return { good, bad, title: parts.join("\n") || "Chưa có ghi nhận" };
 }
@@ -98,6 +103,7 @@ export function ScoreGrid({
     [data, query],
   );
   const { raw, txt, bonus, totals, subs } = useMemo(() => studentValues(data), [data]);
+  const items = useMemo(() => bookItems(data.book.bonusRule), [data.book.bonusRule]);
   const [error, setError] = useState("");
   const tableRef = useRef<HTMLTableElement>(null);
 
@@ -174,7 +180,7 @@ export function ScoreGrid({
               const t = totals.get(s.id);
               const avg = termAverage(cols, eff);
               const shown = avg.average ?? avg.provisional;
-              const ct = countsText(data.counts[s.id]);
+              const ct = countsText(data.counts[s.id], items);
               return (
                 <tr
                   key={s.id}
