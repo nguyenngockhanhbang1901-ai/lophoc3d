@@ -19,6 +19,7 @@ import { Route as DieuKhienRouteImport } from './routes/dieu-khien'
 import { Route as GiaoBaiRouteImport } from './routes/giao-bai'
 import { Route as HocSinhRouteImport } from './routes/hoc-sinh'
 import { Route as LopThiRouteImport } from './routes/lop-thi'
+import { Route as LuyenThiRouteImport } from './routes/luyen-thi'
 import { Route as MaTranDeRouteImport } from './routes/ma-tran-de'
 import { Route as NganHangDeRouteImport } from './routes/ngan-hang-de'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
@@ -89,6 +90,11 @@ const HocSinhRoute = HocSinhRouteImport.update({
 const LopThiRoute = LopThiRouteImport.update({
   id: '/lop-thi',
   path: '/lop-thi',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LuyenThiRoute = LuyenThiRouteImport.update({
+  id: '/luyen-thi',
+  path: '/luyen-thi',
   getParentRoute: () => rootRouteImport,
 } as any)
 const MaTranDeRoute = MaTranDeRouteImport.update({
@@ -208,6 +214,7 @@ export interface FileRoutesByFullPath {
   '/giao-bai': typeof GiaoBaiRoute
   '/hoc-sinh': typeof HocSinhRoute
   '/lop-thi': typeof LopThiRoute
+  '/luyen-thi': typeof LuyenThiRoute
   '/ma-tran-de': typeof MaTranDeRoute
   '/ngan-hang-de': typeof NganHangDeRoute
   '/reset-password': typeof ResetPasswordRoute
@@ -241,6 +248,7 @@ export interface FileRoutesByTo {
   '/giao-bai': typeof GiaoBaiRoute
   '/hoc-sinh': typeof HocSinhRoute
   '/lop-thi': typeof LopThiRoute
+  '/luyen-thi': typeof LuyenThiRoute
   '/ma-tran-de': typeof MaTranDeRoute
   '/ngan-hang-de': typeof NganHangDeRoute
   '/reset-password': typeof ResetPasswordRoute
@@ -275,6 +283,7 @@ export interface FileRoutesById {
   '/giao-bai': typeof GiaoBaiRoute
   '/hoc-sinh': typeof HocSinhRoute
   '/lop-thi': typeof LopThiRoute
+  '/luyen-thi': typeof LuyenThiRoute
   '/ma-tran-de': typeof MaTranDeRoute
   '/ngan-hang-de': typeof NganHangDeRoute
   '/reset-password': typeof ResetPasswordRoute
@@ -310,6 +319,7 @@ export interface FileRouteTypes {
     | '/giao-bai'
     | '/hoc-sinh'
     | '/lop-thi'
+    | '/luyen-thi'
     | '/ma-tran-de'
     | '/ngan-hang-de'
     | '/reset-password'
@@ -343,6 +353,7 @@ export interface FileRouteTypes {
     | '/giao-bai'
     | '/hoc-sinh'
     | '/lop-thi'
+    | '/luyen-thi'
     | '/ma-tran-de'
     | '/ngan-hang-de'
     | '/reset-password'
@@ -376,6 +387,7 @@ export interface FileRouteTypes {
     | '/giao-bai'
     | '/hoc-sinh'
     | '/lop-thi'
+    | '/luyen-thi'
     | '/ma-tran-de'
     | '/ngan-hang-de'
     | '/reset-password'
@@ -410,6 +422,7 @@ export interface RootRouteChildren {
   GiaoBaiRoute: typeof GiaoBaiRoute
   HocSinhRoute: typeof HocSinhRoute
   LopThiRoute: typeof LopThiRoute
+  LuyenThiRoute: typeof LuyenThiRoute
   MaTranDeRoute: typeof MaTranDeRoute
   NganHangDeRoute: typeof NganHangDeRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
@@ -503,6 +516,13 @@ declare module '@tanstack/react-router' {
       path: '/lop-thi'
       fullPath: '/lop-thi'
       preLoaderRoute: typeof LopThiRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/luyen-thi': {
+      id: '/luyen-thi'
+      path: '/luyen-thi'
+      fullPath: '/luyen-thi'
+      preLoaderRoute: typeof LuyenThiRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/ma-tran-de': {
@@ -666,6 +686,7 @@ const rootRouteChildren: RootRouteChildren = {
   GiaoBaiRoute: GiaoBaiRoute,
   HocSinhRoute: HocSinhRoute,
   LopThiRoute: LopThiRoute,
+  LuyenThiRoute: LuyenThiRoute,
   MaTranDeRoute: MaTranDeRoute,
   NganHangDeRoute: NganHangDeRoute,
   ResetPasswordRoute: ResetPasswordRoute,

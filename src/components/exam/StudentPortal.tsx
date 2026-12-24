@@ -7,6 +7,7 @@ import {
   BookOpen,
   CalendarDays,
   Dumbbell,
+  GraduationCap,
   Home,
   KeyRound,
   Layers,
@@ -61,6 +62,10 @@ const PracticeWrong = lazyPart(
   () => import("./PracticeWrong"),
   (m) => m.PracticeWrong,
 );
+const StudentPrep = lazyPart(
+  () => import("../prep/StudentPrep"),
+  (m) => m.StudentPrep,
+);
 const MyBoards = lazyPart(
   () => import("../board/MyBoards"),
   (m) => m.MyBoards,
@@ -94,7 +99,17 @@ const FormulaCards = lazyPart(
   (m) => m.FormulaCards,
 );
 /** opened from a notice on the phone: /hoc-sinh?xem=<tab> */
-const TABS = ["home", "assigned", "homework", "practice", "cards", "history", "notices", "me"];
+const TABS = [
+  "home",
+  "assigned",
+  "homework",
+  "prep",
+  "practice",
+  "cards",
+  "history",
+  "notices",
+  "me",
+];
 function firstTab(): string {
   const want = new URLSearchParams(window.location.search).get("xem") ?? "";
   return TABS.includes(want) ? want : "home";
@@ -296,6 +311,7 @@ function Portal() {
     { key: "home", label: "Lớp học của tôi", icon: Home, badge: 0 },
     { key: "assigned", label: "Bài thi", icon: SquareCheck, badge: 0 },
     { key: "homework", label: "Bài tập về nhà", icon: NotebookPen, badge: 0 },
+    { key: "prep", label: "Luyện thi", icon: GraduationCap, badge: 0 },
     { key: "practice", label: "Luyện lại câu sai", icon: Dumbbell, badge: 0 },
     { key: "cards", label: "Thẻ công thức", icon: Layers, badge: 0 },
     { key: "history", label: "Kết quả học tập", icon: BarChart3, badge: 0 },
@@ -429,6 +445,9 @@ function Portal() {
             )}
             {tab === "homework" && (
               <StudentHomeworkList key={fixing ?? "all"} token={token} initial={fixing} />
+            )}
+            {tab === "prep" && (
+              <StudentPrep token={token} student={profile.username} className={profile.className} />
             )}
             {tab === "practice" && <PracticeWrong token={token} student={profile.username} />}
             {tab === "cards" && <FormulaCards token={token} />}

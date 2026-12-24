@@ -4,14 +4,12 @@ import { useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { ArrowRight, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { answerComplete, type StudentQuestion } from "@/lib/exam/assignment";
 import type { StudentAnswer } from "@/lib/exam/grading";
 import { checkPractice, myPractice, openPractice } from "@/lib/exam/insights.functions";
 import type { PracticeItem } from "@/lib/exam/practice.server";
-import { OPTION_LETTERS, STATEMENT_LETTERS } from "@/lib/exam/questions";
 import type { ReviewQuestion } from "@/lib/exam/review";
-import { ExamMath, OptionMediaView, QuestionMediaView } from "./ExamMath";
+import { AnswerQuestion, emptyAnswer } from "./AnswerQuestion";
 import { ReviewQuestionCard } from "./ExamReview";
 
 const message = (e: unknown) => (e instanceof Error ? e.message : "Có lỗi, hãy thử lại");
@@ -29,14 +27,6 @@ function writeDone(student: string, done: Set<string>) {
   } catch {
     /* private mode: the list simply starts again next time */
   }
-}
-
-function emptyAnswer(kind: StudentQuestion["kind"]): StudentAnswer {
-  return kind === "mcq"
-    ? { kind, choice: null }
-    : kind === "tf"
-      ? { kind, choices: [null, null, null, null] }
-      : { kind, text: "" };
 }
 
 export function PracticeWrong({ token, student }: { token: string; student: string }) {
@@ -155,70 +145,7 @@ export function PracticeWrong({ token, student }: { token: string; student: stri
           question &&
           answer && (
             <section className="rounded-xl border bg-card p-4">
-              <ExamMath text={question.stem} />
-              <QuestionMediaView media={question.media} />
-              {question.kind === "mcq" && answer.kind === "mcq" && (
-                <div className="mt-3 grid gap-2">
-                  {question.options.map((o, i) => (
-                    <button
-                      key={i}
-                      type="button"
-                      aria-pressed={answer.choice === i}
-                      onClick={() => setAnswer({ kind: "mcq", choice: i })}
-                      className={`flex gap-2 rounded-lg border p-3 text-left ${answer.choice === i ? "border-primary bg-blue-50 ring-1 ring-primary" : "hover:bg-muted"}`}
-                    >
-                      <b>{OPTION_LETTERS[i]}.</b>
-                      <span className="min-w-0 flex-1">
-                        <ExamMath text={o} />
-                        <OptionMediaView media={question.optionMedia?.[i]} />
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              )}
-              {question.kind === "tf" && answer.kind === "tf" && (
-                <div className="mt-3 grid gap-2">
-                  {question.statements.map((s, i) => (
-                    <div key={i} className="flex flex-wrap items-start gap-2 rounded-lg border p-3">
-                      <span className="flex min-w-0 flex-1 basis-52 gap-2">
-                        <b>{STATEMENT_LETTERS[i]})</b>
-                        <span className="min-w-0">
-                          <ExamMath text={s} />
-                          <OptionMediaView media={question.optionMedia?.[i]} />
-                        </span>
-                      </span>
-                      <span className="flex gap-1">
-                        {[true, false].map((v) => (
-                          <Button
-                            key={String(v)}
-                            size="sm"
-                            variant={answer.choices[i] === v ? "default" : "outline"}
-                            aria-pressed={answer.choices[i] === v}
-                            onClick={() =>
-                              setAnswer({
-                                kind: "tf",
-                                choices: answer.choices.map((c, k) => (k === i ? v : c)),
-                              } as StudentAnswer)
-                            }
-                          >
-                            {v ? "Đúng" : "Sai"}
-                          </Button>
-                        ))}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              )}
-              {question.kind === "short" && answer.kind === "short" && (
-                <Input
-                  className="mt-3 h-11 max-w-60"
-                  aria-label="Đáp số"
-                  placeholder="Đáp số"
-                  maxLength={50}
-                  value={answer.text}
-                  onChange={(e) => setAnswer({ kind: "short", text: e.target.value })}
-                />
-              )}
+              <AnswerQuestion question={question} answer={answer} onAnswer={setAnswer} />
             </section>
           )
         )}

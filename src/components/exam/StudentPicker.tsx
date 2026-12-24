@@ -20,6 +20,7 @@ export function StudentPicker({
   picked,
   onChange,
   disabled,
+  note,
 }: {
   classes: { id: string; name: string }[];
   /** editing an assignment: its own class only */
@@ -27,6 +28,8 @@ export function StudentPicker({
   picked: PickedStudent[];
   onChange: (next: PickedStudent[]) => void;
   disabled?: boolean | undefined;
+  /** null: picks across classes do not become one assignment per class here */
+  note?: null | undefined;
 }) {
   const load = useServerFn(listClassStudents);
   const choices = onlyClass ? classes.filter((c) => c.id === onlyClass) : classes;
@@ -165,7 +168,7 @@ export function StudentPicker({
               ))}
             </div>
           ))}
-          {byClass.length > 1 && (
+          {byClass.length > 1 && note !== null && (
             <p className="text-xs text-muted-foreground">
               Học sinh {byClass.length} lớp: web tạo {byClass.length} bài giao (mỗi lớp một bài,
               cùng đề và giờ), nên điểm về đúng lớp và sổ điểm của từng em.
