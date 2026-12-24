@@ -345,15 +345,42 @@ export async function addDrafts(owner: string, examId: string, ids: string[]): P
       note: "",
     }));
   if (!items.length) throw new Error("Chưa chọn câu nào");
+  return saveNew(owner, meta, items);
+}
+async function saveNew(
+  owner: string,
+  of: Pick<Batch, "title" | "grade">,
+  items: Batch["items"],
+): Promise<string> {
   const id = crypto.randomUUID();
   await saveBatch(owner, {
     id,
-    title: meta.title,
-    grade: meta.grade,
+    title: of.title,
+    grade: of.grade,
     createdAt: new Date().toISOString(),
     items,
   });
   return id;
+}
+/** Questions that come from elsewhere ("Sinh đề bằng AI"), some with a dạng toán already. */
+export async function addMadeDrafts(
+  owner: string,
+  of: Pick<Batch, "title" | "grade">,
+  list: { level: QuestionLevel; body: PrepQuestion["body"]; bankId: string | null }[],
+): Promise<string> {
+  mustBeWhole(list);
+  return saveNew(
+    owner,
+    of,
+    list.map(({ level, body, bankId }) => ({
+      id: crypto.randomUUID(),
+      level,
+      body,
+      place: bankId ? { bankId } : null,
+      by: "",
+      note: "",
+    })),
+  );
 }
 
 export async function labelDrafts(owner: string, id: string, labels: DraftLabel[]) {

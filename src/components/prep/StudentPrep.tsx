@@ -324,7 +324,7 @@ function Runner({
   const labels = itemLabels(paper.questions.map((x) => x.kind));
   return (
     <div className="mx-auto grid w-full max-w-3xl gap-4">
-      <header className="sticky top-14 z-10 flex items-center gap-3 rounded-xl border bg-card px-4 py-3 shadow-sm">
+      <header className="sticky top-[5.75rem] z-10 flex items-center gap-3 rounded-xl border bg-card px-4 py-3 shadow-sm md:top-14">
         <div className="min-w-0 flex-1">
           <p className="truncate font-semibold text-[color:var(--site-navy)]">{paper.title}</p>
           <p className="text-xs text-muted-foreground">

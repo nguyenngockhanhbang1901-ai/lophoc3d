@@ -33,6 +33,7 @@ import {
   Users,
   FileCheck2,
   Dumbbell,
+  Sparkles,
 } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -62,6 +63,7 @@ export type TeacherNavKey =
   | "word"
   | "homework"
   | "prep"
+  | "maker"
   | "offline"
   | "board"
   | "doctools"
@@ -100,6 +102,7 @@ const GROUPS: { title?: string; items: Item[] }[] = [
       { key: "word", label: "Tạo đề thi Word", icon: FileText, href: "/giao-bai#de-thi-word" },
       { key: "board", label: "Bảng viết & sửa bài", icon: Presentation, href: "/sua-bai" },
       { key: "homework", label: "Bài tập về nhà", icon: BookMarked, href: "/bai-tap-ve-nha" },
+      { key: "maker", label: "Sinh đề bằng AI", icon: Sparkles, href: "/sinh-de" },
       { key: "prep", label: "Luyện thi", icon: Dumbbell, href: "/luyen-thi" },
       { key: "doctools", label: "Xử lý văn bản", icon: FileType2, href: "/xu-ly-van-ban" },
       { key: "marking", label: "Chấm bài viết tay", icon: PenTool, href: "/cham-viet-tay" },

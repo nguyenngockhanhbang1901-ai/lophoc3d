@@ -12,7 +12,7 @@ import {
   type QuestionLevel,
 } from "./questions";
 
-const WRITING =
+export const WRITING =
   "Mọi công thức viết bằng LaTeX đặt giữa hai dấu $, số thập phân dùng dấu phẩy viết là {,} trong công thức. " +
   "Trong JSON, mỗi dấu \\ của LaTeX phải viết thành \\\\. ";
 
@@ -41,7 +41,8 @@ export function keyText(body: QuestionBody): string {
   if (d.kind === "tf") return d.correct.map((v) => (v === null ? "?" : v ? "Đ" : "S")).join("");
   return d.answers.filter(Boolean).join(" hoặc ");
 }
-function questionText(body: QuestionBody): string {
+/** The question without its key. */
+export function questionText(body: QuestionBody): string {
   const d = body.data;
   return [
     body.stem,

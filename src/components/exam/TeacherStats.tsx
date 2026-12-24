@@ -152,6 +152,13 @@ export function TeacherStats() {
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="font-bold">Theo bài học, yếu nhất ở trên</h2>
               {data.lessons.length > 0 && (
+                <Button asChild size="sm" variant="outline">
+                  <a href={`/sinh-de?kieu=sai${classId ? `&lop=${classId}` : ""}`}>
+                    AI ra bài mới từ câu sai nhiều
+                  </a>
+                </Button>
+              )}
+              {data.lessons.length > 0 && (
                 <Button
                   size="sm"
                   disabled={!classId || busy}

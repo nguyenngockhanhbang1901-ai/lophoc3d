@@ -15,14 +15,19 @@ import { guessLesson } from "@/lib/exam/lessons11";
 import { KIND_LABEL, LEVEL_LABEL, type QuestionLevel } from "@/lib/exam/questions";
 import { listTopics } from "@/lib/exam/topic-store";
 import type { BankRef, Topic } from "@/lib/exam/topics";
-import { askMarking, type MarkingAiInput } from "@/lib/marking/ai";
-import { askMarkingAi } from "@/lib/marking/marking.functions";
+import { freeGemini } from "@/lib/ai/gemini-free";
 import type { Batch, Draft, DraftLabel, Place } from "@/lib/prep/prep";
 import { acceptDrafts, removeDrafts, saveDraftLabels } from "@/lib/prep/prep.functions";
-import { readSort, shelfOf, SORT_BATCH, sortPrompt, type Shelf } from "@/lib/prep/sort-ai";
+import {
+  readSort,
+  shelfOf,
+  SORT_BATCH,
+  SORT_SYSTEM,
+  sortPrompt,
+  type Shelf,
+} from "@/lib/prep/sort-ai";
 
 const message = (e: unknown) => (e instanceof Error ? e.message : "Có lỗi, hãy thử lại");
-const pause = (ms: number) => new Promise((r) => window.setTimeout(r, ms));
 const labelOf = ({ id, level, place, by, note }: Draft): DraftLabel => ({
   id,
   level,
@@ -170,23 +175,6 @@ function BatchCard({
     [save, batch.id],
   );
 
-  async function ask(prompt: string): Promise<string> {
-    const data: MarkingAiInput = {
-      apiKey: ai.apiKey.trim(),
-      task: "sort",
-      model: "careful",
-      prompt,
-      images: [],
-    };
-    for (let turn = 0; ; turn++) {
-      let r = await askMarkingAi({ data });
-      if (r.locationBlocked) r = await askMarking(data);
-      if (!r.error) return r.text;
-      if (!r.busy || turn >= 2) throw new Error(r.error);
-      await pause(8000 * (turn + 1));
-    }
-  }
-
   /** Questions the teacher has already labelled are never sent again. */
   async function sort() {
     const todo = latest.current.filter((i) => i.by !== "teacher");
@@ -194,11 +182,19 @@ function BatchCard({
     if (!ai.apiKey.trim()) return setError("Hãy nhập API key Gemini trước.");
     setError("");
     let missed = 0;
+    const gemini = freeGemini(ai.apiKey);
     try {
       for (let i = 0; i < todo.length; i += SORT_BATCH) {
         const part = todo.slice(i, i + SORT_BATCH);
-        setBusy(`AI đang phân loại câu ${i + 1}–${i + part.length} trong ${todo.length} câu…`);
-        const labels = readSort(await ask(sortPrompt(shelf, part, batch.grade)), shelf, part);
+        const what = `Phân loại câu ${i + 1}–${i + part.length} trong ${todo.length} câu`;
+        setBusy(what);
+        const reply = await gemini.ask({
+          task: "sort",
+          system: SORT_SYSTEM,
+          prompt: sortPrompt(shelf, part, batch.grade),
+          onStatus: (t) => setBusy(`${what}. ${t}`),
+        });
+        const labels = readSort(reply.text, shelf, part);
         const got = labels.filter((l): l is DraftLabel => l !== null);
         missed += part.length - got.length;
         await apply(got);

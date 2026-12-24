@@ -74,7 +74,10 @@ export function TeacherPrep({ userId }: { userId: string }) {
   const [classes, setClasses] = useState<ClassRef[]>([]);
   const [drafts, setDrafts] = useState<Batch[] | null>(null);
   const [grade, setGrade] = useState<Grade>("11");
-  const [view, setView] = useState<"exams" | "drafts">("exams");
+  const [view, setView] = useState<"exams" | "drafts">(() =>
+    // "Sinh đề bằng AI" opens the drafts it made: /luyen-thi?nhap=1
+    new URLSearchParams(window.location.search).has("nhap") ? "drafts" : "exams",
+  );
   const [adding, setAdding] = useState(false);
   const [dialog, setDialog] = useState<{
     kind: "settings" | "questions" | "results" | "delete";
@@ -142,6 +145,9 @@ export function TeacherPrep({ userId }: { userId: string }) {
             Học sinh làm mỗi đề bao nhiêu lần cũng được. Điểm không vào sổ điểm.
           </p>
         </div>
+        <Button variant="outline" asChild>
+          <a href="/sinh-de">Sinh đề bằng AI</a>
+        </Button>
         <Button onClick={() => setAdding(true)}>
           <FileUp />
           Đưa đề lên

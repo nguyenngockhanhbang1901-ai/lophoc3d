@@ -23,6 +23,7 @@ import { Route as LuyenThiRouteImport } from './routes/luyen-thi'
 import { Route as MaTranDeRouteImport } from './routes/ma-tran-de'
 import { Route as NganHangDeRouteImport } from './routes/ngan-hang-de'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
+import { Route as SinhDeRouteImport } from './routes/sinh-de'
 import { Route as SoDiemRouteImport } from './routes/so-diem'
 import { Route as SoanBaiRouteImport } from './routes/soan-bai'
 import { Route as SuaBaiRouteImport } from './routes/sua-bai'
@@ -110,6 +111,11 @@ const NganHangDeRoute = NganHangDeRouteImport.update({
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
   id: '/reset-password',
   path: '/reset-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SinhDeRoute = SinhDeRouteImport.update({
+  id: '/sinh-de',
+  path: '/sinh-de',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SoDiemRoute = SoDiemRouteImport.update({
@@ -218,6 +224,7 @@ export interface FileRoutesByFullPath {
   '/ma-tran-de': typeof MaTranDeRoute
   '/ngan-hang-de': typeof NganHangDeRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/sinh-de': typeof SinhDeRoute
   '/so-diem': typeof SoDiemRoute
   '/soan-bai': typeof SoanBaiRoute
   '/sua-bai': typeof SuaBaiRoute
@@ -252,6 +259,7 @@ export interface FileRoutesByTo {
   '/ma-tran-de': typeof MaTranDeRoute
   '/ngan-hang-de': typeof NganHangDeRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/sinh-de': typeof SinhDeRoute
   '/so-diem': typeof SoDiemRoute
   '/soan-bai': typeof SoanBaiRoute
   '/sua-bai': typeof SuaBaiRoute
@@ -287,6 +295,7 @@ export interface FileRoutesById {
   '/ma-tran-de': typeof MaTranDeRoute
   '/ngan-hang-de': typeof NganHangDeRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/sinh-de': typeof SinhDeRoute
   '/so-diem': typeof SoDiemRoute
   '/soan-bai': typeof SoanBaiRoute
   '/sua-bai': typeof SuaBaiRoute
@@ -323,6 +332,7 @@ export interface FileRouteTypes {
     | '/ma-tran-de'
     | '/ngan-hang-de'
     | '/reset-password'
+    | '/sinh-de'
     | '/so-diem'
     | '/soan-bai'
     | '/sua-bai'
@@ -357,6 +367,7 @@ export interface FileRouteTypes {
     | '/ma-tran-de'
     | '/ngan-hang-de'
     | '/reset-password'
+    | '/sinh-de'
     | '/so-diem'
     | '/soan-bai'
     | '/sua-bai'
@@ -391,6 +402,7 @@ export interface FileRouteTypes {
     | '/ma-tran-de'
     | '/ngan-hang-de'
     | '/reset-password'
+    | '/sinh-de'
     | '/so-diem'
     | '/soan-bai'
     | '/sua-bai'
@@ -426,6 +438,7 @@ export interface RootRouteChildren {
   MaTranDeRoute: typeof MaTranDeRoute
   NganHangDeRoute: typeof NganHangDeRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
+  SinhDeRoute: typeof SinhDeRoute
   SoDiemRoute: typeof SoDiemRoute
   SoanBaiRoute: typeof SoanBaiRoute
   SuaBaiRoute: typeof SuaBaiRoute
@@ -544,6 +557,13 @@ declare module '@tanstack/react-router' {
       path: '/reset-password'
       fullPath: '/reset-password'
       preLoaderRoute: typeof ResetPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sinh-de': {
+      id: '/sinh-de'
+      path: '/sinh-de'
+      fullPath: '/sinh-de'
+      preLoaderRoute: typeof SinhDeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/so-diem': {
@@ -690,6 +710,7 @@ const rootRouteChildren: RootRouteChildren = {
   MaTranDeRoute: MaTranDeRoute,
   NganHangDeRoute: NganHangDeRoute,
   ResetPasswordRoute: ResetPasswordRoute,
+  SinhDeRoute: SinhDeRoute,
   SoDiemRoute: SoDiemRoute,
   SoanBaiRoute: SoanBaiRoute,
   SuaBaiRoute: SuaBaiRoute,

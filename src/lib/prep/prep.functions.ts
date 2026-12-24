@@ -2,8 +2,10 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireOwner } from "@/lib/owner-middleware";
 import { studentAnswerSchema } from "@/lib/exam/assignment";
+import { questionBodySchema } from "@/lib/exam/questions";
 import {
   draftLabelSchema,
+  GRADES,
   levelSchema,
   placeSchema,
   prepQuestionSchema,
@@ -80,6 +82,22 @@ export const makeDrafts = createServerFn({ method: "POST" })
   .inputValidator(z.object({ id, questions: ids }))
   .handler(async ({ data, context }) => ({
     id: await (await server()).addDrafts(context.userId, data.id, data.questions),
+  }));
+
+export const makeOtherDrafts = createServerFn({ method: "POST" })
+  .middleware([requireOwner])
+  .inputValidator(
+    z.object({
+      title: z.string().trim().min(1).max(150),
+      grade: z.enum(GRADES),
+      questions: z
+        .array(z.object({ level: levelSchema, body: questionBodySchema, bankId: id.nullable() }))
+        .min(1)
+        .max(200),
+    }),
+  )
+  .handler(async ({ data, context }) => ({
+    id: await (await server()).addMadeDrafts(context.userId, data, data.questions),
   }));
 
 export const saveDraftLabels = createServerFn({ method: "POST" })

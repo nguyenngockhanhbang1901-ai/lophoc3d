@@ -6,13 +6,14 @@ import { AiKeyField, useHomeroomAi } from "@/components/homeroom/AiDraft";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { askMarking, type MarkingAiInput } from "@/lib/marking/ai";
-import { askMarkingAi } from "@/lib/marking/marking.functions";
+import { freeGemini } from "@/lib/ai/gemini-free";
 import type { QuestionBody, QuestionRow } from "@/lib/exam/questions";
 import {
+  CHECK_SYSTEM,
   checkPrompt,
   readCheck,
   readSimilar,
+  SIMILAR_SYSTEM,
   similarPrompt,
   type Checked,
   type NewQuestion,
@@ -20,7 +21,7 @@ import {
 import { QuestionView } from "./ExamMath";
 
 /** The picture as a JPEG the AI can read; none for a 3D model. */
-async function pictureOf(body: QuestionBody): Promise<string[]> {
+export async function pictureOf(body: QuestionBody): Promise<string[]> {
   if (body.media?.kind !== "image") return [];
   try {
     const img = new Image();
@@ -61,28 +62,37 @@ export function SimilarQuestions({
   const [error, setError] = useState("");
   const closed = useRef(false);
 
-  async function ask(q: Omit<MarkingAiInput, "apiKey" | "model">) {
-    const data = { ...q, model: "careful" as const, apiKey: ai.apiKey.trim() };
-    let r = await askMarkingAi({ data }).catch(() => ({
-      text: "",
-      error: "Không gửi được yêu cầu, hãy kiểm tra mạng.",
-      locationBlocked: false,
-    }));
-    if (r.locationBlocked) r = { locationBlocked: false, ...(await askMarking(data)) };
-    if (r.error) throw new Error(r.error);
-    return r.text;
-  }
   async function make() {
     if (!ai.apiKey.trim()) return setError("Hãy nhập API key Gemini trước.");
     setError("");
+    const gemini = freeGemini(ai.apiKey);
+    const ask = async (
+      task: "write" | "check",
+      system: string,
+      prompt: string,
+      images: string[],
+      what: string,
+    ) =>
+      (
+        await gemini.ask({
+          task,
+          system,
+          prompt,
+          images,
+          onStatus: (t) => setBusy(`${what}. ${t}`),
+          stopped: () => closed.current,
+        })
+      ).text;
     setBusy("AI đang soạn câu mới, có thể mất khoảng một phút…");
     try {
       const made = readSimilar(
-        await ask({
-          task: "similar",
-          prompt: similarPrompt(question.body, question.level, lesson, count, wishes),
-          images: await pictureOf(question.body),
-        }),
+        await ask(
+          "write",
+          SIMILAR_SYSTEM,
+          similarPrompt(question.body, question.level, lesson, count, wishes),
+          await pictureOf(question.body),
+          "Đang soạn câu mới",
+        ),
         question.body,
       ).slice(0, count);
       if (!made.length) throw new Error("AI chưa soạn được câu nào dùng được. Hãy thử lại.");
@@ -95,11 +105,13 @@ export function SimilarQuestions({
       setList(fresh);
       setBusy("Đang giải lại từng câu để kiểm tra đáp án…");
       const bodies = made.map((m) => m.body);
-      const checks = await ask({
-        task: "check",
-        prompt: checkPrompt(bodies),
-        images: made.some((m) => m.figure) ? await pictureOf(question.body) : [],
-      })
+      const checks = await ask(
+        "check",
+        CHECK_SYSTEM,
+        checkPrompt(bodies),
+        made.some((m) => m.figure) ? await pictureOf(question.body) : [],
+        "Đang giải lại để kiểm tra đáp án",
+      )
         .then((t) => readCheck(t, bodies))
         .catch((): Checked[] => bodies.map(() => ({ kind: "unchecked" })));
       setList(fresh.map((m, i) => ({ ...m, check: checks[i]!, keep: checks[i]!.kind === "same" })));
