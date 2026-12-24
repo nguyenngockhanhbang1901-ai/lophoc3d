@@ -1,0 +1,407 @@
+# I. Ứng dụng đạo hàm để khảo sát và vẽ đồ thị hàm số
+## 1. Tính đơn điệu và cực trị của hàm số
+- Đơn điệu và dấu của đạo hàm
+  - $f'(x)>0$ với mọi $x\in K$: $f$ đồng biến trên $K$
+  - $f'(x)<0$ với mọi $x\in K$: $f$ nghịch biến trên $K$
+  - Vẫn đúng khi $f'(x)=0$ tại hữu hạn điểm của $K$ và không đổi dấu
+- Các bước xét tính đơn điệu
+  - Bước 1: Tìm tập xác định
+  - Bước 2: Tính $f'(x)$, tìm các điểm $f'(x)=0$ hoặc không tồn tại
+  - Bước 3: Lập bảng biến thiên
+  - Bước 4: Kết luận trên từng khoảng
+- Cực trị
+  - Cực đại tại $x_0$: $f(x)<f(x_0)$ với mọi $x\ne x_0$ gần $x_0$
+  - Cực tiểu tại $x_0$: $f(x)>f(x_0)$ với mọi $x\ne x_0$ gần $x_0$
+  - Phân biệt: điểm cực trị của hàm số ($x_0$), giá trị cực trị ($f(x_0)$), điểm cực trị của đồ thị $(x_0;f(x_0))$
+- Tìm cực trị
+  - $f'(x)$ đổi dấu từ $+$ sang $-$ qua $x_0$: cực đại
+  - $f'(x)$ đổi dấu từ $-$ sang $+$ qua $x_0$: cực tiểu
+  - $f'(x_0)=0$ mà $f'$ không đổi dấu: không có cực trị tại $x_0$
+- Lưu ý
+  - Không viết hợp các khoảng đơn điệu, dùng “và” hoặc dấu phẩy
+  - Hàm số có thể đạt cực trị tại điểm không có đạo hàm, ví dụ $y=|x|$ tại $x=0$
+- Bài toán tham số
+  - Bậc ba đồng biến trên $\mathbb R$ (hệ số $a>0$): $\Delta_{y'}\le0$
+  - Bậc ba có hai cực trị: $y'=0$ có hai nghiệm phân biệt
+  - $y=\dfrac{ax+b}{cx+d}$: xét dấu $ad-bc$
+## 2. Giá trị lớn nhất và giá trị nhỏ nhất của hàm số
+- Định nghĩa
+  - $M=\max\limits_Df(x)$: $f(x)\le M$ với mọi $x\in D$ và có $x_0\in D$ để $f(x_0)=M$
+  - $m=\min\limits_Df(x)$: $f(x)\ge m$ với mọi $x\in D$ và có $x_0\in D$ để $f(x_0)=m$
+- Trên đoạn $[a;b]$
+  - Hàm số liên tục trên đoạn luôn có GTLN, GTNN
+  - Bước 1: Tìm các điểm $x_i\in(a;b)$ mà $f'(x_i)=0$ hoặc không tồn tại
+  - Bước 2: Tính $f(x_i)$, $f(a)$, $f(b)$
+  - Bước 3: So sánh, lấy số lớn nhất và số nhỏ nhất
+- Trên khoảng, nửa khoảng
+  - Lập bảng biến thiên rồi kết luận
+  - Có thể không có GTLN hoặc GTNN
+- Phân biệt với cực trị
+  - Cực trị so sánh với các điểm lân cận
+  - GTLN, GTNN so sánh trên toàn tập đang xét
+- Bài toán tham số
+  - $f(x)\le m$ với mọi $x\in D\Leftrightarrow m\ge\max\limits_Df(x)$
+  - $f(x)\ge m$ với mọi $x\in D\Leftrightarrow m\le\min\limits_Df(x)$
+  - Phát biểu trên dùng khi GTLN, GTNN tồn tại
+## 3. Đường tiệm cận của đồ thị hàm số
+- Tiệm cận ngang $y=y_0$
+  - $\lim\limits_{x\to+\infty}f(x)=y_0$ hoặc $\lim\limits_{x\to-\infty}f(x)=y_0$
+  - Có nhiều nhất hai tiệm cận ngang
+- Tiệm cận đứng $x=x_0$
+  - Ít nhất một giới hạn một bên tại $x_0$ bằng $+\infty$ hoặc $-\infty$
+  - Thường tìm ở nghiệm của mẫu, phải kiểm tra tử
+- Tiệm cận xiên $y=ax+b$ $(a\ne0)$
+  - $\lim\limits_{x\to+\infty}[f(x)-(ax+b)]=0$ hoặc khi $x\to-\infty$
+  - $a=\lim\limits_{x\to\pm\infty}\dfrac{f(x)}x$; $b=\lim\limits_{x\to\pm\infty}[f(x)-ax]$
+- Hàm số $y=\dfrac{ax+b}{cx+d}$ $(c\ne0,\ ad-bc\ne0)$
+  - Tiệm cận đứng $x=-\dfrac dc$
+  - Tiệm cận ngang $y=\dfrac ac$
+- Hàm số $y=\dfrac{ax^2+bx+c}{px+q}$ $(a,p\ne0)$
+  - Chia đa thức: $y=mx+n+\dfrac r{px+q}$
+  - $r\ne0$: tiệm cận đứng $x=-\dfrac qp$, tiệm cận xiên $y=mx+n$
+- Dạng bài
+  - Đọc tiệm cận từ bảng biến thiên, đồ thị
+  - Mẫu có căn: kiểm tra nghiệm của mẫu có thuộc miền đang xét không
+## 4. Khảo sát sự biến thiên và vẽ đồ thị của hàm số
+- Sơ đồ khảo sát
+  - 1. Tập xác định
+  - 2. Sự biến thiên: $y'$, khoảng đơn điệu, cực trị, giới hạn, tiệm cận, bảng biến thiên
+  - 3. Đồ thị: giao với các trục, tâm đối xứng, vài điểm khác
+- Hàm số bậc ba $y=ax^3+bx^2+cx+d$
+  - Không có tiệm cận
+  - Tâm đối xứng có hoành độ $x=-\dfrac b{3a}$ (nghiệm của $y''=0$)
+  - Có hai cực trị hoặc không có cực trị
+  - $a>0$: nhánh phải đi lên; $a<0$: nhánh phải đi xuống
+- Hàm số $y=\dfrac{ax+b}{cx+d}$
+  - Luôn đồng biến hoặc luôn nghịch biến trên từng khoảng xác định
+  - $y'=\dfrac{ad-bc}{(cx+d)^2}$
+  - Không có cực trị; tâm đối xứng $I\left(-\dfrac dc;\dfrac ac\right)$
+- Hàm số $y=\dfrac{ax^2+bx+c}{px+q}$ $(a,p\ne0)$
+  - Có tiệm cận đứng và tiệm cận xiên
+  - Có hai cực trị hoặc không có cực trị
+  - Tâm đối xứng là giao điểm của hai tiệm cận
+- Nhận dạng đồ thị
+  - Xem hình dạng, tiệm cận, giao với các trục
+  - Hai nhánh rời nhau: hàm phân thức
+- Tương giao
+  - Số nghiệm của $f(x)=m$ là số giao điểm của đồ thị với đường thẳng $y=m$
+## 5. Ứng dụng đạo hàm để giải quyết một số vấn đề liên quan đến thực tiễn
+- Tốc độ thay đổi của một đại lượng
+  - $f'(x_0)$: tốc độ thay đổi tức thời tại $x_0$
+  - Vận tốc $v(t)=s'(t)$; gia tốc $a(t)=v'(t)=s''(t)$
+  - Tăng tốc khi $v$ và $a$ cùng dấu, giảm tốc khi trái dấu
+- Trong kinh tế
+  - Chi phí $C(x)$; chi phí biên $C'(x)$: xấp xỉ chi phí sản xuất thêm một sản phẩm
+  - Doanh thu $R(x)=x\cdot p(x)$ với $p(x)$ là giá bán
+  - Lợi nhuận $P(x)=R(x)-C(x)$
+  - Chi phí trung bình: $\overline C(x)=\dfrac{C(x)}x$
+- Bài toán tối ưu
+  - Bước 1: Chọn ẩn, đặt điều kiện
+  - Bước 2: Biểu diễn các đại lượng khác theo ẩn
+  - Bước 3: Lập hàm số cần tìm GTLN, GTNN
+  - Bước 4: Tính đạo hàm, lập bảng biến thiên
+  - Bước 5: Trả lời theo ngữ cảnh, kèm đơn vị
+- Các mô hình hay gặp
+  - Diện tích lớn nhất với chu vi cho trước
+  - Thể tích hộp lớn nhất, vật liệu ít nhất
+  - Quãng đường, thời gian ngắn nhất
+  - Lợi nhuận lớn nhất
+- Lưu ý
+  - Miền giá trị của ẩn lấy theo thực tế (dương, số nguyên…)
+  - Ẩn là số nguyên: so sánh hai giá trị nguyên gần điểm cực trị
+# II. Vectơ và hệ trục tọa độ trong không gian
+## 6. Vectơ trong không gian
+- Khái niệm
+  - Đoạn thẳng có hướng; giá, độ dài, cùng phương, cùng hướng như trong mặt phẳng
+  - Hai vectơ bằng nhau: cùng hướng và cùng độ dài
+- Tổng, hiệu
+  - Quy tắc ba điểm: $\overrightarrow{AB}+\overrightarrow{BC}=\overrightarrow{AC}$
+  - Quy tắc hiệu: $\overrightarrow{OB}-\overrightarrow{OA}=\overrightarrow{AB}$
+  - Quy tắc hình hộp $ABCD.A'B'C'D'$: $\overrightarrow{AB}+\overrightarrow{AD}+\overrightarrow{AA'}=\overrightarrow{AC'}$
+- Tích của một số với một vectơ
+  - $|k\vec a|=|k|\cdot|\vec a|$; cùng hướng khi $k>0$, ngược hướng khi $k<0$
+  - $\vec a$ cùng phương $\vec b\ne\vec0\Leftrightarrow\vec a=k\vec b$
+- Trung điểm, trọng tâm
+  - $I$ là trung điểm $AB$: $\overrightarrow{OA}+\overrightarrow{OB}=2\overrightarrow{OI}$
+  - $G$ là trọng tâm tam giác $ABC$: $\overrightarrow{OA}+\overrightarrow{OB}+\overrightarrow{OC}=3\overrightarrow{OG}$
+  - $G$ là trọng tâm tứ diện $ABCD$: $\overrightarrow{GA}+\overrightarrow{GB}+\overrightarrow{GC}+\overrightarrow{GD}=\vec0$
+- Tích vô hướng
+  - $\vec a\cdot\vec b=|\vec a|\cdot|\vec b|\cdot\cos(\vec a,\vec b)$
+  - $\vec a\perp\vec b\Leftrightarrow\vec a\cdot\vec b=0$
+  - $\vec a^{\,2}=|\vec a|^2$
+- Ứng dụng
+  - Tính góc giữa hai đường thẳng, chứng minh vuông góc
+  - Tổng hợp lực trong không gian, tính công
+## 7. Hệ trục tọa độ trong không gian
+- Hệ trục $Oxyz$
+  - Ba trục đôi một vuông góc tại $O$
+  - Vectơ đơn vị $\vec i=(1;0;0)$, $\vec j=(0;1;0)$, $\vec k=(0;0;1)$
+  - Các mặt phẳng tọa độ $(Oxy)$, $(Oyz)$, $(Ozx)$
+- Tọa độ của điểm
+  - $M(x;y;z)\Leftrightarrow\overrightarrow{OM}=x\vec i+y\vec j+z\vec k$
+  - $M\in(Oxy)$: $z=0$; $M\in(Oyz)$: $x=0$; $M\in(Ozx)$: $y=0$
+  - $M\in Ox$: $(x;0;0)$; $M\in Oy$: $(0;y;0)$; $M\in Oz$: $(0;0;z)$
+- Tọa độ của vectơ
+  - $\vec a=(x;y;z)\Leftrightarrow\vec a=x\vec i+y\vec j+z\vec k$
+  - $\overrightarrow{AB}=(x_B-x_A;y_B-y_A;z_B-z_A)$
+- Hình chiếu của $M(x;y;z)$
+  - Lên $(Oxy)$: $(x;y;0)$; lên $(Oyz)$: $(0;y;z)$; lên $(Ozx)$: $(x;0;z)$
+  - Lên $Ox$: $(x;0;0)$; lên $Oy$: $(0;y;0)$; lên $Oz$: $(0;0;z)$
+- Điểm đối xứng của $M(x;y;z)$
+  - Qua $O$: $(-x;-y;-z)$
+  - Qua $(Oxy)$: $(x;y;-z)$
+  - Qua $Ox$: $(x;-y;-z)$
+- Gắn hệ trục vào hình
+  - Chọn gốc tại đỉnh có ba cạnh đôi một vuông góc (hộp chữ nhật, chóp có cạnh bên vuông góc với đáy)
+## 8. Biểu thức tọa độ của các phép toán vectơ
+- Tổng, hiệu, tích với một số
+  - $\vec a\pm\vec b=(x\pm x';y\pm y';z\pm z')$
+  - $k\vec a=(kx;ky;kz)$
+  - $\vec a$ cùng phương $\vec b\ne\vec0\Leftrightarrow x=kx',\ y=ky',\ z=kz'$
+- Trung điểm, trọng tâm
+  - Trung điểm $AB$: trung bình cộng tọa độ hai điểm
+  - Trọng tâm tam giác $ABC$: $\left(\dfrac{x_A+x_B+x_C}3;\dfrac{y_A+y_B+y_C}3;\dfrac{z_A+z_B+z_C}3\right)$
+- Tích vô hướng
+  - $\vec a\cdot\vec b=xx'+yy'+zz'$
+  - $\vec a\perp\vec b\Leftrightarrow xx'+yy'+zz'=0$
+- Độ dài, khoảng cách, góc
+  - $|\vec a|=\sqrt{x^2+y^2+z^2}$
+  - $AB=\sqrt{(x_B-x_A)^2+(y_B-y_A)^2+(z_B-z_A)^2}$
+  - $\cos(\vec a,\vec b)=\dfrac{\vec a\cdot\vec b}{|\vec a|\cdot|\vec b|}$
+- Dạng bài
+  - Ba điểm thẳng hàng: $\overrightarrow{AB}$, $\overrightarrow{AC}$ cùng phương
+  - Tìm đỉnh thứ tư của hình bình hành, hình hộp
+  - Bài toán thực tế: vị trí máy bay, flycam, camera
+# III. Các số đặc trưng đo mức độ phân tán của mẫu số liệu ghép nhóm
+## 9. Khoảng biến thiên và khoảng tứ phân vị
+- Khoảng biến thiên
+  - $R=a_{k+1}-a_1$: đầu mút phải của nhóm cuối trừ đầu mút trái của nhóm đầu
+  - Chỉ tính các nhóm có tần số khác 0 ở hai đầu
+  - Là giá trị xấp xỉ cho khoảng biến thiên của mẫu gốc
+- Khoảng tứ phân vị
+  - $\Delta_Q=Q_3-Q_1$
+  - $Q_1=a_p+\dfrac{\frac n4-(m_1+\ldots+m_{p-1})}{m_p}(a_{p+1}-a_p)$
+  - $Q_3=a_q+\dfrac{\frac{3n}4-(m_1+\ldots+m_{q-1})}{m_q}(a_{q+1}-a_q)$
+- Các bước tính $\Delta_Q$
+  - Lập cột tần số tích lũy
+  - Tìm nhóm chứa $Q_1$: tích lũy đầu tiên $\ge\dfrac n4$
+  - Tìm nhóm chứa $Q_3$: tích lũy đầu tiên $\ge\dfrac{3n}4$
+  - Thay số, tính hiệu
+- Ý nghĩa
+  - Đo độ phân tán; càng lớn thì số liệu càng phân tán
+  - $\Delta_Q$ đo độ phân tán của nửa giữa mẫu số liệu
+  - $\Delta_Q$ ít bị ảnh hưởng bởi giá trị bất thường, $R$ bị ảnh hưởng nhiều
+- Giá trị bất thường
+  - Nhỏ hơn $Q_1-1{,}5\Delta_Q$ hoặc lớn hơn $Q_3+1{,}5\Delta_Q$
+## 10. Phương sai và độ lệch chuẩn
+- Chuẩn bị
+  - Giá trị đại diện $x_i$ là trung điểm của nhóm thứ $i$
+  - $\bar x=\dfrac{m_1x_1+\ldots+m_kx_k}n$
+- Phương sai
+  - $s^2=\dfrac{m_1(x_1-\bar x)^2+\ldots+m_k(x_k-\bar x)^2}n$
+  - Tính nhanh: $s^2=\dfrac{m_1x_1^2+\ldots+m_kx_k^2}n-\bar x^2$
+- Độ lệch chuẩn
+  - $s=\sqrt{s^2}$, cùng đơn vị với số liệu
+- Ý nghĩa
+  - Đo mức độ phân tán quanh số trung bình
+  - Càng nhỏ thì số liệu càng tập trung, càng đồng đều
+  - Trong đầu tư: độ lệch chuẩn lớn thì rủi ro cao
+- So sánh hai mẫu
+  - Cùng đơn vị và số trung bình gần nhau: so sánh $s$
+  - Ví dụ: hai lớp có $\bar x$ như nhau, lớp có $s$ nhỏ hơn học đều hơn
+- Dùng máy tính cầm tay
+  - Vào chế độ Thống kê một biến, bật cột tần số
+  - Nhập giá trị đại diện và tần số
+  - Đọc $\bar x$, $\sigma^2_x$, $\sigma_x$ (không lấy $s_x$ chia cho $n-1$)
+# IV. Nguyên hàm và tích phân
+## 11. Nguyên hàm
+- Định nghĩa
+  - $F$ là nguyên hàm của $f$ trên $K$ khi $F'(x)=f(x)$ với mọi $x\in K$
+  - Họ nguyên hàm: $\displaystyle\int f(x)\,dx=F(x)+C$
+- Tính chất
+  - $\displaystyle\int kf(x)\,dx=k\int f(x)\,dx$ $(k\ne0)$
+  - $\displaystyle\int[f(x)\pm g(x)]\,dx=\int f(x)\,dx\pm\int g(x)\,dx$
+  - $\displaystyle\int f'(x)\,dx=f(x)+C$
+- Hàm lũy thừa
+  - $\displaystyle\int x^\alpha\,dx=\dfrac{x^{\alpha+1}}{\alpha+1}+C$ $(\alpha\ne-1)$
+  - $\displaystyle\int\dfrac1x\,dx=\ln|x|+C$
+- Hàm lượng giác
+  - $\displaystyle\int\cos x\,dx=\sin x+C$
+  - $\displaystyle\int\sin x\,dx=-\cos x+C$
+  - $\displaystyle\int\dfrac1{\cos^2x}\,dx=\tan x+C$
+  - $\displaystyle\int\dfrac1{\sin^2x}\,dx=-\cot x+C$
+- Hàm mũ
+  - $\displaystyle\int e^x\,dx=e^x+C$
+  - $\displaystyle\int a^x\,dx=\dfrac{a^x}{\ln a}+C$ $(0<a\ne1)$
+- Lưu ý
+  - Luôn viết $+C$
+  - Nguyên hàm của tích không bằng tích các nguyên hàm: khai triển, biến đổi trước
+  - Tìm $C$ khi biết $F(x_0)$; ví dụ tìm quãng đường khi biết vận tốc
+## 12. Tích phân
+- Định nghĩa
+  - $\displaystyle\int_a^bf(x)\,dx=F(x)\Big|_a^b=F(b)-F(a)$, $f$ liên tục trên $[a;b]$
+  - Không phụ thuộc vào tên biến: $\displaystyle\int_a^bf(x)\,dx=\int_a^bf(t)\,dt$
+- Quy ước
+  - $\displaystyle\int_a^af(x)\,dx=0$
+  - $\displaystyle\int_a^bf(x)\,dx=-\int_b^af(x)\,dx$
+- Tính chất
+  - $\displaystyle\int_a^bkf(x)\,dx=k\int_a^bf(x)\,dx$
+  - $\displaystyle\int_a^b[f(x)\pm g(x)]\,dx=\int_a^bf(x)\,dx\pm\int_a^bg(x)\,dx$
+  - $\displaystyle\int_a^bf(x)\,dx=\int_a^cf(x)\,dx+\int_c^bf(x)\,dx$
+- Ý nghĩa hình học
+  - $f(x)\ge0$ trên $[a;b]$: tích phân là diện tích hình thang cong
+- Tích phân chứa dấu giá trị tuyệt đối
+  - Tìm nghiệm trong $(a;b)$, xét dấu, tách thành các đoạn
+- Ứng dụng
+  - Quãng đường: $s=\displaystyle\int_{t_1}^{t_2}|v(t)|\,dt$
+  - Độ thay đổi: $\displaystyle\int_a^bf'(x)\,dx=f(b)-f(a)$
+  - Giá trị trung bình của hàm số: $\dfrac1{b-a}\displaystyle\int_a^bf(x)\,dx$
+## 13. Ứng dụng hình học của tích phân
+- Diện tích với trục hoành
+  - Giới hạn bởi $y=f(x)$, $Ox$, $x=a$, $x=b$
+  - $S=\displaystyle\int_a^b|f(x)|\,dx$
+- Diện tích giữa hai đồ thị
+  - Giới hạn bởi $y=f(x)$, $y=g(x)$, $x=a$, $x=b$
+  - $S=\displaystyle\int_a^b|f(x)-g(x)|\,dx$
+  - Chưa cho cận: giải $f(x)=g(x)$
+- Thể tích vật thể
+  - Thiết diện vuông góc với $Ox$ tại $x$ có diện tích $S(x)$
+  - $V=\displaystyle\int_a^bS(x)\,dx$
+- Thể tích khối tròn xoay
+  - Quay hình phẳng giới hạn bởi $y=f(x)$, $Ox$, $x=a$, $x=b$ quanh $Ox$
+  - $V=\pi\displaystyle\int_a^bf^2(x)\,dx$
+  - Giữa hai đồ thị $f(x)\ge g(x)\ge0$: $V=\pi\displaystyle\int_a^b[f^2(x)-g^2(x)]\,dx$
+- Các bước giải
+  - Vẽ hình, xác định cận
+  - Xét dấu để bỏ giá trị tuyệt đối
+  - Tính tích phân, kèm đơn vị nếu là bài toán thực tế
+- Lưu ý
+  - Diện tích có $|\ \ |$, thể tích khối tròn xoay có $\pi$ và bình phương
+  - $\pi\displaystyle\int_a^b[f(x)-g(x)]^2dx$ không phải thể tích khi quay phần giữa hai đồ thị
+# V. Phương pháp tọa độ trong không gian
+## 14. Phương trình mặt phẳng
+- Vectơ pháp tuyến
+  - $\vec n\ne\vec0$ có giá vuông góc với $(\alpha)$
+  - $\vec u,\vec v$ không cùng phương, giá song song hoặc nằm trong $(\alpha)$: $\vec n=[\vec u,\vec v]$
+- Tích có hướng
+  - $\vec u=(a;b;c)$, $\vec v=(a';b';c')$
+  - $[\vec u,\vec v]=(bc'-b'c;\ ca'-c'a;\ ab'-a'b)$
+  - $[\vec u,\vec v]$ vuông góc với cả $\vec u$ và $\vec v$
+- Phương trình tổng quát
+  - $Ax+By+Cz+D=0$, $\vec n=(A;B;C)\ne\vec0$
+  - Qua $M_0(x_0;y_0;z_0)$: $A(x-x_0)+B(y-y_0)+C(z-z_0)=0$
+- Lập phương trình
+  - Qua ba điểm $A,B,C$: $\vec n=[\overrightarrow{AB},\overrightarrow{AC}]$
+  - Đoạn chắn $(a;0;0)$, $(0;b;0)$, $(0;0;c)$, $abc\ne0$: $\dfrac xa+\dfrac yb+\dfrac zc=1$
+  - Trung trực của $AB$: qua trung điểm, $\vec n=\overrightarrow{AB}$
+  - Song song với $(\alpha)$: cùng $\vec n$, $D$ khác
+- Vị trí tương đối của hai mặt phẳng
+  - Song song: $\vec n'=k\vec n$ và $D'\ne kD$; trùng nhau: $\vec n'=k\vec n$ và $D'=kD$
+  - Cắt nhau: $\vec n$, $\vec n'$ không cùng phương
+  - Vuông góc: $\vec n\cdot\vec n'=0$
+- Khoảng cách từ $M_0$ đến $(\alpha)$
+  - $d(M_0,(\alpha))=\dfrac{|Ax_0+By_0+Cz_0+D|}{\sqrt{A^2+B^2+C^2}}$
+## 15. Phương trình đường thẳng trong không gian
+- Vectơ chỉ phương
+  - $\vec u\ne\vec0$ có giá song song hoặc trùng với $\Delta$
+- Các dạng phương trình qua $M_0(x_0;y_0;z_0)$, $\vec u=(a;b;c)$
+  - Tham số: $\begin{cases}x=x_0+at\\y=y_0+bt\\z=z_0+ct\end{cases}$
+  - Chính tắc $(abc\ne0)$: $\dfrac{x-x_0}a=\dfrac{y-y_0}b=\dfrac{z-z_0}c$
+- Lập phương trình
+  - Qua $A,B$: $\vec u=\overrightarrow{AB}$
+  - Vuông góc với $(\alpha)$: $\vec u=\vec n_\alpha$
+  - Song song với $d$: $\vec u=\vec u_d$
+  - Vuông góc với cả $d_1$ và $d_2$: $\vec u=[\vec u_1,\vec u_2]$
+- Hai đường thẳng vuông góc
+  - $\Delta_1\perp\Delta_2\Leftrightarrow\vec u_1\cdot\vec u_2=0$
+- Vị trí tương đối của $\Delta_1$ (qua $A_1$), $\Delta_2$ (qua $A_2$)
+  - Song song hoặc trùng: $\vec u_1,\vec u_2$ cùng phương; xét thêm $A_1$ có thuộc $\Delta_2$ không
+  - Cắt nhau: không cùng phương và $\overrightarrow{A_1A_2}\cdot[\vec u_1,\vec u_2]=0$
+  - Chéo nhau: $\overrightarrow{A_1A_2}\cdot[\vec u_1,\vec u_2]\ne0$
+- Đường thẳng và mặt phẳng
+  - Thay phương trình tham số vào phương trình mặt phẳng, giải theo $t$
+  - Một nghiệm: cắt nhau; vô nghiệm: song song; vô số nghiệm: đường nằm trong mặt
+  - Hình chiếu của $M$ trên $(\alpha)$: giao của $(\alpha)$ với đường qua $M$ vuông góc $(\alpha)$
+## 16. Công thức tính góc trong không gian
+- Góc giữa hai đường thẳng
+  - $\cos(\Delta,\Delta')=|\cos(\vec u,\vec u')|=\dfrac{|\vec u\cdot\vec u'|}{|\vec u|\cdot|\vec u'|}$
+- Góc giữa đường thẳng và mặt phẳng
+  - $\sin(\Delta,(P))=|\cos(\vec u,\vec n)|=\dfrac{|\vec u\cdot\vec n|}{|\vec u|\cdot|\vec n|}$
+- Góc giữa hai mặt phẳng
+  - $\cos((P),(Q))=|\cos(\vec n,\vec n')|=\dfrac{|\vec n\cdot\vec n'|}{|\vec n|\cdot|\vec n'|}$
+- Ghi nhớ
+  - Cùng loại (đường–đường, mặt–mặt): dùng $\cos$
+  - Khác loại (đường–mặt): dùng $\sin$
+  - Có dấu giá trị tuyệt đối vì góc từ $0^\circ$ đến $90^\circ$
+- Giải hình không gian bằng tọa độ
+  - Chọn hệ trục, tìm tọa độ các đỉnh
+  - Tìm vectơ chỉ phương, vectơ pháp tuyến
+  - Áp dụng công thức góc, khoảng cách
+- Thực tế
+  - Góc nghiêng của mái nhà, của tia nắng với mặt đất
+  - Góc giữa đường bay và mặt đất
+## 17. Phương trình mặt cầu
+- Phương trình chính tắc
+  - Tâm $I(a;b;c)$, bán kính $R$
+  - $(x-a)^2+(y-b)^2+(z-c)^2=R^2$
+- Dạng khai triển
+  - $x^2+y^2+z^2-2ax-2by-2cz+d=0$
+  - Là mặt cầu khi $a^2+b^2+c^2-d>0$
+  - $R=\sqrt{a^2+b^2+c^2-d}$
+- Lập phương trình mặt cầu
+  - Tâm $I$, qua $A$: $R=IA$
+  - Đường kính $AB$: tâm là trung điểm $AB$, $R=\dfrac{AB}2$
+  - Tâm $I$, tiếp xúc $(P)$: $R=d(I,(P))$
+- Vị trí của điểm $M$
+  - $IM<R$: trong; $IM=R$: trên mặt cầu; $IM>R$: ngoài
+- Vị trí của mặt phẳng $(P)$
+  - $d(I,(P))>R$: không cắt
+  - $d(I,(P))=R$: tiếp xúc
+  - $d(I,(P))<R$: cắt theo đường tròn bán kính $r=\sqrt{R^2-d^2}$
+- Ứng dụng
+  - Bề mặt Trái Đất, kinh độ và vĩ độ, định vị GPS
+  - Vùng phủ sóng của trạm phát
+# VI. Xác suất có điều kiện
+## 18. Xác suất có điều kiện
+- Định nghĩa
+  - $P(A\mid B)$: xác suất của $A$ khi biết $B$ đã xảy ra
+  - $P(A\mid B)=\dfrac{P(AB)}{P(B)}$ $(P(B)>0)$
+  - Đếm: $P(A\mid B)=\dfrac{n(AB)}{n(B)}$ khi các kết quả đồng khả năng
+- Tính chất
+  - $P(\overline A\mid B)=1-P(A\mid B)$
+  - $A,B$ độc lập: $P(A\mid B)=P(A)$ và $P(B\mid A)=P(B)$
+- Công thức nhân xác suất
+  - $P(AB)=P(B)\cdot P(A\mid B)$
+  - $P(AB)=P(A)\cdot P(B\mid A)$ $(P(A)>0)$
+- Cách tính
+  - Thu hẹp không gian mẫu: coi $B$ là không gian mẫu mới
+  - Dùng bảng số liệu hai chiều
+  - Dùng sơ đồ hình cây: nhân xác suất dọc theo nhánh
+- Dấu hiệu nhận biết
+  - “Biết rằng…”, “nếu… thì xác suất”, “trong số những…”
+- Ví dụ: gieo một con xúc xắc, biết số chấm là số chẵn
+  - $B=\{2;4;6\}$; $A$: “Xuất hiện mặt 6 chấm”
+  - $P(A\mid B)=\dfrac13$, trong khi $P(A)=\dfrac16$
+- Lưu ý
+  - $P(A\mid B)$ và $P(B\mid A)$ nói chung khác nhau
+## 19. Công thức xác suất toàn phần và công thức Bayes
+- Công thức xác suất toàn phần
+  - $P(A)=P(B)\cdot P(A\mid B)+P(\overline B)\cdot P(A\mid\overline B)$
+  - Dùng khi $A$ xảy ra theo hai trường hợp $B$ và $\overline B$ $(0<P(B)<1)$
+- Công thức Bayes
+  - $P(B\mid A)=\dfrac{P(B)\cdot P(A\mid B)}{P(A)}$ $(P(A)>0)$
+  - $P(A)$ tính bằng công thức xác suất toàn phần
+  - Dùng để “đi ngược”: biết kết quả, tìm nguyên nhân
+- Sơ đồ hình cây
+  - Tầng 1: $B$ và $\overline B$
+  - Tầng 2: $A$ và $\overline A$ với xác suất có điều kiện
+  - Nhân dọc nhánh, cộng các nhánh có $A$
+- Các bước giải
+  - Đặt tên biến cố $A$ và $B$
+  - Ghi $P(B)$, $P(A\mid B)$, $P(A\mid\overline B)$
+  - Tính $P(A)$, rồi $P(B\mid A)$ nếu cần
+- Ví dụ: xét nghiệm bệnh
+  - 1% dân số mắc bệnh; người bệnh dương tính 95%, người khỏe dương tính 2%
+  - $P(A)=0{,}01\cdot0{,}95+0{,}99\cdot0{,}02=0{,}0293$
+  - $P(B\mid A)=\dfrac{0{,}0095}{0{,}0293}\approx0{,}324$
+  - Dương tính chưa chắc đã mắc bệnh

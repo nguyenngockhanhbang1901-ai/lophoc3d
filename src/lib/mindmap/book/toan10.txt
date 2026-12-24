@@ -1,0 +1,565 @@
+# I. Mệnh đề và tập hợp
+## 1. Mệnh đề
+- Mệnh đề
+  - Là khẳng định hoặc đúng hoặc sai, không thể vừa đúng vừa sai
+  - Câu hỏi, câu cảm thán, câu mệnh lệnh không phải là mệnh đề
+  - Mệnh đề chứa biến: đúng hay sai tùy giá trị của biến, ví dụ $P(n)$: “$n$ chia hết cho 3”
+- Mệnh đề phủ định $\overline P$
+  - $P$ đúng thì $\overline P$ sai; $P$ sai thì $\overline P$ đúng
+  - Thêm hoặc bớt từ “không”, “không phải” trước vị ngữ
+- Mệnh đề kéo theo $P\Rightarrow Q$
+  - Đọc: “Nếu $P$ thì $Q$”
+  - Chỉ sai khi $P$ đúng và $Q$ sai
+  - $P$ là điều kiện đủ để có $Q$
+  - $Q$ là điều kiện cần để có $P$
+- Mệnh đề đảo, tương đương
+  - Mệnh đề đảo của $P\Rightarrow Q$ là $Q\Rightarrow P$
+  - Mệnh đề đảo của một mệnh đề đúng không nhất thiết đúng
+  - $P\Leftrightarrow Q$ đúng khi cả $P\Rightarrow Q$ và $Q\Rightarrow P$ đều đúng
+  - Đọc: “$P$ khi và chỉ khi $Q$”, “$P$ là điều kiện cần và đủ để có $Q$”
+- Kí hiệu $\forall$, $\exists$
+  - $\forall$: với mọi; $\exists$: tồn tại (có ít nhất một)
+  - Phủ định của “$\forall x\in X,\ P(x)$” là “$\exists x\in X,\ \overline{P(x)}$”
+  - Phủ định của “$\exists x\in X,\ P(x)$” là “$\forall x\in X,\ \overline{P(x)}$”
+  - Ví dụ: phủ định của “$\forall x\in\mathbb R,\ x^2>0$” là “$\exists x\in\mathbb R,\ x^2\le 0$”
+## 2. Tập hợp và các phép toán trên tập hợp
+- Cách cho tập hợp
+  - Liệt kê các phần tử: $A=\{1;2;3\}$
+  - Chỉ ra tính chất đặc trưng: $A=\{x\in\mathbb N\mid 1\le x\le 3\}$
+  - Tập rỗng $\varnothing$: không có phần tử nào
+  - Số phần tử của $A$: $n(A)$
+- Tập con, tập bằng nhau
+  - $A\subset B$: mọi phần tử của $A$ đều thuộc $B$
+  - $\varnothing\subset A$ và $A\subset A$ với mọi $A$
+  - $A=B$ khi $A\subset B$ và $B\subset A$
+  - Tập có $n$ phần tử có $2^n$ tập con
+- Các tập hợp số
+  - $\mathbb N\subset\mathbb Z\subset\mathbb Q\subset\mathbb R$
+  - Khoảng $(a;b)=\{x\mid a<x<b\}$
+  - Đoạn $[a;b]=\{x\mid a\le x\le b\}$
+  - Nửa khoảng $[a;b)$, $(a;b]$, $[a;+\infty)$, $(-\infty;b]$
+- Các phép toán
+  - Giao: $A\cap B=\{x\mid x\in A\text{ và }x\in B\}$
+  - Hợp: $A\cup B=\{x\mid x\in A\text{ hoặc }x\in B\}$
+  - Hiệu: $A\setminus B=\{x\mid x\in A\text{ và }x\notin B\}$
+  - Phần bù của $A$ trong $E$ (khi $A\subset E$): $C_EA=E\setminus A$
+- Đếm số phần tử
+  - $n(A\cup B)=n(A)+n(B)-n(A\cap B)$
+  - Vẽ biểu đồ Ven, điền phần chung trước
+- Mẹo làm bài
+  - Tìm giao, hợp của các khoảng: biểu diễn trên trục số
+  - Chú ý đầu mút lấy (ngoặc vuông) hay không lấy (ngoặc tròn)
+  - Ở $\pm\infty$ luôn dùng ngoặc tròn
+# II. Bất phương trình và hệ bất phương trình bậc nhất hai ẩn
+## 3. Bất phương trình bậc nhất hai ẩn
+- Dạng tổng quát
+  - $ax+by\le c$ (hoặc $\ge$, $<$, $>$)
+  - $a$, $b$ không đồng thời bằng 0
+- Nghiệm
+  - Cặp số $(x_0;y_0)$ thỏa mãn $ax_0+by_0\le c$
+  - Bất phương trình bậc nhất hai ẩn luôn có vô số nghiệm
+- Miền nghiệm
+  - Là tập hợp các điểm $(x;y)$ có tọa độ là nghiệm
+  - Đường thẳng $ax+by=c$ chia mặt phẳng thành hai nửa mặt phẳng, một nửa là miền nghiệm
+  - Dấu $\le,\ \ge$: kể cả bờ (vẽ nét liền)
+  - Dấu $<,\ >$: không kể bờ (vẽ nét đứt)
+- Các bước biểu diễn miền nghiệm
+  - Bước 1: Vẽ đường thẳng $d:\ ax+by=c$
+  - Bước 2: Lấy điểm thử không thuộc $d$ (thường chọn $O(0;0)$ nếu $c\ne 0$)
+  - Bước 3: Thay tọa độ vào bất phương trình. Đúng: lấy nửa mặt phẳng chứa điểm thử; sai: lấy nửa còn lại
+  - Gạch bỏ phần không phải miền nghiệm
+- Ví dụ: $2x+y\le 4$
+  - Vẽ $d:\ 2x+y=4$ qua $(2;0)$ và $(0;4)$
+  - Thử $O$: $0\le 4$ đúng
+  - Miền nghiệm: nửa mặt phẳng bờ $d$ chứa $O$, kể cả bờ
+## 4. Hệ bất phương trình bậc nhất hai ẩn
+- Khái niệm
+  - Gồm hai hay nhiều bất phương trình bậc nhất hai ẩn
+  - Nghiệm chung của tất cả các bất phương trình là nghiệm của hệ
+- Biểu diễn miền nghiệm
+  - Xác định miền nghiệm từng bất phương trình trên cùng mặt phẳng tọa độ, gạch bỏ phần không thuộc
+  - Phần không bị gạch là miền nghiệm của hệ
+  - Tìm tọa độ các đỉnh bằng cách giải hệ hai đường thẳng cắt nhau
+- Giá trị lớn nhất, nhỏ nhất của $F(x;y)=ax+by$
+  - Khi miền nghiệm là miền đa giác, $F$ đạt GTLN, GTNN tại một trong các đỉnh
+  - Tính $F$ tại mọi đỉnh rồi so sánh
+- Bài toán thực tế
+  - Bước 1: Đặt ẩn $x$, $y$ và điều kiện (thường $x\ge0$, $y\ge0$)
+  - Bước 2: Lập hệ bất phương trình từ các ràng buộc
+  - Bước 3: Lập biểu thức $F(x;y)$ cần tối ưu (lợi nhuận, chi phí…)
+  - Bước 4: Vẽ miền nghiệm, tính $F$ tại các đỉnh
+  - Bước 5: Kết luận theo ngữ cảnh
+# III. Hệ thức lượng trong tam giác
+## 5. Giá trị lượng giác của một góc từ $0^\circ$ đến $180^\circ$
+- Định nghĩa
+  - Nửa đường tròn đơn vị: $M(x_0;y_0)$ với $\widehat{xOM}=\alpha$
+  - $\sin\alpha=y_0$, $\cos\alpha=x_0$
+  - $\tan\alpha=\dfrac{\sin\alpha}{\cos\alpha}$ $(\alpha\ne90^\circ)$
+  - $\cot\alpha=\dfrac{\cos\alpha}{\sin\alpha}$ $(\alpha\ne0^\circ,\ \alpha\ne180^\circ)$
+- Dấu của giá trị lượng giác
+  - $0^\circ<\alpha<180^\circ$: $\sin\alpha>0$
+  - Góc nhọn: $\cos,\tan,\cot$ đều dương
+  - Góc tù: $\cos,\tan,\cot$ đều âm
+- Hai góc bù nhau
+  - $\sin(180^\circ-\alpha)=\sin\alpha$
+  - $\cos(180^\circ-\alpha)=-\cos\alpha$
+  - $\tan(180^\circ-\alpha)=-\tan\alpha$
+  - $\cot(180^\circ-\alpha)=-\cot\alpha$
+- Hai góc phụ nhau
+  - $\sin(90^\circ-\alpha)=\cos\alpha$; $\cos(90^\circ-\alpha)=\sin\alpha$
+  - $\tan(90^\circ-\alpha)=\cot\alpha$; $\cot(90^\circ-\alpha)=\tan\alpha$
+- Hệ thức cơ bản
+  - $\sin^2\alpha+\cos^2\alpha=1$
+  - $1+\tan^2\alpha=\dfrac1{\cos^2\alpha}$
+  - $1+\cot^2\alpha=\dfrac1{\sin^2\alpha}$
+  - $\tan\alpha\cdot\cot\alpha=1$
+- Góc đặc biệt
+  - $\sin30^\circ=\dfrac12$; $\sin45^\circ=\dfrac{\sqrt2}2$; $\sin60^\circ=\dfrac{\sqrt3}2$; $\sin90^\circ=1$
+  - $\cos30^\circ=\dfrac{\sqrt3}2$; $\cos45^\circ=\dfrac{\sqrt2}2$; $\cos60^\circ=\dfrac12$; $\cos90^\circ=0$
+  - $\cos120^\circ=-\dfrac12$; $\cos135^\circ=-\dfrac{\sqrt2}2$; $\cos150^\circ=-\dfrac{\sqrt3}2$
+## 6. Hệ thức lượng trong tam giác
+- Kí hiệu
+  - $a=BC$, $b=CA$, $c=AB$
+  - $R$, $r$: bán kính đường tròn ngoại tiếp, nội tiếp
+  - $p=\dfrac{a+b+c}2$: nửa chu vi; $h_a$: đường cao từ $A$
+- Định lí côsin
+  - $a^2=b^2+c^2-2bc\cos A$
+  - $b^2=c^2+a^2-2ca\cos B$
+  - $c^2=a^2+b^2-2ab\cos C$
+  - Hệ quả: $\cos A=\dfrac{b^2+c^2-a^2}{2bc}$
+  - Dùng khi biết hai cạnh và góc xen giữa, hoặc ba cạnh
+- Định lí sin
+  - $\dfrac a{\sin A}=\dfrac b{\sin B}=\dfrac c{\sin C}=2R$
+  - Dùng khi biết một cạnh và hai góc, hoặc cần tính $R$
+- Diện tích tam giác
+  - $S=\dfrac12ah_a$
+  - $S=\dfrac12bc\sin A=\dfrac12ca\sin B=\dfrac12ab\sin C$
+  - $S=\dfrac{abc}{4R}$; $S=pr$
+  - Heron: $S=\sqrt{p(p-a)(p-b)(p-c)}$
+- Giải tam giác và ứng dụng
+  - Giải tam giác: tính các cạnh và góc chưa biết
+  - Đo chiều cao, khoảng cách không đo trực tiếp được
+  - Vẽ hình, đưa dữ kiện vào một tam giác rồi chọn định lí
+# IV. Vectơ
+## 7. Các khái niệm mở đầu
+- Vectơ
+  - Là một đoạn thẳng có hướng
+  - $\overrightarrow{AB}$: điểm đầu $A$, điểm cuối $B$
+  - Còn kí hiệu $\vec a,\vec b,\vec x,\ldots$
+- Độ dài
+  - $|\overrightarrow{AB}|=AB$: khoảng cách giữa điểm đầu và điểm cuối
+- Cùng phương, cùng hướng
+  - Giá của vectơ: đường thẳng đi qua điểm đầu và điểm cuối
+  - Hai vectơ cùng phương: giá song song hoặc trùng nhau
+  - Hai vectơ cùng phương thì cùng hướng hoặc ngược hướng
+  - $A,B,C$ phân biệt thẳng hàng $\Leftrightarrow\overrightarrow{AB}$ và $\overrightarrow{AC}$ cùng phương
+- Hai vectơ bằng nhau
+  - $\vec a=\vec b$ khi cùng hướng và cùng độ dài
+  - $ABCD$ là hình bình hành $\Leftrightarrow\overrightarrow{AB}=\overrightarrow{DC}$ ($A,B,C,D$ không thẳng hàng)
+  - Từ điểm $O$ cho trước có duy nhất điểm $A$ sao cho $\overrightarrow{OA}=\vec a$
+- Vectơ-không $\vec0$
+  - Điểm đầu trùng điểm cuối: $\overrightarrow{AA}=\vec0$
+  - Độ dài bằng 0; cùng phương, cùng hướng với mọi vectơ
+- Ứng dụng
+  - Biểu diễn các đại lượng có hướng: lực, vận tốc, độ dịch chuyển
+## 8. Tổng và hiệu của hai vectơ
+- Tổng hai vectơ
+  - Quy tắc ba điểm: $\overrightarrow{AB}+\overrightarrow{BC}=\overrightarrow{AC}$
+  - Quy tắc hình bình hành $ABCD$: $\overrightarrow{AB}+\overrightarrow{AD}=\overrightarrow{AC}$
+- Tính chất
+  - Giao hoán: $\vec a+\vec b=\vec b+\vec a$
+  - Kết hợp: $(\vec a+\vec b)+\vec c=\vec a+(\vec b+\vec c)$
+  - $\vec a+\vec0=\vec0+\vec a=\vec a$
+- Vectơ đối
+  - $-\vec a$: cùng độ dài, ngược hướng với $\vec a$
+  - $\overrightarrow{BA}=-\overrightarrow{AB}$
+- Hiệu hai vectơ
+  - $\vec a-\vec b=\vec a+(-\vec b)$
+  - Quy tắc hiệu: $\overrightarrow{OB}-\overrightarrow{OA}=\overrightarrow{AB}$ với mọi điểm $O$
+- Trung điểm, trọng tâm
+  - $I$ là trung điểm của $AB\Leftrightarrow\overrightarrow{IA}+\overrightarrow{IB}=\vec0$
+  - $G$ là trọng tâm tam giác $ABC\Leftrightarrow\overrightarrow{GA}+\overrightarrow{GB}+\overrightarrow{GC}=\vec0$
+- Lưu ý
+  - Nói chung $|\vec a+\vec b|\ne|\vec a|+|\vec b|$; dấu bằng khi hai vectơ cùng hướng
+  - Tổng hợp lực: vật cân bằng khi tổng các lực bằng $\vec0$
+## 9. Tích của một vectơ với một số
+- Định nghĩa $k\vec a$ $(\vec a\ne\vec0,\ k\ne0)$
+  - Độ dài: $|k\vec a|=|k|\cdot|\vec a|$
+  - $k>0$: cùng hướng với $\vec a$
+  - $k<0$: ngược hướng với $\vec a$
+  - Quy ước: $0\vec a=\vec0$; $k\vec0=\vec0$
+- Tính chất
+  - $k(t\vec a)=(kt)\vec a$
+  - $(k+t)\vec a=k\vec a+t\vec a$
+  - $k(\vec a\pm\vec b)=k\vec a\pm k\vec b$
+  - $1\vec a=\vec a$; $(-1)\vec a=-\vec a$
+- Điều kiện cùng phương
+  - $\vec a$ cùng phương $\vec b\ (\vec b\ne\vec0)\Leftrightarrow\exists k:\ \vec a=k\vec b$
+  - $A,B,C$ thẳng hàng $\Leftrightarrow\overrightarrow{AB}=k\overrightarrow{AC}$ ($A\ne C$)
+- Trung điểm, trọng tâm với điểm $O$ tùy ý
+  - $I$ là trung điểm $AB$: $\overrightarrow{OA}+\overrightarrow{OB}=2\overrightarrow{OI}$
+  - $G$ là trọng tâm $ABC$: $\overrightarrow{OA}+\overrightarrow{OB}+\overrightarrow{OC}=3\overrightarrow{OG}$
+- Phân tích một vectơ
+  - $\vec a,\vec b$ không cùng phương thì mọi $\vec c$ viết được duy nhất $\vec c=x\vec a+y\vec b$
+## 10. Vectơ trong mặt phẳng tọa độ
+- Tọa độ vectơ
+  - $\vec u=x\vec i+y\vec j\Leftrightarrow\vec u=(x;y)$
+  - $\vec u=\vec v\Leftrightarrow$ hoành độ bằng nhau và tung độ bằng nhau
+- Tọa độ điểm
+  - $M(x;y)\Leftrightarrow\overrightarrow{OM}=(x;y)$
+  - $\overrightarrow{AB}=(x_B-x_A;\ y_B-y_A)$
+- Phép toán, với $\vec u=(x;y)$, $\vec v=(x';y')$
+  - $\vec u\pm\vec v=(x\pm x';\ y\pm y')$
+  - $k\vec u=(kx;ky)$
+  - $\vec v$ cùng phương $\vec u\ne\vec0\Leftrightarrow\exists k:\ x'=kx,\ y'=ky$
+- Độ dài
+  - $|\vec u|=\sqrt{x^2+y^2}$
+  - $AB=\sqrt{(x_B-x_A)^2+(y_B-y_A)^2}$
+- Trung điểm, trọng tâm
+  - Trung điểm $AB$: $\left(\dfrac{x_A+x_B}2;\dfrac{y_A+y_B}2\right)$
+  - Trọng tâm $ABC$: $\left(\dfrac{x_A+x_B+x_C}3;\dfrac{y_A+y_B+y_C}3\right)$
+- Dạng bài
+  - Chứng minh ba điểm thẳng hàng: $\overrightarrow{AB}$, $\overrightarrow{AC}$ cùng phương
+  - Tìm đỉnh $D$ của hình bình hành $ABCD$: $\overrightarrow{AB}=\overrightarrow{DC}$
+## 11. Tích vô hướng của hai vectơ
+- Góc giữa hai vectơ
+  - $(\vec u,\vec v)=\widehat{AOB}$ với $\overrightarrow{OA}=\vec u$, $\overrightarrow{OB}=\vec v$
+  - Từ $0^\circ$ đến $180^\circ$
+  - Bằng $90^\circ$: $\vec u\perp\vec v$
+- Định nghĩa
+  - $\vec u\cdot\vec v=|\vec u|\cdot|\vec v|\cdot\cos(\vec u,\vec v)$
+  - Kết quả là một số, không phải vectơ
+  - $\vec u^{\,2}=|\vec u|^2$
+- Biểu thức tọa độ
+  - $\vec u\cdot\vec v=xx'+yy'$
+  - $\vec u\perp\vec v\Leftrightarrow xx'+yy'=0$
+  - $\cos(\vec u,\vec v)=\dfrac{xx'+yy'}{\sqrt{x^2+y^2}\cdot\sqrt{x'^2+y'^2}}$
+- Tính chất
+  - $\vec u\cdot\vec v=\vec v\cdot\vec u$
+  - $\vec u\cdot(\vec v+\vec w)=\vec u\cdot\vec v+\vec u\cdot\vec w$
+  - $(k\vec u)\cdot\vec v=k(\vec u\cdot\vec v)$
+  - $(\vec u\pm\vec v)^2=\vec u^{\,2}\pm2\vec u\cdot\vec v+\vec v^{\,2}$
+- Ứng dụng
+  - Chứng minh vuông góc, tính góc, tính độ dài
+  - Tìm trực tâm: $\overrightarrow{AH}\cdot\overrightarrow{BC}=0$, $\overrightarrow{BH}\cdot\overrightarrow{CA}=0$
+  - Công của lực: $A=\vec F\cdot\vec s$
+# V. Các số đặc trưng của mẫu số liệu không ghép nhóm
+## 12. Số gần đúng và sai số
+- Số gần đúng
+  - $a$ là số gần đúng của số đúng $\bar a$
+- Sai số tuyệt đối
+  - $\Delta_a=|\bar a-a|$
+  - Nếu $\Delta_a\le d$ thì viết $\bar a=a\pm d$; $d$ là độ chính xác
+  - $a-d\le\bar a\le a+d$
+- Sai số tương đối
+  - $\delta_a=\dfrac{\Delta_a}{|a|}$, thường viết dạng phần trăm
+  - $\delta_a\le\dfrac d{|a|}$
+  - Càng nhỏ thì phép đo hay tính toán càng chính xác
+- Quy tròn số
+  - Chữ số ngay sau hàng quy tròn nhỏ hơn 5: giữ nguyên hàng quy tròn
+  - Từ 5 trở lên: cộng thêm 1 vào hàng quy tròn
+  - Sai số quy tròn không vượt quá nửa đơn vị của hàng quy tròn
+- Quy tròn theo độ chính xác $d$
+  - Quy tròn $a$ đến hàng gấp 10 lần hàng của chữ số khác 0 đầu tiên bên trái của $d$
+  - Ví dụ: $a=1{,}2435$, $d=0{,}001$ quy tròn đến hàng phần trăm được $1{,}24$
+## 13. Các số đặc trưng đo xu thế trung tâm
+- Số trung bình $\bar x$
+  - $\bar x=\dfrac{x_1+x_2+\ldots+x_n}n$
+  - Bảng tần số: $\bar x=\dfrac{m_1x_1+\ldots+m_kx_k}n$ với $n=m_1+\ldots+m_k$
+  - Bị ảnh hưởng nhiều bởi giá trị bất thường
+- Trung vị $M_e$
+  - Sắp xếp số liệu theo thứ tự không giảm
+  - $n$ lẻ: số đứng chính giữa
+  - $n$ chẵn: trung bình cộng của hai số đứng giữa
+  - Ít bị ảnh hưởng bởi giá trị bất thường
+- Tứ phân vị $Q_1,Q_2,Q_3$
+  - $Q_2=M_e$
+  - $Q_1$: trung vị của nửa số liệu bên trái $Q_2$
+  - $Q_3$: trung vị của nửa số liệu bên phải $Q_2$
+  - $n$ lẻ: không tính $Q_2$ vào hai nửa
+  - Chia mẫu thành bốn phần, mỗi phần khoảng 25% số liệu
+- Mốt $M_o$
+  - Giá trị xuất hiện nhiều lần nhất
+  - Một mẫu có thể có nhiều mốt
+- Chọn số đại diện
+  - Số liệu khá đều: dùng số trung bình
+  - Có giá trị rất lớn hoặc rất nhỏ: dùng trung vị
+  - Quan tâm giá trị phổ biến (cỡ giày, cỡ áo): dùng mốt
+## 14. Các số đặc trưng đo độ phân tán
+- Khoảng biến thiên
+  - $R=\text{giá trị lớn nhất}-\text{giá trị nhỏ nhất}$
+  - Dễ tính nhưng chỉ dùng hai giá trị, nhạy với giá trị bất thường
+- Khoảng tứ phân vị
+  - $\Delta_Q=Q_3-Q_1$
+  - Đo độ phân tán của 50% số liệu ở giữa
+- Phương sai
+  - $s^2=\dfrac{(x_1-\bar x)^2+\ldots+(x_n-\bar x)^2}n$
+  - Tính nhanh: $s^2=\dfrac{x_1^2+\ldots+x_n^2}n-\bar x^2$
+- Độ lệch chuẩn
+  - $s=\sqrt{s^2}$, cùng đơn vị với số liệu
+  - Càng lớn thì số liệu càng phân tán
+- Giá trị bất thường
+  - Nhỏ hơn $Q_1-1{,}5\Delta_Q$ hoặc lớn hơn $Q_3+1{,}5\Delta_Q$
+  - Biểu đồ hộp cho thấy $Q_1,Q_2,Q_3$ và giá trị bất thường
+- So sánh hai mẫu
+  - So sánh trung tâm bằng $\bar x$ hoặc $M_e$
+  - So sánh độ đồng đều bằng $s$ hoặc $\Delta_Q$: nhỏ hơn thì đều hơn
+# VI. Hàm số, đồ thị và ứng dụng
+## 15. Hàm số
+- Khái niệm
+  - Mỗi $x\in D$ cho đúng một giá trị $y\in\mathbb R$
+  - $x$: biến số; $y=f(x)$: hàm số của $x$
+  - Tập xác định $D$; tập giá trị $T=\{f(x)\mid x\in D\}$
+  - Cho bằng công thức, bảng, biểu đồ hoặc mô tả
+- Tìm tập xác định
+  - $\dfrac1{A(x)}$: $A(x)\ne0$
+  - $\sqrt{A(x)}$: $A(x)\ge0$
+  - $\dfrac1{\sqrt{A(x)}}$: $A(x)>0$
+  - Nhiều điều kiện: lấy giao
+- Đồ thị
+  - Tập hợp các điểm $M(x;f(x))$ với $x\in D$
+  - Mỗi đường thẳng song song với $Oy$ cắt đồ thị tại nhiều nhất một điểm
+- Đồng biến trên $(a;b)$
+  - $x_1<x_2\Rightarrow f(x_1)<f(x_2)$
+  - Đồ thị đi lên từ trái sang phải
+- Nghịch biến trên $(a;b)$
+  - $x_1<x_2\Rightarrow f(x_1)>f(x_2)$
+  - Đồ thị đi xuống từ trái sang phải
+- Hàm số cho bằng nhiều công thức
+  - Ví dụ: cước taxi, tiền điện, thuế
+  - Xem $x$ thuộc khoảng nào rồi dùng đúng công thức
+## 16. Hàm số bậc hai
+- Định nghĩa
+  - $y=ax^2+bx+c$ $(a\ne0)$, tập xác định $\mathbb R$
+- Đồ thị là parabol
+  - Đỉnh $I\left(-\dfrac b{2a};-\dfrac\Delta{4a}\right)$ với $\Delta=b^2-4ac$
+  - Trục đối xứng $x=-\dfrac b{2a}$
+  - $a>0$: bề lõm quay lên; $a<0$: bề lõm quay xuống
+- Sự biến thiên
+  - $a>0$: nghịch biến trên $\left(-\infty;-\dfrac b{2a}\right)$, đồng biến trên $\left(-\dfrac b{2a};+\infty\right)$
+  - $a<0$: đồng biến trên $\left(-\infty;-\dfrac b{2a}\right)$, nghịch biến trên $\left(-\dfrac b{2a};+\infty\right)$
+- Giá trị lớn nhất, nhỏ nhất
+  - $a>0$: GTNN là $-\dfrac\Delta{4a}$ tại $x=-\dfrac b{2a}$
+  - $a<0$: GTLN là $-\dfrac\Delta{4a}$ tại $x=-\dfrac b{2a}$
+- Các bước vẽ parabol
+  - Xác định đỉnh $I$ và trục đối xứng
+  - Giao với $Oy$ tại $(0;c)$, giao với $Ox$ (nếu có)
+  - Lấy thêm điểm đối xứng qua trục rồi vẽ
+- Tìm hàm số bậc hai
+  - Đi qua điểm $M(x_0;y_0)$: $y_0=ax_0^2+bx_0+c$
+  - Biết đỉnh $I(x_I;y_I)$: $y=a(x-x_I)^2+y_I$
+  - Thực tế: cổng parabol, quỹ đạo ném, doanh thu lớn nhất
+## 17. Dấu của tam thức bậc hai
+- Tam thức bậc hai
+  - $f(x)=ax^2+bx+c$ $(a\ne0)$
+  - $\Delta=b^2-4ac$; $\Delta'=b'^2-ac$ với $b=2b'$
+- Định lí về dấu
+  - $\Delta<0$: $f(x)$ cùng dấu với $a$ với mọi $x$
+  - $\Delta=0$: $f(x)$ cùng dấu với $a$ với mọi $x\ne-\dfrac b{2a}$
+  - $\Delta>0$: ngoài khoảng hai nghiệm cùng dấu $a$, trong khoảng hai nghiệm trái dấu $a$
+  - Dễ nhớ: “trong trái, ngoài cùng”
+- Giải bất phương trình bậc hai
+  - Bước 1: Tìm nghiệm của tam thức
+  - Bước 2: Lập bảng xét dấu
+  - Bước 3: Chọn khoảng đúng dấu cần tìm
+- Điều kiện với mọi $x\in\mathbb R$
+  - $f(x)>0,\ \forall x\Leftrightarrow a>0$ và $\Delta<0$
+  - $f(x)\ge0,\ \forall x\Leftrightarrow a>0$ và $\Delta\le0$
+  - $f(x)<0,\ \forall x\Leftrightarrow a<0$ và $\Delta<0$
+  - $f(x)\le0,\ \forall x\Leftrightarrow a<0$ và $\Delta\le0$
+  - Hệ số $a$ chứa tham số: xét riêng $a=0$
+- Ứng dụng
+  - Tìm tập xác định của hàm số chứa căn
+  - Tìm tham số để phương trình bậc hai có nghiệm
+  - Bài toán thực tế: độ cao, lợi nhuận, diện tích
+## 18. Phương trình quy về phương trình bậc hai
+- Dạng $\sqrt{ax^2+bx+c}=\sqrt{dx^2+ex+f}$
+  - Bình phương hai vế, giải phương trình nhận được
+  - Thử lại các giá trị tìm được vào phương trình ban đầu
+  - Kết luận nghiệm
+- Dạng $\sqrt{ax^2+bx+c}=dx+e$
+  - Bình phương: $ax^2+bx+c=(dx+e)^2$
+  - Giải rồi thử lại
+  - Cách khác: đặt điều kiện $dx+e\ge0$ trước khi bình phương
+- Vì sao phải thử lại
+  - Bình phương hai vế cho phương trình hệ quả, có thể sinh nghiệm ngoại lai
+- Ví dụ: $\sqrt{2x^2-3x+1}=x-1$
+  - Bình phương: $2x^2-3x+1=x^2-2x+1\Leftrightarrow x^2-x=0$
+  - $x=0$ hoặc $x=1$
+  - Thử lại: $x=0$ không thỏa mãn, $x=1$ thỏa mãn. Vậy $x=1$
+- Ứng dụng
+  - Bài toán khoảng cách, thời gian di chuyển dẫn đến phương trình chứa căn
+# VII. Phương pháp tọa độ trong mặt phẳng
+## 19. Phương trình đường thẳng
+- Vectơ pháp tuyến, chỉ phương
+  - Vectơ pháp tuyến $\vec n\ne\vec0$: có giá vuông góc với $\Delta$
+  - Vectơ chỉ phương $\vec u\ne\vec0$: có giá song song hoặc trùng với $\Delta$
+  - $\vec n=(a;b)\Rightarrow\vec u=(b;-a)$ hoặc $(-b;a)$
+- Phương trình tổng quát
+  - $a(x-x_0)+b(y-y_0)=0$: qua $M(x_0;y_0)$, pháp tuyến $\vec n=(a;b)$
+  - $ax+by+c=0$, $a$ và $b$ không đồng thời bằng 0
+- Phương trình tham số
+  - $\begin{cases}x=x_0+at\\y=y_0+bt\end{cases}$ qua $M(x_0;y_0)$, chỉ phương $\vec u=(a;b)$
+- Các dạng thường gặp
+  - Qua hai điểm $A,B$: chỉ phương $\overrightarrow{AB}$
+  - Đoạn chắn qua $A(a;0)$, $B(0;b)$, $ab\ne0$: $\dfrac xa+\dfrac yb=1$
+  - Hệ số góc $k$ qua $M$: $y=k(x-x_0)+y_0$
+- Bài toán tam giác
+  - Đường cao $AH$: qua $A$, pháp tuyến $\overrightarrow{BC}$
+  - Trung trực $BC$: qua trung điểm của $BC$, pháp tuyến $\overrightarrow{BC}$
+  - Trung tuyến $AM$: qua $A$ và trung điểm $M$ của $BC$
+## 20. Vị trí tương đối giữa hai đường thẳng. Góc và khoảng cách
+- Vị trí tương đối
+  - Xét hệ gồm hai phương trình
+  - Một nghiệm: cắt nhau
+  - Vô nghiệm: song song
+  - Vô số nghiệm: trùng nhau
+  - Pháp tuyến không cùng phương thì cắt nhau; $\vec n_1\cdot\vec n_2=0$ thì vuông góc
+- Góc giữa hai đường thẳng
+  - Từ $0^\circ$ đến $90^\circ$
+  - $\cos\varphi=\dfrac{|a_1a_2+b_1b_2|}{\sqrt{a_1^2+b_1^2}\cdot\sqrt{a_2^2+b_2^2}}$
+  - Dùng được cả với hai vectơ pháp tuyến hoặc hai vectơ chỉ phương
+- Khoảng cách từ điểm đến đường thẳng
+  - $d(M,\Delta)=\dfrac{|ax_0+by_0+c|}{\sqrt{a^2+b^2}}$
+  - Hai đường thẳng song song: lấy một điểm trên đường này, tính khoảng cách đến đường kia
+- Viết đường thẳng theo vị trí
+  - Song song với $ax+by+c=0$: $ax+by+m=0$ $(m\ne c)$
+  - Vuông góc với $ax+by+c=0$: $bx-ay+m=0$
+## 21. Đường tròn trong mặt phẳng tọa độ
+- Phương trình đường tròn
+  - Tâm $I(a;b)$, bán kính $R$: $(x-a)^2+(y-b)^2=R^2$
+  - Khai triển: $x^2+y^2-2ax-2by+c=0$
+  - Là đường tròn khi $a^2+b^2-c>0$; khi đó $R=\sqrt{a^2+b^2-c}$
+- Tiếp tuyến tại $M(x_0;y_0)$ thuộc đường tròn
+  - Vuông góc với $IM$
+  - $(a-x_0)(x-x_0)+(b-y_0)(y-y_0)=0$
+- Viết phương trình đường tròn
+  - Đường kính $AB$: tâm là trung điểm $AB$, $R=\dfrac{AB}2$
+  - Tâm $I$, tiếp xúc $\Delta$: $R=d(I,\Delta)$
+  - Qua ba điểm: thay vào dạng khai triển, giải hệ tìm $a,b,c$
+- Vị trí của đường thẳng $\Delta$
+  - $d(I,\Delta)>R$: không cắt
+  - $d(I,\Delta)=R$: tiếp xúc
+  - $d(I,\Delta)<R$: cắt tại hai điểm, dây cung $AB=2\sqrt{R^2-d^2}$
+## 22. Ba đường conic
+- Elip
+  - $MF_1+MF_2=2a$ với $F_1F_2=2c$, $a>c>0$
+  - Chính tắc: $\dfrac{x^2}{a^2}+\dfrac{y^2}{b^2}=1$ $(a>b>0)$
+  - $c=\sqrt{a^2-b^2}$; tiêu điểm $F_1(-c;0)$, $F_2(c;0)$
+- Hypebol
+  - $|MF_1-MF_2|=2a$ với $F_1F_2=2c$, $c>a>0$
+  - Chính tắc: $\dfrac{x^2}{a^2}-\dfrac{y^2}{b^2}=1$ $(a,b>0)$
+  - $c=\sqrt{a^2+b^2}$; tiêu điểm $F_1(-c;0)$, $F_2(c;0)$
+- Parabol
+  - Các điểm cách đều tiêu điểm $F$ và đường chuẩn $\Delta$
+  - Chính tắc: $y^2=2px$ $(p>0)$
+  - Tiêu điểm $F\left(\dfrac p2;0\right)$, đường chuẩn $x=-\dfrac p2$
+- Phân biệt nhanh
+  - Dấu cộng giữa hai phân số: elip
+  - Dấu trừ giữa hai phân số: hypebol
+  - Chỉ một biến có bình phương: parabol
+  - Elip: $a^2=b^2+c^2$; hypebol: $c^2=a^2+b^2$
+- Ứng dụng
+  - Quỹ đạo hành tinh, vòm nhà (elip)
+  - Đèn pha, chảo thu sóng (parabol)
+  - Tháp làm mát, định vị (hypebol)
+# VIII. Đại số tổ hợp
+## 23. Quy tắc đếm
+- Quy tắc cộng
+  - Công việc theo một trong hai phương án khác nhau: $m$ cách và $n$ cách
+  - Có $m+n$ cách hoàn thành
+  - Dấu hiệu: “hoặc”, chia trường hợp
+- Quy tắc nhân
+  - Công việc gồm hai công đoạn liên tiếp: $m$ cách, rồi $n$ cách
+  - Có $m\cdot n$ cách hoàn thành
+  - Dấu hiệu: “và”, làm lần lượt
+- Sơ đồ hình cây
+  - Mỗi nhánh là một lựa chọn; đếm số nhánh cuối cùng
+- Bài toán lập số
+  - Chữ số đầu tiên khác 0
+  - Chọn vị trí có điều kiện trước (số chẵn, chia hết cho 5…)
+  - Chữ số khác nhau: mỗi lần chọn giảm đi một
+- Đếm phần bù
+  - Đếm tất cả rồi trừ trường hợp không thỏa mãn
+  - Hay dùng với “có ít nhất một”
+## 24. Hoán vị, chỉnh hợp và tổ hợp
+- Hoán vị
+  - Sắp xếp thứ tự cả $n$ phần tử
+  - $P_n=n!=n(n-1)\cdots2\cdot1$
+  - Quy ước $0!=1$
+- Chỉnh hợp
+  - Lấy $k$ phần tử từ $n$ phần tử và sắp thứ tự
+  - $A_n^k=\dfrac{n!}{(n-k)!}=n(n-1)\cdots(n-k+1)$
+  - $1\le k\le n$; $A_n^n=P_n$
+- Tổ hợp
+  - Lấy $k$ phần tử từ $n$ phần tử, không quan tâm thứ tự
+  - $C_n^k=\dfrac{n!}{k!(n-k)!}$ $(0\le k\le n)$
+  - $C_n^k=C_n^{n-k}$; $A_n^k=C_n^k\cdot k!$
+- Chọn công thức nào?
+  - Xếp hết tất cả: hoán vị
+  - Chọn một số phần tử, có vai trò hay thứ tự khác nhau: chỉnh hợp
+  - Chỉ chọn ra một nhóm: tổ hợp
+- Ví dụ với 10 học sinh
+  - Xếp thành một hàng: $10!$ cách
+  - Bầu lớp trưởng, lớp phó, thủ quỹ: $A_{10}^3=720$ cách
+  - Chọn 3 bạn trực nhật: $C_{10}^3=120$ cách
+## 25. Nhị thức Newton
+- Khai triển bậc 4
+  - $(a+b)^4=C_4^0a^4+C_4^1a^3b+C_4^2a^2b^2+C_4^3ab^3+C_4^4b^4$
+  - $=a^4+4a^3b+6a^2b^2+4ab^3+b^4$
+- Khai triển bậc 5
+  - $(a+b)^5=C_5^0a^5+C_5^1a^4b+C_5^2a^3b^2+C_5^3a^2b^3+C_5^4ab^4+C_5^5b^5$
+  - $=a^5+5a^4b+10a^3b^2+10a^2b^3+5ab^4+b^5$
+- Nhận xét
+  - $(a+b)^n$ có $n+1$ số hạng
+  - Số mũ của $a$ giảm dần, của $b$ tăng dần, tổng bằng $n$
+  - Hệ số cách đều hai đầu thì bằng nhau
+- Tam giác Pascal
+  - Mỗi số bằng tổng hai số ngay phía trên
+  - $n=4$: 1 4 6 4 1; $n=5$: 1 5 10 10 5 1
+- Dạng bài
+  - Khai triển $(ax+b)^4$, $(ax+b)^5$: chú ý lũy thừa của cả $a$
+  - $(a-b)^n$: dấu xen kẽ
+  - Tìm hệ số của $x^k$
+  - Tính gần đúng: $1{,}02^5\approx1+5\cdot0{,}02+10\cdot0{,}02^2=1{,}104$
+# IX. Tính xác suất theo định nghĩa cổ điển
+## 26. Biến cố và định nghĩa cổ điển của xác suất
+- Phép thử và không gian mẫu
+  - Phép thử ngẫu nhiên: không biết trước kết quả, nhưng biết tập các kết quả có thể
+  - Không gian mẫu $\Omega$: tập tất cả các kết quả có thể
+- Biến cố
+  - Là tập con của $\Omega$
+  - Biến cố chắc chắn $\Omega$; biến cố không thể $\varnothing$
+  - Biến cố đối $\overline E=\Omega\setminus E$: xảy ra khi $E$ không xảy ra
+- Định nghĩa cổ điển
+  - $P(E)=\dfrac{n(E)}{n(\Omega)}$
+  - Các kết quả phải đồng khả năng
+- Tính chất
+  - $0\le P(E)\le1$
+  - $P(\Omega)=1$; $P(\varnothing)=0$
+- Các bước giải
+  - Mô tả $\Omega$, tính $n(\Omega)$
+  - Đếm $n(E)$
+  - Tính tỉ số
+- Ví dụ: gieo hai con xúc xắc cân đối
+  - $n(\Omega)=36$
+  - $E$: “Tổng số chấm bằng 7”, $n(E)=6$
+  - $P(E)=\dfrac6{36}=\dfrac16$
+## 27. Thực hành tính xác suất theo định nghĩa cổ điển
+- Dùng tổ hợp
+  - Lấy đồng thời, không kể thứ tự: đếm bằng $C_n^k$
+  - Lấy lần lượt, có thứ tự: đếm bằng chỉnh hợp hoặc quy tắc nhân
+  - Đếm $n(\Omega)$ và $n(E)$ theo cùng một cách
+- Dùng sơ đồ hình cây
+  - Phép thử gồm nhiều bước, mỗi bước ít kết quả
+  - Mỗi đường đi từ gốc đến ngọn là một kết quả
+- Xác suất của biến cố đối
+  - $P(\overline E)=1-P(E)$
+  - Dùng khi gặp “có ít nhất một”, “không phải tất cả”
+- Ví dụ: hộp có 5 bi đỏ, 4 bi xanh, lấy ngẫu nhiên 3 bi
+  - $n(\Omega)=C_9^3=84$
+  - $\overline E$: “Không có bi đỏ”, $n(\overline E)=C_4^3=4$
+  - $P(\text{có ít nhất 1 bi đỏ})=1-\dfrac4{84}=\dfrac{20}{21}$
+- Nguyên lí xác suất bé
+  - Biến cố có xác suất rất bé thì coi như không xảy ra trong một phép thử
+  - Bé đến mức nào tùy từng bài toán cụ thể

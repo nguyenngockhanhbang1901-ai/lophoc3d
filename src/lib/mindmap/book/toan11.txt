@@ -1,0 +1,688 @@
+# I. Hàm số lượng giác và phương trình lượng giác
+## 1. Giá trị lượng giác của góc lượng giác
+- Góc lượng giác
+  - Tia $Om$ quay từ $Oa$ đến $Ob$ tạo góc lượng giác $(Oa,Ob)$
+  - Chiều dương: ngược chiều kim đồng hồ
+  - Các góc cùng tia đầu, tia cuối hơn kém nhau bội của $360^\circ$ $(2\pi)$
+  - Hệ thức Chasles: $\text{sđ}(Oa,Ob)+\text{sđ}(Ob,Oc)=\text{sđ}(Oa,Oc)+k360^\circ$
+- Đơn vị đo
+  - $180^\circ=\pi$ rad
+  - $1^\circ=\dfrac\pi{180}$ rad; $1\text{ rad}=\left(\dfrac{180}\pi\right)^\circ$
+  - Độ dài cung: $l=R\alpha$ ($\alpha$ tính bằng rad)
+- Giá trị lượng giác
+  - $M(x;y)$ trên đường tròn lượng giác biểu diễn góc $\alpha$
+  - $\cos\alpha=x$; $\sin\alpha=y$; $-1\le\sin\alpha,\cos\alpha\le1$
+  - $\tan\alpha=\dfrac{\sin\alpha}{\cos\alpha}$ $(\cos\alpha\ne0)$; $\cot\alpha=\dfrac{\cos\alpha}{\sin\alpha}$ $(\sin\alpha\ne0)$
+  - $\sin(\alpha+k2\pi)=\sin\alpha$; $\cos(\alpha+k2\pi)=\cos\alpha$
+- Dấu theo góc phần tư
+  - I: tất cả đều dương
+  - II: chỉ $\sin$ dương
+  - III: chỉ $\tan$, $\cot$ dương
+  - IV: chỉ $\cos$ dương
+- Hệ thức cơ bản
+  - $\sin^2\alpha+\cos^2\alpha=1$
+  - $1+\tan^2\alpha=\dfrac1{\cos^2\alpha}$; $1+\cot^2\alpha=\dfrac1{\sin^2\alpha}$
+  - $\tan\alpha\cdot\cot\alpha=1$
+- Góc có liên quan đặc biệt
+  - Đối nhau: $\cos(-\alpha)=\cos\alpha$, $\sin(-\alpha)=-\sin\alpha$
+  - Bù nhau: $\sin(\pi-\alpha)=\sin\alpha$, $\cos(\pi-\alpha)=-\cos\alpha$
+  - Phụ nhau: $\sin\left(\dfrac\pi2-\alpha\right)=\cos\alpha$, $\tan\left(\dfrac\pi2-\alpha\right)=\cot\alpha$
+  - Hơn kém $\pi$: $\tan(\pi+\alpha)=\tan\alpha$, $\sin(\pi+\alpha)=-\sin\alpha$, $\cos(\pi+\alpha)=-\cos\alpha$
+  - Câu nhớ: “cos đối, sin bù, phụ chéo, khác pi tang”
+## 2. Công thức lượng giác
+- Công thức cộng
+  - $\cos(a\mp b)=\cos a\cos b\pm\sin a\sin b$
+  - $\sin(a\pm b)=\sin a\cos b\pm\cos a\sin b$
+  - $\tan(a\pm b)=\dfrac{\tan a\pm\tan b}{1\mp\tan a\tan b}$
+- Công thức nhân đôi
+  - $\sin2a=2\sin a\cos a$
+  - $\cos2a=\cos^2a-\sin^2a=2\cos^2a-1=1-2\sin^2a$
+  - $\tan2a=\dfrac{2\tan a}{1-\tan^2a}$
+- Công thức hạ bậc
+  - $\cos^2a=\dfrac{1+\cos2a}2$
+  - $\sin^2a=\dfrac{1-\cos2a}2$
+- Biến đổi tích thành tổng
+  - $\cos a\cos b=\dfrac12[\cos(a-b)+\cos(a+b)]$
+  - $\sin a\sin b=\dfrac12[\cos(a-b)-\cos(a+b)]$
+  - $\sin a\cos b=\dfrac12[\sin(a-b)+\sin(a+b)]$
+- Biến đổi tổng thành tích
+  - $\cos u+\cos v=2\cos\dfrac{u+v}2\cos\dfrac{u-v}2$
+  - $\cos u-\cos v=-2\sin\dfrac{u+v}2\sin\dfrac{u-v}2$
+  - $\sin u+\sin v=2\sin\dfrac{u+v}2\cos\dfrac{u-v}2$
+  - $\sin u-\sin v=2\cos\dfrac{u+v}2\sin\dfrac{u-v}2$
+- Hay dùng
+  - $\sin x+\cos x=\sqrt2\sin\left(x+\dfrac\pi4\right)$
+  - $\sin x-\cos x=\sqrt2\sin\left(x-\dfrac\pi4\right)$
+## 3. Hàm số lượng giác
+- Hàm số chẵn, lẻ
+  - Chẵn: $f(-x)=f(x)$, đồ thị đối xứng qua $Oy$
+  - Lẻ: $f(-x)=-f(x)$, đồ thị đối xứng qua gốc $O$
+  - Điều kiện chung: $x\in D\Rightarrow-x\in D$
+- Hàm số tuần hoàn
+  - Có $T\ne0$ sao cho $x\pm T\in D$ và $f(x+T)=f(x)$ với mọi $x\in D$
+  - Chu kì: số $T$ dương nhỏ nhất (nếu có)
+  - $y=\sin(ax+b)$, $y=\cos(ax+b)$: $T=\dfrac{2\pi}{|a|}$
+  - $y=\tan(ax+b)$, $y=\cot(ax+b)$: $T=\dfrac\pi{|a|}$
+- $y=\sin x$
+  - $D=\mathbb R$; tập giá trị $[-1;1]$
+  - Hàm số lẻ, chu kì $2\pi$
+  - Đồng biến trên $\left(-\dfrac\pi2+k2\pi;\dfrac\pi2+k2\pi\right)$
+  - Nghịch biến trên $\left(\dfrac\pi2+k2\pi;\dfrac{3\pi}2+k2\pi\right)$
+- $y=\cos x$
+  - $D=\mathbb R$; tập giá trị $[-1;1]$
+  - Hàm số chẵn, chu kì $2\pi$
+  - Đồng biến trên $(-\pi+k2\pi;k2\pi)$
+  - Nghịch biến trên $(k2\pi;\pi+k2\pi)$
+- $y=\tan x$
+  - $D=\mathbb R\setminus\left\{\dfrac\pi2+k\pi\mid k\in\mathbb Z\right\}$; tập giá trị $\mathbb R$
+  - Hàm số lẻ, chu kì $\pi$
+  - Đồng biến trên $\left(-\dfrac\pi2+k\pi;\dfrac\pi2+k\pi\right)$
+- $y=\cot x$
+  - $D=\mathbb R\setminus\{k\pi\mid k\in\mathbb Z\}$; tập giá trị $\mathbb R$
+  - Hàm số lẻ, chu kì $\pi$
+  - Nghịch biến trên $(k\pi;\pi+k\pi)$
+- Tìm GTLN, GTNN
+  - Dựa vào $-1\le\sin u\le1$, $-1\le\cos u\le1$
+  - Ví dụ: $y=3-2\sin x$ có GTLN là 5, GTNN là 1
+## 4. Phương trình lượng giác cơ bản
+- Phương trình tương đương
+  - Hai phương trình có cùng tập nghiệm
+  - Cộng, trừ hai vế với cùng biểu thức không làm đổi điều kiện
+  - Nhân, chia hai vế với cùng một số khác 0
+- $\sin x=m$
+  - $|m|>1$: vô nghiệm
+  - $\sin x=\sin\alpha\Leftrightarrow x=\alpha+k2\pi$ hoặc $x=\pi-\alpha+k2\pi$
+  - $\sin x=0\Leftrightarrow x=k\pi$
+  - $\sin x=1\Leftrightarrow x=\dfrac\pi2+k2\pi$; $\sin x=-1\Leftrightarrow x=-\dfrac\pi2+k2\pi$
+- $\cos x=m$
+  - $|m|>1$: vô nghiệm
+  - $\cos x=\cos\alpha\Leftrightarrow x=\alpha+k2\pi$ hoặc $x=-\alpha+k2\pi$
+  - $\cos x=0\Leftrightarrow x=\dfrac\pi2+k\pi$
+  - $\cos x=1\Leftrightarrow x=k2\pi$; $\cos x=-1\Leftrightarrow x=\pi+k2\pi$
+- $\tan x=m$
+  - Có nghiệm với mọi $m$
+  - $\tan x=\tan\alpha\Leftrightarrow x=\alpha+k\pi$
+- $\cot x=m$
+  - Có nghiệm với mọi $m$
+  - $\cot x=\cot\alpha\Leftrightarrow x=\alpha+k\pi$
+- Lưu ý
+  - Luôn ghi $k\in\mathbb Z$
+  - Không dùng lẫn độ và rađian trong một công thức
+  - Đưa về cùng một hàm: $\sin f=\cos g\Leftrightarrow\sin f=\sin\left(\dfrac\pi2-g\right)$
+  - Đếm nghiệm trên đoạn: cho $x$ thuộc đoạn, giải bất phương trình tìm $k$ nguyên
+# II. Dãy số. Cấp số cộng và cấp số nhân
+## 5. Dãy số
+- Định nghĩa
+  - Dãy số vô hạn: hàm số $u$ xác định trên $\mathbb N^*$
+  - $u_1$: số hạng đầu; $u_n$: số hạng tổng quát
+  - Dãy hữu hạn có số hạng đầu và số hạng cuối
+- Cách cho dãy số
+  - Liệt kê các số hạng (dãy hữu hạn)
+  - Công thức số hạng tổng quát, ví dụ $u_n=2n+1$
+  - Hệ thức truy hồi, ví dụ $u_1=1$, $u_{n}=u_{n-1}+3$ $(n\ge2)$
+  - Mô tả bằng lời
+- Dãy số tăng, giảm
+  - Tăng: $u_{n+1}>u_n$ với mọi $n\in\mathbb N^*$
+  - Giảm: $u_{n+1}<u_n$ với mọi $n\in\mathbb N^*$
+  - Cách 1: xét dấu $u_{n+1}-u_n$
+  - Cách 2: nếu $u_n>0$ với mọi $n$, so sánh $\dfrac{u_{n+1}}{u_n}$ với 1
+- Dãy số bị chặn
+  - Bị chặn trên: có $M$ để $u_n\le M$ với mọi $n$
+  - Bị chặn dưới: có $m$ để $u_n\ge m$ với mọi $n$
+  - Bị chặn: vừa bị chặn trên vừa bị chặn dưới
+- Ví dụ: $u_n=\dfrac n{n+1}$
+  - $u_{n+1}-u_n=\dfrac1{(n+1)(n+2)}>0$: dãy tăng
+  - $0<u_n<1$: dãy bị chặn
+## 6. Cấp số cộng
+- Định nghĩa
+  - $u_n=u_{n-1}+d$ với $n\ge2$
+  - $d$: công sai (không đổi)
+  - $d=0$: dãy số không đổi
+- Số hạng tổng quát
+  - $u_n=u_1+(n-1)d$
+  - $u_m-u_k=(m-k)d$
+- Tính chất
+  - $u_k=\dfrac{u_{k-1}+u_{k+1}}2$ $(k\ge2)$
+  - $a,b,c$ theo thứ tự lập thành cấp số cộng $\Leftrightarrow a+c=2b$
+- Tổng $n$ số hạng đầu
+  - $S_n=\dfrac n2[2u_1+(n-1)d]$
+  - $S_n=\dfrac{n(u_1+u_n)}2$
+- Dạng bài
+  - Chứng minh: $u_{n+1}-u_n$ không đổi
+  - Đưa mọi dữ kiện về $u_1$ và $d$ rồi giải hệ
+  - Thực tế: số ghế theo hàng, lương tăng đều mỗi năm
+## 7. Cấp số nhân
+- Định nghĩa
+  - $u_n=u_{n-1}\cdot q$ với $n\ge2$
+  - $q$: công bội (không đổi)
+- Số hạng tổng quát
+  - $u_n=u_1\cdot q^{n-1}$
+- Tính chất
+  - $u_k^2=u_{k-1}\cdot u_{k+1}$ $(k\ge2)$
+  - $a,b,c$ khác 0 theo thứ tự lập thành cấp số nhân $\Leftrightarrow b^2=ac$
+- Tổng $n$ số hạng đầu
+  - $S_n=\dfrac{u_1(1-q^n)}{1-q}$ $(q\ne1)$
+  - $q=1$: $S_n=n\cdot u_1$
+- Dạng bài
+  - Chứng minh: $\dfrac{u_{n+1}}{u_n}$ không đổi (với $u_n\ne0$)
+  - Đưa về $u_1$ và $q$, chia vế theo vế để tìm $q$
+  - Thực tế: lãi kép $A_n=A(1+r)^n$, dân số, vi khuẩn phân đôi
+- Phân biệt với cấp số cộng
+  - Cấp số cộng: cộng thêm cùng một số
+  - Cấp số nhân: nhân với cùng một số
+# III. Các số đặc trưng đo xu thế trung tâm của mẫu số liệu ghép nhóm
+## 8. Mẫu số liệu ghép nhóm
+- Khái niệm
+  - Cho dưới dạng bảng tần số của các nhóm số liệu
+  - Mỗi nhóm có dạng $[a;b)$: lấy $a$, không lấy $b$
+  - Dùng khi số liệu nhiều hoặc không có giá trị chính xác
+- Các yếu tố
+  - Tần số $m_i$: số số liệu thuộc nhóm $[a_i;a_{i+1})$
+  - Cỡ mẫu $n=m_1+m_2+\ldots+m_k$
+  - Độ dài nhóm: $a_{i+1}-a_i$
+  - Giá trị đại diện: $x_i=\dfrac{a_i+a_{i+1}}2$
+- Các bước ghép nhóm
+  - Bước 1: Chia miền giá trị thành các nhóm không giao nhau, thường có độ dài bằng nhau
+  - Bước 2: Đếm số số liệu thuộc mỗi nhóm
+  - Bước 3: Lập bảng tần số ghép nhóm
+- Lưu ý
+  - Số nhóm không nên quá ít hoặc quá nhiều
+  - Các nhóm phải chứa hết mọi số liệu
+  - Ghép nhóm làm mất thông tin về giá trị cụ thể
+## 9. Các số đặc trưng đo xu thế trung tâm
+- Số trung bình
+  - $\bar x=\dfrac{m_1x_1+m_2x_2+\ldots+m_kx_k}n$
+  - $x_i$: giá trị đại diện của nhóm thứ $i$
+- Trung vị $M_e$
+  - Tìm nhóm $[a_p;a_{p+1})$ chứa trung vị: nhóm đầu tiên có tần số tích lũy $\ge\dfrac n2$
+  - $M_e=a_p+\dfrac{\frac n2-(m_1+\ldots+m_{p-1})}{m_p}(a_{p+1}-a_p)$
+- Tứ phân vị
+  - $Q_1$: thay $\dfrac n2$ bởi $\dfrac n4$; $Q_3$: thay bởi $\dfrac{3n}4$
+  - $Q_1=a_p+\dfrac{\frac n4-(m_1+\ldots+m_{p-1})}{m_p}(a_{p+1}-a_p)$
+  - $Q_3=a_p+\dfrac{\frac{3n}4-(m_1+\ldots+m_{p-1})}{m_p}(a_{p+1}-a_p)$
+  - $Q_2=M_e$; mỗi tứ phân vị nằm ở nhóm riêng của nó
+- Mốt $M_o$
+  - Nhóm có tần số lớn nhất: $[a_j;a_{j+1})$, các nhóm có độ dài $h$ bằng nhau
+  - $M_o=a_j+\dfrac{m_j-m_{j-1}}{(m_j-m_{j-1})+(m_j-m_{j+1})}\cdot h$
+  - Nhóm đầu tiên: $m_{j-1}=0$; nhóm cuối: $m_{j+1}=0$
+- Ý nghĩa
+  - Các số này là giá trị xấp xỉ cho mẫu số liệu gốc
+  - $\bar x$, $M_e$: vị trí trung tâm; $M_o$: vùng tập trung nhiều số liệu nhất
+  - $Q_1,Q_2,Q_3$ chia mẫu thành bốn phần, mỗi phần khoảng 25%
+# IV. Quan hệ song song trong không gian
+## 10. Đường thẳng và mặt phẳng trong không gian
+- Điểm, đường thẳng, mặt phẳng
+  - $A\in(P)$: điểm thuộc mặt phẳng; $d\subset(P)$: đường thẳng nằm trong mặt phẳng
+  - Hình biểu diễn: nét liền cho đường nhìn thấy, nét đứt cho đường bị che
+- Các tính chất thừa nhận
+  - Qua hai điểm phân biệt có đúng một đường thẳng
+  - Qua ba điểm không thẳng hàng có đúng một mặt phẳng
+  - Có bốn điểm không cùng thuộc một mặt phẳng
+  - Đường thẳng có hai điểm phân biệt thuộc $(P)$ thì nằm trong $(P)$
+  - Hai mặt phẳng phân biệt có điểm chung thì có chung một đường thẳng đi qua điểm đó
+- Cách xác định mặt phẳng
+  - Ba điểm không thẳng hàng: $(ABC)$
+  - Một đường thẳng và một điểm nằm ngoài: $(A,d)$
+  - Hai đường thẳng cắt nhau: $(a,b)$
+- Hình chóp, hình tứ diện
+  - Chóp $S.A_1A_2\ldots A_n$: đỉnh $S$, mặt đáy, mặt bên, cạnh bên, cạnh đáy
+  - Tứ diện $ABCD$: bốn mặt là tam giác
+  - Tứ diện đều: bốn mặt là tam giác đều
+- Dạng bài
+  - Giao tuyến của hai mặt phẳng: tìm hai điểm chung
+  - Giao điểm của $d$ và $(P)$: tìm đường thẳng $a\subset(P)$ cắt $d$
+  - Ba điểm thẳng hàng: cùng thuộc giao tuyến của hai mặt phẳng
+## 11. Hai đường thẳng song song
+- Vị trí tương đối của hai đường thẳng
+  - Đồng phẳng: cắt nhau, song song, trùng nhau
+  - Chéo nhau: không cùng thuộc một mặt phẳng
+  - Song song: đồng phẳng và không có điểm chung
+- Tính chất
+  - Qua một điểm nằm ngoài đường thẳng có đúng một đường thẳng song song với đường thẳng đó
+  - Hai đường thẳng phân biệt cùng song song với đường thẳng thứ ba thì song song với nhau
+- Định lí ba đường giao tuyến
+  - Ba mặt phẳng đôi một cắt nhau theo ba giao tuyến phân biệt
+  - Ba giao tuyến đó đồng quy hoặc đôi một song song
+- Hệ quả
+  - Hai mặt phẳng lần lượt chứa hai đường thẳng song song thì giao tuyến (nếu có) song song với hai đường đó hoặc trùng với một trong hai
+- Dạng bài
+  - Chứng minh song song: đường trung bình, định lí Thalès, hình bình hành, tính chất bắc cầu
+  - Tìm giao tuyến: một điểm chung và phương song song
+  - Phân biệt “không có điểm chung”: có thể song song hoặc chéo nhau
+## 12. Đường thẳng và mặt phẳng song song
+- Vị trí tương đối
+  - $d\subset(P)$: vô số điểm chung
+  - $d$ cắt $(P)$: một điểm chung
+  - $d\ss(P)$: không có điểm chung
+- Dấu hiệu nhận biết
+  - $a\not\subset(P)$, $a\ss b$, $b\subset(P)$ $\Rightarrow a\ss(P)$
+  - Thiếu điều kiện $a\not\subset(P)$ là lập luận chưa đủ
+- Tính chất
+  - $a\ss(P)$, $(Q)\supset a$, $(Q)\cap(P)=b$ $\Rightarrow a\ss b$
+  - Hai mặt phẳng cắt nhau cùng song song với $a$ thì giao tuyến song song với $a$
+  - Với hai đường thẳng chéo nhau, có đúng một mặt phẳng chứa đường này và song song với đường kia
+- Dạng bài
+  - Chứng minh $a\ss(P)$: tìm trong $(P)$ một đường thẳng song song với $a$
+  - Tìm giao tuyến nhờ đường thẳng song song với mặt phẳng
+  - Tìm hình tạo bởi các giao tuyến khi cắt hình chóp
+- Lưu ý
+  - $a\ss(P)$ không có nghĩa là $a$ song song với mọi đường thẳng trong $(P)$
+## 13. Hai mặt phẳng song song
+- Định nghĩa
+  - $(P)\ss(Q)$ khi không có điểm chung
+- Dấu hiệu nhận biết
+  - $(P)$ chứa hai đường thẳng cắt nhau $a,b$; $a\ss(Q)$, $b\ss(Q)$ $\Rightarrow(P)\ss(Q)$
+- Tính chất
+  - Qua một điểm ngoài $(P)$ có đúng một mặt phẳng song song với $(P)$
+  - Hai mặt phẳng phân biệt cùng song song với mặt phẳng thứ ba thì song song với nhau
+  - $(P)\ss(Q)$, $(R)$ cắt $(P)$ theo $a$ thì $(R)$ cắt $(Q)$ theo $b$ và $a\ss b$
+  - $(P)\ss(Q)$, $d\subset(P)$ $\Rightarrow d\ss(Q)$
+- Định lí Thalès trong không gian
+  - Ba mặt phẳng đôi một song song chắn trên hai cát tuyến các đoạn thẳng tương ứng tỉ lệ
+  - $\dfrac{AB}{A'B'}=\dfrac{BC}{B'C'}=\dfrac{AC}{A'C'}$
+- Hình lăng trụ
+  - Hai đáy song song và là hai đa giác bằng nhau
+  - Các cạnh bên song song và bằng nhau
+  - Các mặt bên là hình bình hành
+- Hình hộp
+  - Lăng trụ có đáy là hình bình hành
+  - Sáu mặt là hình bình hành; các mặt đối diện song song
+  - Bốn đường chéo cắt nhau tại trung điểm mỗi đường
+## 14. Phép chiếu song song
+- Khái niệm
+  - Mặt phẳng chiếu $(P)$, phương chiếu $l$ (cắt $(P)$)
+  - $M'$ là giao của $(P)$ với đường thẳng qua $M$, song song hoặc trùng với $l$
+- Tính chất
+  - Ba điểm thẳng hàng biến thành ba điểm thẳng hàng, giữ nguyên thứ tự
+  - Đường thẳng thành đường thẳng, tia thành tia, đoạn thẳng thành đoạn thẳng
+  - Hai đường thẳng song song thành hai đường song song hoặc trùng nhau
+  - Giữ tỉ số độ dài của hai đoạn cùng nằm trên một đường thẳng hoặc trên hai đường song song
+  - Xét các đường thẳng không cùng phương với $l$
+- Không giữ nguyên
+  - Độ dài đoạn thẳng nói chung
+  - Số đo góc nói chung, góc vuông có thể thành góc nhọn hoặc tù
+- Hình biểu diễn
+  - Tam giác bất kì: hình biểu diễn của mọi tam giác
+  - Hình bình hành: hình biểu diễn của hình chữ nhật, hình thoi, hình vuông
+  - Hình thang: vẽ thành hình thang, giữ tỉ số hai đáy
+  - Hình tròn: vẽ thành hình elip
+# V. Giới hạn. Hàm số liên tục
+## 15. Giới hạn của dãy số
+- Giới hạn hữu hạn
+  - $\lim u_n=0$: $|u_n|$ nhỏ hơn số dương bé tùy ý kể từ một số hạng nào đó
+  - $\lim u_n=a\Leftrightarrow\lim(u_n-a)=0$
+  - $\lim\dfrac1{n^k}=0$ ($k$ nguyên dương); $\lim q^n=0$ $(|q|<1)$; $\lim c=c$
+- Quy tắc tính ($\lim u_n=a$, $\lim v_n=b$)
+  - $\lim(u_n\pm v_n)=a\pm b$; $\lim(u_nv_n)=ab$
+  - $\lim\dfrac{u_n}{v_n}=\dfrac ab$ $(v_n\ne0,\ b\ne0)$
+  - $u_n\ge0$ với mọi $n$: $a\ge0$ và $\lim\sqrt{u_n}=\sqrt a$
+- Tổng cấp số nhân lùi vô hạn
+  - $|q|<1$: $S=\dfrac{u_1}{1-q}$
+  - Đổi số thập phân vô hạn tuần hoàn: $0{,}(3)=\dfrac13$
+- Giới hạn vô cực
+  - $\lim n^k=+\infty$ ($k$ nguyên dương); $\lim q^n=+\infty$ $(q>1)$
+  - $\lim u_n=a$, $\lim v_n=\pm\infty$: $\lim\dfrac{u_n}{v_n}=0$
+  - $\lim u_n=a>0$, $\lim v_n=0$, $v_n>0$: $\lim\dfrac{u_n}{v_n}=+\infty$
+- Cách tính
+  - Phân thức: chia cả tử và mẫu cho lũy thừa cao nhất của $n$ ở mẫu
+  - Có mũ: chia cho lũy thừa có cơ số lớn nhất
+  - Dạng $\sqrt A-\sqrt B$ hoặc $\sqrt A-B$: nhân lượng liên hợp
+## 16. Giới hạn của hàm số
+- Giới hạn tại một điểm
+  - $\lim\limits_{x\to x_0}f(x)=L$: mọi dãy $x_n\to x_0$, $x_n\ne x_0$ đều có $f(x_n)\to L$
+  - $f(x)$ có thể không xác định tại $x_0$
+  - Tổng, hiệu, tích, thương, căn: tính như giới hạn dãy số
+- Giới hạn một bên
+  - Bên phải: $\lim\limits_{x\to x_0^+}f(x)$; bên trái: $\lim\limits_{x\to x_0^-}f(x)$
+  - $\lim\limits_{x\to x_0}f(x)=L\Leftrightarrow\lim\limits_{x\to x_0^+}f(x)=\lim\limits_{x\to x_0^-}f(x)=L$
+- Giới hạn tại vô cực
+  - $\lim\limits_{x\to\pm\infty}c=c$; $\lim\limits_{x\to\pm\infty}\dfrac c{x^k}=0$
+  - Khi $x\to-\infty$: $\sqrt{x^2}=|x|=-x$
+- Giới hạn vô cực
+  - $\lim\limits_{x\to a^+}\dfrac1{x-a}=+\infty$; $\lim\limits_{x\to a^-}\dfrac1{x-a}=-\infty$
+  - $\lim\limits_{x\to+\infty}x^k=+\infty$
+  - $\lim\limits_{x\to-\infty}x^k=+\infty$ ($k$ chẵn), $=-\infty$ ($k$ lẻ)
+- Cách khử dạng vô định
+  - $\dfrac00$: phân tích thành nhân tử rồi rút gọn; có căn thì nhân lượng liên hợp
+  - $\dfrac\infty\infty$: chia cả tử và mẫu cho lũy thừa cao nhất
+  - $\infty-\infty$: đặt nhân tử chung, quy đồng hoặc nhân liên hợp
+- Ví dụ
+  - $\lim\limits_{x\to2}\dfrac{x^2-4}{x-2}=\lim\limits_{x\to2}(x+2)=4$
+## 17. Hàm số liên tục
+- Liên tục tại một điểm
+  - $f(x)$ xác định trên khoảng $(a;b)$ chứa $x_0$
+  - Liên tục tại $x_0\Leftrightarrow\lim\limits_{x\to x_0}f(x)=f(x_0)$
+  - Không liên tục tại $x_0$: gián đoạn tại $x_0$
+- Xét tính liên tục tại $x_0$
+  - Bước 1: Tính $f(x_0)$
+  - Bước 2: Tính $\lim\limits_{x\to x_0}f(x)$ (hai công thức khác nhau: tính hai giới hạn một bên)
+  - Bước 3: So sánh và kết luận
+- Liên tục trên khoảng, đoạn
+  - Trên $(a;b)$: liên tục tại mọi điểm thuộc $(a;b)$
+  - Trên $[a;b]$: liên tục trên $(a;b)$, $\lim\limits_{x\to a^+}f(x)=f(a)$, $\lim\limits_{x\to b^-}f(x)=f(b)$
+  - Đồ thị là đường liền trên khoảng đó
+- Các hàm số liên tục
+  - Đa thức, $\sin x$, $\cos x$: liên tục trên $\mathbb R$
+  - Phân thức, $\tan x$, $\cot x$, $\sqrt x$: liên tục trên từng khoảng của tập xác định
+  - Tổng, hiệu, tích của hai hàm liên tục tại $x_0$ thì liên tục tại $x_0$; thương cần mẫu khác 0 tại $x_0$
+- Chứng minh phương trình có nghiệm
+  - $f$ liên tục trên $[a;b]$ và $f(a)\cdot f(b)<0$
+  - Có ít nhất một $c\in(a;b)$ sao cho $f(c)=0$
+- Tìm tham số
+  - Cho giới hạn bằng $f(x_0)$ rồi giải tìm $m$
+# VI. Hàm số mũ và hàm số lôgarit
+## 18. Lũy thừa với số mũ thực
+- Số mũ nguyên
+  - $a^n=\underbrace{a\cdot a\cdots a}_{n}$ ($n$ nguyên dương)
+  - $a\ne0$: $a^0=1$; $a^{-n}=\dfrac1{a^n}$
+  - $0^0$ và $0^{-n}$ không có nghĩa
+- Căn bậc $n$
+  - $b$ là căn bậc $n$ của $a$ khi $b^n=a$
+  - $n$ lẻ: có đúng một căn $\sqrt[n]a$
+  - $n$ chẵn: $a>0$ có hai căn đối nhau; $a<0$ không có căn
+  - $\sqrt[n]{a^n}=a$ ($n$ lẻ), $=|a|$ ($n$ chẵn)
+- Số mũ hữu tỉ, số mũ thực
+  - $a>0$: $a^{\frac mn}=\sqrt[n]{a^m}$
+  - Số mũ vô tỉ: $a^\alpha=\lim a^{r_n}$ với $r_n\to\alpha$, $r_n$ hữu tỉ
+- Tính chất $(a,b>0)$
+  - $a^\alpha\cdot a^\beta=a^{\alpha+\beta}$; $\dfrac{a^\alpha}{a^\beta}=a^{\alpha-\beta}$
+  - $(a^\alpha)^\beta=a^{\alpha\beta}$
+  - $(ab)^\alpha=a^\alpha b^\alpha$; $\left(\dfrac ab\right)^\alpha=\dfrac{a^\alpha}{b^\alpha}$
+- So sánh
+  - $a>1$: $a^\alpha>a^\beta\Leftrightarrow\alpha>\beta$
+  - $0<a<1$: $a^\alpha>a^\beta\Leftrightarrow\alpha<\beta$
+- Điều kiện của cơ số
+  - Số mũ nguyên dương: mọi $a$
+  - Số mũ 0 hoặc nguyên âm: $a\ne0$
+  - Số mũ không nguyên: $a>0$
+## 19. Lôgarit
+- Định nghĩa
+  - $a>0$, $a\ne1$, $M>0$: $\alpha=\log_aM\Leftrightarrow a^\alpha=M$
+  - $\log_a1=0$; $\log_aa=1$; $a^{\log_aM}=M$; $\log_aa^\alpha=\alpha$
+- Quy tắc tính $(M,N>0)$
+  - $\log_a(MN)=\log_aM+\log_aN$
+  - $\log_a\dfrac MN=\log_aM-\log_aN$
+  - $\log_aM^\alpha=\alpha\log_aM$
+- Đổi cơ số
+  - $\log_aM=\dfrac{\log_bM}{\log_ba}$
+  - $\log_ab=\dfrac1{\log_ba}$ $(b\ne1)$
+  - $\log_{a^\alpha}M=\dfrac1\alpha\log_aM$ $(\alpha\ne0)$
+- Lôgarit thập phân, tự nhiên
+  - $\log M$ (hoặc $\lg M$): cơ số 10
+  - $\ln M$: cơ số $e\approx2{,}71828$
+- Sai lầm thường gặp
+  - $\log_a(M+N)\ne\log_aM+\log_aN$
+  - $\log_ax^2=2\log_a|x|$ khi $x\ne0$, không phải $2\log_ax$ với mọi $x\ne0$
+- Ứng dụng
+  - Độ pH: $\text{pH}=-\log[\text H^+]$
+  - Độ lớn động đất, mức cường độ âm, lãi kép
+## 20. Hàm số mũ và hàm số lôgarit
+- Hàm số mũ $y=a^x$ $(0<a\ne1)$
+  - $D=\mathbb R$; tập giá trị $(0;+\infty)$
+  - $a>1$: đồng biến; $0<a<1$: nghịch biến
+  - Đồ thị qua $(0;1)$ và $(1;a)$, nằm phía trên $Ox$
+- Hàm số lôgarit $y=\log_ax$ $(0<a\ne1)$
+  - $D=(0;+\infty)$; tập giá trị $\mathbb R$
+  - $a>1$: đồng biến; $0<a<1$: nghịch biến
+  - Đồ thị qua $(1;0)$ và $(a;1)$, nằm bên phải $Oy$
+- Liên hệ
+  - Đồ thị $y=a^x$ và $y=\log_ax$ đối xứng nhau qua đường thẳng $y=x$
+- Tìm tập xác định
+  - $\log_af(x)$: $f(x)>0$
+  - Cơ số chứa biến: cơ số dương và khác 1
+- Đọc đồ thị
+  - Đi lên: cơ số lớn hơn 1; đi xuống: cơ số nhỏ hơn 1
+  - So sánh cơ số của các hàm mũ: kẻ đường $x=1$, giao điểm cao hơn thì cơ số lớn hơn
+- Ứng dụng
+  - Tăng trưởng, phân rã: $N(t)=N_0e^{rt}$
+  - Lãi kép: $A=P(1+r)^n$
+## 21. Phương trình, bất phương trình mũ và lôgarit
+- Phương trình mũ
+  - $a^x=b$ $(b>0)\Leftrightarrow x=\log_ab$; $b\le0$: vô nghiệm
+  - $a^{f(x)}=a^{g(x)}\Leftrightarrow f(x)=g(x)$
+- Phương trình lôgarit
+  - $\log_ax=b\Leftrightarrow x=a^b$
+  - $\log_af(x)=\log_ag(x)\Leftrightarrow f(x)=g(x)>0$
+- Bất phương trình mũ
+  - $a^x>b$, $b\le0$: tập nghiệm $\mathbb R$
+  - $b>0$, $a>1$: $a^x>b\Leftrightarrow x>\log_ab$
+  - $b>0$, $0<a<1$: $a^x>b\Leftrightarrow x<\log_ab$
+- Bất phương trình lôgarit
+  - $a>1$: $\log_ax>b\Leftrightarrow x>a^b$
+  - $0<a<1$: $\log_ax>b\Leftrightarrow0<x<a^b$
+- Các cách giải
+  - Đưa về cùng cơ số
+  - Đặt ẩn phụ $t=a^x>0$ hoặc $t=\log_ax$
+  - Lấy lôgarit hai vế
+- Lưu ý
+  - Đặt điều kiện cho biểu thức trong lôgarit trước khi biến đổi
+  - Cơ số nhỏ hơn 1 thì đổi chiều bất phương trình
+  - Đối chiếu điều kiện trước khi kết luận
+# VII. Quan hệ vuông góc trong không gian
+## 22. Hai đường thẳng vuông góc
+- Góc giữa hai đường thẳng
+  - Lấy điểm $O$ tùy ý, kẻ $a'\ss a$, $b'\ss b$ (hoặc trùng) đi qua $O$
+  - $(a,b)=(a',b')$, từ $0^\circ$ đến $90^\circ$
+  - $a\ss b$ hoặc $a\equiv b$: góc bằng $0^\circ$
+- Hai đường thẳng vuông góc
+  - $a\perp b\Leftrightarrow(a,b)=90^\circ$
+  - Có thể cắt nhau hoặc chéo nhau
+  - $a\perp b$, $b\ss c$ $\Rightarrow a\perp c$
+- Tính góc
+  - Bước 1: Chọn điểm $O$, thường nằm trên một trong hai đường
+  - Bước 2: Dựng đường song song (đường trung bình, hình bình hành)
+  - Bước 3: Tính góc trong tam giác bằng định lí côsin
+  - Góc tính được là góc tù thì lấy góc bù
+- Lưu ý
+  - Trong không gian, hai đường cùng vuông góc với đường thứ ba chưa chắc song song
+## 23. Đường thẳng vuông góc với mặt phẳng
+- Định nghĩa
+  - $d\perp(P)$ khi $d$ vuông góc với mọi đường thẳng nằm trong $(P)$
+- Điều kiện vuông góc
+  - $d\perp a$, $d\perp b$, $a$ cắt $b$, $a,b\subset(P)$ $\Rightarrow d\perp(P)$
+- Tính chất
+  - Có đúng một mặt phẳng qua điểm $O$ và vuông góc với $d$
+  - Có đúng một đường thẳng qua điểm $O$ và vuông góc với $(P)$
+  - Mặt phẳng trung trực của $AB$: qua trung điểm và vuông góc với $AB$; gồm các điểm cách đều $A$ và $B$
+- Liên hệ song song, vuông góc
+  - $a\ss b$, $(P)\perp a$ $\Rightarrow(P)\perp b$
+  - $a,b$ phân biệt cùng vuông góc với $(P)$ $\Rightarrow a\ss b$
+  - $(P)\ss(Q)$, $a\perp(P)$ $\Rightarrow a\perp(Q)$
+  - $(P),(Q)$ phân biệt cùng vuông góc với $a$ $\Rightarrow(P)\ss(Q)$
+- Dạng bài
+  - Chứng minh $d\perp(P)$: tìm hai đường cắt nhau trong $(P)$ cùng vuông góc với $d$
+  - Chứng minh $a\perp b$: chứng minh $a$ vuông góc với mặt phẳng chứa $b$
+  - Ví dụ: $SA\perp(ABCD)$, $ABCD$ là hình vuông thì $BC\perp(SAB)$, $BD\perp(SAC)$
+## 24. Phép chiếu vuông góc. Góc giữa đường thẳng và mặt phẳng
+- Phép chiếu vuông góc
+  - Phép chiếu song song theo phương vuông góc với mặt phẳng chiếu
+  - $A'$ là hình chiếu của $A$ trên $(P)$: $AA'\perp(P)$, $A'\in(P)$
+- Định lí ba đường vuông góc
+  - $a\subset(P)$, $b\not\subset(P)$ không vuông góc với $(P)$, $b'$ là hình chiếu của $b$ trên $(P)$
+  - $a\perp b\Leftrightarrow a\perp b'$
+- Góc giữa đường thẳng và mặt phẳng
+  - $d\perp(P)$: góc bằng $90^\circ$
+  - $d$ không vuông góc với $(P)$: góc giữa $d$ và hình chiếu $d'$ của nó trên $(P)$
+  - Từ $0^\circ$ đến $90^\circ$
+- Các bước xác định góc
+  - Tìm giao điểm $I$ của $d$ và $(P)$
+  - Lấy $A\in d$, tìm hình chiếu $H$ của $A$ trên $(P)$
+  - Góc cần tìm là $\widehat{AIH}$
+- Ví dụ: $SA\perp(ABCD)$
+  - Hình chiếu của $SC$ trên $(ABCD)$ là $AC$
+  - $(SC,(ABCD))=\widehat{SCA}$, $\tan\widehat{SCA}=\dfrac{SA}{AC}$
+## 25. Hai mặt phẳng vuông góc
+- Góc giữa hai mặt phẳng
+  - Bằng góc giữa hai đường thẳng lần lượt vuông góc với hai mặt phẳng đó
+  - Cách tìm: $(P)\cap(Q)=\Delta$; trong mỗi mặt kẻ đường vuông góc với $\Delta$ tại cùng một điểm
+- Hai mặt phẳng vuông góc
+  - Góc giữa chúng bằng $90^\circ$
+  - $(P)$ chứa một đường thẳng vuông góc với $(Q)$ $\Rightarrow(P)\perp(Q)$
+- Tính chất
+  - $(P)\perp(Q)$, $a\subset(P)$, $a$ vuông góc với giao tuyến $\Rightarrow a\perp(Q)$
+  - Hai mặt phẳng cắt nhau cùng vuông góc với $(R)$ $\Rightarrow$ giao tuyến vuông góc với $(R)$
+- Góc nhị diện $[P,a,Q]$
+  - Hình gồm hai nửa mặt phẳng chung bờ $a$
+  - Góc phẳng nhị diện $\widehat{xOy}$: $Ox,Oy$ lần lượt nằm trong hai nửa mặt phẳng, cùng vuông góc với $a$ tại $O$
+  - Số đo từ $0^\circ$ đến $180^\circ$
+- Hình lăng trụ, hình hộp đặc biệt
+  - Lăng trụ đứng: cạnh bên vuông góc với đáy
+  - Lăng trụ đều: lăng trụ đứng có đáy là đa giác đều
+  - Hộp chữ nhật: hộp đứng có đáy là hình chữ nhật; lập phương: tất cả các mặt là hình vuông
+- Hình chóp đều, chóp cụt đều
+  - Đáy là đa giác đều, các cạnh bên bằng nhau
+  - Chân đường cao là tâm của đáy
+  - Cắt chóp đều bằng mặt phẳng song song với đáy được chóp cụt đều
+## 26. Khoảng cách
+- Từ một điểm
+  - Đến đường thẳng $a$: $d(M,a)=MH$, $H$ là hình chiếu của $M$ trên $a$
+  - Đến mặt phẳng $(P)$: $d(M,(P))=MH$, $H$ là hình chiếu của $M$ trên $(P)$
+- Giữa các đối tượng song song
+  - $a\ss(P)$: khoảng cách từ một điểm bất kì của $a$ đến $(P)$
+  - $(P)\ss(Q)$: khoảng cách từ một điểm bất kì của $(P)$ đến $(Q)$
+- Hai đường thẳng chéo nhau
+  - Đường vuông góc chung: cắt và vuông góc với cả hai đường
+  - Khoảng cách là độ dài đoạn vuông góc chung
+  - Bằng khoảng cách từ đường này đến mặt phẳng song song với nó và chứa đường kia
+  - Bằng khoảng cách giữa hai mặt phẳng song song lần lượt chứa hai đường
+- Tính $d(A,(SBC))$ khi $SA\perp(ABC)$
+  - Kẻ $AK\perp BC$, $AH\perp SK$ thì $AH=d(A,(SBC))$
+  - $\dfrac1{AH^2}=\dfrac1{SA^2}+\dfrac1{AK^2}$
+- Đổi điểm
+  - $AB$ cắt $(P)$ tại $I$: $\dfrac{d(A,(P))}{d(B,(P))}=\dfrac{IA}{IB}$
+  - $AB\ss(P)$: hai khoảng cách bằng nhau
+  - Dùng thể tích: $h=\dfrac{3V}S$
+## 27. Thể tích
+- Công thức
+  - Khối chóp: $V=\dfrac13S\cdot h$
+  - Khối lăng trụ: $V=S\cdot h$
+  - Khối hộp chữ nhật: $V=abc$; khối lập phương: $V=a^3$
+  - Khối chóp cụt đều: $V=\dfrac13h\left(S+S'+\sqrt{SS'}\right)$
+- Tìm chiều cao
+  - Cạnh bên vuông góc với đáy: chính là cạnh đó
+  - Mặt bên vuông góc với đáy: đường cao của mặt bên kẻ từ đỉnh
+  - Chóp đều: đoạn nối đỉnh với tâm đáy
+- Diện tích đáy hay gặp
+  - Tam giác đều cạnh $a$: $\dfrac{a^2\sqrt3}4$
+  - Hình vuông cạnh $a$: $a^2$
+  - Hình thoi: nửa tích hai đường chéo
+- Tỉ số thể tích
+  - $A'\in SA$, $B'\in SB$, $C'\in SC$: $\dfrac{V_{S.A'B'C'}}{V_{S.ABC}}=\dfrac{SA'}{SA}\cdot\dfrac{SB'}{SB}\cdot\dfrac{SC'}{SC}$
+  - Chỉ dùng trực tiếp cho khối chóp tam giác
+- Ứng dụng
+  - Tính khoảng cách từ thể tích: $h=\dfrac{3V}S$
+  - Bài toán thực tế: bể nước, mái nhà, khối bê tông
+# VIII. Các quy tắc tính xác suất
+## 28. Biến cố hợp, biến cố giao, biến cố độc lập
+- Biến cố hợp $A\cup B$
+  - “$A$ hoặc $B$ xảy ra”: ít nhất một trong hai biến cố xảy ra
+  - Là tập con $A\cup B$ của $\Omega$
+- Biến cố giao $AB$
+  - “Cả $A$ và $B$ cùng xảy ra”
+  - Là tập con $A\cap B$ của $\Omega$
+- Biến cố độc lập
+  - Việc xảy ra hay không xảy ra của biến cố này không ảnh hưởng đến xác suất xảy ra của biến cố kia
+  - $A,B$ độc lập thì các cặp $A$ và $\overline B$, $\overline A$ và $B$, $\overline A$ và $\overline B$ cũng độc lập
+- Nhận biết
+  - Hai phép thử không liên quan nhau (gieo hai đồng xu, hai người bắn riêng): độc lập
+  - Rút có hoàn lại: độc lập
+  - Rút không hoàn lại: thường không độc lập
+- Diễn đạt bằng kí hiệu
+  - Ít nhất một xảy ra: $A\cup B$
+  - Không biến cố nào xảy ra: $\overline A\,\overline B$
+  - Đúng một biến cố xảy ra: $A\overline B\cup\overline AB$
+## 29. Công thức cộng xác suất
+- Biến cố xung khắc
+  - $A$ và $B$ không đồng thời xảy ra: $A\cap B=\varnothing$
+  - $A$ và $\overline A$ luôn xung khắc
+- Công thức cho hai biến cố xung khắc
+  - $P(A\cup B)=P(A)+P(B)$
+- Công thức cộng xác suất
+  - $P(A\cup B)=P(A)+P(B)-P(AB)$ với $A,B$ bất kì
+- Biến cố đối
+  - $P(\overline A)=1-P(A)$
+  - $P(\overline A\,\overline B)=1-P(A\cup B)$
+- Ví dụ: lớp có 40 học sinh, 20 em thích bóng đá, 15 em thích cầu lông, 8 em thích cả hai
+  - $P(A\cup B)=\dfrac{20}{40}+\dfrac{15}{40}-\dfrac8{40}=\dfrac{27}{40}$
+- Lưu ý
+  - Trước khi cộng, kiểm tra hai biến cố có xung khắc không
+  - Không nhầm “xung khắc” với “độc lập”
+## 30. Công thức nhân xác suất cho hai biến cố độc lập
+- Công thức nhân
+  - $A,B$ độc lập: $P(AB)=P(A)\cdot P(B)$
+  - Mở rộng cho nhiều biến cố độc lập: nhân tất cả xác suất
+- Kiểm tra tính độc lập
+  - $P(AB)\ne P(A)P(B)$ thì $A$ và $B$ không độc lập
+  - Hai biến cố xung khắc có xác suất dương thì không độc lập
+- Kết hợp với biến cố đối
+  - $P(A\overline B)=P(A)[1-P(B)]$
+  - $P(\text{ít nhất một})=1-P(\overline A)P(\overline B)$
+- Ví dụ: hai xạ thủ bắn độc lập, xác suất trúng là $0{,}8$ và $0{,}7$
+  - Cả hai trúng: $0{,}8\cdot0{,}7=0{,}56$
+  - Đúng một người trúng: $0{,}8\cdot0{,}3+0{,}2\cdot0{,}7=0{,}38$
+  - Ít nhất một người trúng: $1-0{,}2\cdot0{,}3=0{,}94$
+- Các bước giải
+  - Đặt tên các biến cố, ghi xác suất của từng biến cố
+  - Biểu diễn biến cố cần tìm qua các biến cố đã đặt
+  - Chọn công thức cộng, nhân hay biến cố đối
+# IX. Đạo hàm
+## 31. Định nghĩa và ý nghĩa của đạo hàm
+- Định nghĩa
+  - $f'(x_0)=\lim\limits_{x\to x_0}\dfrac{f(x)-f(x_0)}{x-x_0}$ (nếu giới hạn hữu hạn)
+  - Với $h=x-x_0$: $f'(x_0)=\lim\limits_{h\to0}\dfrac{f(x_0+h)-f(x_0)}h$
+- Tính bằng định nghĩa
+  - Bước 1: Tính $f(x)-f(x_0)$
+  - Bước 2: Lập và rút gọn tỉ số $\dfrac{f(x)-f(x_0)}{x-x_0}$
+  - Bước 3: Tính giới hạn khi $x\to x_0$
+- Ý nghĩa hình học
+  - $f'(x_0)$ là hệ số góc của tiếp tuyến tại $M(x_0;f(x_0))$
+  - Phương trình tiếp tuyến: $y=f'(x_0)(x-x_0)+f(x_0)$
+- Ý nghĩa vật lí
+  - Vận tốc tức thời: $v(t_0)=s'(t_0)$
+  - Cường độ dòng điện tức thời: $I(t_0)=Q'(t_0)$
+  - Tốc độ thay đổi tức thời của một đại lượng
+- Viết phương trình tiếp tuyến
+  - Biết tiếp điểm: tính $f'(x_0)$ rồi thay vào công thức
+  - Biết hệ số góc $k$: giải $f'(x_0)=k$ tìm $x_0$
+  - Song song với $y=ax+b$: $k=a$, kiểm tra không trùng; vuông góc: $k\cdot a=-1$
+## 32. Các quy tắc tính đạo hàm
+- Quy tắc
+  - $(u\pm v)'=u'\pm v'$; $(ku)'=ku'$
+  - $(uv)'=u'v+uv'$
+  - $\left(\dfrac uv\right)'=\dfrac{u'v-uv'}{v^2}$; $\left(\dfrac1v\right)'=-\dfrac{v'}{v^2}$
+- Đạo hàm của hàm hợp
+  - $y=f(u)$, $u=g(x)$: $y'_x=y'_u\cdot u'_x$
+- Hàm lũy thừa, căn
+  - $(x^n)'=nx^{n-1}$; $(u^n)'=nu^{n-1}u'$
+  - $\left(\dfrac1x\right)'=-\dfrac1{x^2}$
+  - $(\sqrt x)'=\dfrac1{2\sqrt x}$; $(\sqrt u)'=\dfrac{u'}{2\sqrt u}$
+- Hàm lượng giác
+  - $(\sin x)'=\cos x$; $(\sin u)'=u'\cos u$
+  - $(\cos x)'=-\sin x$; $(\cos u)'=-u'\sin u$
+  - $(\tan x)'=\dfrac1{\cos^2x}$; $(\tan u)'=\dfrac{u'}{\cos^2u}$
+  - $(\cot x)'=-\dfrac1{\sin^2x}$; $(\cot u)'=-\dfrac{u'}{\sin^2u}$
+- Hàm mũ
+  - $(e^x)'=e^x$; $(e^u)'=u'e^u$
+  - $(a^x)'=a^x\ln a$; $(a^u)'=u'a^u\ln a$
+- Hàm lôgarit
+  - $(\ln x)'=\dfrac1x$; $(\ln u)'=\dfrac{u'}u$
+  - $(\log_ax)'=\dfrac1{x\ln a}$; $(\log_au)'=\dfrac{u'}{u\ln a}$
+- Sai lầm thường gặp
+  - Quên nhân $u'$ khi tính đạo hàm của hàm hợp
+  - Viết $(uv)'=u'v'$ là sai
+## 33. Đạo hàm cấp hai
+- Khái niệm
+  - $f''(x)=[f'(x)]'$
+  - Kí hiệu $y''$ hoặc $f''(x)$
+- Ý nghĩa cơ học
+  - Gia tốc tức thời: $a(t)=v'(t)=s''(t)$
+- Cách tính
+  - Tính $y'$, rút gọn
+  - Tính đạo hàm của $y'$ được $y''$
+- Ví dụ
+  - $y=x^3-3x^2$: $y'=3x^2-6x$, $y''=6x-6$
+  - $y=\sin2x$: $y'=2\cos2x$, $y''=-4\sin2x$
+- Dạng bài
+  - Giải phương trình, bất phương trình chứa $y''$
+  - Chứng minh hệ thức giữa $y,y',y''$
+  - Tìm vận tốc tại thời điểm gia tốc bằng 0
