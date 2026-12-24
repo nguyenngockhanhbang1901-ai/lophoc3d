@@ -1,6 +1,7 @@
 // Tools over the slide show: pen, highlighter, eraser, laser, whiteboard, countdown, random name.
 import { useCallback, useEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import {
+  Calculator,
   Dices,
   Eraser,
   Highlighter,
@@ -161,6 +162,8 @@ export function ToolButtons({
   setBoard,
   panel,
   setPanel,
+  calc,
+  setCalc,
   written,
   onUndo,
   onClear,
@@ -173,6 +176,8 @@ export function ToolButtons({
   setBoard: (b: boolean) => void;
   panel: Panel;
   setPanel: (p: Panel) => void;
+  calc: boolean;
+  setCalc: (c: boolean) => void;
   written: boolean;
   onUndo: () => void;
   onClear: () => void;
@@ -225,6 +230,7 @@ export function ToolButtons({
       {button("Gọi tên ngẫu nhiên", "R", <Dices />, panel === "names", () =>
         setPanel(panel === "names" ? null : "names"),
       )}
+      {button("Máy tính", "M", <Calculator />, calc, () => setCalc(!calc))}
       {button("Hỏi nhanh bằng thẻ A B C D", "Q", <Vote />, panel === "vote", () =>
         setPanel(panel === "vote" ? null : "vote"),
       )}

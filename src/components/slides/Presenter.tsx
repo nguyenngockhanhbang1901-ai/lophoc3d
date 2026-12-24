@@ -1,7 +1,7 @@
 // Slide show like PowerPoint's: the whole screen, from the first slide (F5) or from the slide
 // being edited (Shift+F5). Enter / → / Space / click show the next step, ← / Backspace go back,
 // a slide number then Enter jumps there, Home / End go to the first / last slide, Esc ends.
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, LayoutGrid, X } from "lucide-react";
 import { showTimeline } from "@/lib/slides/animation";
 import { allSlides } from "@/lib/slides/model";
@@ -30,6 +30,10 @@ import {
   type ShowLink,
   type ShowState,
 } from "@/lib/slides/show-link";
+
+const Calculator = lazy(() =>
+  import("../calc/Calculator").then((m) => ({ default: m.Calculator })),
+);
 
 /**
  * Asks the browser for full screen. Browsers only allow it straight from a click or key press,
@@ -129,6 +133,7 @@ export function Presenter({
   }, [finish]);
   const inkKey = board ? BOARD : (slide?.id ?? "");
   const undoInk = useCallback(() => change(inkKey, (s) => s.slice(0, -1)), [change, inkKey]);
+  const [calc, setCalc] = useState(false);
   const openPanel = (p: Panel) => {
     if (p === "timer") setClock(true);
     else if (p === null && panel === "timer") setClock(false);
@@ -254,6 +259,7 @@ export function Presenter({
         setClock(true);
         return setPanel("timer");
       }
+      if (letter === "m") return setCalc((c) => !c);
       if (letter === "r") return setPanel("names");
       if (letter === "q") {
         setVote((v) => v ?? {});
@@ -393,6 +399,11 @@ export function Presenter({
           />
         )}
       </div>
+      {calc && (
+        <Suspense fallback={null}>
+          <Calculator onClose={() => setCalc(false)} />
+        </Suspense>
+      )}
       <div className="slide-presenter-bar" data-shown={bar || tool || undefined}>
         <button
           type="button"
@@ -421,6 +432,8 @@ export function Presenter({
           setBoard={setBoard}
           panel={panel && panel !== "timer" ? panel : clock ? "timer" : null}
           setPanel={openPanel}
+          calc={calc}
+          setCalc={setCalc}
           written={(ink[inkKey] ?? []).length > 0}
           onUndo={undoInk}
           onClear={() => change(inkKey, () => [])}

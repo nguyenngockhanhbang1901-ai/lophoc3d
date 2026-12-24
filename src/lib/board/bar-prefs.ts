@@ -12,6 +12,7 @@ export const HIDEABLE = [
   ["paper", "Đổi nền bảng"],
   ["timer", "Đếm ngược"],
   ["names", "Gọi tên ngẫu nhiên"],
+  ["calc", "Máy tính"],
 ] as const;
 export type Hideable = (typeof HIDEABLE)[number][0];
 const keys = HIDEABLE.map((h) => h[0]) as [Hideable, ...Hideable[]];

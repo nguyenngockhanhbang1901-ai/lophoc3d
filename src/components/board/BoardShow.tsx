@@ -6,6 +6,7 @@ import {
   ArrowLeft,
   ArrowRight,
   ArrowUp,
+  Calculator as CalculatorIcon,
   ChevronLeft,
   ChevronRight,
   CircleDot,
@@ -88,6 +89,9 @@ import "./board.css";
 const FormulaDialog = lazy(() =>
   import("./FormulaDialog").then((m) => ({ default: m.FormulaDialog })),
 );
+const Calculator = lazy(() =>
+  import("../calc/Calculator").then((m) => ({ default: m.Calculator })),
+);
 const TableDialog = lazy(() => import("./TableDialog").then((m) => ({ default: m.TableDialog })));
 
 const RUBBERS: [string, Rubber][] = [
@@ -144,6 +148,7 @@ export function BoardShow({
   const [color, setColor] = useState(COLORS[1]![0]);
   const [size, setSize] = useState(4);
   const [panel, setPanel] = useState<"timer" | "names" | null>(null);
+  const [calc, setCalc] = useState(false);
   const [share, setShare] = useState(firstShare);
   const [classes, setClasses] = useState(firstClasses);
   const [asking, setAsking] = useState<
@@ -433,6 +438,7 @@ export function BoardShow({
       e: () => setTool("erase"),
       l: () => setTool("laser"),
       g: () => setTool("geo:pt"),
+      m: () => setCalc((c) => !c),
       v: () => setTool(null),
       a: show,
     };
@@ -784,6 +790,8 @@ export function BoardShow({
               on: panel === "names",
             },
           )}
+        {has("calc") &&
+          button("Máy tính", <CalculatorIcon />, () => setCalc(!calc), { on: calc, key: "M" })}
         {button("Sắp xếp thanh công cụ", <Settings2 />, () => setAsking("bar"))}
         {item &&
           hasKey(item) &&
@@ -795,6 +803,11 @@ export function BoardShow({
         {items.length > 0 &&
           button("Câu sau", <ArrowRight />, () => turn(1), { key: "→", off: scratch })}
       </footer>
+      {calc && (
+        <Suspense fallback={null}>
+          <Calculator onClose={() => setCalc(false)} />
+        </Suspense>
+      )}
       {asking === "clear" && (
         <div className="board-ask" role="alertdialog" aria-label="Xóa trang này?">
           <p>Xóa hết nét viết của trang này? Bấm Hoàn tác để lấy lại.</p>
