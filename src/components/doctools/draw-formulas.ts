@@ -8,6 +8,9 @@ import "./doctools.css";
 const SHARP = 4;
 const PER_SHEET = 24;
 const PX = 96 / 72;
+const FAMILIES = ["Main", "Math", "AMS", "Caligraphic", "Script", "Fraktur"]
+  .concat(["Size1", "Size2", "Size3", "Size4"])
+  .map((f) => `KaTeX_${f}`);
 
 export async function drawFormulas(
   list: Asked[],
@@ -21,14 +24,22 @@ export async function drawFormulas(
   const host = document.createElement("div");
   host.className = "formula-sheet";
   document.body.appendChild(host);
-  let fonts = "";
+  // the library packs only the fonts it sees in use, so every family is shown to it once: a
+  // sheet must not borrow letters from this computer because the first one had no ℝ or √
+  const every = document.createElement("div");
+  for (const f of FAMILIES) {
+    const span = document.createElement("span");
+    span.style.fontFamily = f;
+    span.textContent = "x";
+    every.appendChild(span);
+  }
+  host.appendChild(every);
   try {
     // the letters must be there before anything is measured
     await Promise.all(
-      ["KaTeX_Main", "KaTeX_Size1", "KaTeX_Size2", "KaTeX_Size3", "KaTeX_Size4", "KaTeX_AMS"].map(
-        (f) => document.fonts?.load(`16px ${f}`).catch(() => undefined),
-      ),
+      FAMILIES.map((f) => document.fonts?.load(`16px ${f}`).catch(() => undefined)),
     );
+    const fonts = await getFontEmbedCSS(every);
     for (let i = 0; i < todo.length; i += PER_SHEET) {
       onProgress(`Đang vẽ công thức ${Math.min(i + PER_SHEET, todo.length)}/${todo.length}…`);
       const part = todo.slice(i, i + PER_SHEET);
@@ -58,7 +69,6 @@ export async function drawFormulas(
         return { a, cell, mark };
       });
       host.replaceChildren(sheet);
-      fonts ||= await getFontEmbedCSS(sheet);
       const canvas = await toCanvas(sheet, {
         pixelRatio: SHARP,
         fontEmbedCSS: fonts,

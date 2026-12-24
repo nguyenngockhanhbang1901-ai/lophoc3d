@@ -25,6 +25,7 @@ import {
   MonitorPlay,
   NotebookPen,
   PenLine,
+  PenTool,
   Presentation,
   Smartphone,
   UserRound,
@@ -61,6 +62,7 @@ export type TeacherNavKey =
   | "offline"
   | "board"
   | "doctools"
+  | "marking"
   | "accounts"
   | "devices"
   | "stats"
@@ -95,6 +97,7 @@ const GROUPS: { title?: string; items: Item[] }[] = [
       { key: "board", label: "Sửa bài trực tuyến", icon: Presentation, href: "/sua-bai" },
       { key: "homework", label: "Bài tập về nhà", icon: BookMarked, href: "/bai-tap-ve-nha" },
       { key: "doctools", label: "Xử lý văn bản", icon: FileType2, href: "/xu-ly-van-ban" },
+      { key: "marking", label: "Chấm bài viết tay", icon: PenTool, href: "/cham-viet-tay" },
       {
         key: "offline",
         label: "Chấm điểm & trả bài",

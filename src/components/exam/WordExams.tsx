@@ -2,7 +2,7 @@
 // question is complete, given points and shuffle options, then assigned like any matrix exam.
 import { useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { Eye, FileText, Pencil, Send, Trash2 } from "lucide-react";
+import { Eye, FileText, Pencil, Plus, Send, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -16,6 +16,7 @@ import {
   withOptionOrder,
   type DrawnExam,
 } from "@/lib/exam/matrix";
+import { stripMarks } from "@/lib/exam/accounts";
 import type { MatrixRow } from "@/lib/exam/matrix-store";
 import {
   KIND_LABEL,
@@ -67,6 +68,13 @@ function message(e: unknown): string {
   return e instanceof Error ? e.message : "Có lỗi, hãy thử lại";
 }
 
+/** Exams listed before "Xem thêm": the page is mostly used for what was given already. */
+const FEW = 4;
+const plain = (t: string) =>
+  stripMarks(t)
+    .toLowerCase()
+    .replace(/[_\s]+/g, " ");
+
 export function WordExams({
   userId,
   exams,
@@ -87,62 +95,115 @@ export function WordExams({
   const [deleting, setDeleting] = useState<MatrixRow | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [all, setAll] = useState(false);
+  const [find, setFind] = useState("");
+  const words = plain(find.trim());
+  // the newest first: that is the one about to be given
+  const newest = useMemo(() => [...exams].reverse(), [exams]);
+  const shown = words
+    ? newest.filter((m) => plain(`${m.title} ${m.source_file}`).includes(words))
+    : newest.slice(0, all ? undefined : FEW);
   const remove = useServerFn(removeWordExam);
   const create = useServerFn(createExamFromWord);
 
   return (
-    <section id="de-thi-word" className="grid scroll-mt-20 gap-2 rounded-lg border bg-card p-3">
+    <section
+      id="de-thi-word"
+      className="grid min-w-0 scroll-mt-20 grid-cols-[minmax(0,1fr)] gap-2 rounded-lg border bg-card p-3"
+    >
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="flex items-center gap-2 font-semibold">
           <FileText size={18} />
           Đề từ file Word
         </h2>
-        <span className="text-sm text-muted-foreground">
-          Gửi file Word là có ngay đề để giao, không cần ngân hàng và ma trận. Mỗi học sinh nhận các
-          câu, phương án và ý đúng/sai theo thứ tự đảo riêng.
-        </span>
+        {!exams.length && (
+          <span className="text-sm text-muted-foreground">
+            Gửi file Word là có ngay đề để giao, không cần ngân hàng và ma trận.
+          </span>
+        )}
         <Button className="ml-auto" size="sm" onClick={() => setStep("file")}>
-          <FileText />
-          Tạo đề từ file Word
+          <Plus />
+          Tạo đề
         </Button>
       </div>
       {error && <p className="error-note">{error}</p>}
+      {exams.length > FEW && (
+        <Input
+          type="search"
+          className="h-9"
+          placeholder={`Tìm trong ${exams.length} đề…`}
+          aria-label="Tìm đề"
+          value={find}
+          onChange={(e) => setFind(e.target.value)}
+        />
+      )}
       {exams.length > 0 && (
-        <ul className="grid gap-1">
-          {exams.map((m) => {
+        <ul className="divide-y rounded-md border" aria-label="Các đề từ file Word">
+          {shown.map((m) => {
             const count = (k: QuestionKind) => m.slots.filter((s) => s.kind === k).length;
             const total = m.slots.reduce((t, s) => t + s.points, 0);
+            const kinds = [
+              [count("mcq"), "TN"],
+              [count("tf"), "Đ/S"],
+              [count("short"), "TLN"],
+            ]
+              .filter(([n]) => n)
+              .map(([n, k]) => `${n} ${k}`)
+              .join(", ");
+            const mixed = [
+              m.shuffle_order && "câu",
+              m.shuffle_options && "phương án",
+              m.shuffle_statements && "ý a–d",
+            ].filter(Boolean);
             return (
-              <li
-                key={m.id}
-                className="flex flex-wrap items-center gap-2 rounded-md border px-2 py-1.5 text-sm"
-              >
-                <span className="font-medium">{m.title}</span>
-                <span className="text-xs text-muted-foreground">
-                  {m.source_file && `${m.source_file} · `}
-                  {m.slots.length} câu ({count("mcq")} TN, {count("tf")} Đ/S, {count("short")} TLN)
-                  · {round2(total)} điểm
-                  {m.shuffle_order && " · đảo câu"}
-                  {m.shuffle_options && " · đảo phương án"}
-                  {m.shuffle_statements && " · đảo ý a–d"}
-                </span>
-                <span className="ml-auto flex gap-1">
-                  <Button size="sm" variant="ghost" onClick={() => setViewing(m)}>
-                    <Eye />
-                    Xem / sửa
-                  </Button>
-                  <Button size="sm" variant="outline" onClick={() => onAssign(m.id)}>
-                    <Send />
-                    Giao bài
-                  </Button>
-                  <Button size="sm" variant="ghost" title="Xóa đề" onClick={() => setDeleting(m)}>
-                    <Trash2 />
-                  </Button>
-                </span>
+              <li key={m.id} className="flex items-center gap-1 py-1 pl-3 pr-1 text-sm">
+                <button
+                  type="button"
+                  className="min-w-0 flex-1 text-left"
+                  title={[
+                    m.title,
+                    m.source_file && `File: ${m.source_file}`,
+                    mixed.length > 0 && `Đảo ${mixed.join(", ")}`,
+                    "Bấm để xem / sửa",
+                  ]
+                    .filter(Boolean)
+                    .join("\n")}
+                  onClick={() => setViewing(m)}
+                >
+                  <span className="block truncate font-medium">{m.title}</span>
+                  <span className="block truncate text-xs text-muted-foreground">
+                    {m.slots.length} câu ({kinds}) · {round2(total)} điểm
+                  </span>
+                </button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="shrink-0"
+                  onClick={() => onAssign(m.id)}
+                >
+                  <Send />
+                  Giao
+                </Button>
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  className="size-8 shrink-0 text-muted-foreground"
+                  title="Xóa đề"
+                  aria-label={`Xóa đề ${m.title}`}
+                  onClick={() => setDeleting(m)}
+                >
+                  <Trash2 />
+                </Button>
               </li>
             );
           })}
+          {!shown.length && <li className="p-3 text-sm text-muted-foreground">Không có đề này.</li>}
         </ul>
+      )}
+      {!find.trim() && exams.length > FEW && (
+        <Button size="sm" variant="ghost" onClick={() => setAll(!all)}>
+          {all ? "Thu gọn" : `Xem thêm ${exams.length - FEW} đề`}
+        </Button>
       )}
 
       <Dialog open={step === "file"} onOpenChange={(o) => !o && setStep("closed")}>

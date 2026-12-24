@@ -1,0 +1,292 @@
+// How a marked paper looks: the photo, red ticks and crosses on it, points and remarks in the
+// margin beside it, and the box with the mark on top of the first page. Pure: a list of strokes
+// and words that the screen (SVG) and the PDF (canvas) both draw. Units: the photo is 1000 wide.
+import { partOf, totalOf, vn, type Item, type Mark, type Paper } from "./marking";
+
+export const PHOTO = 1000;
+export const MARGIN = 390;
+export const WIDTH = PHOTO + MARGIN;
+export const RED = "#c81e2b";
+export const GREEN = "#15803d";
+export const INK = "#1f2937";
+export const HAND = '"Patrick Hand"';
+export const PRINT = '"Be Vietnam Pro", Arial, sans-serif';
+
+export type Shape =
+  | { t: "path"; d: string; color: string; w: number; mark?: string }
+  | {
+      t: "text";
+      x: number;
+      y: number;
+      s: string;
+      size: number;
+      color: string;
+      hand: boolean;
+      bold?: boolean;
+      mid?: boolean;
+    };
+export interface Sheet1 {
+  /** height above the photo (first page only) */
+  head: number;
+  photoH: number;
+  h: number;
+  shapes: Shape[];
+}
+/** Width of words in units of this drawing. */
+export type Measure = (s: string, size: number, hand: boolean, bold: boolean) => number;
+
+export function wrap(s: string, width: number, m: (s: string) => number): string[] {
+  const out: string[] = [];
+  for (const line of s.split("\n")) {
+    let now = "";
+    for (const word of line.split(/\s+/).filter(Boolean)) {
+      const next = now ? `${now} ${word}` : word;
+      if (now && m(next) > width) {
+        out.push(now);
+        now = word;
+      } else now = next;
+    }
+    if (now) out.push(now);
+  }
+  return out;
+}
+
+/** A tick by hand: short stroke down, long one up. */
+const tick = (x: number, y: number, k: number) =>
+  `M${x} ${y + 12 * k}Q${x + 5 * k} ${y + 15 * k} ${x + 9 * k} ${y + 25 * k}Q${x + 17 * k} ${y + 6 * k} ${x + 34 * k} ${y - 6 * k}`;
+const cross = (x: number, y: number, k: number) =>
+  `M${x} ${y}Q${x + 9 * k} ${y + 9 * k} ${x + 19 * k} ${y + 20 * k}M${x + 19 * k} ${y - 1 * k}Q${x + 9 * k} ${y + 9 * k} ${x + 1 * k} ${y + 20 * k}`;
+const ask = (x: number, y: number, k: number) =>
+  `M${x} ${y + 3 * k}C${x} ${y - 9 * k} ${x + 17 * k} ${y - 9 * k} ${x + 15 * k} ${y + 3 * k}C${x + 14 * k} ${y + 9 * k} ${x + 7 * k} ${y + 9 * k} ${x + 7 * k} ${y + 16 * k}M${x + 7 * k} ${y + 22 * k}L${x + 7.5 * k} ${y + 23 * k}`;
+function wave(x0: number, x1: number, y: number): string {
+  let d = `M${x0} ${y}`;
+  for (let x = x0, up = true; x < x1; x += 8, up = !up)
+    d += `Q${x + 4} ${y + (up ? -4 : 4)} ${Math.min(x1, x + 8)} ${y}`;
+  return d;
+}
+/** Where a mark's sign stands: just right of what it is about. */
+export function signAt(m: Mark, photoH: number): { x: number; y: number } {
+  return {
+    x: Math.min(PHOTO - 38, m.x1 * PHOTO + 7),
+    y: Math.max(6, ((m.y0 + m.y1) / 2) * photoH - 10),
+  };
+}
+
+interface Note {
+  at: number;
+  from: { x: number; y: number } | null;
+  label: string;
+  score: string;
+  good: boolean;
+  text: string;
+}
+
+export interface Heading {
+  title: string;
+  name: string;
+  date: string;
+}
+export function layoutPaper(
+  paper: Paper,
+  items: readonly Item[],
+  head: Heading,
+  measure: Measure,
+): Sheet1[] {
+  const byId = new Map(paper.results.map((r) => [r.id, r]));
+  const parts = [...new Set(items.map((i) => partOf(i.id)))];
+  /** the parts told as one line ("Phần I 2,5/3"), with only the lost points one by one */
+  const short = new Set(
+    parts.filter((p) => {
+      const l = items.filter((i) => partOf(i.id) === p);
+      return p && l.length > 1 && l.every((i) => i.kind === "mcq" || i.kind === "short");
+    }),
+  );
+  const notes: Note[][] = paper.pages.map(() => []);
+  let lastPage = 0;
+  let lastY = 0;
+  const told = new Set<string>();
+  for (const i of items) {
+    const r = byId.get(i.id);
+    const own = paper.marks.filter((m) => m.item === i.id);
+    const photoH = (p: number) => (paper.pages[p]!.h / paper.pages[p]!.w) * PHOTO;
+    // the remark goes with the mistake when there is one
+    const m = own.find((x) => x.kind !== "check") ?? own[own.length - 1];
+    if (m && paper.pages[m.page]) {
+      lastPage = m.page;
+      lastY = m.y0 * photoH(m.page);
+    }
+    const from = m && paper.pages[m.page] ? signAt(m, photoH(m.page)) : null;
+    const part = partOf(i.id);
+    if (short.has(part) && !told.has(part)) {
+      told.add(part);
+      const t = totalOf(
+        paper.results,
+        items.filter((x) => partOf(x.id) === part),
+      );
+      notes[lastPage]!.push({
+        at: lastY - 1,
+        from: null,
+        label: `Phần ${part}`,
+        score: `${vn(t.got)}/${vn(t.max)}`,
+        good: t.got >= t.max,
+        text: "",
+      });
+    }
+    const got = r?.score ?? 0;
+    const good = got >= i.max - 0.001;
+    if (short.has(part) && good && !r?.note) continue;
+    notes[lastPage]!.push({
+      at: lastY,
+      from: r?.note ? from : null,
+      label: i.id,
+      score: `${vn(got)}/${vn(i.max)}`,
+      good,
+      text: r?.note ?? "",
+    });
+  }
+
+  const total = totalOf(paper.results, items);
+  return paper.pages.map((page, n) => {
+    const shapes: Shape[] = [];
+    const photoH = (page.h / page.w) * PHOTO;
+    let top = 0;
+    if (n === 0) {
+      const lines = wrap(paper.comment, WIDTH - 640, (s) => measure(s, 30, true, false));
+      top = Math.max(168, 62 + lines.length * 33 + 16);
+      const line = (d: string) => shapes.push({ t: "path", d, color: "#374151", w: 1.6 });
+      line(`M8 8H${WIDTH - 8}V${top - 8}H8Z M230 8V${top - 8} M610 8V${top - 8}`);
+      const small = (x: number, s: string) =>
+        shapes.push({ t: "text", x, y: 36, s, size: 19, color: INK, hand: false });
+      small(22, "Điểm");
+      small(626, "Lời phê");
+      const big = vn(total.got);
+      shapes.push({
+        t: "text",
+        x: 112,
+        y: 106,
+        s: big,
+        size: 66,
+        color: RED,
+        hand: true,
+        mid: true,
+      });
+      const rx = Math.max(56, measure(big, 66, true, false) / 2 + 20);
+      shapes.push({
+        t: "path",
+        d: `M${112 + rx * 0.7} ${62}C${112 + rx * 0.2} 38 ${112 - rx} 44 ${112 - rx} 84C${112 - rx} 126 ${112 + rx} 128 ${112 + rx} 84C${112 + rx} 56 ${112 + rx * 0.3} 46 ${112 - rx * 0.5} 52`,
+        color: RED,
+        w: 3.4,
+      });
+      shapes.push({
+        t: "text",
+        x: 178,
+        y: 146,
+        s: `/${vn(total.max)}`,
+        size: 26,
+        color: RED,
+        hand: true,
+      });
+      const name = wrap(head.name || "Chưa rõ tên", 350, (s) => measure(s, 25, false, true)).slice(
+        0,
+        2,
+      );
+      name.forEach((s, k) =>
+        shapes.push({
+          t: "text",
+          x: 246,
+          y: 42 + k * 30,
+          s,
+          size: 25,
+          color: INK,
+          hand: false,
+          bold: true,
+        }),
+      );
+      const under = [
+        ...wrap(head.title, 350, (s) => measure(s, 19, false, false)).slice(0, 2),
+        [paper.code && `Mã đề ${paper.code}`, head.date].filter(Boolean).join(" · "),
+      ];
+      under.forEach((s, k) =>
+        shapes.push({
+          t: "text",
+          x: 246,
+          y: 42 + name.length * 30 + k * 25,
+          s,
+          size: 19,
+          color: INK,
+          hand: false,
+        }),
+      );
+      lines.forEach((s, k) =>
+        shapes.push({ t: "text", x: 626, y: 68 + k * 33, s, size: 30, color: RED, hand: true }),
+      );
+    }
+    for (const m of paper.marks) {
+      if (m.page !== n) continue;
+      const { x, y } = signAt(m, photoH);
+      const draw = (d: string, w = 4.2) => shapes.push({ t: "path", d, color: RED, w, mark: m.id });
+      if (m.kind === "check") draw(tick(x, top + y, 1));
+      else if (m.kind === "cross") {
+        draw(cross(x, top + y, 1));
+        const x0 = m.x0 * PHOTO;
+        const x1 = Math.min(x - 4, m.x1 * PHOTO);
+        if (x1 - x0 > 14) draw(wave(x0, x1, top + m.y1 * photoH + 3), 2.4);
+      } else draw(ask(x, top + y, 1.1));
+    }
+    // remarks one under another beside what they are about, pushed down where they would touch
+    let y = top + 14;
+    for (const k of [...notes[n]!].sort((a, b) => a.at - b.at)) {
+      y = Math.max(y, top + k.at - 6);
+      const x = PHOTO + 26;
+      shapes.push({
+        t: "text",
+        x,
+        y: y + 20,
+        s: k.label,
+        size: 20,
+        color: INK,
+        hand: false,
+        bold: true,
+      });
+      shapes.push({
+        t: "text",
+        x: x + measure(k.label, 20, false, true) + 9,
+        y: y + 20,
+        s: k.score,
+        size: 22,
+        color: k.good ? GREEN : RED,
+        hand: false,
+      });
+      y += 30;
+      if (k.text) {
+        const lines = wrap(k.text, MARGIN - 56, (s) => measure(s, 25, true, false));
+        const tall = lines.length * 27;
+        shapes.push({ t: "path", d: `M${x + 2} ${y + 2}V${y + tall + 4}`, color: RED, w: 2.6 });
+        lines.forEach((s, i) =>
+          shapes.push({
+            t: "text",
+            x: x + 13,
+            y: y + 22 + i * 27,
+            s,
+            size: 25,
+            color: RED,
+            hand: true,
+          }),
+        );
+        if (k.from) {
+          const [fx, fy] = [k.from.x + 40, top + k.from.y + 10];
+          if (fx < PHOTO + 4)
+            shapes.push({
+              t: "path",
+              d: `M${fx} ${fy}H${PHOTO + 6}L${x + 2} ${y + 14}`,
+              color: "#e8919a",
+              w: 1.5,
+            });
+        }
+        y += tall + 8;
+      }
+      y += 8;
+    }
+    return { head: top, photoH, h: Math.max(top + photoH, y + 8), shapes };
+  });
+}

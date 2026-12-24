@@ -215,7 +215,9 @@ describe("a paper that goes on without a network", () => {
 
     p.net.up = true;
     p.clock.now += 20 * 60_000; // long after the time limit
+    const clock = vi.spyOn(Date, "now").mockReturnValue(p.clock.now); // not today's date
     expect(await finishIfExpired(id)).toBeNull(); // still waited for
+    clock.mockRestore();
     const reply = await again.whenSent();
     expect(reply).toMatchObject({ status: "submitted", score: 10 });
     expect(new Date(row(id).finished_at!).getTime()).toBe(T0 + 135_000);

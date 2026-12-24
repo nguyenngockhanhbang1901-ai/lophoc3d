@@ -82,3 +82,13 @@ describe("converting the formulas of a Word file", () => {
     await expect(go(strToU8("không phải"), "equation")).rejects.toThrow();
   });
 });
+
+describe("the unknown x", () => {
+  it("stays a small x in the MathType object, however Word kept it", async () => {
+    for (const x of ["x", "𝑥", "𝒙", "х", "ｘ"]) {
+      const r = await go(docx(p(math(x))), "mathtype");
+      const { mathTypeOleToLatex } = await import("@/lib/exam/mtef");
+      expect(mathTypeOleToLatex(unzipSync(r.file)["word/embeddings/oleObject1.bin"]!)).toBe("x");
+    }
+  });
+});

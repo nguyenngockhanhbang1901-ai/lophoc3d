@@ -40,6 +40,13 @@ export interface Result {
   failed: number;
 }
 
+/** Cyrillic and full-width twins of our letters (from some converters), which no maths font has. */
+const TWIN: Record<string, string> = { х: "x", у: "y", а: "a", с: "c", е: "e", о: "o", р: "p" };
+export const ownLetters = (tex: string) =>
+  tex
+    .replace(/[хуасеор]/g, (c) => TWIN[c]!)
+    .replace(/[！-～]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0));
+
 const kids = (el: Element, name?: string) =>
   Array.from(el.children).filter((c) => !name || c.localName === name);
 const kid = (el: Element | undefined | null, name: string) => (el ? kids(el, name)[0] : undefined);
@@ -125,13 +132,14 @@ export async function convertDocx(
     };
     const add = (
       from: Job["from"],
-      tex: string | null,
+      read: string | null,
       at: Element,
       display: boolean,
       place: Job["place"],
     ) => {
       try {
-        if (!tex?.trim()) throw new Error();
+        if (!read?.trim()) throw new Error();
+        const tex = ownLetters(read);
         const tree = texToTree(tex);
         jobs.push({ from, tex, tree, display, place, path, doc, ...look(at) });
       } catch {

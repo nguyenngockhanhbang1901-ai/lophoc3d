@@ -267,7 +267,7 @@ export function ExamAssignments({ userId }: { userId: string }) {
   if (assignments === null) return <p className="text-muted-foreground">Đang tải…</p>;
 
   return (
-    <div className="grid gap-4">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
       <div className="flex flex-wrap items-center gap-2">
         <Button
           disabled={!classes.length || !matrices.length}
