@@ -10,6 +10,8 @@ import {
   paperSchema,
   parseRubric,
   recheck,
+  rubricText,
+  setStep,
   shareByKey,
   sheetFor,
   sheetProblem,
@@ -263,4 +265,83 @@ it("never sends the key back and says when to wait", async () => {
   );
   expect(r.busy).toBe(true);
   expect(JSON.stringify(r)).not.toContain("AIzaSecret");
+});
+
+describe("written solutions, step by step", () => {
+  const steps = [
+    { text: "S = ½ab·sin120° = (√3/4)ab", points: 0.25 },
+    { text: "Định lí côsin: a² + b² + ab = 3600", points: 0.25 },
+    { text: "a² + b² ≥ 2ab nên ab ≤ 1200, S ≤ 300√3", points: 0.5 },
+  ];
+  const sheets = parseRubric(
+    JSON.stringify({
+      de: [
+        {
+          ma: "",
+          cau: [
+            {
+              id: "Câu 3",
+              loai: "tl",
+              diem: 5,
+              dap_an: "300√3",
+              buoc: steps.map((s) => ({ noi_dung: s.text, diem: s.points })),
+            },
+          ],
+        },
+      ],
+    }),
+  );
+  const item = sheets[0]!.items[0]!;
+  const at = (y: number) => [{ trang: 1, box: [y, 100, y + 30, 400] }];
+  const said = (buoc: unknown[]) => JSON.stringify({ cau: [{ id: "3", doc: "", diem: 1, buoc }] });
+  const marked = applyReply(
+    paper(),
+    sheets,
+    said([
+      { doc: "S = √3/4 ab", diem: 0.25, vi_tri: at(300) },
+      { doc: "a² + b² − ab = 3600", diem: 0.9, nhan_xet: "", vi_tri: at(400) },
+      { doc: "", diem: 0, nhan_xet: "Chưa dùng bất đẳng thức.", vi_tri: at(500) },
+    ]),
+  )!;
+  it("a question is worth its steps", () => {
+    expect(item).toMatchObject({ id: "3", kind: "essay", max: 1, steps });
+    expect(rubricText(sheets, "")).toContain("bước 3 (0,5)");
+  });
+  it("every step is marked on its own and never above its points", () => {
+    const r = marked.results[0]!;
+    expect(r.steps!.map((s) => s.score)).toEqual([0.25, 0.25, 0]);
+    expect(r.score).toBe(0.5);
+    expect(marked.marks.map((m) => [m.step, m.kind])).toEqual([
+      [0, "check"],
+      [1, "check"],
+      [2, "ask"],
+    ]);
+    const words = layoutPaper(
+      marked,
+      sheets[0]!.items,
+      { title: "", name: "", date: "" },
+      (s, z) => s.length * z * 0.5,
+    ).flatMap((p) => p.shapes.flatMap((s) => (s.t === "text" ? [s.s] : [])));
+    expect(words.filter((w) => w === "0,25")).toHaveLength(2);
+    expect(words).toContain("Câu 3");
+    expect(words.join(" ")).toContain("(−0,5)");
+  });
+  it("the teacher's correction of a step changes the total and the sign", () => {
+    const up = setStep(marked, item, 2, { score: 0.5 });
+    expect(up.results[0]).toMatchObject({ score: 1, sure: true });
+    expect(up.results[0]!.steps![2]!.note).toBe("");
+    expect(up.marks[2]!.kind).toBe("check");
+    const down = setStep(up, item, 0, { score: 0 });
+    expect(down.results[0]!.score).toBe(0.75);
+    expect(down.marks[0]!.kind).toBe("cross");
+    expect(paperSchema.safeParse(down).success).toBe(true);
+  });
+  it("blank, or steps left out", () => {
+    const none = applyReply(paper(), sheets, said([]))!;
+    expect(none.results[0]).toMatchObject({ score: 0, note: "Chưa làm." });
+    expect(none.marks).toEqual([]);
+    expect(applyReply(paper(), sheets, said([{ doc: "S", diem: 0.25 }]))!.results[0]!.sure).toBe(
+      false,
+    );
+  });
 });

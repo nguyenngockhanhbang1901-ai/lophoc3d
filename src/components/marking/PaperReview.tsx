@@ -5,6 +5,7 @@ import { Check, ChevronLeft, ChevronRight, CircleHelp, RefreshCw, X } from "luci
 import {
   clampScore,
   recheck,
+  setStep,
   sheetFor,
   totalOf,
   vn,
@@ -328,7 +329,9 @@ export function PaperReview({
                       setTool(null);
                     }}
                   >
-                    <b className="w-12 shrink-0">{i.id}</b>
+                    <b className="min-w-12 shrink-0">
+                      {i.kind === "essay" && /^\d/.test(i.id) ? `Câu ${i.id}` : i.id}
+                    </b>
                     <span className="min-w-0 flex-1 truncate">
                       {r?.got || "không có"}
                       {i.kind !== "essay" && score < i.max && (
@@ -351,30 +354,96 @@ export function PaperReview({
                           {i.guide}
                         </p>
                       )}
+                      {!!i.steps?.length && (
+                        <ol className="grid gap-2" aria-label={`Các bước câu ${i.id}`}>
+                          {i.steps.map((s, n) => {
+                            const x = r?.steps?.[n] ?? { got: "", score: 0, note: "" };
+                            const full = x.score >= s.points;
+                            return (
+                              <li key={n} className="grid gap-1 rounded-md bg-background p-2">
+                                <p className="whitespace-pre-line">
+                                  <b>Bước {n + 1}.</b> {s.text}
+                                </p>
+                                <p className="text-xs text-muted-foreground">
+                                  {x.got ? `Em viết: ${x.got}` : "Không thấy em viết bước này"}
+                                </p>
+                                <div className="flex items-center gap-1">
+                                  <NumberInput
+                                    className="h-8 w-20"
+                                    label={`Điểm bước ${n + 1} câu ${i.id}`}
+                                    min={0}
+                                    max={s.points}
+                                    step={0.05}
+                                    value={x.score}
+                                    onChange={(score) => onChange(setStep(paper, i, n, { score }))}
+                                  />
+                                  <span className={full ? "text-green-700" : "text-red-700"}>
+                                    /{vn(s.points)}
+                                  </span>
+                                  <Button
+                                    size="sm"
+                                    variant={full ? "default" : "outline"}
+                                    className="ml-auto h-8"
+                                    onClick={() =>
+                                      onChange(setStep(paper, i, n, { score: s.points }))
+                                    }
+                                  >
+                                    Đúng
+                                  </Button>
+                                  <Button
+                                    size="sm"
+                                    variant={!x.score ? "default" : "outline"}
+                                    className="h-8"
+                                    onClick={() => onChange(setStep(paper, i, n, { score: 0 }))}
+                                  >
+                                    Sai
+                                  </Button>
+                                </div>
+                                {!full && (
+                                  <Textarea
+                                    rows={2}
+                                    aria-label={`Nhận xét bước ${n + 1} câu ${i.id}`}
+                                    placeholder="Nhận xét bên lề cho bước này"
+                                    maxLength={600}
+                                    value={x.note}
+                                    onChange={(e) =>
+                                      onChange(setStep(paper, i, n, { note: e.target.value }))
+                                    }
+                                  />
+                                )}
+                              </li>
+                            );
+                          })}
+                        </ol>
+                      )}
                       <div className="flex flex-wrap items-center gap-1">
-                        <NumberInput
-                          className="h-8 w-20 bg-background"
-                          label={`Điểm câu ${i.id}`}
-                          min={0}
-                          max={i.max}
-                          step={0.05}
-                          value={score}
-                          onChange={(v) => setResult(i.id, { score: clampScore(v, i.max) })}
-                        />
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => setResult(i.id, { score: i.max, note: "" })}
-                        >
-                          Đủ điểm
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => setResult(i.id, { score: 0 })}
-                        >
-                          0 điểm
-                        </Button>
+                        {!i.steps?.length && (
+                          <>
+                            <NumberInput
+                              className="h-8 w-20 bg-background"
+                              label={`Điểm câu ${i.id}`}
+                              min={0}
+                              max={i.max}
+                              step={0.05}
+                              value={score}
+                              onChange={(v) => setResult(i.id, { score: clampScore(v, i.max) })}
+                            />
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => setResult(i.id, { score: i.max, note: "" })}
+                            >
+                              Đủ điểm
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => setResult(i.id, { score: 0 })}
+                            >
+                              0 điểm
+                            </Button>
+                          </>
+                        )}
                         {SIGNS.map((t) => (
                           <Button
                             key={t.kind}
@@ -394,7 +463,9 @@ export function PaperReview({
                         rows={3}
                         className="bg-background"
                         aria-label={`Nhận xét câu ${i.id}`}
-                        placeholder="Nhận xét bên lề"
+                        placeholder={
+                          i.steps?.length ? "Nhận xét chung cho cả câu" : "Nhận xét bên lề"
+                        }
                         maxLength={1000}
                         value={r?.note ?? ""}
                         onChange={(e) => setResult(i.id, { note: e.target.value })}

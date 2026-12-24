@@ -134,6 +134,40 @@ export function layoutPaper(
     }
     const got = r?.score ?? 0;
     const good = got >= i.max - 0.001;
+    if (r?.steps && i.steps?.length) {
+      // a written solution: its points where it begins, then each lost step beside its own place
+      const begin = own[0];
+      if (begin && paper.pages[begin.page]) {
+        lastPage = begin.page;
+        lastY = begin.y0 * photoH(begin.page);
+      }
+      notes[lastPage]!.push({
+        at: lastY - 2,
+        from: null,
+        label: /^\d/.test(i.id) ? `Câu ${i.id}` : i.id,
+        score: `${vn(got)}/${vn(i.max)}`,
+        good,
+        text: r.note,
+      });
+      r.steps.forEach((s, n) => {
+        const sign = own.find((x) => x.step === n);
+        if (sign && paper.pages[sign.page]) {
+          lastPage = sign.page;
+          lastY = sign.y0 * photoH(sign.page);
+        }
+        if (!s.note) return;
+        const lost = (i.steps![n]?.points ?? 0) - s.score;
+        notes[lastPage]!.push({
+          at: lastY,
+          from: sign && paper.pages[sign.page] ? signAt(sign, photoH(sign.page)) : null,
+          label: "",
+          score: "",
+          good: false,
+          text: `${s.note}${lost > 0.001 ? ` (−${vn(lost)})` : ""}`,
+        });
+      });
+      continue;
+    }
     if (short.has(part) && good && !r?.note) continue;
     notes[lastPage]!.push({
       at: lastY,
@@ -232,32 +266,46 @@ export function layoutPaper(
         const x1 = Math.min(x - 4, m.x1 * PHOTO);
         if (x1 - x0 > 14) draw(wave(x0, x1, top + m.y1 * photoH + 3), 2.4);
       } else draw(ask(x, top + y, 1.1));
+      // the points earned at this step, beside the sign as a teacher writes them
+      const earned = m.step === undefined ? 0 : (byId.get(m.item)?.steps?.[m.step]?.score ?? 0);
+      if (earned > 0)
+        shapes.push({
+          t: "text",
+          x: Math.min(PHOTO - 48, x + (m.kind === "check" ? 38 : 28)),
+          y: top + y + 20,
+          s: vn(earned),
+          size: 28,
+          color: RED,
+          hand: true,
+        });
     }
     // remarks one under another beside what they are about, pushed down where they would touch
     let y = top + 14;
     for (const k of [...notes[n]!].sort((a, b) => a.at - b.at)) {
       y = Math.max(y, top + k.at - 6);
       const x = PHOTO + 26;
-      shapes.push({
-        t: "text",
-        x,
-        y: y + 20,
-        s: k.label,
-        size: 20,
-        color: INK,
-        hand: false,
-        bold: true,
-      });
-      shapes.push({
-        t: "text",
-        x: x + measure(k.label, 20, false, true) + 9,
-        y: y + 20,
-        s: k.score,
-        size: 22,
-        color: k.good ? GREEN : RED,
-        hand: false,
-      });
-      y += 30;
+      if (k.label) {
+        shapes.push({
+          t: "text",
+          x,
+          y: y + 20,
+          s: k.label,
+          size: 20,
+          color: INK,
+          hand: false,
+          bold: true,
+        });
+        shapes.push({
+          t: "text",
+          x: x + measure(k.label, 20, false, true) + 9,
+          y: y + 20,
+          s: k.score,
+          size: 22,
+          color: k.good ? GREEN : RED,
+          hand: false,
+        });
+        y += 30;
+      }
       if (k.text) {
         const lines = wrap(k.text, MARGIN - 56, (s) => measure(s, 25, true, false));
         const tall = lines.length * 27;

@@ -13,6 +13,8 @@ import {
   type ItemKind,
   type Job,
   type Sheet,
+  type Step,
+  withSteps,
 } from "@/lib/marking/marking";
 import { NumberInput } from "../exam/NumberInput";
 import { Button } from "../ui/button";
@@ -56,6 +58,121 @@ export function KeyEditor({
       ...sheet,
       items: sheet.items.map((x, k) => (k === i ? ({ ...x, ...v } as Item) : x)),
     });
+  const replace = (i: number, it: Item) =>
+    sheet && setSheet({ ...sheet, items: sheet.items.map((x, k) => (k === i ? it : x)) });
+  const rows = { essay: [] as { it: Item; i: number }[], other: [] as { it: Item; i: number }[] };
+  sheet?.items.forEach((it, i) => rows[it.kind === "essay" ? "essay" : "other"].push({ it, i }));
+  const add = (kind: "essay" | "mcq") => {
+    if (!sheet) return;
+    const own = sheet.items.filter((x) => (x.kind === "essay") === (kind === "essay"));
+    const last = own[own.length - 1];
+    let id = last ? nextId(own) : kind === "mcq" ? "I.1" : sheet.items.length ? "IV.1" : "1";
+    while (sheet.items.some((x) => x.id === id)) id = nextId([{ ...sheet.items[0]!, id }]);
+    const blank: Item = {
+      id,
+      kind: last?.kind ?? kind,
+      max: last?.max ?? 0.25,
+      key: "",
+      guide: "",
+    };
+    setSheet({
+      ...sheet,
+      items: [
+        ...sheet.items,
+        kind === "essay" ? withSteps(blank, [{ text: "", points: 0.25 }]) : blank,
+      ],
+    });
+  };
+  const idBox = (it: Item, i: number) => (
+    <Input
+      className="h-8 w-16"
+      aria-label="Tên câu"
+      value={it.id}
+      maxLength={20}
+      onChange={(e) => setItem(i, { id: e.target.value.trim() })}
+    />
+  );
+  const kindBox = (it: Item, i: number) => (
+    <select
+      className="h-8 rounded-md border bg-background px-1"
+      aria-label={`Loại câu ${it.id}`}
+      value={it.kind}
+      onChange={(e) =>
+        setItem(i, {
+          kind: e.target.value as ItemKind,
+          // what the AI worked out for a short answer is the first step of a written one
+          steps:
+            e.target.value === "essay"
+              ? (it.steps ?? [{ text: it.solution ?? "", points: it.max }])
+              : undefined,
+        })
+      }
+    >
+      {KINDS.map((k) => (
+        <option key={k} value={k}>
+          {KIND_NAME[k]}
+        </option>
+      ))}
+    </select>
+  );
+  const keyBox = (it: Item, i: number) => (
+    <Input
+      className="h-8 min-w-24 flex-1"
+      aria-label={`Đáp án câu ${it.id}`}
+      placeholder={HINT[it.kind]}
+      value={it.key}
+      maxLength={400}
+      onChange={(e) => setItem(i, { key: e.target.value })}
+    />
+  );
+  const pointBox = (it: Item, i: number) => (
+    <NumberInput
+      className="h-8 w-20"
+      label={`Điểm câu ${it.id}`}
+      min={0}
+      max={100}
+      step={0.05}
+      value={it.max}
+      onChange={(max) => setItem(i, { max })}
+    />
+  );
+  const dropBox = (it: Item, i: number) => (
+    <Button
+      size="icon"
+      variant="ghost"
+      className="size-8"
+      aria-label={`Xóa câu ${it.id}`}
+      onClick={() => sheet && setSheet({ ...sheet, items: sheet.items.filter((_, k) => k !== i) })}
+    >
+      <Trash2 />
+    </Button>
+  );
+  const flags = (it: Item, i: number) =>
+    (it.other || (it.from === "ai" && !job.confirmed)) && (
+      <p className="flex flex-wrap items-center gap-2 text-xs text-amber-900">
+        <span className="rounded bg-amber-100 px-1.5 py-0.5">
+          {it.other ? `AI giải ra ${it.other}, khác đáp án trong file` : "AI tự giải, cần kiểm tra"}
+        </span>
+        {it.other && (
+          <>
+            <button
+              type="button"
+              className="underline"
+              onClick={() => setItem(i, { key: it.other!, other: undefined })}
+            >
+              Lấy {it.other}
+            </button>
+            <button
+              type="button"
+              className="underline"
+              onClick={() => setItem(i, { other: undefined })}
+            >
+              Giữ {it.key}
+            </button>
+          </>
+        )}
+      </p>
+    );
   const total = sheet?.items.reduce((s, i) => s + i.max, 0) ?? 0;
   const problem = sheet ? sheetProblem(sheet) : "";
   const all = job.sheets.flatMap((s) => s.items);
@@ -67,7 +184,13 @@ export function KeyEditor({
   return (
     <div className="grid gap-4">
       <section className="grid gap-3 rounded-lg border bg-card p-4">
-        <h3 className="font-semibold">Gửi đề (có đáp án, thang điểm thì gửi kèm)</h3>
+        <div>
+          <h3 className="font-semibold">Gửi đề (có đáp án, thang điểm thì gửi kèm)</h3>
+          <p className="text-sm text-muted-foreground">
+            Câu tự luận được AI giải từng bước như bài mẫu và chia điểm cho từng bước. Đề chỉ có tự
+            luận cũng được.
+          </p>
+        </div>
         <label
           className="flex cursor-pointer items-center gap-3 rounded-lg border-2 border-dashed p-4 text-sm hover:bg-muted"
           onDragOver={(e) => e.preventDefault()}
@@ -108,7 +231,7 @@ export function KeyEditor({
           rows={2}
           value={text}
           maxLength={20000}
-          placeholder="Hoặc gõ, dán đáp án vào đây. Ví dụ: Phần I: 1D 2B 3D 4D… (mỗi câu 0,25)"
+          placeholder="Hoặc gõ, dán đề, đáp án vào đây. Ví dụ: Câu 1 (1 điểm): giải phương trình…"
           onChange={(e) => setText(e.target.value)}
         />
         <div className="flex flex-wrap items-center gap-3">
@@ -117,7 +240,7 @@ export function KeyEditor({
             onClick={() => void onRead(files, text, true)}
           >
             <Sparkles />
-            {busy || "AI giải và gợi ý đáp án"}
+            {busy || "AI giải chi tiết và chia điểm"}
           </Button>
           <Button
             variant="outline"
@@ -132,7 +255,14 @@ export function KeyEditor({
               variant="outline"
               onClick={() =>
                 setSheets([
-                  { code: "", items: [{ id: "I.1", kind: "mcq", max: 0.25, key: "", guide: "" }] },
+                  {
+                    code: "",
+                    items: [
+                      withSteps({ id: "1", kind: "essay", max: 0.25, key: "", guide: "" }, [
+                        { text: "", points: 0.25 },
+                      ]),
+                    ],
+                  },
                 ])
               }
             >
@@ -145,7 +275,7 @@ export function KeyEditor({
       {sheet && (
         <section className="grid gap-3 rounded-lg border bg-card p-4">
           <div>
-            <h3 className="font-semibold">Đáp án và thang điểm</h3>
+            <h3 className="font-semibold">Lời giải và thang điểm</h3>
             <p className="text-sm text-muted-foreground">
               {job.confirmed
                 ? "Đã xác nhận. Bài của cả lớp được chấm theo bảng này."
@@ -209,132 +339,142 @@ export function KeyEditor({
           {job.sheets.length > 1 && job.sheets.some((s) => !s.code.trim()) && (
             <p className="text-sm text-destructive">Có nhiều đề thì đề nào cũng cần mã.</p>
           )}
-          <ul className="grid gap-2" aria-label="Các câu">
-            {sheet.items.map((it, i) => (
-              <li key={i} className="grid gap-1 border-b pb-2 text-sm">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <Input
-                    className="h-8 w-16"
-                    aria-label="Tên câu"
-                    value={it.id}
-                    maxLength={20}
-                    onChange={(e) => setItem(i, { id: e.target.value.trim() })}
-                  />
-                  <select
-                    className="h-8 rounded-md border bg-background px-1"
-                    aria-label={`Loại câu ${it.id}`}
-                    value={it.kind}
-                    onChange={(e) => setItem(i, { kind: e.target.value as ItemKind })}
-                  >
-                    {KINDS.map((k) => (
-                      <option key={k} value={k}>
-                        {KIND_NAME[k]}
-                      </option>
-                    ))}
-                  </select>
-                  <Input
-                    className="h-8 min-w-24 flex-1"
-                    aria-label={`Đáp án câu ${it.id}`}
-                    placeholder={HINT[it.kind]}
-                    value={it.key}
-                    maxLength={400}
-                    onChange={(e) => setItem(i, { key: e.target.value })}
-                  />
-                  <NumberInput
-                    className="h-8 w-20"
-                    label={`Điểm câu ${it.id}`}
-                    min={0}
-                    max={100}
-                    step={0.05}
-                    value={it.max}
-                    onChange={(max) => setItem(i, { max })}
-                  />
-                  <span className="text-muted-foreground">đ</span>
-                  <Button
-                    size="icon"
-                    variant="ghost"
-                    className="size-8"
-                    aria-label={`Xóa câu ${it.id}`}
-                    onClick={() =>
-                      setSheet({ ...sheet, items: sheet.items.filter((_, k) => k !== i) })
-                    }
-                  >
-                    <Trash2 />
-                  </Button>
-                </div>
-                {(it.other || (it.from === "ai" && !job.confirmed)) && (
-                  <p className="flex flex-wrap items-center gap-2 text-xs text-amber-900">
-                    <span className="rounded bg-amber-100 px-1.5 py-0.5">
-                      {it.other
-                        ? `AI giải ra ${it.other}, khác đáp án trong file`
-                        : "AI tự giải, cần kiểm tra"}
-                    </span>
-                    {it.other && (
+          {rows.essay.length > 0 && (
+            <h4 className="font-semibold">Tự luận: lời giải và điểm từng bước</h4>
+          )}
+          <ul className="grid gap-4" aria-label="Các câu tự luận">
+            {rows.essay.map(({ it, i }) => {
+              const steps = it.steps ?? [];
+              const set = (l: Step[]) => replace(i, withSteps(it, l));
+              return (
+                <li key={i} className="grid gap-2 rounded-lg border p-3 text-sm">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-medium">Câu</span>
+                    {idBox(it, i)}
+                    {kindBox(it, i)}
+                    {steps.length ? (
+                      <b className="text-primary">{vn(it.max)} điểm</b>
+                    ) : (
                       <>
-                        <button
-                          type="button"
-                          className="underline"
-                          onClick={() => setItem(i, { key: it.other!, other: undefined })}
-                        >
-                          Lấy {it.other}
-                        </button>
-                        <button
-                          type="button"
-                          className="underline"
-                          onClick={() => setItem(i, { other: undefined })}
-                        >
-                          Giữ {it.key}
-                        </button>
+                        {pointBox(it, i)}
+                        <span className="text-muted-foreground">điểm</span>
                       </>
                     )}
-                  </p>
-                )}
-                {it.solution && (
-                  <details className="text-sm">
-                    <summary className="cursor-pointer text-primary">Lời giải của AI</summary>
-                    <p className="mt-1 whitespace-pre-line rounded-md bg-muted p-2">
-                      {it.solution}
-                    </p>
-                  </details>
-                )}
-                {it.kind === "essay" && (
-                  <Textarea
-                    rows={2}
-                    aria-label={`Hướng dẫn chấm câu ${it.id}`}
-                    placeholder="Từng bước và điểm. Ví dụ: Viết được định lí côsin 0,25; ra kết quả 0,25"
-                    value={it.guide}
-                    maxLength={4000}
-                    onChange={(e) => setItem(i, { guide: e.target.value })}
-                  />
-                )}
-              </li>
-            ))}
+                    <span className="ml-auto">{dropBox(it, i)}</span>
+                  </div>
+                  {flags(it, i)}
+                  <ol className="grid gap-1.5" aria-label={`Các bước câu ${it.id}`}>
+                    {steps.map((x, k) => (
+                      <li key={k} className="flex items-start gap-1.5">
+                        <span className="w-5 shrink-0 pt-2 text-right text-muted-foreground">
+                          {k + 1}.
+                        </span>
+                        <Textarea
+                          rows={Math.min(8, Math.max(2, Math.ceil(x.text.length / 80)))}
+                          className="min-h-0 flex-1 [field-sizing:content]"
+                          aria-label={`Bước ${k + 1} câu ${it.id}`}
+                          value={x.text}
+                          maxLength={1500}
+                          onChange={(e) =>
+                            set(steps.map((y, m) => (m === k ? { ...y, text: e.target.value } : y)))
+                          }
+                        />
+                        <span className="grid shrink-0 gap-1">
+                          <NumberInput
+                            className="h-8 w-20"
+                            label={`Điểm bước ${k + 1} câu ${it.id}`}
+                            min={0}
+                            max={100}
+                            step={0.05}
+                            value={x.points}
+                            onChange={(points) =>
+                              set(steps.map((y, m) => (m === k ? { ...y, points } : y)))
+                            }
+                          />
+                          <button
+                            type="button"
+                            className="text-xs text-muted-foreground underline"
+                            aria-label={`Bỏ bước ${k + 1} câu ${it.id}`}
+                            onClick={() => set(steps.filter((_, m) => m !== k))}
+                          >
+                            Bỏ
+                          </button>
+                        </span>
+                      </li>
+                    ))}
+                  </ol>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="justify-self-start"
+                    disabled={steps.length >= 20}
+                    onClick={() => set([...steps, { text: "", points: 0.25 }])}
+                  >
+                    <Plus />
+                    Thêm bước
+                  </Button>
+                  <label className="grid gap-1 sm:grid-cols-[8rem_1fr] sm:items-center">
+                    Kết quả cuối
+                    {keyBox(it, i)}
+                  </label>
+                  <label className="grid gap-1 sm:grid-cols-[8rem_1fr]">
+                    Lưu ý khi chấm
+                    <Textarea
+                      rows={2}
+                      placeholder="Cách giải khác, lỗi cần trừ điểm"
+                      value={it.guide}
+                      maxLength={4000}
+                      onChange={(e) => setItem(i, { guide: e.target.value })}
+                    />
+                  </label>
+                </li>
+              );
+            })}
           </ul>
-          <Button
-            className="justify-self-start"
-            size="sm"
-            variant="outline"
-            disabled={sheet.items.length >= 80}
-            onClick={() => {
-              const last = sheet.items[sheet.items.length - 1];
-              setSheet({
-                ...sheet,
-                items: [
-                  ...sheet.items,
-                  {
-                    id: nextId(sheet.items),
-                    kind: last?.kind ?? "mcq",
-                    max: last?.max ?? 0.25,
-                    key: "",
-                    guide: "",
-                  },
-                ],
-              });
-            }}
-          >
-            <Plus />
-            Thêm câu
-          </Button>
+          {rows.other.length > 0 && (
+            <details open={!rows.essay.length || undefined} className="rounded-lg border p-3">
+              <summary className="cursor-pointer font-semibold">
+                Trắc nghiệm, đúng/sai, trả lời ngắn ({rows.other.length} câu)
+              </summary>
+              <ul className="mt-3 grid gap-2" aria-label="Các câu có đáp án ngắn">
+                {rows.other.map(({ it, i }) => (
+                  <li key={i} className="grid gap-1 border-b pb-2 text-sm">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {idBox(it, i)}
+                      {kindBox(it, i)}
+                      {keyBox(it, i)}
+                      {pointBox(it, i)}
+                      <span className="text-muted-foreground">đ</span>
+                      {dropBox(it, i)}
+                    </div>
+                    {flags(it, i)}
+                    {it.solution && (
+                      <details className="text-sm">
+                        <summary className="cursor-pointer text-primary">Lời giải của AI</summary>
+                        <p className="mt-1 whitespace-pre-line rounded-md bg-muted p-2">
+                          {it.solution}
+                        </p>
+                      </details>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
+          <div className="flex flex-wrap gap-2">
+            {(["essay", "mcq"] as const).map((kind) => (
+              <Button
+                key={kind}
+                size="sm"
+                variant="outline"
+                disabled={sheet.items.length >= 80}
+                onClick={() => add(kind)}
+              >
+                <Plus />
+                {kind === "essay" ? "Thêm câu tự luận" : "Thêm câu trắc nghiệm"}
+              </Button>
+            ))}
+          </div>
           {!job.confirmed && (
             <div className="flex flex-wrap items-center gap-3 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
               <p className="min-w-52 flex-1">
