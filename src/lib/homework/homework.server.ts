@@ -283,6 +283,7 @@ export async function saveHomework(ownerId: string, input: HwInput): Promise<str
     updated_at: new Date().toISOString(),
   };
   let id = input.id;
+  const fresh = !id;
   if (id) {
     const old = await ownedHomework(ownerId, id);
     const { error } = await db
@@ -310,6 +311,16 @@ export async function saveHomework(ownerId: string, input: HwInput): Promise<str
     await db
       .from("hw_targets")
       .insert(targetIds.map((student_id) => ({ assignment_id: id!, student_id })));
+  if (fresh) {
+    const { notifyQuietly } = await import("@/lib/push/push.server");
+    const { noticeTime } = await import("@/lib/exam/retakes.server");
+    await notifyQuietly(ownerId, input.targetAll ? [...inClass] : targetIds, {
+      title: "Bài tập về nhà mới",
+      body: `"${row.title}", hạn nộp ${noticeTime(input.closesAt)}.`,
+      tag: `hw-${id}`,
+      tab: "homework",
+    });
+  }
   return id;
 }
 

@@ -9,6 +9,7 @@ import {
   Dumbbell,
   Home,
   KeyRound,
+  Layers,
   ListTodo,
   LogOut,
   Settings,
@@ -47,6 +48,7 @@ import { passwordProblem } from "@/lib/exam/accounts";
 import { inAppBrowser } from "@/lib/exam/anticheat";
 import { mixAhead, sendLeftovers, unfinishedHere } from "@/lib/exam/local-client";
 import { isNetworkError, withTimeout } from "@/lib/exam/request";
+import { pushOff } from "@/lib/push/push.functions";
 import { RealBrowser } from "./RealBrowser";
 import { lazyPart, whenIdle } from "@/lib/lazy-part";
 
@@ -79,6 +81,24 @@ const StudentHomeworkList = lazyPart(
   () => import("@/components/homework/StudentHomework"),
   (m) => m.StudentHomeworkList,
 );
+const StudyHome = lazyPart(
+  () => import("../study/StudyHome"),
+  (m) => m.StudyHome,
+);
+const PhoneNotices = lazyPart(
+  () => import("../study/PhoneNotices"),
+  (m) => m.PhoneNotices,
+);
+const FormulaCards = lazyPart(
+  () => import("../study/FormulaCards"),
+  (m) => m.FormulaCards,
+);
+/** opened from a notice on the phone: /hoc-sinh?xem=<tab> */
+const TABS = ["home", "assigned", "homework", "practice", "cards", "history", "notices", "me"];
+function firstTab(): string {
+  const want = new URLSearchParams(window.location.search).get("xem") ?? "";
+  return TABS.includes(want) ? want : "home";
+}
 const LOADING = <p className="p-4 text-muted-foreground">Đang tải…</p>;
 
 const NO_PROFILE: StudentProfile = {
@@ -113,6 +133,7 @@ export function StudentPortal() {
 function Portal() {
   const login = useServerFn(studentLogin);
   const logout = useServerFn(studentLogout);
+  const stopNotices = useServerFn(pushOff);
   const loadProfile = useServerFn(studentProfile);
   const [token, setToken] = useState<string | null>(null);
   const [profile, setProfile] = useState<StudentProfile | null>(null);
@@ -122,7 +143,7 @@ function Portal() {
   const markRead = useServerFn(readNotices);
   const [notices, setNotices] = useState<Notice[] | null>(null);
   const [noticesSeen, setNoticesSeen] = useState(0);
-  const [tab, setTab] = useState("home");
+  const [tab, setTab] = useState(firstTab);
   /** "Sửa bài" chosen on an exam: opens inside Bài tập về nhà */
   const [fixing, setFixing] = useState<string | null>(null);
   const [lessonToOpen, setLessonToOpen] = useState<string | null>(null);
@@ -258,7 +279,17 @@ function Portal() {
     if (v === "notices") setNoticesSeen((n) => n + 1);
   };
   const doLogout = () => {
-    void logout({ data: { token } }).catch(() => undefined);
+    // the next student on this phone must not get this one's notices
+    void (async () => {
+      const { thisPhone, turnOff } = await import("@/lib/push/phone");
+      const phone = await thisPhone();
+      if (!phone) return;
+      await stopNotices({ data: { token, endpoint: phone.endpoint } });
+      await turnOff();
+    })()
+      .catch(() => undefined)
+      .then(() => logout({ data: { token } }))
+      .catch(() => undefined);
     signOut();
   };
   const nav = [
@@ -266,6 +297,7 @@ function Portal() {
     { key: "assigned", label: "Bài thi", icon: SquareCheck, badge: 0 },
     { key: "homework", label: "Bài tập về nhà", icon: NotebookPen, badge: 0 },
     { key: "practice", label: "Luyện lại câu sai", icon: Dumbbell, badge: 0 },
+    { key: "cards", label: "Thẻ công thức", icon: Layers, badge: 0 },
     { key: "history", label: "Kết quả học tập", icon: BarChart3, badge: 0 },
     { key: "notices", label: "Thông báo", icon: Bell, badge: unread },
     { key: "me", label: "Cài đặt", icon: Settings, badge: 0 },
@@ -399,6 +431,7 @@ function Portal() {
               <StudentHomeworkList key={fixing ?? "all"} token={token} initial={fixing} />
             )}
             {tab === "practice" && <PracticeWrong token={token} student={profile.username} />}
+            {tab === "cards" && <FormulaCards token={token} />}
             {tab === "history" && (
               <div className="space-y-6">
                 <section>
@@ -426,7 +459,10 @@ function Portal() {
               />
             )}
             {tab === "me" && (
-              <ProfileTab profile={profile} token={token} onExpired={(why) => signOut(why)} />
+              <div className="grid gap-4">
+                <PhoneNotices token={token} />
+                <ProfileTab profile={profile} token={token} onExpired={(why) => signOut(why)} />
+              </div>
             )}
           </Suspense>
         </main>
@@ -556,6 +592,10 @@ function Overview({
         </p>
       </div>
 
+      <Suspense fallback={null}>
+        <PhoneNotices token={token} home />
+      </Suspense>
+
       {rows !== null && homework !== null && (
         <section className="site-card p-4">
           <h3 className="mb-2 flex items-center gap-2 font-bold text-[color:var(--site-navy)]">
@@ -600,6 +640,10 @@ function Overview({
           )}
         </section>
       )}
+
+      <Suspense fallback={null}>
+        <StudyHome token={token} onGo={onShowAll} />
+      </Suspense>
 
       <div className="grid gap-5 lg:grid-cols-[1.5fr_1fr]">
         <section className="relative overflow-hidden rounded-[14px] bg-[color:var(--site-blue)] p-5 text-white shadow-lg">

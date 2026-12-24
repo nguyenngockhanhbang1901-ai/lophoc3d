@@ -2,11 +2,13 @@
 // browser when Google refuses the server's location). Never stored, returned or logged.
 import { z } from "zod";
 import { geminiAnswer, geminiErrorMessage, isLocationBlocked } from "@/lib/lesson-ai";
+import { CHECK_SYSTEM, SIMILAR_SYSTEM } from "@/lib/exam/similar";
 import { MODELS, PAPER_SYSTEM, RUBRIC_SYSTEM } from "./marking";
 
 export const markingAiInput = z.object({
   apiKey: z.string().trim().min(1, "Hãy nhập API key Gemini.").max(256),
-  task: z.enum(["rubric", "paper"]),
+  /** similar, check: "AI tạo câu tương tự" of the question bank */
+  task: z.enum(["rubric", "paper", "similar", "check"]),
   model: z.enum(["careful", "quick"]),
   prompt: z.string().max(120_000),
   /** base64 JPEG without the data: prefix */
@@ -20,6 +22,12 @@ export interface MarkingAiResult {
   /** too many questions for now: wait and ask again */
   busy?: boolean;
 }
+const SYSTEMS = {
+  rubric: RUBRIC_SYSTEM,
+  paper: PAPER_SYSTEM,
+  similar: SIMILAR_SYSTEM,
+  check: CHECK_SYSTEM,
+};
 type Fetcher = (url: string, init: RequestInit) => Promise<Response>;
 
 export async function askMarking(
@@ -34,7 +42,7 @@ export async function askMarking(
         headers: { "Content-Type": "application/json", "x-goog-api-key": data.apiKey },
         body: JSON.stringify({
           systemInstruction: {
-            parts: [{ text: data.task === "rubric" ? RUBRIC_SYSTEM : PAPER_SYSTEM }],
+            parts: [{ text: SYSTEMS[data.task] }],
           },
           contents: [
             {

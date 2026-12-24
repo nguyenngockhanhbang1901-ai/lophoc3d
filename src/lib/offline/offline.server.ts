@@ -342,12 +342,29 @@ export async function setRelease(
   testId: string,
   releaseAt: string | null,
 ): Promise<void> {
-  await ownedTest(ownerId, testId);
+  const test = await ownedTest(ownerId, testId);
   const { error } = await examDb()
     .from("offline_tests")
     .update({ released_at: releaseAt, updated_at: new Date().toISOString() })
     .eq("id", testId);
   if (error) throw new Error("Không lưu được");
+  if (releaseAt && !test.released_at && new Date(releaseAt).getTime() <= Date.now() + 60_000) {
+    const { data } = await examDb()
+      .from("offline_test_papers")
+      .select("student_id")
+      .eq("test_id", testId);
+    const { notifyQuietly } = await import("@/lib/push/push.server");
+    await notifyQuietly(
+      ownerId,
+      ((data ?? []) as { student_id: string }[]).map((p) => p.student_id),
+      {
+        title: "Thầy cô đã trả bài",
+        body: `"${test.title}": em xem điểm và bài đã chấm.`,
+        tag: `test-${testId}`,
+        tab: "history",
+      },
+    );
+  }
 }
 
 // ---------- marking on a paper that was handed in ----------

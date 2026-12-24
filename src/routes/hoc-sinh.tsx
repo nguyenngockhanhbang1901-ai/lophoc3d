@@ -18,6 +18,13 @@ export const Route = createFileRoute("/hoc-sinh")({
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
+      { name: "theme-color", content: "#0b6ee8" },
+      { name: "apple-mobile-web-app-title", content: "Lớp Học Số" },
+    ],
+    // "Thêm vào màn hình chính": opens like an app; iPhones need it for notices
+    links: [
+      { rel: "manifest", href: "/lop-hoc-so.webmanifest" },
+      { rel: "apple-touch-icon", href: "/icon-180.png" },
     ],
   }),
   component: StudentPortal,

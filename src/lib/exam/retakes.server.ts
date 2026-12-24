@@ -3,6 +3,7 @@
 // caller's ownership has been checked here.
 import { examDb, studentsInClass } from "./db.server";
 import { grantActive, type GrantRow } from "./attempt.server";
+import { notifyQuietly } from "@/lib/push/push.server";
 
 export type NoticeKind = "new_assignment" | "retake_granted" | "retake_revoked" | "new_lesson";
 
@@ -88,6 +89,12 @@ export async function grantRetakes(
       created_at: at,
     })),
   );
+  await notifyQuietly(ownerId, ids, {
+    title: "Em được làm lại bài thi",
+    body,
+    tag: `exam-${assignment.id}`,
+    tab: "assigned",
+  });
   return { granted: ids.length };
 }
 
@@ -171,6 +178,12 @@ export async function notifyNewAssignment(
         created_at: at,
       })),
     );
+  await notifyQuietly(assignment.owner_id, ids, {
+    title: "Bài thi mới",
+    body,
+    tag: `exam-${assignment.id}`,
+    tab: "assigned",
+  });
 }
 
 export interface Notice {

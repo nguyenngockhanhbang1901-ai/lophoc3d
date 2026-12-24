@@ -6,6 +6,7 @@ import {
   Download,
   FileUp,
   ListChecks,
+  TrendingUp,
   NotebookPen,
   Plus,
   Search,
@@ -54,7 +55,9 @@ import { downloadTable, fileSafe } from "@/components/homeroom/sheets";
 import { BonusDialog, BookSettingsDialog, NewBookDialog, SmasImportDialog } from "./BookDialogs";
 import { BehaviorPanel } from "./BehaviorPanel";
 import { SubScoresDialog } from "./SubScoresDialog";
+import { isActive } from "@/lib/homeroom/profiles";
 import { BulkEntryDialog } from "./BulkEntryDialog";
+import { ForecastDialog } from "./ForecastDialog";
 import { ScoreGrid, matchesName, sortedStudents, studentValues, type Student } from "./ScoreGrid";
 import { downloadBytes, errorText, fromBase64 } from "./files";
 
@@ -67,6 +70,7 @@ type Dialog =
   | { kind: "bonus"; student: Student }
   | { kind: "subs"; student: Student; key: string }
   | { kind: "bulk" }
+  | { kind: "forecast" }
   | {
       kind: "export";
       template: { template: string; map: SmasMap };
@@ -403,6 +407,9 @@ export function GradebookPage() {
             <Button variant="outline" size="sm" onClick={() => setDialog({ kind: "bulk" })}>
               <ListChecks /> Vào điểm hàng loạt
             </Button>
+            <Button variant="outline" size="sm" onClick={() => setDialog({ kind: "forecast" })}>
+              <TrendingUp /> Dự báo điểm
+            </Button>
             <div className="relative w-full max-w-xs">
               <Search
                 size={16}
@@ -464,6 +471,36 @@ export function GradebookPage() {
         </Tabs>
       )}
 
+      {dialog?.kind === "forecast" && data ? (
+        <ForecastDialog
+          bookId={data.book.id}
+          title={`${data.book.subject} ${data.book.className}, ${term(data.book.semester)}`}
+          rows={(() => {
+            const { raw, bonus } = studentValues(data);
+            const { columns, bonusTarget } = data.book;
+            return sortedStudents(data)
+              .filter((s) => isActive(s.status))
+              .map((s) => {
+                const v = effectiveValues(
+                  columns,
+                  raw.get(s.id) ?? {},
+                  bonus.get(s.id),
+                  bonusTarget,
+                );
+                return {
+                  id: s.id,
+                  fullName: s.fullName,
+                  marks: columns.map((c) => ({
+                    label: c.label,
+                    kind: c.kind,
+                    value: v[c.key] ?? null,
+                  })),
+                };
+              });
+          })()}
+          onClose={() => setDialog(null)}
+        />
+      ) : null}
       {dialog?.kind === "new" ? (
         <NewBookDialog
           classes={classes}

@@ -59,6 +59,7 @@ import {
 import { QuestionView } from "./ExamMath";
 import { QuestionEditor, type Editing } from "./QuestionEditor";
 import { ImportWord } from "./ImportWord";
+import { SimilarQuestions } from "./SimilarQuestions";
 
 function message(e: unknown): string {
   return e instanceof Error ? e.message : "Có lỗi, hãy thử lại";
@@ -78,6 +79,7 @@ export function QuestionBank({ userId }: { userId: string }) {
   const [bankDialog, setBankDialog] = useState<{ edit?: BankSummary } | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<"bank" | QuestionRow | null>(null);
   const [copying, setCopying] = useState<QuestionRow | null>(null);
+  const [similar, setSimilar] = useState<QuestionRow | null>(null);
   const [editing, setEditing] = useState<Editing | null>(null);
   const [showAnswers, setShowAnswers] = useState(true);
   const [importing, setImporting] = useState(false);
@@ -537,6 +539,12 @@ export function QuestionBank({ userId }: { userId: string }) {
                                         icon={<Pencil />}
                                       />
                                       <IconButton
+                                        title="AI tạo câu tương tự"
+                                        disabled={busy}
+                                        onClick={() => setSimilar(q)}
+                                        icon={<Sparkles />}
+                                      />
+                                      <IconButton
                                         title="Nhân bản / chép sang dạng toán khác"
                                         disabled={busy}
                                         onClick={() => setCopying(q)}
@@ -711,6 +719,33 @@ export function QuestionBank({ userId }: { userId: string }) {
           )}
         </DialogContent>
       </Dialog>
+
+      {similar && bank && (
+        <SimilarQuestions
+          question={similar}
+          lesson={similar.topic || bank.topic || bank.title}
+          onClose={() => setSimilar(null)}
+          onSave={async (list) => {
+            let ok = false;
+            await run(async () => {
+              await saveQuestions(
+                list.map((body) => ({
+                  bankId: bank.id,
+                  level: similar.level,
+                  topic: similar.topic,
+                  body,
+                })),
+                nextPosition(),
+              );
+              ok = true;
+              setSimilar(null);
+              await refresh();
+              setNotice(`Đã thêm ${list.length} câu mới vào “${bank.title}”.`);
+            });
+            return ok;
+          }}
+        />
+      )}
 
       <Dialog open={editing !== null} onOpenChange={(o) => !o && !busy && setEditing(null)}>
         <DialogContent className="max-h-[92vh] max-w-5xl overflow-y-auto">

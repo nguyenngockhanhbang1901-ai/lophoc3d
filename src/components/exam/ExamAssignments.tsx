@@ -1,8 +1,10 @@
+import { remindExam } from "@/lib/push/push.functions";
 import { partText } from "@/lib/exam/openings";
 import { Fragment, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import {
   BarChart3,
+  BellRing,
   Download,
   KeyRound,
   ListChecks,
@@ -175,6 +177,7 @@ export function ExamAssignments({ userId }: { userId: string }) {
   const [opening, setOpening] = useState<AssignmentSummary | null>(null);
   const [closing, setClosing] = useState<AssignmentSummary | null>(null);
   const [analysing, setAnalysing] = useState<AssignmentSummary | null>(null);
+  const remindFn = useServerFn(remindExam);
   const closeNowFn = useServerFn(closeNow);
   const openNowFn = useServerFn(openNow);
   const [deleting, setDeleting] = useState<AssignmentSummary | null>(null);
@@ -538,6 +541,27 @@ export function ExamAssignments({ userId }: { userId: string }) {
                         <ListChecks />
                         Thống kê từng câu
                       </Button>
+                      {a.state === "open" && !a.settings.paper && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={busy}
+                          title="Gửi thông báo tới điện thoại các em chưa vào làm"
+                          onClick={() =>
+                            run(async () => {
+                              const r = await remindFn({ data: { assignmentId: a.id } });
+                              setNotice(
+                                !r.students
+                                  ? "Tất cả các em đã vào làm bài."
+                                  : `${r.students} em chưa làm bài, đã gửi tới điện thoại của ${r.reached} em${r.withPhone < r.students ? ` (${r.students - r.withPhone} em chưa bật thông báo)` : ""}.`,
+                              );
+                            })
+                          }
+                        >
+                          <BellRing />
+                          Nhắc em chưa làm
+                        </Button>
+                      )}
                       {a.state === "open" && (
                         <Button
                           size="sm"

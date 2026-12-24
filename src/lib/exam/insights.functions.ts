@@ -148,5 +148,9 @@ export const checkPractice = createServerFn({ method: "POST" })
     const { sessionStudent } = await import("./db.server");
     const { practiceCheck } = await import("./practice.server");
     const { student } = await sessionStudent(data.token);
-    return practiceCheck(student.id, data.questionId, data.answer as StudentAnswer);
+    const result = await practiceCheck(student.id, data.questionId, data.answer as StudentAnswer);
+    // towards the weekly goal; never in the way of the answer
+    const { countPractice } = await import("@/lib/study/study.server");
+    await countPractice(student, data.questionId).catch(() => undefined);
+    return result;
   });

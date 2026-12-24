@@ -2,7 +2,7 @@
 // lessons the class is weak in, exam by exam, and the students to look after.
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { AlertTriangle, Tags, WandSparkles } from "lucide-react";
+import { AlertTriangle, Tags, Target, WandSparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { getTeacherStats } from "@/lib/exam/insights.functions";
 import type { TeacherStats as Stats } from "@/lib/exam/insights.server";
@@ -11,6 +11,7 @@ import { LEVEL_LABEL } from "@/lib/exam/questions";
 import { RateBar } from "./RateBar";
 import { PracticeExamDialog } from "./PracticeExamDialog";
 import { points, ScoreBars, share, SpreadLine } from "./ScoreBars";
+import { ClassStudyDialog } from "@/components/study/ClassStudyDialog";
 import { StudentReportDialog } from "./StudentReport";
 
 const day = new Intl.DateTimeFormat("vi-VN", {
@@ -35,6 +36,7 @@ export function TeacherStats() {
   );
   const [allStudents, setAllStudents] = useState(false);
   const [practice, setPractice] = useState(false);
+  const [ownWork, setOwnWork] = useState(false);
   const { data, error, busy } = useRemembered<Stats>(`stats|${classId ?? ""}|${days ?? ""}`, () =>
     load({ data: { classId, days } }),
   );
@@ -77,6 +79,11 @@ export function TeacherStats() {
             ))}
           </select>
         </label>
+        {classId && (
+          <Button size="sm" variant="outline" onClick={() => setOwnWork(true)}>
+            <Target /> Tự luyện tuần này
+          </Button>
+        )}
         {busy && <span className="text-muted-foreground">Đang tính…</span>}
       </div>
       {error && <p className="error-note">{error}</p>}
@@ -299,6 +306,13 @@ export function TeacherStats() {
             </section>
           </div>
         </div>
+      )}
+      {ownWork && classId && (
+        <ClassStudyDialog
+          classId={classId}
+          name={`lớp ${classes.find((c) => c.id === classId)?.name ?? ""}`}
+          onClose={() => setOwnWork(false)}
+        />
       )}
       {practice && classId && data && (
         <PracticeExamDialog

@@ -1,5 +1,6 @@
 // Bài tập về nhà — the teacher's page: hand out questions (from Word, essays included) to a class
 // or chosen students with a closing time, then look at each student's answers and photos.
+import { PhrasePicker } from "@/components/site/PhrasePicker";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import {
@@ -990,6 +991,9 @@ function StudentWork({
           <Button onClick={() => void saveMark()}>
             <Save /> Lưu
           </Button>
+          <div className="sm:col-span-3">
+            <PhrasePicker value={note} onChange={setNote} />
+          </div>
           {(error || saved) && (
             <p
               className={`text-sm sm:col-span-3 ${error ? "text-destructive" : "text-emerald-700"}`}

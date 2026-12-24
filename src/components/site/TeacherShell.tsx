@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import type { User } from "@supabase/supabase-js";
 import {
+  Armchair,
   Award,
   BarChart3,
   BookOpenCheck,
@@ -70,6 +71,7 @@ export type TeacherNavKey =
   | "hr-overview"
   | "hr-profiles"
   | "hr-attendance"
+  | "hr-seats"
   | "hr-stats"
   | "hr-merit"
   | "hr-grades"
@@ -117,6 +119,12 @@ const GROUPS: { title?: string; items: Item[] }[] = [
         label: "Điểm danh",
         icon: CalendarCheck,
         href: "/chu-nhiem/diem-danh",
+      },
+      {
+        key: "hr-seats",
+        label: "Sơ đồ chỗ ngồi",
+        icon: Armchair,
+        href: "/chu-nhiem/so-do-cho-ngoi",
       },
       { key: "hr-stats", label: "Chuyên cần", icon: LineChart, href: "/chu-nhiem/chuyen-can" },
       { key: "hr-merit", label: "Thi đua – Khen thưởng", icon: Award, href: "/chu-nhiem/thi-dua" },

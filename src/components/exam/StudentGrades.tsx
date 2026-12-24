@@ -3,13 +3,16 @@ import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { BookOpenCheck } from "lucide-react";
 import { BonusLines } from "@/components/gradebook/BonusLines";
+import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import type { BonusDetails } from "@/lib/gradebook/bonus-details";
+import { averageIf, averageNow, comingExams, needed, TARGETS } from "@/lib/gradebook/forecast";
 import { myBonus, myGrades } from "@/lib/gradebook/student.functions";
 import { yearAverages, type StudentBook } from "@/lib/gradebook/student-view";
 import {
   formatNumber,
   formatScore,
+  parseScore,
   RANK_LABEL,
   scoreClass,
   type Rank,
@@ -181,7 +184,52 @@ function BookCard({ book, token }: { book: StudentBook; token: string }) {
           </span>
         )}
       </footer>
+      <Forecast book={book} />
     </section>
+  );
+}
+
+/** What the exams still to come must bring, and what a guessed mark would make of the average. */
+function Forecast({ book }: { book: StudentBook }) {
+  const [guess, setGuess] = useState("");
+  const coming = comingExams(book.marks);
+  if (!coming.length || averageNow(book.marks) === null) return null;
+  const mark = parseScore(guess);
+  const then = typeof mark === "number" ? averageIf(book.marks, mark) : null;
+  const exams = coming.join(" và ");
+  return (
+    <div className="grid gap-3 border-t px-4 py-3 text-sm">
+      <p className="font-semibold">Dự báo điểm trung bình môn</p>
+      <ul className="grid grid-cols-3 gap-2 text-center">
+        {TARGETS.map((t) => {
+          const n = needed(book.marks, t);
+          return (
+            <li key={t} className="rounded-lg border p-2">
+              <p className="text-xs text-muted-foreground">Để đạt {formatScore(t)}</p>
+              <p className="font-bold">
+                {n.kind === "mark"
+                  ? `${exams} từ ${formatScore(n.mark)}`
+                  : n.kind === "sure"
+                    ? "Chắc chắn đạt"
+                    : "Không kịp"}
+              </p>
+            </li>
+          );
+        })}
+      </ul>
+      <label className="flex flex-wrap items-center gap-2">
+        Nếu {exams} được
+        <Input
+          className="h-9 w-20"
+          inputMode="decimal"
+          placeholder="7,0"
+          value={guess}
+          onChange={(e) => setGuess(e.target.value)}
+        />
+        điểm thì trung bình môn là
+        <b className={scoreClass(then)}>{then === null ? "…" : formatScore(then)}</b>
+      </label>
+    </div>
   );
 }
 

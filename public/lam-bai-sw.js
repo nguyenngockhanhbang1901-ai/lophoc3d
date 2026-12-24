@@ -71,3 +71,34 @@ async function pageFirst(req) {
     return kept;
   }
 }
+
+// Notices sent by the teacher's site (new exam, homework, marks…).
+self.addEventListener("push", (e) => {
+  let m = {};
+  try {
+    m = e.data ? e.data.json() : {};
+  } catch {
+    /* shown without its text */
+  }
+  e.waitUntil(
+    self.registration.showNotification(m.title || "Lớp Học Số", {
+      body: m.body || "Em có thông báo mới.",
+      icon: "/icon-192.png",
+      badge: "/badge-96.png",
+      tag: m.tag || "lop-hoc-so",
+      renotify: true,
+      data: { tab: m.tab || "notices" },
+    }),
+  );
+});
+self.addEventListener("notificationclick", (e) => {
+  e.notification.close();
+  const tab = encodeURIComponent((e.notification.data && e.notification.data.tab) || "notices");
+  e.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
+      // an open student page only comes to the front: an exam may be under way in it
+      const open = list.find((c) => new URL(c.url).pathname === "/hoc-sinh");
+      return open ? open.focus() : self.clients.openWindow("/hoc-sinh?xem=" + tab);
+    }),
+  );
+});

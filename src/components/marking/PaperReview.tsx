@@ -19,6 +19,7 @@ import { NumberInput } from "../exam/NumberInput";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Textarea } from "../ui/textarea";
+import { PhrasePicker } from "../site/PhrasePicker";
 import { fontsReady, measure } from "./paint";
 import { COLORS, PenBar, WIDTHS, type Tool } from "./PenBar";
 import { usePen } from "./use-pen";
@@ -412,6 +413,11 @@ export function PaperReview({
               onChange={(e) => change({ comment: e.target.value })}
             />
           </label>
+          <PhrasePicker
+            value={paper.comment}
+            maxLength={1200}
+            onChange={(comment) => change({ comment })}
+          />
           <p className="text-muted-foreground">
             Chọn bút để viết lên bài, bấm +0,25 rồi chạm vào bài để cho điểm.
             {items.length > 0 && " Bấm một câu để sửa điểm và lời nhận xét."} Dấu đỏ kéo được bằng
@@ -512,16 +518,25 @@ export function PaperReview({
                                     </Button>
                                   </div>
                                   {!full && (
-                                    <Textarea
-                                      rows={2}
-                                      aria-label={`Nhận xét bước ${n + 1} câu ${i.id}`}
-                                      placeholder="Nhận xét bên lề cho bước này"
-                                      maxLength={600}
-                                      value={x.note}
-                                      onChange={(e) =>
-                                        onChange(setStep(paper, i, n, { note: e.target.value }))
-                                      }
-                                    />
+                                    <>
+                                      <Textarea
+                                        rows={2}
+                                        aria-label={`Nhận xét bước ${n + 1} câu ${i.id}`}
+                                        placeholder="Nhận xét bên lề cho bước này"
+                                        maxLength={600}
+                                        value={x.note}
+                                        onChange={(e) =>
+                                          onChange(setStep(paper, i, n, { note: e.target.value }))
+                                        }
+                                      />
+                                      <PhrasePicker
+                                        value={x.note}
+                                        maxLength={600}
+                                        onChange={(note) =>
+                                          onChange(setStep(paper, i, n, { note }))
+                                        }
+                                      />
+                                    </>
                                   )}
                                 </li>
                               );
@@ -587,6 +602,10 @@ export function PaperReview({
                           maxLength={1000}
                           value={r?.note ?? ""}
                           onChange={(e) => setResult(i.id, { note: e.target.value })}
+                        />
+                        <PhrasePicker
+                          value={r?.note ?? ""}
+                          onChange={(note) => setResult(i.id, { note })}
                         />
                       </div>
                     )}

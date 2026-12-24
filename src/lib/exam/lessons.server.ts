@@ -82,6 +82,13 @@ export async function assignLesson(
         created_at: new Date(now).toISOString(),
       })),
     );
+  const { notifyQuietly } = await import("@/lib/push/push.server");
+  await notifyQuietly(ownerId, ids, {
+    title: "Bài giảng mới",
+    body,
+    tag: `lesson-${id}`,
+    tab: "home",
+  });
   return { id, created: true };
 }
 

@@ -6,6 +6,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { Download, FileUp, MessageSquareText, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { PhrasePicker } from "@/components/site/PhrasePicker";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { SmasImportDialog } from "@/components/gradebook/BookDialogs";
 import { listExamClasses, type ExamClassSummary } from "@/lib/exam/classes.functions";
@@ -552,6 +553,7 @@ function CommentDialog({
           value={text}
           onChange={(e) => setText(e.target.value)}
         />
+        <PhrasePicker value={text} maxLength={2000} onChange={setText} />
         <div className="grid gap-2 rounded-lg border p-2 text-sm">
           <AiKeyField ai={ai} />
           <div className="flex flex-wrap items-center gap-2">
