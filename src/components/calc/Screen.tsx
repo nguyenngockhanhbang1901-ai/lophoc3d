@@ -8,12 +8,14 @@ import {
   cellName,
   fmtOf,
   lineRow,
+  pageOf,
   sheetValue,
   statCols,
   tally,
   type Act,
   type State,
 } from "@/lib/calc/machine";
+import { english } from "@/lib/calc/english";
 import { VARS } from "@/lib/calc/expr";
 import { decimal, show, type Form } from "@/lib/calc/show";
 import { CirclePicture, NumberLine } from "./Pictures";
@@ -149,12 +151,13 @@ export function Screen({ s, onAct }: { s: State; onAct: (a: Act) => void }) {
     if (!s.on) return null;
     if (s.menu) {
       const m = s.menu;
-      const page = m.per ? Math.floor(m.at / m.per) : 0;
-      const pages = m.per ? Math.ceil(m.items.length / m.per) : 1;
-      const list = m.per ? m.items.slice(page * m.per, (page + 1) * m.per) : m.items;
-      if (m.cols > 1)
+      const [page, from, to] = pageOf(m);
+      const numbered = m.pages.length > 0;
+      const say = (t: string) => (s.set.en ? english(t, s.model) : t);
+      const sign = (i: number) => (i < 10 ? i : "ABC"[i - 10]);
+      if (m.apps)
         return (
-          <div className="calc-apps" style={{ gridTemplateColumns: `repeat(${m.cols}, 1fr)` }}>
+          <div className="calc-apps" style={{ gridTemplateColumns: `repeat(${m.wide}, 1fr)` }}>
             {m.items.map((q, i) => (
               <button
                 key={q.act}
@@ -164,31 +167,42 @@ export function Screen({ s, onAct }: { s: State; onAct: (a: Act) => void }) {
                 onClick={() => onAct(`pick:${i}`)}
               >
                 <b>{ICONS[q.act.slice(4)]}</b>
-                {m.per > 0 && <i>{i < 9 ? i + 1 : "ABC"[i - 9]}</i>}
-                <span>{q.label}</span>
+                {numbered && <i>{sign(i + 1)}</i>}
+                <span>{say(q.label)}</span>
               </button>
             ))}
           </div>
         );
       return (
-        <div className="calc-menu" data-two={(m.per > 4 && list.length > 5) || undefined}>
+        <div
+          className="calc-menu"
+          // six lines on one page: all of them in sight, as there is nothing to scroll
+          data-tight={(numbered && (to - from) / m.wide > 5) || undefined}
+        >
           <b>
-            {m.title}
-            {pages > 1 && ` ${page + 1}/${pages}`}
+            {say(m.title)}
+            {m.pages.length > 1 && (
+              <small>
+                {" "}
+                ▲▼ {page + 1}/{m.pages.length}
+              </small>
+            )}
           </b>
-          <ol>
-            {list.map((q, i) => (
+          <ol style={m.wide > 1 ? { gridTemplateColumns: `repeat(${m.wide}, auto)` } : undefined}>
+            {m.items.slice(from, to).map((q, i) => (
               <li key={q.label}>
                 <button
                   type="button"
                   tabIndex={-1}
-                  data-at={page * m.per + i === m.at || undefined}
-                  onClick={() => onAct(`pick:${page * m.per + i}`)}
+                  data-at={(!numbered && i === m.at) || undefined}
+                  onClick={() => onAct(`pick:${from + i}`)}
                 >
-                  {m.per > 0 && m.title.slice(0, 3) !== "Fix" && m.title.slice(0, 3) !== "Sci"
-                    ? `${i + m.first}: `
-                    : ""}
-                  {q.label}
+                  {numbered && !/^(Fix|Sci):/.test(m.title) ? `${sign(i + m.first)}: ` : ""}
+                  {/^[xy]\u0304$/.test(q.label) ? (
+                    <span style={{ textDecoration: "overline" }}>{q.label[0]}</span>
+                  ) : (
+                    say(q.label)
+                  )}
                 </button>
               </li>
             ))}
@@ -315,7 +329,10 @@ export function Screen({ s, onAct }: { s: State; onAct: (a: Act) => void }) {
           <>
             {err && failed}
             {cells(
-              ["x", ...(w.rows[0]!.y.length > 1 ? ["f(x)", "g(x)"] : ["f(x)"])],
+              [
+                "x",
+                ...(w.rows[0]!.y.length > 1 ? ["f(x)", "g(x)"] : [s.set.only ? "g(x)" : "f(x)"]),
+              ],
               w.rows.map((r) => [
                 val(r.x, "std"),
                 ...r.y.map((y) => (y ? val(y, "std") : "ERROR")),
@@ -417,15 +434,16 @@ export function Screen({ s, onAct }: { s: State; onAct: (a: Act) => void }) {
       case "sheet": {
         const name = cellName(w.at);
         const own = w.cells[name];
+        const shownCell = (at: string) => {
+          const v = sheetValue(s, at);
+          return v === null ? "" : typeof v === "string" ? "ERROR" : val(v, "dec");
+        };
         return (
           <>
             {cells(
               [...COLS],
               Array.from({ length: 45 }, (_, r) =>
-                [...COLS].map((_c, k) => {
-                  const v = sheetValue(s, cellName([r, k]));
-                  return v === null ? "" : typeof v === "string" ? "ERROR" : val(v, "dec");
-                }),
+                [...COLS].map((_c, k) => shownCell(cellName([r, k]))),
               ),
               w.at,
               (i) => i + 1,
@@ -438,10 +456,13 @@ export function Screen({ s, onAct }: { s: State; onAct: (a: Act) => void }) {
               typing(`${name}:`)
             ) : w.grab ? (
               hint(`Chọn ô rồi bấm OK: ${name}`)
+            ) : w.clip ? (
+              hint(`Chọn ô cần dán ${w.clip.from} rồi bấm OK: ${name}. AC: thôi`)
             ) : (
               <div className="calc-typed small">
                 <b>{name}:</b>
-                {own && <RowView row={own} />}
+                {own && !s.set.val && <RowView row={own} />}
+                {own && s.set.val && shownCell(name)}
               </div>
             )}
           </>

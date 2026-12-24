@@ -291,9 +291,18 @@
   background: #0f172a;
   color: #fff;
 }
-.calc-menu[data-two] ol {
+.calc-menu ol[style] {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+}
+.calc-menu[data-tight] {
+  font-size: calc(13 * var(--u));
+  line-height: 1.25;
+}
+.calc-menu[data-tight] button {
+  padding-block: calc(1.5 * var(--u));
+}
+.calc-menu small {
+  font-weight: 400;
 }
 .calc-picture {
   flex: 1 1 auto;

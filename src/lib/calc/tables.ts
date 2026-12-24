@@ -1,5 +1,5 @@
-// Ready numbers of the calculator: powers of ten with a letter, scientific constants (CODATA 2018),
-// unit conversions, atomic weights.
+// Ready numbers of the calculator: powers of ten with a letter, scientific constants (CODATA 2018 on
+// the 880, 2014 on the 580), unit conversions, atomic weights.
 export const UNITS: Record<string, number> = {
   m: -3,
   μ: -6,
@@ -90,6 +90,51 @@ export const CONST_GROUPS: [string, [string, number, string][]][] = [
 export const CONST: Record<string, number> = Object.fromEntries(
   CONST_GROUPS.flatMap(([, l]) => l.map(([k, v]) => [k, v])),
 );
+/** The 580 is older: CODATA 2014, as its manual lists them. */
+export const CONST_580: Record<string, number> = {
+  ...CONST,
+  h: 6.62607004e-34,
+  ħ: 1.0545718e-34,
+  "ε₀": 8.854187817e-12,
+  "μ₀": 1.2566370614e-6,
+  "Z₀": 376.730313461,
+  G: 6.67408e-11,
+  lP: 1.616229e-35,
+  tP: 5.39116e-44,
+  μN: 5.050783699e-27,
+  μB: 9.274009994e-24,
+  e: 1.6021766208e-19,
+  "Φ₀": 2.067833831e-15,
+  "G₀": 7.748091731e-5,
+  KJ: 483597.8525e9,
+  RK: 25812.8074555,
+  mp: 1.672621898e-27,
+  mn: 1.674927471e-27,
+  me: 9.10938356e-31,
+  mμ: 1.883531594e-28,
+  "a₀": 0.52917721067e-10,
+  α: 7.2973525664e-3,
+  re: 2.8179403227e-15,
+  λC: 2.4263102367e-12,
+  γp: 2.6752219e8,
+  λCp: 1.32140985396e-15,
+  λCn: 1.31959090481e-15,
+  "R∞": 10973731.568508,
+  μp: 1.4106067873e-26,
+  μe: -928.476462e-26,
+  μn: -0.9662365e-26,
+  μμ: -4.49044826e-26,
+  mτ: 3.16747e-27,
+  u: 1.66053904e-27,
+  F: 96485.33289,
+  NA: 6.022140857e23,
+  k: 1.38064852e-23,
+  Vm: 22.710947e-3,
+  R: 8.3144598,
+  "c₁": 3.74177179e-16,
+  "c₂": 1.43877736e-2,
+  σ: 5.670367e-8,
+};
 /** a▸b, times */
 const RATES: [string, [string, string, number][]][] = [
   [
@@ -132,7 +177,7 @@ const RATES: [string, [string, string, number][]][] = [
     "Năng lượng",
     [
       ["kgf·m", "J", 9.80665],
-      ["cal", "J", 4.1858],
+      ["J", "cal", 1 / 4.1858],
     ],
   ],
   ["Công suất", [["hp", "kW", 0.7457]]],

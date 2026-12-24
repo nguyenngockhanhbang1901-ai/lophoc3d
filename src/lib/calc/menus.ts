@@ -57,86 +57,147 @@ const COMPARE: Item[] = ["=", "≠", ">", "<", "≥", "≤"].map((v) => [v, `ins
 const TYPES: Item[] = [["Một biến", "stat:one"], ...REGS.map(([t, k]): Item => [t, `stat:${k}`])];
 const s = (...names: string[]): Item[] => names.map((n) => [n, `ins:s:${n}`]);
 
+const COMMON: Item[] = [
+  ["Hàm hypebol", "m:hyp"],
+  ["Đơn vị góc", "m:angle"],
+  ["Kí hiệu kĩ thuật", "m:eng"],
+];
+const EDITOR: Item[] = [
+  ["Chèn hàng", "insrow"],
+  ["Xóa hết", "clear"],
+];
+/** what the number on the screen can be turned into */
+export interface Can {
+  prime: boolean;
+  loops: boolean;
+  fraction: boolean;
+}
+export interface Menu {
+  title: string;
+  items: Item[];
+  /** how many stand on each page of the 580; four a page when not told */
+  pages?: number[];
+  /** columns side by side */
+  wide?: number;
+  first?: number;
+  /** arrows and OK, no numbers, on the 580 too */
+  plain?: boolean;
+}
 /** Menus by name; "m:name" opens one. */
-export function menuOf(
-  name: string,
-  st: State,
-): { title: string; items: Item[]; per?: number; first?: number } | null {
+export function menuOf(name: string, st: State, can?: Can): Menu | null {
   const w = st.work;
   const set = st.set;
+  const cw = st.model === "880";
   const on = (label: string, act: Act, now: boolean): Item => [`${label}${now ? " ✓" : ""}`, act];
   const mode = w.app === "calc" ? w.mode : "";
   const two = st.stat.kind !== "one";
-  const list = (title: string, items: Item[], per?: number) => ({
+  const list = (title: string, items: Item[], more: Partial<Menu> = {}): Menu => ({
     title,
     items,
-    ...(per && { per }),
+    ...more,
   });
+  /** everything on one page */
+  const one = (title: string, items: Item[], wide = 1) =>
+    list(title, items, { pages: [items.length], wide });
   const from2 = (title: string, items: Item[]) => ({ title, items, first: 2 });
+  /** OPTN: its own pages, then the page that every mode has */
+  const optn = (...own: Item[][]) =>
+    list("OPTN", [...own.flat(), ...COMMON], { pages: [...own.map((p) => p.length), 3] });
   const [head, arg] = name.split("/") as [string, string | undefined];
   switch (head) {
     // ---------- 580 ----------
     case "optn": {
-      const common: Item[] = [
-        ["Hàm hypebol", "m:hyp"],
-        ["Đơn vị góc", "m:angle"],
-        ["Kí hiệu kĩ thuật", "m:eng"],
+      const again: Item = [
+        "Chọn lại dạng",
+        w.app === "form" || w.app === "dlist" ? "again" : `app:${st.last}`,
       ];
       if (mode === "cx")
-        return list("OPTN", [
-          ["Argument", "ins:Arg("],
-          ["Số phức liên hợp", "ins:Conjg("],
-          ["Phần thực", "ins:ReP("],
-          ["Phần ảo", "ins:ImP("],
-          ["▸r∠θ", "form:polar"],
-          ["▸a+bi", "form:rect"],
-          ...common,
-        ]);
-      if (mode === "base") return list("OPTN", LOGIC, 6);
+        return optn(
+          [
+            ["Argument", "ins:Arg("],
+            ["Số phức liên hợp", "ins:Conjg("],
+            ["Phần thực", "ins:ReP("],
+            ["Phần ảo", "ins:ImP("],
+          ],
+          [
+            ["▸r∠θ", "ins:▸r∠θ"],
+            ["▸a+bi", "ins:▸a+bi"],
+          ],
+        );
+      if (mode === "base") return list("OPTN", [...LOGIC, ...PREFIX], { pages: [6, 4] });
+      const names = (k: string): Item[] => ["A", "B", "C", "D"].map((n) => [k + n, `ins:${k}${n}`]);
       if (mode === "mat")
-        return list("OPTN", [
-          ["Đặt ma trận", "m:defmat"],
-          ["Sửa ma trận", "m:editmat"],
-          ...["MatA", "MatB", "MatC", "MatD", "MatAns"].map((m): Item => [m, `ins:${m}`]),
-          ["Định thức", "ins:Det("],
-          ["Chuyển vị", "ins:Trn("],
-          ["Ma trận đơn vị", "ins:Identity("],
-          ...common,
-        ]);
+        return optn(
+          [["Đặt ma trận", "m:defmat"], ["Sửa ma trận", "m:editmat"], ...names("Mat")],
+          [
+            ["MatAns", "ins:MatAns"],
+            ["Định thức", "ins:Det("],
+            ["Chuyển vị", "ins:Trn("],
+            ["Ma trận đơn vị", "ins:Identity("],
+          ],
+        );
       if (mode === "vec")
-        return list("OPTN", [
-          ["Đặt vectơ", "m:defvec"],
-          ["Sửa vectơ", "m:editvec"],
-          ...["VctA", "VctB", "VctC", "VctD", "VctAns"].map((m): Item => [m, `ins:${m}`]),
-          ["Tích vô hướng", "ins:•"],
-          ["Góc", "ins:Angle("],
-          ["Vectơ đơn vị", "ins:UnitV("],
-          ...common,
-        ]);
-      if (mode === "verify") return list("OPTN", COMPARE, 6);
+        return optn(
+          [["Đặt vectơ", "m:defvec"], ["Sửa vectơ", "m:editvec"], ...names("Vct")],
+          [
+            ["VctAns", "ins:VctAns"],
+            ["Tích vô hướng", "ins:•"],
+            ["Góc", "ins:Angle("],
+            ["Vectơ đơn vị", "ins:UnitV("],
+          ],
+        );
+      if (w.app === "grid")
+        return w.name.startsWith("Mat")
+          ? optn([
+              ["Đặt ma trận", "m:defmat"],
+              ["Sửa ma trận", "m:editmat"],
+              ["Tính với ma trận", "gridcalc"],
+            ])
+          : optn([
+              ["Đặt vectơ", "m:defvec"],
+              ["Sửa vectơ", "m:editvec"],
+              ["Tính với vectơ", "gridcalc"],
+            ]);
+      if (mode === "verify") return optn(COMPARE);
       if (mode === "stat")
-        return list("OPTN", [
-          ...menuOf("statcalc", st)!.items,
-          ["Nhập số liệu", "editor"],
-          ...common,
-        ]);
+        return two
+          ? optn(
+              [
+                ["Chọn loại", "m:stattype"],
+                ["Kết quả hai biến", "results"],
+                ["Kết quả hồi quy", "reg"],
+                ["Số liệu", "editor"],
+              ],
+              menuOf("statcalc", st)!.items,
+            )
+          : optn(
+              [
+                ["Chọn loại", "m:stattype"],
+                ["Kết quả một biến", "results"],
+                ["Số liệu", "editor"],
+              ],
+              menuOf("statcalc", st)!.items,
+            );
       if (w.app === "stat") return menuOf("stat", st);
-      if (w.app === "table")
-        return list("OPTN", [
-          ["Chỉ f(x)", "set:two:0"],
-          ["f(x) và g(x)", "set:two:1"],
-        ]);
-      if (w.app === "calc") return list("OPTN", common);
-      return list("OPTN", [
-        ["Chọn lại dạng", w.app === "form" || w.app === "grid" ? "again" : `app:${st.last}`],
-      ]);
+      if (w.app === "eq" && w.kind !== "ineq") return optn(menuOf("eq", st)!.items);
+      if (w.app === "dlist") return optn([again, ["Bảng nhập", "m:editor"]]);
+      if (w.app === "eq" || w.app === "form") return optn([again]);
+      return optn();
     }
+    case "editor":
+      return list("Bảng nhập", EDITOR);
     case "hyp":
-      return list("Hàm hypebol", HYP, 6);
+      return one("Hàm hypebol", HYP);
     case "angle":
       return list("Đơn vị góc", ANGLES);
     case "eng":
-      return list("Kí hiệu kĩ thuật", ENGS, 9);
+      return cw
+        ? list("Kí hiệu kĩ thuật", ENGS)
+        : one(
+            "Kí hiệu kĩ thuật",
+            ENGS.map(([, a]): Item => [a.slice(6), a]),
+            3,
+          );
     case "setup":
       return list("SETUP", [
         ["Nhập/Xuất", "m:io"],
@@ -151,11 +212,27 @@ export function menuOf(
         ["Số thập phân tuần hoàn", "m:yn/rec"],
         ["Dấu thập phân", "m:mark"],
         ["Dấu tách hàng nghìn", "m:yn/sep"],
+        ["Ngôn ngữ", "m:lang"],
+        ["Độ tương phản", NO_LIGHT],
       ]);
     case "settings":
       return list("SETTINGS", [
         ["Cài đặt tính toán", "m:calcset"],
+        ["Cài đặt máy", "m:sysset"],
         ["Đặt lại", "m:reset"],
+        ["Bắt đầu sử dụng", "qr"],
+      ]);
+    case "sysset":
+      return list("Cài đặt máy", [
+        ["Độ tương phản", NO_LIGHT],
+        ["Tự tắt máy", "note:Máy giả lập không tự tắt"],
+        ["Ngôn ngữ", "m:lang"],
+        ["Mã QR", "qr"],
+      ]);
+    case "lang":
+      return list("Ngôn ngữ", [
+        on("English", "set:en:1", set.en),
+        on("Tiếng Việt", "set:en:0", !set.en),
       ]);
     case "calcset":
       return list("Cài đặt tính toán", [
@@ -185,15 +262,26 @@ export function menuOf(
       return list("Dạng số", [
         ["Fix (số chữ số sau dấu phẩy)", "m:digits/fix"],
         ["Sci (số chữ số có nghĩa)", "m:digits/sci"],
+        ...(cw ? menuOf("norm", st)!.items : ([["Norm", "m:norm"]] as Item[])),
+      ]);
+    case "norm":
+      return list("Norm", [
         on("Norm 1", "set:num:norm1", set.num.k === "norm" && set.num.n === 1),
         on("Norm 2", "set:num:norm2", set.num.k === "norm" && set.num.n === 2),
       ]);
-    case "digits":
-      return list(
-        arg === "fix" ? "Fix: chọn 0 đến 9" : "Sci: chọn 0 đến 9",
-        [1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map((n): Item => [`${n}`, `set:num:${arg}${n}`]),
-        10,
+    case "digits": {
+      // on the 880 a list to go down, on the 580 a digit to press
+      const all = !cw
+        ? [1, 2, 3, 4, 5, 6, 7, 8, 9, 0]
+        : arg === "fix"
+          ? [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+          : [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+      return one(
+        `${arg === "fix" ? "Fix" : "Sci"}${cw ? "" : ": chọn 0 đến 9"}`,
+        all.map((n): Item => [`${n}`, `set:num:${arg}${n % 10}`]),
+        cw ? 1 : 5,
       );
+    }
     case "yn": {
       const now = set[arg as "eng"];
       return list(
@@ -229,22 +317,36 @@ export function menuOf(
       ]);
     case "reset":
       return list("Đặt lại", [
-        ["Cài đặt", "reset:set"],
-        ["Bộ nhớ", "reset:vars"],
-        ["Tất cả", "reset:all"],
+        ["Cài đặt", "m:sure/set"],
+        ["Bộ nhớ", "m:sure/vars"],
+        ["Tất cả", "m:sure/all"],
       ]);
+    case "sure":
+      return list(
+        { set: "Đặt lại cài đặt?", vars: "Xóa bộ nhớ?", all: "Đặt lại tất cả?" }[arg!]!,
+        [
+          [cw ? "Có" : "[=] Đồng ý", `reset:${arg}`],
+          [cw ? "Không" : "[AC] Bỏ qua", "no"],
+        ],
+        { plain: true },
+      );
     case "const":
       return list(
         "Hằng số",
         CONST_GROUPS.map(([t], i): Item => [t, `m:constof/${i}`]),
       );
     case "constof": {
-      const g = CONST_GROUPS[Number(arg)]!;
-      return list(
-        g[0],
-        g[1].map(([k, , note]): Item => [`${k}  ${note}`, `ins:k:${k}`]),
-        9,
-      );
+      const [t, all] = CONST_GROUPS[Number(arg)]!;
+      return cw
+        ? list(
+            t,
+            all.map(([k, , note]): Item => [`${k}  ${note}`, `ins:k:${k}`]),
+          )
+        : list(
+            t,
+            all.map(([k]): Item => [k, `ins:k:${k}`]),
+            { pages: all.length > 12 ? [12, all.length - 12] : [all.length], wide: 3 },
+          );
     }
     case "conv":
       return list(
@@ -252,11 +354,11 @@ export function menuOf(
         CONVERT_GROUPS.map(([t], i): Item => [t, `m:convof/${i}`]),
       );
     case "convof": {
-      const g = CONVERT_GROUPS[Number(arg)]!;
-      return list(
-        g[0],
-        g[1].map((k): Item => [k, `ins:v:${k}`]),
-        9,
+      const [t, all] = CONVERT_GROUPS[Number(arg)]!;
+      return one(
+        t,
+        all.map((k): Item => [k, `ins:v:${k}`]),
+        cw ? 1 : 2,
       );
     }
     case "atoms":
@@ -344,6 +446,46 @@ export function menuOf(
         "Số cột?",
         [1, 2, 3, 4].map((n): Item => [`${n} cột`, `size:${arg}-${n}`]),
       );
+    // the 880: the four matrices, what each holds, its size
+    case "mats":
+    case "vecs":
+      return list(
+        head === "mats" ? "Ma trận" : "Vectơ",
+        ["A", "B", "C", "D"].map((n): Item => {
+          const m = `${head === "mats" ? "Mat" : "Vct"}${n}`;
+          const v = st.mats[m]?.m;
+          const size = v && (head === "mats" ? `${v.length}×${v[0]!.length}` : `${v[0]!.length}`);
+          return v
+            ? [`${m}: ${size}`, `m:matvar/${m}`]
+            : [`${m}: chưa có`, head === "mats" ? `m:msize/${m}-2-2` : `m:msize/${m}-1-2`];
+        }),
+      );
+    case "matvar":
+      return list(arg!, [
+        ["Sửa", `edit:${arg}`],
+        ["Đặt mới", `m:msize/${arg}${arg!.startsWith("Mat") ? "-2-2" : "-1-2"}`],
+      ]);
+    case "msize": {
+      const [m, r, k] = arg!.split("-") as [string, string, string];
+      const flat = m.startsWith("Vct");
+      return list(`${m}: ${flat ? "số chiều?" : "cỡ ma trận?"}`, [
+        ...(flat ? [] : ([[`Số hàng: ${r}`, `m:mrows/${arg}`]] as Item[])),
+        [`${flat ? "Số chiều" : "Số cột"}: ${k}`, `m:mcols/${arg}`],
+        ["Xác nhận", `size:${arg}`],
+      ]);
+    }
+    case "mrows":
+    case "mcols": {
+      const [m, r, k] = arg!.split("-") as [string, string, string];
+      const flat = m.startsWith("Vct");
+      return list(
+        head === "mrows" ? "Số hàng" : flat ? "Số chiều" : "Số cột",
+        (flat ? [2, 3] : [1, 2, 3, 4]).map((n): Item => [
+          `${n} ${head === "mrows" ? "hàng" : flat ? "chiều" : "cột"}`,
+          head === "mrows" ? `m:msize/${m}-${n}-${k}` : `m:msize/${m}-${r}-${n}`,
+        ]),
+      );
+    }
     case "defvec":
     case "editvec":
       return list(
@@ -369,16 +511,38 @@ export function menuOf(
           : TYPES,
       );
     case "stat":
-      return list(st.model === "580" ? "OPTN" : "Thống kê", [
-        ...(st.model === "580" ? ([["Chọn loại", "m:stattype"]] as Item[]) : []),
+      if (cw)
+        return list("Thống kê", [
+          [two ? "Kết quả hai biến" : "Kết quả một biến", "results"],
+          ...(two ? ([["Kết quả hồi quy", "m:regs"]] as Item[]) : []),
+          ["Tính với các số đặc trưng", "statcalc"],
+        ]);
+      return list("OPTN", [
+        ["Chọn loại", "m:stattype"],
+        ["Bảng nhập", "m:editor"],
         [two ? "Kết quả hai biến" : "Kết quả một biến", "results"],
-        ...(two ? ([["Kết quả hồi quy", st.model === "880" ? "m:regs" : "reg"]] as Item[]) : []),
+        ...(two ? ([["Kết quả hồi quy", "reg"]] as Item[]) : []),
         ["Tính với các số đặc trưng", "statcalc"],
-        ...(st.model === "880"
-          ? ([["Tần số: bật/tắt", `set:freq:${set.freq ? 0 : 1}`]] as Item[])
-          : []),
-        ["Xóa hết số liệu", `stat:${st.stat.kind}`],
       ]);
+    case "regkind":
+      return list(
+        "Hồi quy",
+        REGS.map(([t, k]): Item => on(t, `kind:${k}`, st.stat.kind === k)),
+      );
+    case "sort": {
+      const names: Item[] = [
+        ["x", "0"],
+        ...(two ? ([["y", "1"]] as Item[]) : []),
+        ...(set.freq ? ([["Tần số", "2"]] as Item[]) : []),
+      ];
+      return list(
+        "Sắp xếp",
+        names.flatMap(([t, k]): Item[] => [
+          [`${t} tăng dần`, `sort:${k}:1`],
+          [`${t} giảm dần`, `sort:${k}:-1`],
+        ]),
+      );
+    }
     case "regs":
       return list(
         "Hồi quy",
@@ -387,17 +551,17 @@ export function menuOf(
     case "statcalc":
       return list("Thống kê", [
         ["Tổng Σ", "m:st/sum"],
-        ["Trung bình, phương sai", "m:st/var"],
+        [cw ? "Trung bình, phương sai" : "Số đặc trưng", "m:st/var"],
         [two ? "Min, max" : "Min, max, tứ phân vị", "m:st/min"],
         two ? ["Hồi quy", "m:st/reg"] : ["Phân phối chuẩn", "m:st/norm"],
       ]);
     case "st":
       switch (arg) {
         case "sum":
-          return list(
+          return one(
             "Tổng",
             two ? s("Σx", "Σx²", "Σy", "Σy²", "Σxy", "Σx³", "Σx²y", "Σx⁴") : s("Σx", "Σx²"),
-            8,
+            two && !cw ? 2 : 1,
           );
         case "var":
           return list(
@@ -405,23 +569,21 @@ export function menuOf(
             two
               ? s("x̄", "σ²x", "σx", "s²x", "sx", "n", "ȳ", "σ²y", "σy", "s²y", "sy")
               : s("x̄", "σ²x", "σx", "s²x", "sx", "n"),
-            6,
+            { pages: two ? [8, 3] : [6], wide: cw ? 1 : 2 },
           );
         case "min":
-          return list(
+          return one(
             "Min, max",
             two
               ? s("min(x)", "max(x)", "min(y)", "max(y)")
               : s("min(x)", "Q₁", "Med", "Q₃", "max(x)"),
-            5,
           );
         case "reg":
-          return list(
+          return one(
             "Hồi quy",
             st.stat.kind === "quad"
               ? s("a", "b", "c", "x̂₁", "x̂₂", "ŷ")
               : s("a", "b", "r", "x̂", "ŷ"),
-            6,
           );
         default:
           return list("Phân phối chuẩn", s("P(", "Q(", "R(", "▸t"));
@@ -438,16 +600,20 @@ export function menuOf(
       return list("FORMAT", [
         ["Chuẩn", "form:std"],
         ["Số thập phân", "form:dec"],
-        ["Phân tích thừa số nguyên tố", "form:factor"],
-        ["Số thập phân tuần hoàn", "form:rec"],
+        ...(can?.prime ? ([["Phân tích thừa số nguyên tố", "form:factor"]] as Item[]) : []),
+        ...(can?.loops ? ([["Số thập phân tuần hoàn", "form:rec"]] as Item[]) : []),
         ...(mode === "cx"
           ? ([
               ["Dạng a+bi", "form:rect"],
               ["Dạng r∠θ", "form:polar"],
             ] as Item[])
           : []),
-        ["Phân số", "form:improper"],
-        ["Hỗn số", "form:mixed"],
+        ...(can?.fraction
+          ? ([
+              ["Phân số", "form:improper"],
+              ["Hỗn số", "form:mixed"],
+            ] as Item[])
+          : []),
         ["Dạng ×10ⁿ (ENG)", "eng"],
         ["Độ, phút, giây", "form:dms"],
       ]);
@@ -467,49 +633,42 @@ export function menuOf(
         return list("TOOLS", [
           ["Điền công thức", "fill:f"],
           ["Điền giá trị", "fill:v"],
-          ["Lấy ô khác (Grab)", "grab"],
-          ["Sao chép ô", "copy"],
-          ["Dán", "paste"],
-          ["Tính tổng Sum(", "ins:Sum("],
-          ["Trung bình Mean(", "ins:Mean("],
-          ["Nhỏ nhất Min(", "ins:Min("],
-          ["Lớn nhất Max(", "ins:Max("],
-          ["Dấu : (từ ô đến ô)", "ins::"],
-          ["Dấu $ (giữ nguyên)", "ins:$"],
-          ["Xóa cả bảng", "app:sheet"],
+          ["Sửa ô", "editcell"],
+          ["Bộ nhớ còn lại", "note:Còn đủ chỗ cho cả bảng"],
+          ["Cắt và dán", "cut"],
+          ["Sao chép và dán", "copy"],
+          ["Xóa hết", "clear"],
+          ["Tự tính lại", "note:Bảng luôn tự tính lại"],
+          ["Ô đang chọn hiện", "m:showcell"],
         ]);
       if (w.app === "table")
         return list("TOOLS", [
           ["Khoảng giá trị x", "range"],
-          ["f(x) và g(x)", "set:two:1"],
-          ["Chỉ f(x)", "set:two:0"],
+          ["Đặt f(x)/g(x)", "m:defs"],
+          ["Kiểu bảng", "m:tabtype"],
+          ["Sửa bảng", "m:editor"],
+          ["Tính lại", "recalc"],
         ]);
-      if (w.app === "stat") return menuOf("stat", st);
-      if (mode === "stat")
+      if (w.app === "stat")
         return list("TOOLS", [
-          ["Nhập số liệu", "editor"],
+          ["Tần số", "m:yn/freq"],
+          ["Sắp xếp", "m:sort"],
+          ["Sửa bảng", "m:editor"],
+        ]);
+      if (w.app === "dlist") return list("TOOLS", [["Sửa bảng", "m:editor"]]);
+      if (mode === "stat" && two)
+        return list("TOOLS", [
+          ["Chọn loại hồi quy", "m:regkind"],
           ["Hoàn tác", "undo"],
         ]);
-      if (mode === "mat")
+      if (w.app === "grid")
         return list("TOOLS", [
-          ...["MatA", "MatB", "MatC", "MatD"].map((m): Item => [
-            m,
-            st.mats[m] ? `edit:${m}` : `m:rows/${m}`,
-          ]),
-          ["Đặt lại cỡ ma trận", "m:defmat"],
-          ["Hoàn tác", "undo"],
+          w.name.startsWith("Mat") ? ["Đặt ma trận", "m:mats"] : ["Đặt vectơ", "m:vecs"],
         ]);
-      if (mode === "vec")
-        return list("TOOLS", [
-          ...["VctA", "VctB", "VctC", "VctD"].map((m): Item => [
-            m,
-            st.mats[m] ? `edit:${m}` : `m:dim/${m}`,
-          ]),
-          ["Đặt lại số chiều", "m:defvec"],
-          ["Hoàn tác", "undo"],
-        ]);
-      if (mode === "base")
-        return list("TOOLS", [...menuOf("format", st)!.items, ["Hoàn tác", "undo"]]);
+      if (mode === "mat") return menuOf("mats", st);
+      if (mode === "vec") return menuOf("vecs", st);
+      if (w.app === "eq" && w.kind === "poly")
+        return list("TOOLS", [["Nghiệm phức", "m:yn/roots"]]);
       if (w.app === "box")
         return list("TOOLS", [
           ["Chọn lại", "app:box"],
@@ -517,20 +676,41 @@ export function menuOf(
         ]);
       if (w.app === "calc")
         return list("TOOLS", [
-          ...(mode === "calc" || mode === "cx"
-            ? ([
-                ["CALC", "calc"],
-                on("Kiểm tra đúng/sai (Verify)", `verify:${st.verify ? 0 : 1}`, st.verify),
-              ] as Item[])
-            : []),
+          ...(mode === "calc" ? ([["CALC", "calc"]] as Item[]) : []),
           ["Hoàn tác", "undo"],
+          ...(mode === "calc" || mode === "cx"
+            ? ([[st.verify ? "Tắt Verify" : "Bật Verify", `verify:${st.verify ? 0 : 1}`]] as Item[])
+            : []),
         ]);
       return list("TOOLS", [["Chọn lại dạng", `app:${st.last}`]]);
+    case "defs":
+      return list("Đặt f(x)/g(x)", [
+        ["Đặt f(x)", "def:f"],
+        ["Đặt g(x)", "def:g"],
+      ]);
+    case "tabtype":
+      return list("Kiểu bảng", [
+        on("f(x)/g(x)", "tab:fg", set.two && !set.only),
+        on("f(x)", "tab:f", !set.two && !set.only),
+        on("g(x)", "tab:g", set.only),
+      ]);
+    case "showcell":
+      return list("Ô đang chọn hiện", [
+        on("Công thức", "set:val:0", !set.val),
+        on("Giá trị", "set:val:1", set.val),
+      ]);
     case "catalog":
+      if (mode === "base")
+        return list("CATALOG", [
+          ["Tiền tố hệ đếm", "m:cat/prefix"],
+          ["Phép toán logic", "m:cat/logic"],
+          ["Chữ số hệ 16", "m:cat/hex"],
+          ["Khác", "m:cat/etc"],
+        ]);
       return list("CATALOG", [
-        ...(mode === "base" ? ([["Phép toán logic", "m:cat/logic"]] as Item[]) : []),
-        ...(mode === "mat" ? ([["Phép tính ma trận", "m:cat/mat"]] as Item[]) : []),
-        ...(mode === "vec" ? ([["Phép tính vectơ", "m:cat/vec"]] as Item[]) : []),
+        ...(mode === "mat" ? ([["Ma trận", "m:cat/mat"]] as Item[]) : []),
+        ...(mode === "vec" ? ([["Vectơ", "m:cat/vec"]] as Item[]) : []),
+        ...(w.app === "sheet" ? ([["Bảng tính", "m:cat/sheet"]] as Item[]) : []),
         ...(mode === "cx" ? ([["Số phức", "m:cat/cx"]] as Item[]) : []),
         ...(mode === "stat" ? ([["Thống kê", "m:statcalc"]] as Item[]) : []),
         ...(st.verify ? ([["Dấu so sánh", "m:cat/cmp"]] as Item[]) : []),
@@ -570,7 +750,6 @@ export function menuOf(
         ["x<a", "x≤a", "x=a", "x>a", "x≥a", "a<x<b", "a≤x<b", "a<x≤b", "a≤x≤b"].map(
           (t, i): Item => [t, `ask:line:${i}${arg === "new" ? "n" : ""}`],
         ),
-        9,
       );
     case "circle":
       return list("Đường tròn", [
@@ -589,18 +768,41 @@ const LOGIC: Item[] = [
   ["or", "ins:or"],
   ["xor", "ins:xor"],
   ["xnor", "ins:xnor"],
+];
+const PREFIX: Item[] = [
   ["d (thập phân)", "ins:b:d"],
   ["h (thập lục phân)", "ins:b:h"],
   ["b (nhị phân)", "ins:b:b"],
   ["o (bát phân)", "ins:b:o"],
 ];
+const NO_LIGHT: Act = "note:Máy giả lập không cần chỉnh độ tương phản";
 const CATALOG: Record<string, [string, Item[]]> = {
   logic: ["Phép toán logic", LOGIC],
   cmp: ["Dấu so sánh", COMPARE],
+  prefix: ["Tiền tố hệ đếm", PREFIX],
+  hex: ["Chữ số hệ 16", ["A", "B", "C", "D", "E", "F"].map((v) => [v, `ins:${v}`])],
+  sheet: [
+    "Bảng tính",
+    [
+      ["Lấy ô khác (Grab)", "grab"],
+      ["Dấu $ (giữ nguyên)", "ins:$"],
+      ["Dấu : (từ ô đến ô)", "ins::"],
+      ["Nhỏ nhất (Min)", "ins:Min("],
+      ["Lớn nhất (Max)", "ins:Max("],
+      ["Trung bình (Mean)", "ins:Mean("],
+      ["Tổng (Sum)", "ins:Sum("],
+    ],
+  ],
   mat: [
-    "Phép tính ma trận",
+    "Ma trận",
     [
       ...["MatA", "MatB", "MatC", "MatD", "MatAns"].map((m): Item => [m, `ins:${m}`]),
+      ["Phép tính ma trận", "m:cat/matcalc"],
+    ],
+  ],
+  matcalc: [
+    "Phép tính ma trận",
+    [
       ["Bình phương", "sq"],
       ["Lập phương", "cube"],
       ["Ma trận nghịch đảo", "inv"],
@@ -610,9 +812,15 @@ const CATALOG: Record<string, [string, Item[]]> = {
     ],
   ],
   vec: [
-    "Phép tính vectơ",
+    "Vectơ",
     [
       ...["VctA", "VctB", "VctC", "VctD", "VctAns"].map((m): Item => [m, `ins:${m}`]),
+      ["Phép tính vectơ", "m:cat/veccalc"],
+    ],
+  ],
+  veccalc: [
+    "Phép tính vectơ",
+    [
       ["Tích vô hướng", "ins:•"],
       ["Tích có hướng", "ins:×"],
       ["Góc", "ins:Angle("],
@@ -622,8 +830,9 @@ const CATALOG: Record<string, [string, Item[]]> = {
   cx: [
     "Số phức",
     [
-      ["Số phức liên hợp", "ins:Conjg("],
+      ["i", "ins:i"],
       ["∠", "ins:∠"],
+      ["Số phức liên hợp", "ins:Conjg("],
       ["Argument", "ins:Arg("],
       ["Phần thực", "ins:ReP("],
       ["Phần ảo", "ins:ImP("],

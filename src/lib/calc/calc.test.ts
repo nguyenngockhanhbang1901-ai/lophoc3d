@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { baseText } from "./basen";
+import { english } from "./english";
 import { c } from "./expr";
 import { PADS, meaning } from "./keys";
 import { act, fresh, fmtOf, lineRow, sheetValue, shifted, type Model, type State } from "./machine";
@@ -31,6 +32,10 @@ const seen = (s: State) => {
   return "err" in s.res ? s.res.err : textOf(show(s.res.val, s.form, fmtOf(s)));
 };
 const says = (keys: string, model?: Model) => seen(press(keys, model));
+
+const VIETNAMESE = /[ăâđêôơưàáạảãèéẹẻẽìíịỉĩòóọỏõùúụủũỳýỵỷỹấầẩẫậắằẳẵặếềểễệốồổỗộớờởỡợứừửữự]/i;
+/** the name of the language itself stays */
+const q = (t: string) => t.replace("Tiếng Việt", "");
 
 describe("pocket calculator", () => {
   it("knows the order of operations", () => {
@@ -126,7 +131,7 @@ describe("pocket calculator", () => {
       [1, 1],
       [2, 4],
     ]);
-    const s = seen(press("MENU 6 1 1 = 2 = 3 = 4 = 5 = = 2")) as string[];
+    const s = seen(press("MENU 6 1 1 = 2 = 3 = 4 = 5 = OPTN 3")) as string[];
     expect(s).toContain("x̄=3");
     expect(s).toContain("σ²x=2");
     expect(s).toContain("Q₁=(3)/(2)");
@@ -147,7 +152,7 @@ describe("pocket calculator", () => {
     // TOOLS, CALC
     expect(is("x + 1 TOOLS EXE 4 EXE")).toBe("5");
     // TOOLS, Verify
-    expect(is("TOOLS down EXE 1 + 1 SHIFT ( 2 EXE")).toBe("Đúng");
+    expect(is("TOOLS down down EXE 1 + 1 SHIFT ( 2 EXE")).toBe("Đúng");
     expect(is("SHIFT AC 1 EXE")).toBe("");
   });
   it("does not go round for ever when f calls itself", () => {
@@ -178,7 +183,7 @@ describe("pocket calculator", () => {
     expect(says("2 ALPHA ∫ 3 =")).toBe("2");
     expect(says("2 ALPHA ∫ 3 = =")).toBe("3");
     expect(says("5 = 7 = ALPHA Ans + Ans =")).toBe("12");
-    expect(says("SHIFT 7 4 2 =")).toBe("96485.33212");
+    expect(says("SHIFT 7 4 2 =")).toBe("96485.33289");
     expect(says("5 SHIFT 8 1 1 =")).toBe("12.7");
     expect(says("1 2 3 4 5 = ENG")).toBe("12.345×10^(3)");
     expect(says("1 2 3 4 5 = ENG ENG")).toBe("12345×10^(0)");
@@ -190,7 +195,7 @@ describe("pocket calculator", () => {
     expect(says("MENU 2 ( 3 + 4 ENG ) ÷ ( 1 − ENG ) =")).toBe("-(1)/(2)+(7)/(2)i");
     expect(says("MENU 2 √ (−) 4 =")).toBe("2i");
     expect(says("MENU 2 SHIFT ( 3 + 4 ENG =")).toBe("5");
-    expect(says("MENU 2 1 + ENG = OPTN down down down down 1")).toBe("√(2)∠45");
+    expect(says("MENU 2 1 + ENG = OPTN down 1 =")).toBe("√(2)∠45");
     expect(says("MENU 2 2 SHIFT ENG 6 0 =")).toBe("1+√(3)i");
   });
   it("counts in other bases", () => {
@@ -207,7 +212,7 @@ describe("pocket calculator", () => {
   });
   it("counts with matrices and vectors", () => {
     const A = "MENU 4 1 2 2 1 = 2 = 3 = 4 = AC";
-    expect(says(`${A} OPTN down down down down 4 OPTN 3 ) =`)).toBe("-2");
+    expect(says(`${A} OPTN down 2 OPTN 3 ) =`)).toBe("-2");
     const inv = press(`${A} OPTN 3 x⁻¹ =`);
     expect(inv.res && "val" in inv.res && inv.res.val.m?.map((r) => r.map((v) => v.n))).toEqual([
       [-2, 1],
@@ -215,13 +220,13 @@ describe("pocket calculator", () => {
     ]);
     const V = "MENU 5 1 3 1 = 2 = 2 = AC";
     expect(says(`${V} SHIFT ( OPTN 3 =`)).toBe("3");
-    expect(says(`${V} OPTN 3 OPTN down down down down 4 OPTN 3 =`)).toBe("9");
+    expect(says(`${V} OPTN 3 OPTN down 2 OPTN 3 =`)).toBe("9");
   });
   it("knows distributions, two variables, true and false, ratios", () => {
     expect(says("MENU 7 4 2 2 = 5 = 0 . 5 =")).toEqual(["p=0.3125"]);
     expect(says("MENU 7 2 (−) 1 = 1 = = =")).toEqual(["p=0.6826894921"]);
     expect(says("MENU 7 3 0 . 9 7 5 = = =")).toEqual(["xInv=1.959963985"]);
-    const s = says("MENU 6 2 1 = 2 = 3 = up up up right 3 = 5 = 7 = = 3") as string[];
+    const s = says("MENU 6 2 1 = 2 = 3 = up up up right 3 = 5 = 7 = OPTN 4") as string[];
     expect(s).toEqual(["a=1", "b=2", "r=1"]);
     expect(says("MENU x⁻¹ 1 1 = 2 = 1 0 =")).toEqual(["X=5"]);
     expect(says("MENU °'\" 2 x² OPTN 1 4 =")).toBe("Đúng");
@@ -232,7 +237,7 @@ describe("pocket calculator", () => {
     const s = press(`${sheet} SHIFT ( SHIFT 4 1 + SHIFT 4 3 EXE`, "880");
     expect(sheetValue(s, "A4")).toMatchObject({ n: 4 });
     const sum = press(
-      `${sheet} SHIFT ( TOOLS down down down down down EXE SHIFT 4 1 TOOLS PAGEDOWN PAGEDOWN down EXE SHIFT 4 3 ) EXE`,
+      `${sheet} SHIFT ( CATALOG EXE PAGEDOWN down down EXE SHIFT 4 1 CATALOG EXE down down EXE SHIFT 4 3 ) EXE`,
       "880",
     );
     expect(sheetValue(sum, "A4")).toMatchObject({ n: 6 });
@@ -242,11 +247,105 @@ describe("pocket calculator", () => {
     const dice = press("HOME down down down down EXE EXE down EXE 5 0 EXE", "880");
     expect(dice.work.app === "box" && dice.work.kind === "dice" && dice.work.out.length).toBe(50);
   });
-  it("opens every menu item without breaking", () => {
+  it("has the lists of the 580 on the same pages, with the same numbers", () => {
+    const pages = (keys: string) => {
+      const m = press(keys).menu!;
+      let from = 0;
+      return m.pages.map((k) => m.items.slice(from, (from += k)).map((q) => english(q.label)));
+    };
+    const common = ["Hyperbolic Func", "Angle Unit", "Engineer Symbol"];
+    expect(pages("OPTN")).toEqual([common]);
+    expect(pages("MENU 2 OPTN")).toEqual([
+      ["Argument", "Conjugate", "Real Part", "Imaginary Part"],
+      ["▸r∠θ", "▸a+bi"],
+      common,
+    ]);
+    expect(pages("MENU 4 1 2 2 AC OPTN")).toEqual([
+      ["Define Matrix", "Edit Matrix", "MatA", "MatB", "MatC", "MatD"],
+      ["MatAns", "Determinant", "Transposition", "Identity"],
+      common,
+    ]);
+    expect(pages("MENU 6 2 1 = 2 = AC OPTN")).toEqual([
+      ["Select Type", "2-Variable Calc", "Regression Calc", "Data"],
+      ["Summation", "Variable", "Min/Max", "Regression"],
+      common,
+    ]);
+    expect(pages("MENU 6 1 OPTN")[0]).toEqual([
+      "Select Type",
+      "Editor",
+      "1-Variable Calc",
+      "Statistics Calc",
+    ]);
+    expect(pages("SHIFT MENU").map((p) => p.length)).toEqual([4, 4, 4, 2]);
+    expect(pages("SHIFT 8").map((p) => p.length)).toEqual([4, 4, 1]);
+    expect(pages("SHIFT 8 down 3")[0]).toEqual(["kgf·m▸J", "J▸kgf·m", "J▸cal", "cal▸J"]);
+    expect(pages("SHIFT 7 3").map((p) => p.length)).toEqual([12, 5]);
+  });
+  it("turns the pages of the 580 round and round", () => {
+    // ▲ from the first page: the hyperbolic functions stand on the last
+    expect(says("MENU 2 OPTN up 1 1 0 ) =")).toBe("0");
+    expect(says("SHIFT 7 4 down up 3 =")).toBe("6.022140857×10^(23)");
+    // 10 to 12 are A, B, C
+    expect(says("1 SHIFT 8 1 (−) =")).toBe("5.399568035×10^(-4)");
+    expect(press("SHIFT MENU up 1 1").set.en).toBe(true);
+    expect(press("SHIFT MENU 3 3 2").set.num).toEqual({ k: "norm", n: 2 });
+    expect(press("SHIFT MENU 3 1 0").set.num).toEqual({ k: "fix", n: 0 });
+    expect(press("OPTN =").menu).not.toBeNull();
+    const dirty = press("7 STO (−) SHIFT 9 2");
+    expect(dirty.vars["A"]?.n).toBe(7);
+    expect(press("=", "580", dirty).vars["A"]).toBeUndefined();
+    expect(press("AC", "580", dirty).vars["A"]?.n).toBe(7);
+  });
+  it("follows the 580 in statistics, Verify and ratios", () => {
+    expect(says("MENU 6 1 1 = 2 = 6 = AC OPTN down 2 1 =")).toBe("3");
+    expect(press("MENU 6 1 1 = 2 = up OPTN 2 1").stat.cells).toHaveLength(4);
+    const on = press("MENU °'\" 4 OPTN 1 √ 1 6 = =");
+    expect(textOf(on.ed.row)).toBe("√(16)=");
+    expect(says("MENU °'\" 1 OPTN 4 2 OPTN 3 1 =")).toBe("Syntax ERROR");
+    expect(says("MENU x⁻¹ 1 3 = 5 = 2 = AC AC = = =")).toEqual(["X=1"]);
+  });
+  it("has the lists of the 880", () => {
+    const names = (keys: string) =>
+      press(keys, "880").menu!.items.map((q) => english(q.label.replace(" ✓", "")));
+    expect(names("TOOLS")).toEqual(["CALC", "Undo", "Verify ON"]);
+    expect(names("HOME right right right right EXE TOOLS")).toEqual([
+      "Table Range",
+      "Define f(x)/g(x)",
+      "Table Type",
+      "Edit",
+      "Recalculate",
+    ]);
+    expect(names("SETTINGS")).toEqual(["Calc Settings", "System Settings", "Reset", "Get Started"]);
+    // what a number cannot be turned into is not offered
+    expect(names("1 2 EXE FORMAT")).toEqual([
+      "Standard",
+      "Decimal",
+      "Prime Factor",
+      "ENG Notation",
+      "Sexagesimal",
+    ]);
+    expect(names("7 frac 3 EXE FORMAT")).toContain("Recurring Decimal");
+    const mat = "HOME down down down EXE TOOLS EXE";
+    expect(names(mat)).toEqual(["Rows: 2", "Columns: 2", "Confirm"]);
+    const grid = press(`${mat} down EXE down down EXE`, "880");
+    expect(grid.menu?.items[1]!.label).toBe("Số cột: 3");
+    const made = press("down down EXE", "880", grid).work;
+    expect(made.app === "grid" && made.cells[0]!.length).toBe(3);
+  });
+  it("moves and copies cells", () => {
+    const sheet = "HOME right right right EXE 5 EXE SHIFT ( SHIFT 4 1 + 1 EXE up";
+    const at = (s: State, n: string) => (sheetValue(s, n) as { n: number } | null)?.n;
+    const copied = press(`${sheet} TOOLS PAGEDOWN down EXE down EXE`, "880");
+    expect([at(copied, "A2"), at(copied, "A3")]).toEqual([6, 7]);
+    const moved = press(`${sheet} TOOLS PAGEDOWN EXE down EXE`, "880");
+    expect([at(moved, "A2"), at(moved, "A3")]).toEqual([undefined, 6]);
+  });
+  it("opens every menu item without breaking, and has each in English", () => {
     for (const model of ["580", "880"] as const) {
       const seenActs = new Set<string>();
       const go = (s: State, deep: number) => {
         s.menu?.items.forEach((m, i) => {
+          expect(english(q(m.label))).not.toMatch(VIETNAMESE);
           const id = `${s.work.app}|${s.work.app === "calc" ? s.work.mode : ""}|${m.act}`;
           if (seenActs.has(id)) return;
           seenActs.add(id);

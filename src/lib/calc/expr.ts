@@ -21,7 +21,7 @@ import {
   whole,
   type Val,
 } from "./exact";
-import { ATOMS, CONST, CONVERT, UNITS } from "./tables";
+import { ATOMS, CONST, CONST_580, CONVERT, UNITS } from "./tables";
 import {
   argument,
   complex,
@@ -190,6 +190,8 @@ export function erase(e: Ed): Ed {
 /** degrees, radians, gradians */
 export type Unit = "d" | "r" | "g";
 export interface Env {
+  /** the 580: constants of 2014 */
+  old?: boolean;
   unit: Unit;
   vars: Record<string, Val>;
   ans: Val;
@@ -560,9 +562,10 @@ export function compile(row: Row): F {
         return complex(int(0), int(1));
       };
     if (n.v.startsWith("k:") || n.v.startsWith("w:")) {
-      const v = n.v[0] === "k" ? CONST[n.v.slice(2)] : ATOMS[n.v.slice(2)];
+      const name = n.v.slice(2);
+      const v = n.v[0] === "k" ? CONST[name] : ATOMS[name];
       if (v === undefined) throw syntaxError();
-      return () => ({ n: v, x: null });
+      return (e) => ({ n: e.old && n.v[0] === "k" ? CONST_580[name]! : v, x: null });
     }
     if (/^(Mat|Vct)/.test(n.v))
       return (e) => {
@@ -710,6 +713,13 @@ const SIGNS = ["=", "≠", ">", "<", "≥", "≤"];
 export function verify(row: Row, env: Env): Val | string {
   const at = row.flatMap((n, i) => (n.k === "c" && SIGNS.includes(n.v) ? [i] : []));
   if (!at.length) return "Syntax ERROR";
+  // 1<2<3 and 1=1=1, but not 1<2>1, nor ≠ beside another
+  const said = at.map((i) => (row[i] as { v: string }).v);
+  if (
+    (said.length > 1 && said.includes("≠")) ||
+    (said.some((q) => ">≥".includes(q)) && said.some((q) => "<≤".includes(q)))
+  )
+    return "Syntax ERROR";
   const cuts = [-1, ...at, row.length];
   const v = cuts.slice(1).map((c, i) => valueOf(row.slice(cuts[i]! + 1, c), env));
   const bad = v.find((x) => typeof x === "string");

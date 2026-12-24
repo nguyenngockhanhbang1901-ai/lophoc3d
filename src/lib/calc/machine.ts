@@ -25,7 +25,7 @@ import {
   type Row,
   type Unit,
 } from "./expr";
-import { APPS, menuOf } from "./menus";
+import { APPS, menuOf, type Menu } from "./menus";
 import { FMT, decimal, show, type Fmt, type Form } from "./show";
 import { inequality, polyRoots, slope, system, valueAt, type Sign } from "./solve";
 import { gAdd, gSub, matrix } from "./value";
@@ -66,7 +66,7 @@ export type Work =
       app: "sheet";
       cells: Record<string, Row>;
       at: [number, number];
-      clip: string | null;
+      clip: { from: string; cut: boolean } | null;
       fill: Fill | null;
       grab: Ed | null;
     }
@@ -98,6 +98,12 @@ export interface Settings {
   rec: boolean;
   comma: boolean;
   sep: boolean;
+  /** the lists in English */
+  en: boolean;
+  /** the table with g(x) alone (880) */
+  only: boolean;
+  /** the spreadsheet tells the value of the cell, not its formula */
+  val: boolean;
 }
 export interface State {
   model: Model;
@@ -132,12 +138,14 @@ export interface State {
     title: string;
     items: { label: string; act: Act }[];
     at: number;
-    /** as many as one screen holds, numbered from 1; 0: no numbers, arrows only (880) */
-    per: number;
+    /** how many stand on each page, numbered from `first`; none: arrows and OK */
+    pages: number[];
     /** the number of the first item: "2 ẩn" is chosen with 2 */
     first: number;
-    /** pictures side by side: the first menu */
-    cols: number;
+    /** columns side by side */
+    wide: number;
+    /** the first menu: pictures */
+    apps: boolean;
     from: State["menu"];
   } | null;
   lines: { all: Line[]; at: number; list: boolean } | null;
@@ -161,6 +169,9 @@ export const SETTINGS: Settings = {
   rec: true,
   comma: false,
   sep: false,
+  en: false,
+  only: false,
+  val: false,
 };
 export const fresh = (model: Model): State => ({
   model,
@@ -226,6 +237,7 @@ function env(s: State): Env {
     pre: s.pre,
     fns: s.fns,
     cx: mode === "cx",
+    old: s.model === "580",
     mats: s.mats,
     stat,
   };
@@ -243,10 +255,16 @@ function value(s: State, row: Row): Val | string {
       }
     }
     const compared = row.some((n) => n.k === "c" && ["=", "≠", ">", "<", "≥", "≤"].includes(n.v));
+    // …▸r∠θ only says how to show it
+    if (w.mode === "cx" && turned(row)) return valueOf(row.slice(0, -1), env(s));
     if (w.mode === "verify" || (s.verify && compared)) return verify(row, env(s));
   }
   return valueOf(row, env(s));
 }
+const turned = (row: Row): Form | null => {
+  const n = row.at(-1);
+  return n?.k !== "c" ? null : n.v === "▸r∠θ" ? "polar" : n.v === "▸a+bi" ? "rect" : null;
+};
 const wipe = (s: State) => ({
   ed: blank(),
   res: null,
@@ -258,8 +276,11 @@ const wipe = (s: State) => ({
 });
 
 // ---------- menus ----------
-type Items = [string, Act][];
-function list(s: State, title: string, items: Items, per = 4, cols = 1, first = 1): State {
+function list(s: State, m: Menu, apps = false): State {
+  const { title, items, wide = 1, first = 1 } = m;
+  const rest = Array.from({ length: Math.ceil(items.length / 4) }, (_, i) =>
+    Math.min(4, items.length - 4 * i),
+  );
   return {
     ...s,
     mod: "",
@@ -267,16 +288,33 @@ function list(s: State, title: string, items: Items, per = 4, cols = 1, first = 
       title,
       at: 0,
       items: items.map(([label, act]) => ({ label, act })),
-      per: s.model === "880" ? 0 : per,
-      cols,
+      pages: s.model === "880" || m.plain ? [] : (m.pages ?? rest),
       first,
+      wide,
+      apps,
       from: s.menu,
     },
   };
 }
+/** The page an item stands on: its number, its first item, the one after its last. */
+export function pageOf(m: NonNullable<State["menu"]>): [number, number, number] {
+  let from = 0;
+  for (let i = 0; i < m.pages.length; i++) {
+    const to = from + m.pages[i]!;
+    if (m.at < to) return [i, from, to];
+    from = to;
+  }
+  return [0, 0, m.items.length];
+}
 function openMenu(s: State, name: string): State {
-  const m = menuOf(name, s);
-  return m ? list(s, m.title, m.items, m.per, 1, m.first) : s;
+  const v = name === "format" ? shown(s) : null;
+  const q = v?.x?.length === 1 && !v.im && v.x[0]!.r === 1n && !v.x[0]!.p ? v.x[0]! : null;
+  const m = menuOf(name, s, {
+    prime: !!v && !v.im && Number.isInteger(v.n) && v.n > 1 && v.n < 1e10,
+    loops: !!q && !v!.im && textDiffers(v!),
+    fraction: !!q && q.d > 1n,
+  });
+  return m ? list(s, m) : s;
 }
 
 const isErr = (r: State["res"]): r is { err: string } => !!r && "err" in r;
@@ -288,7 +326,8 @@ function ready(s: State, goesOn: boolean): State {
   const row = goesOn && last ? [c(last.m ? (last.vec ? "VctAns" : "MatAns") : "Ans")] : [];
   return { ...s, ...wipe(s), ed: blank(row) };
 }
-const GO_ON = /^(\+|-|×|÷|÷R|•|!|%|P|C'|∠|°ʹ|ʳ|ᵍ|and|or|xor|xnor|=|≠|>|<|≥|≤|u:.*|v:.*)$/;
+const GO_ON =
+  /^(\+|-|×|÷|÷R|•|!|%|P|C'|∠|°ʹ|ʳ|ᵍ|and|or|xor|xnor|▸r∠θ|▸a\+bi|=|≠|>|<|≥|≤|u:.*|v:.*)$/;
 
 const inner = (e: Ed): Row => e.path.reduce((q, [i, k]) => (q[i] as { s: Row[] }).s[k]!, e.row);
 /** What stands just before the cursor and can go into a numerator: 12, 3x, (1+2). */
@@ -436,13 +475,22 @@ function equals(s: State, form: Form): State {
   if (s.work.app !== "calc") return enter(s);
   if (!s.ed.row.length || isErr(s.res)) return s;
   if (s.work.mode === "solver") return begin(s, "solve");
+  const was = s.res && "val" in s.res ? s.res.val : null;
+  if (s.work.mode === "verify" && was?.t) {
+    // after "Đúng", "=" takes the right side on to a new line
+    const said = s.ed.row.flatMap((n, i) =>
+      n.k === "c" && ["=", "≠", ">", "<", "≥", "≤"].includes(n.v) ? [i] : [],
+    );
+    if (said.length === 1)
+      return { ...s, ...wipe(s), ed: blank([...s.ed.row.slice(said[0]! + 1), c("=")]) };
+  }
   // "=" once more after CALC, SOLVE asks again
   const parts = statements(s.ed.row);
   const at = s.res?.more ?? 0;
   const v = value(s, parts[at]!);
   if (typeof v === "string") return fail(s, v);
   const next = at + 1 < parts.length ? at + 1 : undefined;
-  return { ...finish(s, s.ed.row, v, undefined, next), form };
+  return { ...finish(s, s.ed.row, v, undefined, next), form: turned(s.ed.row) ?? form };
 }
 function begin(s: State, kind: "calc" | "solve"): State {
   const row = s.ed.row;
@@ -510,7 +558,7 @@ function open(s: State, work: Work, ed: Ed = blank()): State {
 function tabulate(s: State): State {
   const w = s.work as Extract<Work, { app: "table" }>;
   const [from, to, step] = w.range;
-  const both = s.set.two && s.fns.g.length > 0;
+  const both = s.set.two && !s.set.only && s.fns.g.length > 0;
   const count = step.n ? Math.floor((to.n - from.n) / step.n + 1e-9) + 1 : 0;
   const most = both ? 30 : 45;
   if (count < 1) return fail(s, "Range ERROR");
@@ -519,12 +567,13 @@ function tabulate(s: State): State {
   let x = from;
   for (let i = 0; i < count; i++) {
     const at = { ...env(s), vars: { ...s.vars, x } };
-    const y = [...(s.fns.f.length || !both ? [s.fns.f] : []), ...(both ? [s.fns.g] : [])].map(
-      (f) => {
-        const v = valueOf(f, at);
-        return typeof v === "string" ? null : v;
-      },
-    );
+    const y = [
+      ...(!s.set.only && (s.fns.f.length || !both) ? [s.fns.f] : []),
+      ...(both || s.set.only ? [s.fns.g] : []),
+    ].map((f) => {
+      const v = valueOf(f, at);
+      return typeof v === "string" ? null : v;
+    });
     rows.push({ x, y });
     x = sub(x, sub(int(0), step));
   }
@@ -733,8 +782,8 @@ function askFor(s: State, id: string, xs?: Val[]): State {
   switch (kind) {
     case "ratio":
       return arg === "1"
-        ? form("A:B = X:D", ["A", "B", "D"], [int(0), int(0), int(0)])
-        : form("A:B = C:X", ["A", "B", "C"], [int(0), int(0), int(0)]);
+        ? form("A:B = X:D", ["A", "B", "D"], [int(1), int(1), int(1)])
+        : form("A:B = C:X", ["A", "B", "C"], [int(1), int(1), int(1)]);
     case "dist": {
       const d = DISTS[arg]!;
       if (!xs)
@@ -909,6 +958,16 @@ export function shifted(row: Row, dr: number, dk: number): Row {
   }
   return out;
 }
+/** "=" while a cell is being copied or moved: into the cell pointed at. */
+function paste(s: State, w: Sheet, clip: NonNullable<Sheet["clip"]>): State {
+  const cells = { ...w.cells };
+  const row = cells[clip.from];
+  if (!row) return { ...s, work: { ...w, clip: null } };
+  const from: [number, number] = [Number(clip.from.slice(1)) - 1, COLS.indexOf(clip.from[0]!)];
+  if (clip.cut) delete cells[clip.from];
+  cells[cellName(w.at)] = clip.cut ? row : shifted(row, w.at[0] - from[0], w.at[1] - from[1]);
+  return { ...s, work: { ...w, cells, clip: clip.cut ? null : clip } };
+}
 function sheetEnter(s: State, w: Sheet): State {
   const row = s.ed.row;
   if (w.fill) {
@@ -941,6 +1000,7 @@ function sheetEnter(s: State, w: Sheet): State {
           w.fill.kind === "f" ? [c("="), ...shifted(what, r - r0, k - k0)] : what;
     return { ...s, ...wipe(s), work: { ...w, cells, fill: null } };
   }
+  if (!row.length && w.clip) return paste(s, w, w.clip);
   const down: [number, number] = [Math.min(44, w.at[0] + 1), w.at[1]];
   if (!row.length) return { ...s, work: { ...w, at: down } };
   const name = cellName(w.at);
@@ -1180,11 +1240,27 @@ function step(s: State, a: Act): State {
       return { ...t, form: firstForm(t) };
     }
     case "var":
-      return list(s, `Biến ${rest}`, [
-        ["Gọi ra", `rcl:${rest}`],
-        ["Lưu kết quả vào", `sto:${rest}`],
-        ["Sửa", `edit:${rest}`],
-      ]);
+      return list(s, {
+        title: `Biến ${rest}`,
+        items: [
+          ["Gọi ra", `rcl:${rest}`],
+          ["Lưu kết quả vào", `sto:${rest}`],
+          ["Sửa", `edit:${rest}`],
+        ],
+      });
+    case "note":
+      return fail(s, rest);
+    case "kind":
+      return { ...s, stat: { ...s.stat, kind: rest } };
+    case "tab": {
+      const t: State = { ...s, set: { ...s.set, two: rest === "fg", only: rest === "g" } };
+      return w.app === "table" && w.rows ? tabulate(t) : t;
+    }
+    case "sort": {
+      const [k, by] = rest.split(":").map(Number) as [number, number];
+      const cells = s.stat.cells.slice(0, -1).sort((a, b) => by * (a[k]!.n - b[k]!.n));
+      return { ...s, stat: { ...s.stat, cells: [...cells, ...s.stat.cells.slice(-1)] } };
+    }
     case "sto":
     case "rcl":
       return rest ? memory(s, head, rest) : { ...s, mod: head === "rcl" || shown(s) ? head : "" };
@@ -1195,7 +1271,11 @@ function step(s: State, a: Act): State {
     case "reset": {
       const clean = fresh(s.model);
       if (rest === "all") return clean;
-      if (rest === "set") return { ...s, ...wipe(s), set: SETTINGS };
+      if (rest === "set") {
+        const t: State = { ...s, ...wipe(s), set: { ...SETTINGS, en: s.set.en } };
+        // the 880 empties its matrices too
+        return s.model === "880" ? { ...t, mats: {} } : t;
+      }
       return { ...s, ...wipe(s), vars: {}, ans: int(0), pre: int(0), mats: {} };
     }
     case "fill":
@@ -1248,6 +1328,34 @@ function step(s: State, a: Act): State {
       return s.undo ? { ...s, res: null, ed: s.undo, undo: s.ed } : s;
     case "ins":
       return { ...s, ins: !s.ins };
+    case "insrow": {
+      // above the one the cursor stands on
+      const put1 = <T>(all: T[], at: number, v: T) => [...all.slice(0, at), v, ...all.slice(at)];
+      if (w.app === "stat")
+        return {
+          ...s,
+          stat: { ...s.stat, cells: put1(s.stat.cells, w.at[0], [int(0), int(0), int(1)]) },
+        };
+      if (w.app === "dlist" && !w.ps) return { ...s, work: { ...w, xs: put1(w.xs, w.at, int(0)) } };
+      if (w.app === "table" && w.rows)
+        return { ...s, work: { ...w, rows: put1(w.rows, w.at, w.rows[w.at]!) } };
+      return s;
+    }
+    case "clear":
+      if (w.app === "stat") return step(s, `stat:${s.stat.kind}`);
+      if (w.app === "dlist") return askFor(s, `dlist:${w.dist}`);
+      if (w.app === "table") return open(s, { ...w, field: -1, rows: null, at: 0 });
+      return w.app === "sheet" ? start(s, "sheet") : s;
+    case "recalc":
+      return w.app === "table" && w.rows ? tabulate(s) : s;
+    case "gridcalc":
+      return w.app === "grid"
+        ? open(s, { app: "calc", mode: w.name.startsWith("Vct") ? "vec" : "mat", base: 10 })
+        : s;
+    case "editcell":
+      return w.app === "sheet" && !s.ed.row.length
+        ? { ...s, res: null, ed: blank(w.cells[cellName(w.at)] ?? []) }
+        : s;
     case "ac":
     case "back":
       if (s.ask) return { ...s, ...wipe(s), ask: null, ed: blank(s.ask.row) };
@@ -1261,8 +1369,13 @@ function step(s: State, a: Act): State {
       if (w.app === "dlist" && w.ps) return { ...s, work: { ...w, ps: null } };
       if (w.app === "grid")
         return open(s, { app: "calc", mode: w.name.startsWith("Vct") ? "vec" : "mat", base: 10 });
-      if (w.app === "sheet" && (w.fill || w.grab))
-        return { ...s, work: { ...w, fill: null, grab: null } };
+      if (w.app === "sheet" && (w.fill || w.grab || w.clip))
+        return { ...s, work: { ...w, fill: null, grab: null, clip: null } };
+      // the 580: from the numbers of the sample to counting with them; the 880 goes back to them
+      if (w.app === "stat" && s.model === "580" && points(s).length) return step(s, "statcalc");
+      if (a === "back" && w.app === "calc" && w.mode === "stat") return step(s, "editor");
+      if (w.app === "form" && w.id.startsWith("ratio"))
+        return { ...s, ...wipe(s), work: { ...w, cells: w.cells.map(() => int(1)), at: 0 } };
       return { ...s, ...wipe(s) };
     case "eq":
     case "ok":
@@ -1323,23 +1436,26 @@ function step(s: State, a: Act): State {
     case "home":
       return list(
         s,
-        s.model === "580" ? "MENU" : "HOME",
-        APPS[s.model],
-        12,
-        s.model === "580" ? 4 : 3,
+        {
+          title: s.model === "580" ? "MENU" : "HOME",
+          items: APPS[s.model],
+          pages: [12],
+          wide: s.model === "580" ? 4 : 3,
+        },
+        true,
       );
     case "format":
       if (w.app === "calc" && w.mode === "base") return openMenu(s, "format");
       return shown(s) ? openMenu(s, "format") : s;
     case "variable":
-      return list(
-        s,
-        "Biến nhớ",
-        VARS.filter((v) => v !== "M").map((v) => [
+      return list(s, {
+        title: "Biến nhớ",
+        items: VARS.filter((v) => v !== "M").map((v) => [
           `${v} = ${plain(s, s.vars[v] ?? int(0))}`,
           `var:${v}`,
         ]),
-      );
+        wide: 2,
+      });
     case "results":
       return statistic(s, "results");
     case "statcalc":
@@ -1355,13 +1471,10 @@ function step(s: State, a: Act): State {
         ? { ...s, work: { ...w, freq: !w.freq, at: 0 } }
         : s;
     case "copy":
-      return w.app === "sheet" ? { ...s, work: { ...w, clip: cellName(w.at) } } : s;
-    case "paste": {
-      if (w.app !== "sheet" || !w.clip || !w.cells[w.clip]) return s;
-      const from: [number, number] = [Number(w.clip.slice(1)) - 1, COLS.indexOf(w.clip[0]!)];
-      const row = shifted(w.cells[w.clip]!, w.at[0] - from[0], w.at[1] - from[1]);
-      return { ...s, work: { ...w, cells: { ...w.cells, [cellName(w.at)]: row } } };
-    }
+    case "cut":
+      return w.app === "sheet" && w.cells[cellName(w.at)]
+        ? { ...s, work: { ...w, clip: { from: cellName(w.at), cut: a === "cut" } } }
+        : s;
     case "grab":
       return w.app === "sheet" && s.ed.row.length
         ? { ...s, work: { ...w, grab: s.ed }, carry: { from: w.at }, ed: blank() }
@@ -1416,9 +1529,8 @@ function start(s: State, app: string): State {
       return { ...t, ed: blank(s.fns.f) };
     }
     case "stat":
-      return s.stat.cells.length > 1
-        ? open(s, { app: "stat", at: [0, 0] })
-        : openMenu(calc("calc"), "stattype");
+      // the kind is asked every time, and the numbers start anew
+      return openMenu(calc("calc"), "stattype");
     case "eq":
     case "ineq":
     case "dist":
@@ -1446,43 +1558,52 @@ function inMenu(s: State, a: Act): State {
   const pick = (i: number) => {
     const item = m.items[i];
     if (!item) return s;
+    // back on the sheet that asks for the size, with the new number
+    if (item.act.startsWith("m:msize/") && m.from?.from && /số (hàng|cột|chiều)$/i.test(m.title))
+      return openMenu({ ...s, menu: m.from.from }, item.act.slice(2));
     // a list opened from a list remembers where it came from
     return item.act.startsWith("m:")
       ? openMenu(s, item.act.slice(2))
       : step({ ...s, menu: null }, item.act);
   };
   if (a.startsWith("pick:")) return pick(Number(a.slice(5)));
-  if (m.per) {
-    const page = Math.floor(m.at / m.per) * m.per;
-    const digit = /^ins:([0-9])$/.exec(a);
-    if (digit) {
-      const d = Number(digit[1]);
-      const k = d || (m.per === 10 ? 10 : 0);
-      return k >= m.first && k - m.first < m.per ? pick(page + k - m.first) : s;
-    }
-    // A, B, C stand on these keys
-    const more = { "ins:neg": 9, "ins:A": 9, "ins:°": 10, "ins:B": 10, inv: 11, "ins:C": 11 }[a];
-    if (more !== undefined && m.per > 10) return pick(more);
-  }
   const go = (to: number) => ({ ...s, menu: { ...m, at: clamp(to, n - 1) } });
+  if (m.pages.length) {
+    const [page, from, to] = pageOf(m);
+    const digit = /^ins:([0-9])$/.exec(a);
+    // 1 to 9, then A, B, C on their keys; 0 is the tenth where digits are asked for
+    const k = digit
+      ? Number(digit[1]) || (to - from === 10 ? 10 : 0)
+      : ({ "ins:neg": 10, "ins:A": 10, "ins:°": 11, "ins:B": 11, inv: 12, "ins:C": 12 }[a] ?? 0);
+    if (k >= m.first && from + k - m.first < to && (digit || to - from !== 10))
+      return pick(from + k - m.first);
+    if (!m.apps) {
+      // the arrows turn the pages, round and round
+      const by = a === "down" || a === "pagedown" ? 1 : a === "up" || a === "pageup" ? -1 : 0;
+      if (by) {
+        const next = (page + by + m.pages.length) % m.pages.length;
+        return go(m.pages.slice(0, next).reduce((x, y) => x + y, 0));
+      }
+      if (a === "eq" || a === "ok") return s;
+    }
+  }
   switch (a) {
     case "eq":
     case "ok":
       return pick(m.at);
     case "right":
-      return m.cols > 1 ? go(m.at + 1) : s;
+      return m.wide > 1 ? go(m.at + 1) : s;
     case "left":
-      return m.cols > 1 ? go(m.at - 1) : m.from ? { ...s, menu: m.from } : s;
+      return m.wide > 1 ? go(m.at - 1) : m.from ? { ...s, menu: m.from } : s;
     case "down":
     case "up": {
-      const by = a === "down" ? 1 : -1;
-      if (m.cols > 1) return m.at + by * m.cols < 0 ? s : go(m.at + by * m.cols);
-      return go(m.at + by);
+      const next = m.at + (a === "down" ? m.wide : -m.wide);
+      return next < 0 ? s : go(next);
     }
     case "pagedown":
-      return go(m.at + 4);
+      return go(m.at + 4 * m.wide);
     case "pageup":
-      return go(m.at - 4);
+      return go(m.at - 4 * m.wide);
     case "ac":
       return { ...s, menu: null };
     case "back":
