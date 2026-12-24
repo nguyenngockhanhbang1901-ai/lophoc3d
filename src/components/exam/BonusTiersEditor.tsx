@@ -2,7 +2,7 @@
 // taking off its own points. A score in none of them changes nothing.
 import { Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { closedTiers, tierEnd, tiersText, type BonusTier } from "@/lib/exam/assignment";
+import { closedTiers, oddTiers, tierEnd, tiersText, type BonusTier } from "@/lib/exam/assignment";
 import { NumberInput } from "./NumberInput";
 
 /** Half the scale and up: +1; below: −1. */
@@ -82,6 +82,7 @@ export function BonusTiersEditor({
 }) {
   const put = (i: number, next: BonusTier) => onChange(tiers.map((t, j) => (j === i ? next : t)));
   const problem = tiersProblem(tiers, scale);
+  const odd = oddTiers(tiers);
   const score = (label: string, value: number, onValue: (n: number) => void) => (
     <NumberInput
       label={label}
@@ -182,6 +183,11 @@ export function BonusTiersEditor({
       ) : (
         <p className="text-green-800">Áp dụng: {tiersText(tiers, scale)}</p>
       )}
+      {!problem && odd ? (
+        <p className="rounded-md border border-amber-300 bg-amber-50 p-2 text-amber-900">
+          Kiểm tra lại Cộng/Trừ: {odd}.
+        </p>
+      ) : null}
     </fieldset>
   );
 }

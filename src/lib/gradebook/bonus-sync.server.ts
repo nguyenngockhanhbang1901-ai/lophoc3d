@@ -5,6 +5,7 @@
 import { examDb } from "@/lib/exam/db.server";
 import { bonusTotals, examBonuses } from "@/lib/exam/counted.server";
 import { vnToday } from "@/lib/homeroom/periods";
+import { TYPED_NOTE } from "./bonus-details";
 import { pointsOf, unitKind, type BehaviorKind, type BonusRule } from "./scores";
 
 export interface SyncBook {
@@ -64,6 +65,8 @@ export async function syncBonus(
   term: { from: string; to: string },
   plus: number,
   minus: number,
+  /** the teacher's reason, kept with the records made */
+  note = "",
 ): Promise<void> {
   const db = examDb();
   const points = pointsOf(book.bonus_rule);
@@ -125,7 +128,7 @@ export async function syncBonus(
       day,
       kind,
       subject: book.subject,
-      note: "Sửa từ sổ điểm",
+      note: note || TYPED_NOTE,
     }));
   const add = [
     ...(riseBy ? make(riseBy.kind, up.add) : []),

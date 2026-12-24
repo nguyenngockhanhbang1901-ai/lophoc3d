@@ -11,6 +11,7 @@ import type { ExamClassSummary } from "@/lib/exam/classes.functions";
 import { addStudents, listClassStudents } from "@/lib/exam/classes.functions";
 import {
   bonusHistory,
+  studentBonus,
   createBook,
   deleteBook,
   importSmas,
@@ -23,7 +24,6 @@ import {
 import {
   bookItems,
   editItems,
-  labelOf,
   DEFAULT_RULE,
   defaultColumns,
   formatNumber,
@@ -47,6 +47,8 @@ import {
 } from "@/lib/gradebook/smas-plan";
 import { bulkChoices } from "./BulkEntryDialog";
 import { nameKey } from "@/lib/exam/accounts";
+import type { BonusDetails } from "@/lib/gradebook/bonus-details";
+import { BonusLines } from "./BonusLines";
 import { BonusItems, itemsProblem, newKind, rowOf } from "./BonusItems";
 import { errorText, toBase64 } from "./files";
 import type { Student } from "./ScoreGrid";
@@ -887,8 +889,14 @@ export function BonusDialog({
   const [log, setLog] = useState<Awaited<ReturnType<typeof history>> | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const counts = data.counts[student.id] ?? {};
-  const fromExams = (data.examBonus ?? []).filter((x) => x.studentId === student.id);
+  const loadDetails = useServerFn(studentBonus);
+  const [details, setDetails] = useState<BonusDetails | null>(null);
+  const bookId = data.book.id;
+  useEffect(() => {
+    loadDetails({ data: { bookId, studentId: student.id } })
+      .then(setDetails)
+      .catch((e) => setError(errorText(e)));
+  }, [loadDetails, bookId, student.id]);
   const targetLabel = data.book.columns.find((c) => c.key === data.book.bonusTarget)?.label;
 
   function submit() {
@@ -910,7 +918,7 @@ export function BonusDialog({
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-sm">
+      <DialogContent className="max-h-[92vh] max-w-md overflow-y-auto">
         <DialogTitle>Điểm cộng / trừ · {student.fullName}</DialogTitle>
         <DialogDescription>
           {targetLabel ? `Áp vào cột ${targetLabel}.` : "Sổ chưa có cột TX để nhận điểm cộng."} Hai
@@ -955,32 +963,15 @@ export function BonusDialog({
               placeholder="Tích cực phát biểu, …"
             />
           </div>
-          <div className="rounded-lg bg-muted/50 p-2 text-xs">
-            <p className="font-medium">Ghi nhận học kỳ này (tự cộng/trừ theo Cài đặt sổ):</p>
-            <p>
-              {Object.entries(counts).length
-                ? (Object.entries(counts) as [BehaviorKind, number][])
-                    .map(([k, n]) => `${labelOf(k, bookItems(data.book.bonusRule))} ${n}`)
-                    .join(" · ")
-                : "Chưa có"}
-            </p>
-            {fromExams.length ? (
-              <p className="mt-1">
-                Từ bài thi trực tuyến:{" "}
-                {fromExams
-                  .map(
-                    (x) =>
-                      `${x.points > 0 ? "+" : "−"}${formatNumber(Math.abs(x.points))} (${x.title}: ${formatNumber(x.score) || 0} điểm)`,
-                  )
-                  .join(" · ")}
-              </p>
-            ) : null}
-            {current?.converted ? (
-              <p className="mt-1">
-                Đã đổi {formatNumber(current.converted)} điểm cộng thành{" "}
-                {Math.round(current.converted / 10)} điểm 10 xanh (không tính lại vào ô Điểm cộng).
-              </p>
-            ) : null}
+          <div className="grid gap-1">
+            <p className="font-medium">Chi tiết từng lần cộng, trừ</p>
+            {details ? (
+              <div className="max-h-64 overflow-y-auto">
+                <BonusLines details={details} />
+              </div>
+            ) : (
+              <p className="text-xs text-muted-foreground">Đang tải…</p>
+            )}
           </div>
           {log ? (
             <ul className="max-h-40 overflow-y-auto text-xs">

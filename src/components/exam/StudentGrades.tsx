@@ -2,7 +2,10 @@
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { BookOpenCheck } from "lucide-react";
-import { myGrades } from "@/lib/gradebook/student.functions";
+import { BonusLines } from "@/components/gradebook/BonusLines";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import type { BonusDetails } from "@/lib/gradebook/bonus-details";
+import { myBonus, myGrades } from "@/lib/gradebook/student.functions";
 import { yearAverages, type StudentBook } from "@/lib/gradebook/student-view";
 import {
   formatNumber,
@@ -41,7 +44,7 @@ export function GradesList({ token }: { token: string }) {
   return (
     <div className="space-y-4">
       {books.map((b) => (
-        <BookCard key={b.id} book={b} />
+        <BookCard key={b.id} book={b} token={token} />
       ))}
       {years.length > 0 && (
         <div className="rounded-xl border bg-card p-4">
@@ -66,7 +69,8 @@ export function GradesList({ token }: { token: string }) {
   );
 }
 
-function BookCard({ book }: { book: StudentBook }) {
+function BookCard({ book, token }: { book: StudentBook; token: string }) {
+  const [side, setSide] = useState<"plus" | "minus" | null>(null);
   return (
     <section className="overflow-hidden rounded-xl border bg-card shadow-sm">
       <header className="flex flex-wrap items-center gap-2 border-b bg-sky-50 px-4 py-3">
@@ -123,16 +127,21 @@ function BookCard({ book }: { book: StudentBook }) {
             )}
           </div>
         ))}
-        <div
-          className="rounded-lg border border-emerald-200 bg-emerald-50 p-2 text-center"
+        <button
+          type="button"
+          onClick={() => setSide("plus")}
+          className="rounded-lg border border-emerald-200 bg-emerald-50 p-2 text-center hover:border-emerald-400"
           title={book.bonus.column ? `Tính vào cột ${book.bonus.column}` : undefined}
         >
           <p className="text-xs font-medium text-emerald-800">Điểm cộng</p>
           <p className="text-lg font-bold text-emerald-700">
             {book.bonus.plus ? `+${formatNumber(book.bonus.plus)}` : "—"}
           </p>
-        </div>
-        <div
+          <p className="text-[11px] text-emerald-800 underline">Xem chi tiết</p>
+        </button>
+        <button
+          type="button"
+          onClick={() => setSide("minus")}
           className={`rounded-lg border p-2 text-center ${book.bonus.minus ? "border-red-200 bg-red-50" : "bg-background"}`}
           title={book.bonus.column ? `Tính vào cột ${book.bonus.column}` : undefined}
         >
@@ -146,8 +155,14 @@ function BookCard({ book }: { book: StudentBook }) {
           >
             {book.bonus.minus ? `−${formatNumber(book.bonus.minus)}` : "—"}
           </p>
-        </div>
+          <p
+            className={`text-[11px] underline ${book.bonus.minus ? "text-red-800" : "text-muted-foreground"}`}
+          >
+            Xem chi tiết
+          </p>
+        </button>
       </div>
+      {side && <BonusDialog book={book} token={token} side={side} onClose={() => setSide(null)} />}
       <footer className="flex flex-wrap items-center gap-3 border-t bg-emerald-50/40 px-4 py-3">
         <span className="text-sm font-semibold">Điểm TB môn</span>
         <span
@@ -167,5 +182,49 @@ function BookCard({ book }: { book: StudentBook }) {
         )}
       </footer>
     </section>
+  );
+}
+
+/** What the student was given or lost: what for, which day, why. */
+function BonusDialog({
+  book,
+  token,
+  side,
+  onClose,
+}: {
+  book: StudentBook;
+  token: string;
+  side: "plus" | "minus";
+  onClose: () => void;
+}) {
+  const load = useServerFn(myBonus);
+  const [details, setDetails] = useState<BonusDetails | null>(null);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    load({ data: { token, bookId: book.id } })
+      .then(setDetails)
+      .catch((e) => setError(e instanceof Error ? e.message : "Có lỗi, hãy thử lại"));
+  }, [load, token, book.id]);
+  const total = book.bonus[side];
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-h-[85vh] max-w-md overflow-y-auto">
+        <DialogTitle>
+          {side === "plus" ? "Điểm cộng" : "Điểm trừ"} môn {book.subject}
+          {total ? `: ${side === "plus" ? "+" : "−"}${formatNumber(total)}` : ""}
+        </DialogTitle>
+        <DialogDescription>
+          {TERM[book.semester]}
+          {book.bonus.column ? ` · tính vào cột ${book.bonus.column}` : ""}
+        </DialogDescription>
+        {error ? (
+          <p className="error-note">{error}</p>
+        ) : details ? (
+          <BonusLines details={details} side={side} />
+        ) : (
+          <p className="text-sm text-muted-foreground">Đang tải…</p>
+        )}
+      </DialogContent>
+    </Dialog>
   );
 }

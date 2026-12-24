@@ -428,21 +428,43 @@ export function closedTiers(tiers: BonusTier[]): BonusTier[] {
     .filter((t) => t.points !== 0);
 }
 
+const comma = (x: number) => String(x).replace(".", ",");
+function rangeText(t: BonusTier): string {
+  if (t.under !== undefined)
+    return t.from === 0
+      ? `dưới ${comma(t.under)}`
+      : `từ ${comma(t.from)} đến dưới ${comma(t.under)}`;
+  return t.to !== undefined
+    ? `từ ${comma(t.from)} đến ${comma(t.to)}`
+    : `từ ${comma(t.from)} trở lên`;
+}
+const tierText = (t: BonusTier) =>
+  `${rangeText(t)}: ${t.points > 0 ? "+" : "−"}${comma(Math.abs(t.points))}`;
+
+/** The range a score falls in, in words ("" when in none). */
+export function tierRange(score: number, tiers: BonusTier[]): string {
+  const t = closedTiers(tiers).find((x) => score + 1e-9 >= x.from && score < tierEnd(x) - 1e-9);
+  return t ? rangeText(t) : "";
+}
+
+/**
+ * Ranges that look like a slip: a higher score that loses points where a lower one does not lose
+ * as many ("từ 6 đến 6,9: −1,5" above "từ 5 đến 5,9: +1"). In words, or null.
+ */
+export function oddTiers(tiers: BonusTier[]): string | null {
+  const list = closedTiers(tiers);
+  for (const [i, high] of list.entries()) {
+    if (high.points >= 0) continue;
+    const low = list.slice(i + 1).find((t) => t.points > high.points);
+    if (low) return `“${tierText(high)}” trong khi điểm thấp hơn “${tierText(low)}”`;
+  }
+  return null;
+}
+
 /** In words, highest first: "từ 9 đến 10: +2 · dưới 3,5: −2 · còn lại: giữ nguyên". */
 export function tiersText(tiers: BonusTier[], scale = 10): string {
-  const n = (x: number) => String(x).replace(".", ",");
   const list = closedTiers(tiers);
-  const parts = list.map((t) => {
-    const range =
-      t.under !== undefined
-        ? t.from === 0
-          ? `dưới ${n(t.under)}`
-          : `từ ${n(t.from)} đến dưới ${n(t.under)}`
-        : t.to !== undefined
-          ? `từ ${n(t.from)} đến ${n(t.to)}`
-          : `từ ${n(t.from)} trở lên`;
-    return `${range}: ${t.points > 0 ? "+" : "−"}${n(Math.abs(t.points))}`;
-  });
+  const parts = list.map(tierText);
   let covered = 0;
   for (const t of [...list].reverse()) if (t.from <= covered + 1e-9) covered = tierEnd(t);
   return [...parts, ...(covered > scale ? [] : ["còn lại: giữ nguyên"])].join(" · ");

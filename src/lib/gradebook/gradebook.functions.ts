@@ -17,6 +17,7 @@ import {
   type BookColumn,
   type Counts,
 } from "./scores";
+import type { BonusDetails } from "./bonus-details";
 import type { StudentStatus } from "@/lib/homeroom/profiles";
 
 const uuid = z.string().uuid();
@@ -68,8 +69,6 @@ export interface BookData {
   subs: { studentId: string; key: string; slot: number; num: number; green: boolean }[];
   /** learning-process records of this subject in the term, per student */
   counts: Record<string, Counts>;
-  /** bonus or penalty given by online exams ("Lấy điểm" as điểm cộng / trừ) */
-  examBonus?: { studentId: string; title: string; score: number; points: number }[];
 }
 
 interface BookRow {
@@ -450,9 +449,7 @@ export const bookData = createServerFn({ method: "POST" })
       c[e.kind] = (c[e.kind] ?? 0) + 1;
     }
     const total = ids.length;
-    const { examBonuses } = await import("@/lib/exam/counted.server");
     return {
-      examBonus: await examBonuses(book),
       book: {
         id: book.id,
         classId: book.class_id,
@@ -626,7 +623,7 @@ export const saveBonus = createServerFn({ method: "POST" })
     if (prev.plus !== plus || prev.minus !== minus) {
       const { syncBonus } = await import("./bonus-sync.server");
       const range = await termRange(book.class_id, book.school_year, book.semester);
-      await syncBonus(book, context.userId, data.studentId, range, plus, minus);
+      await syncBonus(book, context.userId, data.studentId, range, plus, minus, data.note);
     }
     if (data.note !== String(o["note"] ?? ""))
       await d
@@ -647,6 +644,16 @@ export const saveBonus = createServerFn({ method: "POST" })
         note: data.note,
       });
     return { ok: true };
+  });
+
+/** What one student's bonus and penalty are made of. */
+export const studentBonus = createServerFn({ method: "POST" })
+  .middleware([requireOwner])
+  .inputValidator(z.object({ bookId: uuid, studentId: uuid }))
+  .handler(async ({ data, context }): Promise<BonusDetails> => {
+    const book = await ownedBook(context.userId, data.bookId);
+    const { bonusDetails } = await import("./bonus-details.server");
+    return bonusDetails(book, data.studentId);
   });
 
 export const bonusHistory = createServerFn({ method: "POST" })

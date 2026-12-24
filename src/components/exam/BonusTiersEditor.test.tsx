@@ -1,3 +1,4 @@
+import { oddTiers } from "@/lib/exam/assignment";
 import { useState } from "react";
 import { describe, expect, it } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
@@ -70,5 +71,26 @@ describe("các khoảng cộng / trừ", () => {
     for (const s of [0, 6.99, 7, 8.49, 8.5, 10])
       expect(tierPoints(s, rows)).toBe(tierPoints(s, old));
     expect(tiersText(old)).toBe("từ 8,5 trở lên: +2 · từ 7 đến dưới 8,5: +1 · dưới 7: −1");
+  });
+});
+
+describe("a range that looks like a slip", () => {
+  it("points at a higher score that loses more than a lower one", () => {
+    expect(
+      oddTiers([
+        { from: 7, points: 2.5 },
+        { from: 6, to: 6.9, points: -1.5 },
+        { from: 5, to: 5.9, points: 1 },
+        { from: 3.5, to: 4.9, points: -1 },
+        { from: 0, under: 3.5, points: -1.5 },
+      ]),
+    ).toBe("“từ 6 đến 6,9: −1,5” trong khi điểm thấp hơn “từ 5 đến 5,9: +1”");
+    expect(
+      oddTiers([
+        { from: 9, points: 2 },
+        { from: 3.5, to: 4.9, points: -1 },
+        { from: 0, under: 3.5, points: -2 },
+      ]),
+    ).toBeNull();
   });
 });

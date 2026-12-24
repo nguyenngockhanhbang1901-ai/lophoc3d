@@ -1,4 +1,6 @@
 import { examDb } from "@/lib/exam/db.server";
+import type { BonusDetails } from "./bonus-details";
+import { bonusDetails } from "./bonus-details.server";
 import type { BonusTotals, SubCell } from "./scores";
 import { refreshBookById } from "./subscores.server";
 import { studentBook, type StudentBook, type StudentBookSource } from "./student-view";
@@ -98,4 +100,20 @@ export async function studentGrades(student: {
       b.semester - a.semester ||
       a.subject.localeCompare(b.subject, "vi"),
   );
+}
+
+/** One book's bonus and penalty line by line: only a book of the student's class, only their own. */
+export async function studentBonusDetails(
+  student: { id: string; class_id: string; owner_id: string },
+  bookId: string,
+): Promise<BonusDetails> {
+  const { data } = await examDb()
+    .from("gb_books")
+    .select("id,class_id,subject,semester,school_year,bonus_rule")
+    .eq("id", bookId)
+    .eq("class_id", student.class_id)
+    .eq("owner_id", student.owner_id)
+    .maybeSingle();
+  if (!data) throw new Error("Không tìm thấy sổ điểm");
+  return bonusDetails(data as Parameters<typeof bonusDetails>[0], student.id);
 }

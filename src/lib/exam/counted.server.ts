@@ -5,6 +5,7 @@ import {
   countedAttempt,
   readSettings,
   tierPoints,
+  tierRange,
   type AssignmentSettings,
   type AttemptStatus,
 } from "./assignment";
@@ -19,14 +20,27 @@ export async function countedScores(
   settings: AssignmentSettings,
   studentIds?: string[],
 ): Promise<Map<string, number>> {
+  const papers = await countedPapers(assignmentId, settings, studentIds);
+  return new Map([...papers].map(([id, p]) => [id, p.score]));
+}
+
+/** The counted score and when that paper was handed in. */
+async function countedPapers(
+  assignmentId: string,
+  settings: AssignmentSettings,
+  studentIds?: string[],
+): Promise<Map<string, { score: number; at: string | null }>> {
   let query = examDb()
     .from("exam_attempts")
-    .select("id,student_id,score,attempt_no,counts_toward_attempts,status")
+    .select("id,student_id,score,attempt_no,counts_toward_attempts,status,started_at,finished_at")
     .eq("assignment_id", assignmentId);
   if (studentIds) query = query.in("student_id", studentIds);
   const { data, error } = await query;
   if (error) throw new Error("Không đọc được điểm bài thi");
-  const byStudent = new Map<string, Parameters<typeof countedAttempt>[0]>();
+  const byStudent = new Map<
+    string,
+    (Parameters<typeof countedAttempt>[0][number] & { at: string | null })[]
+  >();
   for (const r of (data ?? []) as {
     id: string;
     student_id: string;
@@ -34,6 +48,8 @@ export async function countedScores(
     attempt_no: number;
     counts_toward_attempts: boolean;
     status: AttemptStatus;
+    started_at?: string | null;
+    finished_at?: string | null;
   }[]) {
     if (r.status === "in_progress" || NO_SCORE.includes(r.status)) continue;
     byStudent.set(r.student_id, [
@@ -44,13 +60,14 @@ export async function countedScores(
         score: r.score === null ? null : Number(r.score),
         attempt_no: r.attempt_no,
         counts: r.counts_toward_attempts,
+        at: r.finished_at ?? r.started_at ?? null,
       },
     ]);
   }
-  const out = new Map<string, number>();
+  const out = new Map<string, { score: number; at: string | null }>();
   for (const [id, list] of byStudent) {
-    const score = countedAttempt(list, settings)?.score;
-    if (score !== null && score !== undefined) out.set(id, score);
+    const best = countedAttempt(list, settings);
+    if (best && best.score !== null) out.set(id, { score: best.score, at: best.at });
   }
   return out;
 }
@@ -61,6 +78,10 @@ export interface ExamBonus {
   score: number;
   /** above 0: added, below 0: taken off */
   points: number;
+  /** the score range that gives them, in words */
+  range: string;
+  /** when the paper was handed in */
+  at: string | null;
 }
 
 /** What the class's online exams add to or take off a gradebook's bonus. */
@@ -78,12 +99,14 @@ export async function examBonuses(
     .filter((a) => a.settings.bonus?.bookId === book.id);
   const lists = await Promise.all(
     linked.map(async (a) => {
-      const scores = await countedScores(a.id, a.settings, studentIds);
-      return [...scores].map(([studentId, score]) => ({
+      const papers = await countedPapers(a.id, a.settings, studentIds);
+      return [...papers].map(([studentId, { score, at }]) => ({
         studentId,
         title: a.title,
         score,
         points: tierPoints(score, a.settings.bonus!.tiers),
+        range: tierRange(score, a.settings.bonus!.tiers),
+        at,
       }));
     }),
   );

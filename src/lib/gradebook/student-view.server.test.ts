@@ -3,7 +3,7 @@ import { FakeDb } from "@/test/fake-supabase";
 
 let db: FakeDb;
 vi.mock("@/lib/exam/db.server", () => ({ examDb: () => db }));
-const { studentGrades } = await import("./student-view.server");
+const { studentBonusDetails, studentGrades } = await import("./student-view.server");
 const { yearAverages } = await import("./student-view");
 
 const T = "t0000000-0000-4000-8000-000000000000";
@@ -129,6 +129,59 @@ describe("studentGrades", () => {
     [b] = await studentGrades(me);
     expect(b!.bonus).toMatchObject({ plus: 0, minus: 1 });
     expect(b!.marks[1]!.value).toBe(6);
+  });
+
+  it("lists every plus and minus with its day and reason; a low score elsewhere costs nothing", async () => {
+    book("k1", 1, { bonus_target: "tx2" });
+    db.rows("exam_students").push({ id: AN, class_id: C, owner_id: T });
+    const tiers = [
+      { from: 6, to: 6.9, points: -1.5 },
+      { from: 0, under: 3.5, points: -2 },
+    ];
+    const exam = (id: string, title: string, score: number, bonus: object | null) => {
+      db.rows("exam_assignments").push({ id, class_id: C, title, settings: { bonus } });
+      db.rows("exam_attempts").push({
+        id: `t${id}`,
+        assignment_id: id,
+        student_id: AN,
+        attempt_no: 1,
+        status: "submitted",
+        score,
+        counts_toward_attempts: true,
+        finished_at: "2026-12-23T18:30:00Z", // already the 24th in Vietnam
+      });
+    };
+    const bookId = "11111111-0000-4000-8000-000000000000";
+    db.rows("gb_books")[0]!["id"] = bookId;
+    exam("e1", "Đề số 2", 6.5, { bookId, tiers });
+    exam("e2", "Bài cũ", 1.5, null); // under 3.5, but this one takes nothing off
+    const record = (kind: string, day: string, note: string, student_id = AN) =>
+      db
+        .rows("hr_behavior_events")
+        .push({ class_id: C, subject: "Toán", owner_id: T, student_id, kind, day, note });
+    record("phat_bieu", "2026-12-10", "Giải bài 3");
+    record("khong_lam_bai", "2026-12-15", "Sửa từ sổ điểm");
+    record("mat_trat_tu", "2026-12-15", "Bạn khác", BINH);
+    const me = { id: AN, class_id: C, owner_id: T };
+    const [b] = await studentGrades(me);
+    const { lines } = await studentBonusDetails(me, bookId);
+    expect(lines).toEqual([
+      {
+        day: "2026-12-24",
+        what: "Bài thi “Đề số 2”",
+        reason: "Bài được 6,5 điểm (mức từ 6 đến 6,9)",
+        points: -1.5,
+      },
+      {
+        day: "2026-12-15",
+        what: "Không làm bài tập",
+        reason: "Giáo viên nhập trong sổ điểm",
+        points: -1,
+      },
+      { day: "2026-12-10", what: "Phát biểu", reason: "Giải bài 3", points: 1 },
+    ]);
+    expect(b!.bonus).toMatchObject({ plus: 1, minus: 2.5 });
+    await expect(studentBonusDetails({ ...me, class_id: "other" }, bookId)).rejects.toThrow();
   });
 
   it("final averages give a rank and a year average", async () => {
