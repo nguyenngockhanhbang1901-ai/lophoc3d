@@ -23,6 +23,7 @@ import { Route as MaTranDeRouteImport } from './routes/ma-tran-de'
 import { Route as NganHangDeRouteImport } from './routes/ngan-hang-de'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as SoDiemRouteImport } from './routes/so-diem'
+import { Route as SoDoTuDuyRouteImport } from './routes/so-do-tu-duy'
 import { Route as SoanBaiRouteImport } from './routes/soan-bai'
 import { Route as SuaBaiRouteImport } from './routes/sua-bai'
 import { Route as ThietBiRouteImport } from './routes/thiet-bi'
@@ -109,6 +110,11 @@ const ResetPasswordRoute = ResetPasswordRouteImport.update({
 const SoDiemRoute = SoDiemRouteImport.update({
   id: '/so-diem',
   path: '/so-diem',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SoDoTuDuyRoute = SoDoTuDuyRouteImport.update({
+  id: '/so-do-tu-duy',
+  path: '/so-do-tu-duy',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SoanBaiRoute = SoanBaiRouteImport.update({
@@ -212,6 +218,7 @@ export interface FileRoutesByFullPath {
   '/ngan-hang-de': typeof NganHangDeRoute
   '/reset-password': typeof ResetPasswordRoute
   '/so-diem': typeof SoDiemRoute
+  '/so-do-tu-duy': typeof SoDoTuDuyRoute
   '/soan-bai': typeof SoanBaiRoute
   '/sua-bai': typeof SuaBaiRoute
   '/thiet-bi': typeof ThietBiRoute
@@ -245,6 +252,7 @@ export interface FileRoutesByTo {
   '/ngan-hang-de': typeof NganHangDeRoute
   '/reset-password': typeof ResetPasswordRoute
   '/so-diem': typeof SoDiemRoute
+  '/so-do-tu-duy': typeof SoDoTuDuyRoute
   '/soan-bai': typeof SoanBaiRoute
   '/sua-bai': typeof SuaBaiRoute
   '/thiet-bi': typeof ThietBiRoute
@@ -279,6 +287,7 @@ export interface FileRoutesById {
   '/ngan-hang-de': typeof NganHangDeRoute
   '/reset-password': typeof ResetPasswordRoute
   '/so-diem': typeof SoDiemRoute
+  '/so-do-tu-duy': typeof SoDoTuDuyRoute
   '/soan-bai': typeof SoanBaiRoute
   '/sua-bai': typeof SuaBaiRoute
   '/thiet-bi': typeof ThietBiRoute
@@ -314,6 +323,7 @@ export interface FileRouteTypes {
     | '/ngan-hang-de'
     | '/reset-password'
     | '/so-diem'
+    | '/so-do-tu-duy'
     | '/soan-bai'
     | '/sua-bai'
     | '/thiet-bi'
@@ -347,6 +357,7 @@ export interface FileRouteTypes {
     | '/ngan-hang-de'
     | '/reset-password'
     | '/so-diem'
+    | '/so-do-tu-duy'
     | '/soan-bai'
     | '/sua-bai'
     | '/thiet-bi'
@@ -380,6 +391,7 @@ export interface FileRouteTypes {
     | '/ngan-hang-de'
     | '/reset-password'
     | '/so-diem'
+    | '/so-do-tu-duy'
     | '/soan-bai'
     | '/sua-bai'
     | '/thiet-bi'
@@ -414,6 +426,7 @@ export interface RootRouteChildren {
   NganHangDeRoute: typeof NganHangDeRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   SoDiemRoute: typeof SoDiemRoute
+  SoDoTuDuyRoute: typeof SoDoTuDuyRoute
   SoanBaiRoute: typeof SoanBaiRoute
   SuaBaiRoute: typeof SuaBaiRoute
   ThietBiRoute: typeof ThietBiRoute
@@ -531,6 +544,13 @@ declare module '@tanstack/react-router' {
       path: '/so-diem'
       fullPath: '/so-diem'
       preLoaderRoute: typeof SoDiemRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/so-do-tu-duy': {
+      id: '/so-do-tu-duy'
+      path: '/so-do-tu-duy'
+      fullPath: '/so-do-tu-duy'
+      preLoaderRoute: typeof SoDoTuDuyRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/soan-bai': {
@@ -670,6 +690,7 @@ const rootRouteChildren: RootRouteChildren = {
   NganHangDeRoute: NganHangDeRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   SoDiemRoute: SoDiemRoute,
+  SoDoTuDuyRoute: SoDoTuDuyRoute,
   SoanBaiRoute: SoanBaiRoute,
   SuaBaiRoute: SuaBaiRoute,
   ThietBiRoute: ThietBiRoute,

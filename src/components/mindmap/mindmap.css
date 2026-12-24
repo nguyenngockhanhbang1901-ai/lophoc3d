@@ -1,0 +1,173 @@
+.mm-view {
+  position: relative;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: grab;
+  outline: none;
+  background-color: #fff;
+  background-image: radial-gradient(#dbe3ef 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+.mm-view:active {
+  cursor: grabbing;
+}
+.mm-world {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  transform-origin: 0 0;
+}
+.mm-world.glide {
+  transition: transform 0.45s cubic-bezier(0.3, 0.7, 0.2, 1);
+}
+.mm-lines {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1px;
+  height: 1px;
+  overflow: visible;
+  pointer-events: none;
+}
+.mm-lines path {
+  fill: none;
+  stroke-linecap: round;
+}
+.mm-node {
+  position: absolute;
+  left: 0;
+  top: 0;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: 350px;
+  padding: 4px 10px;
+  border-radius: 9px;
+  border: 1.5px solid color-mix(in srgb, var(--c) 45%, white);
+  background: color-mix(in srgb, var(--c) 7%, white);
+  color: #0f172a;
+  font-size: 15px;
+  line-height: 1.45;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.mm-node[data-depth="0"] {
+  max-width: 260px;
+  padding: 14px 20px;
+  border: 0;
+  border-radius: 22px;
+  background: var(--c);
+  color: #fff;
+  font-size: 21px;
+  font-weight: 700;
+  text-align: center;
+  line-height: 1.35;
+  box-shadow: 0 6px 18px rgb(15 23 42 / 0.2);
+}
+.mm-node[data-depth="1"] {
+  max-width: 250px;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 13px;
+  background: var(--c);
+  color: #fff;
+  font-size: 17px;
+  font-weight: 600;
+}
+.mm-node[data-selected] {
+  outline: 3px solid #f59e0b;
+  outline-offset: 2px;
+}
+.mm-node[data-drop="in"] {
+  outline: 3px dashed #16a34a;
+  outline-offset: 2px;
+}
+.mm-node[data-drop="before"] {
+  box-shadow: 0 -5px 0 -1px #16a34a;
+}
+.mm-node[data-drop="after"] {
+  box-shadow: 0 5px 0 -1px #16a34a;
+}
+.mm-node[data-dragged] {
+  opacity: 0.45;
+}
+.mm-node[data-unseen],
+.mm-lines path[data-unseen] {
+  visibility: hidden;
+}
+.mm-node[data-found] {
+  background: #fef08a;
+  color: #0f172a;
+}
+.mm-node img {
+  display: block;
+  max-width: 300px;
+  max-height: 220px;
+  margin: 3px auto;
+  border-radius: 6px;
+  background: #fff;
+}
+.mm-empty {
+  opacity: 0.55;
+  font-style: italic;
+  font-weight: 400;
+}
+.mm-mark {
+  display: inline-flex;
+  vertical-align: middle;
+  margin-left: 6px;
+  padding: 2px;
+  border-radius: 5px;
+  background: rgb(255 255 255 / 0.85);
+  color: #1d4ed8;
+}
+.mm-knob {
+  position: absolute;
+  top: 50%;
+  min-width: 22px;
+  height: 22px;
+  margin-top: -11px;
+  padding: 0 4px;
+  border-radius: 11px;
+  border: 2px solid var(--c);
+  background: #fff;
+  color: var(--c);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+}
+.mm-node[data-side="1"] > .mm-knob {
+  right: -25px;
+}
+.mm-node[data-side="-1"] > .mm-knob {
+  left: -25px;
+}
+.mm-ghost {
+  position: fixed;
+  z-index: 90;
+  max-width: 260px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: #1e3a8a;
+  color: #fff;
+  font-size: 14px;
+  pointer-events: none;
+  opacity: 0.9;
+}
+.mm-show {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  background: #fff;
+}
+.mm-show .mm-view {
+  flex: 1;
+  background-image: none;
+}

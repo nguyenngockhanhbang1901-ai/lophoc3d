@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import type { Tables } from "@/integrations/supabase/types";
+import { MAP_KEY_PATTERN, isMapKey } from "@/lib/mindmap/store";
 import { MEDIA_KEY_PATTERNS, isMediaKey } from "@/lib/slides/media-library";
 import { Button } from "@/components/ui/button";
 import { HeroArt } from "./brand";
@@ -86,11 +87,17 @@ export function TeacherDashboard({
       .select()
       .not("lesson_key", "like", MEDIA_KEY_PATTERNS[0] as string)
       .not("lesson_key", "like", MEDIA_KEY_PATTERNS[1] as string)
+      .not("lesson_key", "like", MAP_KEY_PATTERN)
       .order("created_at", { ascending: false })
       .then(({ data }) => {
         if (!stop && data)
           setCustom(
-            data.filter((l) => !isMediaKey(l.lesson_key) && !(l.lesson_key in LESSON_TITLES)),
+            data.filter(
+              (l) =>
+                !isMediaKey(l.lesson_key) &&
+                !isMapKey(l.lesson_key) &&
+                !(l.lesson_key in LESSON_TITLES),
+            ),
           );
       });
     return () => {

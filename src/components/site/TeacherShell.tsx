@@ -24,6 +24,7 @@ import {
   Menu,
   MessagesSquare,
   MonitorPlay,
+  Network,
   NotebookPen,
   PenLine,
   PenTool,
@@ -55,6 +56,7 @@ export type TeacherNavKey =
   | "lessons"
   | "classes"
   | "compose"
+  | "mindmaps"
   | "exams"
   | "bank"
   | "matrix"
@@ -87,6 +89,7 @@ const GROUPS: { title?: string; items: Item[] }[] = [
       { key: "lessons", label: "Bài giảng", icon: MonitorPlay, href: "/?vao=bai-giang" },
       { key: "classes", label: "Lớp học", icon: Users, href: "/?vao=lop-hoc" },
       { key: "compose", label: "Soạn bài giảng", icon: PenLine, href: "/soan-bai" },
+      { key: "mindmaps", label: "Sơ đồ tư duy", icon: Network, href: "/so-do-tu-duy" },
     ],
   },
   {
