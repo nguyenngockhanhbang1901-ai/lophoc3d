@@ -10,6 +10,7 @@ import {
   cancelledCounts,
   countedAttempt,
   assignedStudents,
+  examCounts,
   bonusTiersSchema,
   readSettings,
   studentAnswerSchema,
@@ -18,7 +19,8 @@ import {
   type WindowState,
 } from "./assignment";
 import { compareByGivenName } from "./accounts";
-import { retakeState } from "./anticheat";
+import { needsTeacher, retakeState } from "./anticheat";
+import { everyRow } from "./rows";
 import { analyzeMatrix, matrixSlotsSchema, type MatrixSlot } from "./matrix";
 
 const uuid = z.string().uuid();
@@ -64,6 +66,7 @@ export interface AssignmentSummary {
   studentCount: number;
   startedCount: number;
   finishedCount: number;
+  workingCount: number;
   /** attempts exist: matrix and duration can no longer change */
   locked: boolean;
   /** "Sửa bài tập": students send in the questions they got wrong, worked out on paper */
@@ -104,27 +107,38 @@ export const listAssignments = createServerFn({ method: "POST" })
       const now = Date.now();
       const classIds = [...new Set(rows.map((r) => r.class_id))];
       const paperIds = rows.filter((r) => readSettings(r.settings).paper).map((r) => r.id);
-      const [{ data: classes }, { data: students }, { data: attempts }, { data: sheets }] =
-        await Promise.all([
-          classIds.length
-            ? db.from("exam_classes").select("id,name").in("id", classIds)
-            : Promise.resolve({ data: [] }),
-          classIds.length
-            ? db.from("exam_students").select("class_id").in("class_id", classIds)
-            : Promise.resolve({ data: [] }),
-          rows.length
-            ? db
-                .from("exam_attempts")
-                .select("assignment_id,student_id,status")
-                .in(
-                  "assignment_id",
-                  rows.map((r) => r.id),
-                )
-            : Promise.resolve({ data: [] }),
-          paperIds.length
-            ? db.from("exam_paper_sheets").select("assignment_id").in("assignment_id", paperIds)
-            : Promise.resolve({ data: [] }),
-        ]);
+      const [{ data: classes }, students, attempts, { data: sheets }] = await Promise.all([
+        classIds.length
+          ? db.from("exam_classes").select("id,name").in("id", classIds)
+          : Promise.resolve({ data: [] }),
+        classIds.length
+          ? everyRow<{ id: string; class_id: string }>(
+              () => db.from("exam_students").select("id,class_id").in("class_id", classIds),
+              "id",
+            )
+          : [],
+        rows.length
+          ? everyRow<{
+              id: string;
+              assignment_id: string;
+              student_id: string;
+              status: AttemptStatus;
+            }>(
+              () =>
+                db
+                  .from("exam_attempts")
+                  .select("id,assignment_id,student_id,status")
+                  .in(
+                    "assignment_id",
+                    rows.map((r) => r.id),
+                  ),
+              "id",
+            )
+          : [],
+        paperIds.length
+          ? db.from("exam_paper_sheets").select("assignment_id").in("assignment_id", paperIds)
+          : Promise.resolve({ data: [] }),
+      ]);
       const { correctionStates } = await import("@/lib/homework/correction.server");
       const corrections = await correctionStates(rows.map((r) => r.id));
       const printed = new Set(
@@ -133,23 +147,28 @@ export const listAssignments = createServerFn({ method: "POST" })
       const className = new Map(
         ((classes ?? []) as { id: string; name: string }[]).map((c) => [c.id, c.name]),
       );
-      const perClass = new Map<string, number>();
-      for (const s of (students ?? []) as { class_id: string }[])
-        perClass.set(s.class_id, (perClass.get(s.class_id) ?? 0) + 1);
-      const started = new Map<string, Set<string>>();
-      const finished = new Map<string, Set<string>>();
-      for (const a of (attempts ?? []) as {
-        assignment_id: string;
-        student_id: string;
-        status: AttemptStatus;
-      }[]) {
-        if (!started.has(a.assignment_id)) started.set(a.assignment_id, new Set());
-        started.get(a.assignment_id)!.add(a.student_id);
-        if (a.status !== "in_progress") {
-          if (!finished.has(a.assignment_id)) finished.set(a.assignment_id, new Set());
-          finished.get(a.assignment_id)!.add(a.student_id);
-        }
-      }
+      if (!students || !attempts) throw new Error("Không đọc được số học sinh đã làm bài");
+      const byExam = new Map<string, { id: string; student_id: string; status: AttemptStatus }[]>();
+      for (const x of attempts)
+        if (byExam.has(x.assignment_id)) byExam.get(x.assignment_id)!.push(x);
+        else byExam.set(x.assignment_id, [x]);
+      const counts = new Map(
+        rows.map((r) => {
+          const settings = readSettings(r.settings);
+          const own = assignedStudents(
+            settings,
+            students.filter((s) => s.class_id === r.class_id),
+          );
+          return [
+            r.id,
+            examCounts(
+              settings,
+              own.map((s) => s.id),
+              byExam.get(r.id) ?? [],
+            ),
+          ];
+        }),
+      );
       return {
         serverNow: new Date(now).toISOString(),
         assignments: rows.map((r) => ({
@@ -166,10 +185,8 @@ export const listAssignments = createServerFn({ method: "POST" })
           correction: corrections.get(r.id) ?? null,
           settings: readSettings(r.settings),
           state: windowState(r.opens_at, r.closes_at, now),
-          studentCount: perClass.get(r.class_id) ?? 0,
-          startedCount: started.get(r.id)?.size ?? 0,
-          finishedCount: finished.get(r.id)?.size ?? 0,
-          locked: (started.get(r.id)?.size ?? 0) > 0 || printed.has(r.id),
+          ...counts.get(r.id)!,
+          locked: byExam.has(r.id) || printed.has(r.id),
           slots: (Array.isArray(r.slots) ? r.slots : []).map((x) => {
             const s = x as {
               kind: "mcq" | "tf" | "short";
@@ -495,12 +512,16 @@ export const assignmentResults = createServerFn({ method: "POST" })
     const answeredOf = new Map<string, number>();
     for (let i = 0; i < cancelledIds.length; i += 100) {
       const chunk = cancelledIds.slice(i, i + 100);
-      const [{ data: drops }, { data: answered }] = await Promise.all([
+      const [{ data: drops }, answered] = await Promise.all([
         db
           .from("exam_connection_events")
           .select("attempt_id,started_at,duration_ms,drop_number,outcome")
           .in("attempt_id", chunk),
-        db.from("exam_answers").select("attempt_id,answer").in("attempt_id", chunk),
+        everyRow<{ attempt_id: string; answer: unknown }>(
+          () => db.from("exam_answers").select("attempt_id,answer").in("attempt_id", chunk),
+          "attempt_id",
+          "item_index",
+        ),
       ]);
       for (const d of (drops ?? []) as {
         attempt_id: string;
@@ -515,7 +536,7 @@ export const assignmentResults = createServerFn({ method: "POST" })
             durationMs: d.duration_ms,
             dropNumber: d.drop_number,
           });
-      for (const a of (answered ?? []) as { attempt_id: string; answer: unknown }[]) {
+      for (const a of answered ?? []) {
         const parsed = studentAnswerSchema.safeParse(a.answer);
         if (parsed.success && answerComplete(parsed.data))
           answeredOf.set(a.attempt_id, (answeredOf.get(a.attempt_id) ?? 0) + 1);
@@ -547,13 +568,7 @@ export const assignmentResults = createServerFn({ method: "POST" })
             username: s.username,
             score: chosen?.score ?? null,
             countedAttemptId: chosen?.id ?? null,
-            waiting: list.some((r) => r.status === "in_progress")
-              ? null
-              : retake.kind === "wait_teacher"
-                ? retake.reason
-                : retake.kind === "closed"
-                  ? "Bài đã đóng, chưa làm"
-                  : null,
+            waiting: needsTeacher(list, retake),
             grant: g?.active
               ? { id: g.active.id, reason: g.active.reason, expiresAt: g.active.expires_at }
               : null,

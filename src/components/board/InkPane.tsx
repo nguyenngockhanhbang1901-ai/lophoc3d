@@ -6,6 +6,7 @@ import {
   useEffect,
   useImperativeHandle,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type PointerEvent,
@@ -59,6 +60,7 @@ import {
   type GeoTool,
 } from "@/lib/board/geo";
 import { oneSolid, spin } from "@/lib/board/solids";
+import { cornerNear, cornersIn, pull, type Corner } from "@/lib/board/corners";
 import { Formulas } from "./Formulas";
 
 export type BoardTool =
@@ -152,6 +154,8 @@ export function InkPane({
   onFormula,
   onKeep,
   onRename,
+  onDrawn,
+  onWaiting,
   children,
   label,
   grow = false,
@@ -185,6 +189,10 @@ export function InkPane({
   onKeep?: (s: BoardStroke[]) => void;
   /** other letters at the corners of what is chosen */
   onRename?: (s: BoardStroke[]) => void;
+  /** a ready figure was put on the board */
+  onDrawn?: (ids: string[]) => void;
+  /** "Dựng hình" waits for a second tap */
+  onWaiting?: (what: "point" | "line" | null) => void;
   children?: ReactNode;
   label: string;
   /** a whiteboard: always more room below the last line */
@@ -216,8 +224,9 @@ export function InkPane({
   const way = useRef<number[]>([]);
   /** how things look while they are dragged: these instead of the strokes with their ids */
   const [change, setChange] = useState<BoardStroke[] | null>(null);
-  const job = useRef<"move" | "size" | "turn" | "spin" | "frame" | "pull" | null>(null);
+  const job = useRef<"move" | "size" | "turn" | "spin" | "frame" | "pull" | "corner" | null>(null);
   const pulled = useRef<BoardStroke | null>(null);
+  const corner = useRef<Corner | null>(null);
   // ---- the eraser: what is left of each stroke it went over
   const cuts = useRef(new Map<string, BoardStroke[]>());
   const [cut, setCut] = useState<ReadonlyMap<string, BoardStroke[]> | null>(null);
@@ -263,6 +272,21 @@ export function InkPane({
   const changed = change && new Map(change.map((s) => [s.id, s]));
   const shownBox = changed ? boxOf(chosen.map((s) => changed.get(s.id) ?? s)) : chosenBox;
   const solid = oneSolid(chosen);
+  /** corners to pull: of what is chosen, and of every figure for "Kéo điểm" */
+  const corners = useMemo(
+    () =>
+      tool === "geo:move"
+        ? cornersIn(strokes)
+        : tool === "select" && picked.size
+          ? cornersIn(strokes.filter((s) => picked.has(s.id)))
+          : [],
+    [tool, strokes, picked],
+  );
+  const waiting = strokes.find((s) => s.id === pending[0]?.split("#")[0]);
+  const waits = !waiting ? null : isPoint(waiting) ? "point" : "line";
+  const tellWaiting = useRef(onWaiting);
+  tellWaiting.current = onWaiting;
+  useEffect(() => tellWaiting.current?.(waits), [waits]);
   const byHand = chosen.filter((s) => !isWords(s) && !s.s && !s.e && !s.o && !s.m);
   const formulaOnly = chosen.length === 1 && chosen[0]!.x !== undefined;
   const words = Math.max(20, size * 6);
@@ -290,6 +314,7 @@ export function InkPane({
     setLoop(null);
     setChange(null);
     pulled.current = null;
+    corner.current = null;
     cuts.current = new Map();
     setCut(null);
   };
@@ -359,12 +384,21 @@ export function InkPane({
       if (geo === "move") {
         const s = pointNear(strokes, x, y, 26);
         pulled.current = s && (s.e!.k === "pt" || s.e!.k === "on") ? s : null;
-        job.current = "pull";
+        // a point put at a corner of a figure: the corner is meant
+        const c = cornerNear(corners, x, y);
+        if (c && (!pulled.current || [0, 1].includes(pulled.current.e!.v?.[0] ?? -1)))
+          [corner.current, pulled.current] = [c, null];
+        job.current = corner.current ? "corner" : "pull";
       } else tap(geo, x, y);
     } else if (fig) {
       if (isLinear(fig)) start.current = snapPoint(strokes, x, y);
     } else if (tool === "select") {
       const part = (e.target as Element).getAttribute("data-handle");
+      if (part?.startsWith("c")) {
+        corner.current = corners[Number(part.slice(1))] ?? null;
+        job.current = "corner";
+        return;
+      }
       if (part && chosenBox) {
         job.current = part as "size" | "turn" | "spin";
         return;
@@ -452,7 +486,12 @@ export function InkPane({
       const k = Math.max(0.1, ((x - b.x) / (b.w || 1) + (y - b.y) / (b.h || 1)) / 2);
       to({ sx: k, sy: k });
     } else if (job.current === "spin")
-      setChange(chosen.map((s) => spin(s, (x - x0) / 130, (y - y0) / 150)));
+      setChange(
+        follow(
+          strokes,
+          chosen.map((s) => spin(s, (x - x0) / 130, (y - y0) / 150)),
+        ),
+      );
     else if (job.current === "turn") {
       const a = Math.atan2(y - b.y - b.h / 2, x - b.x - b.w / 2) + Math.PI / 2;
       const near = Math.round(a / (Math.PI / 12)) * (Math.PI / 12);
@@ -479,6 +518,10 @@ export function InkPane({
     if (tool === "erase") {
       if (!rubber.whole) setRubbing([x, y]);
       return rub(points);
+    }
+    if (job.current === "corner") {
+      if (corner.current) setChange(follow(strokes, pull(strokes, corner.current, x, y)));
+      return;
     }
     if (tool === "select") return selecting(x, y);
     const geo = geoOf(tool);
@@ -575,10 +618,22 @@ export function InkPane({
       if (moved) onSet?.(moved);
       return;
     }
+    const fig = figOf(tool);
+    const drawn = made && boxOf(made);
+    if (fig && !isLinear(fig) && (!drawn || Math.hypot(x - from[0], y - from[1]) < 12)) {
+      // tapped, not dragged: a figure of the usual size there
+      const [l, t] = [Math.max(12, x - 130), Math.max(12, y - 110)];
+      const s = make(named(figure(fig, l, t, l + 260, t + 220, names, extra), labels));
+      onAdd?.(s);
+      onDrawn?.(s.map((v) => v.id));
+      return;
+    }
     if (!made) return;
     if (clean) {
-      const b = boxOf(made);
-      if (b && b.w + b.h > 6) onAdd?.(made);
+      if (drawn && drawn.w + drawn.h > 6) {
+        onAdd?.(made);
+        if (fig && !isLinear(fig)) onDrawn?.(made.map((v) => v.id));
+      }
     } else
       onAdd?.(
         made.map((s) => {
@@ -806,8 +861,13 @@ export function InkPane({
                 )),
           )}
           {pending.map((id) => {
-            const s = strokes.find((x) => x.id === id);
-            if (!s) return null;
+            const [own, side] = id.split("#") as [string, string?];
+            const all = strokes.find((x) => x.id === own);
+            if (!all) return null;
+            const s =
+              side === undefined
+                ? all
+                : { ...all, p: all.p.slice(2 * Number(side), 2 * Number(side) + 4) };
             return isPoint(s) ? (
               <circle key={`w${id}`} className="waiting" cx={s.p[0]} cy={s.p[1]} r={15} />
             ) : (
@@ -854,6 +914,20 @@ export function InkPane({
               )}
             </g>
           )}
+          {(shownBox || tool === "geo:move") && (!change || job.current === "corner") && (
+            <g className="corners">
+              {(changed
+                ? cornersIn(
+                    strokes.flatMap((s) =>
+                      tool === "geo:move" || picked.has(s.id) ? [changed.get(s.id) ?? s] : [],
+                    ),
+                  )
+                : corners
+              ).map((c, i) => (
+                <circle key={i} data-handle={`c${i}`} cx={c.x} cy={c.y} r={8} />
+              ))}
+            </g>
+          )}
           {tool === "laser" && laser && (
             <g fill="#ef4444">
               <circle cx={laser[0]} cy={laser[1]} r={16} opacity={0.3} />
@@ -893,7 +967,7 @@ export function InkPane({
           <div
             className="board-picked"
             style={{
-              left: Math.max(4, Math.min(shownBox.x * scale, view.w * zoom - 350)),
+              left: Math.max(4, Math.min(shownBox.x * scale, view.w * zoom - 430)),
               top: (shownBox.y + shownBox.h + 26) * scale,
             }}
           >
@@ -950,10 +1024,11 @@ export function InkPane({
               <button
                 type="button"
                 onClick={() => onKeep(chosen)}
+                className="wide"
                 aria-label="Lưu vào Hình của tôi"
-                title="Lưu vào Hình của tôi"
+                title="Lưu vào Hình của tôi, bài nào cũng lấy ra dùng được"
               >
-                <BookmarkPlus />
+                <BookmarkPlus /> Lưu hình
               </button>
             )}
             <button
@@ -964,6 +1039,12 @@ export function InkPane({
             >
               <Trash2 />
             </button>
+            {corners.length > 0 && (
+              <small>
+                Kéo chấm xanh lá để đổi đỉnh, kéo dài hay thu ngắn cạnh
+                {solid && " · kéo nút cam để xoay"}
+              </small>
+            )}
           </div>
         )}
       </div>

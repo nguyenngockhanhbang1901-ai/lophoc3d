@@ -497,6 +497,32 @@
   stroke-width: 3;
   cursor: nwse-resize;
 }
+.board-ink .corners circle {
+  fill: #22c55e;
+  stroke: #fff;
+  stroke-width: 2.5;
+  cursor: crosshair;
+}
+.board-picked .wide {
+  display: flex;
+  width: auto;
+  align-items: center;
+  gap: 5px;
+  padding: 0 10px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.board-picked small {
+  align-self: center;
+  max-width: 190px;
+  padding: 0 8px;
+  font-size: 12px;
+  line-height: 1.25;
+}
+.board-strip span[data-now] {
+  color: #fdba74;
+  font-weight: 600;
+}
 .board-ink .picked .turn {
   fill: #2563eb;
   cursor: grab;

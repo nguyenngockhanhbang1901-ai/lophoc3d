@@ -94,6 +94,37 @@
 .slide-el[data-edit="true"] .slide-image {
   pointer-events: none;
 }
+/* a chosen model: turned with the mouse, moved by its frame and its grip */
+.slide-el[data-edit="true"][data-live="true"] .slide-model3d {
+  pointer-events: auto;
+}
+.slide-selection[data-live="true"] {
+  pointer-events: none;
+}
+.slide-selection[data-live="true"] > * {
+  pointer-events: auto;
+}
+.slide-grip {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 8px);
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #2563eb;
+  color: #fff;
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: nowrap;
+  transform: translateX(-50%);
+  cursor: move;
+}
+.slide-grip[data-low] {
+  top: calc(100% + 8px);
+  bottom: auto;
+}
 .slide-frame {
   margin-inline: auto;
   width: min(100%, calc((100dvh - var(--slide-reserve, 240px)) * 16 / 9));

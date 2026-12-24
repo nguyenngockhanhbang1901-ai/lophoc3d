@@ -188,6 +188,27 @@ function baseRetake(
   return { kind: "allowed", auto: false, grant: false };
 }
 
+/**
+ * What the teacher reads beside a student who cannot go on alone, or null. A paper handed in as it
+ * should be needs nobody, whether the exam is closed or its tries are used up.
+ */
+export function needsTeacher(
+  attempts: { status: AttemptStatus; attempt_no: number }[],
+  state: RetakeState,
+): string | null {
+  if (attempts.some((a) => a.status === "in_progress")) return null;
+  const last = attempts.reduce<(typeof attempts)[number] | null>(
+    (m, a) => (!m || a.attempt_no > m.attempt_no ? a : m),
+    null,
+  );
+  if (!last) return state.kind === "closed" ? "Bài đã đóng" : null;
+  if (last.status === "submitted" || last.status === "timeout") return null;
+  if (last.status === "violation") return "Muốn cho làm lại thì đánh dấu rồi bấm Cấp quyền thi lại";
+  return state.kind === "wait_teacher" || state.kind === "closed"
+    ? "Em chờ thầy cô cấp quyền thi lại"
+    : null;
+}
+
 /** A leaving-the-exam episode becomes one violation, whichever events signalled it. */
 export type ViolationKind = "fullscreen_exit" | "tab_hidden" | "window_blur";
 export const VIOLATION_LABEL: Record<ViolationKind | "second_device" | "edit_warning", string> = {

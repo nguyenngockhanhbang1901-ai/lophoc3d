@@ -14,6 +14,8 @@ export const SOLIDS = [
   "tetra",
   "pyramid",
   "pyra",
+  "pyrq",
+  "pyrt",
   "prism",
   "box",
   "cube",
@@ -88,6 +90,11 @@ export const strokeSchema = z.object({
       r: z.tuple([z.number().min(0).max(5000), z.number().min(0).max(5000)]),
       /** with height and diagonals of the base */
       x: z.literal(1).optional(),
+      /** corners pulled by hand: all of them, in the units of solids.ts */
+      v: z
+        .array(z.tuple([z.number().finite(), z.number().finite(), z.number().finite()]))
+        .max(8)
+        .optional(),
     })
     .optional(),
 });
@@ -207,6 +214,8 @@ export function cloneStrokes(
   const ids = new Map<string, string>();
   const as = (id: string) => ids.get(id) ?? ids.set(id, newId()).get(id)!;
   const mine = new Set(list.map((s) => s.id));
+  // "id#2": the third side of a figure
+  const part = (x: string) => x.split("#") as [string, string?];
   return list.map((s) => {
     const { g, e, o, ...rest } = s;
     return {
@@ -214,7 +223,17 @@ export function cloneStrokes(
       id: as(s.id),
       p: s.p.map((v, i) => v + (i % 2 ? dy : dx)),
       ...(g ? { g: as(`g${g}`) } : {}),
-      ...(e && e.of.every((x) => mine.has(x)) ? { e: { ...e, of: e.of.map(as) } } : {}),
+      ...(e && e.of.every((x) => mine.has(part(x)[0]))
+        ? {
+            e: {
+              ...e,
+              of: e.of.map((x) => {
+                const [id, side] = part(x);
+                return side === undefined ? as(id) : `${as(id)}#${side}`;
+              }),
+            },
+          }
+        : {}),
       ...(o
         ? { o: { ...o, n: as(`o${o.n}`), c: [o.c[0] + dx, o.c[1] + dy] as [number, number] } }
         : {}),

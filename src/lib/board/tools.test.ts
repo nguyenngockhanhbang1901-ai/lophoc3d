@@ -16,6 +16,7 @@ import { geoTap, settle, withMarks, type GeoTool } from "./geo";
 import { newVarTable } from "@/lib/slides/var-table";
 import { emptied, tableStrokes } from "./table-ink";
 import { boxOf, cornerName, figure, named as withNames, usualNames, reshape } from "./shapes";
+import { cornersIn, pull } from "./corners";
 import { oneSolid, solidPieces, spin } from "./solids";
 
 let n = 0;
@@ -91,7 +92,15 @@ it("a loop takes what is mostly inside, a diagonal is a frame", () => {
 });
 
 describe("solids that turn", () => {
-  const count = { cube: [9, 3], box: [9, 3], prism: [8, 1], tetra: [5, 1], pyra: [5, 3] } as const;
+  const count = {
+    cube: [9, 3],
+    box: [9, 3],
+    prism: [8, 1],
+    tetra: [5, 1],
+    pyra: [5, 3],
+    pyrq: [5, 3],
+    pyrt: [5, 3],
+  } as const;
   it("breaks exactly the edges behind", () => {
     for (const [k, [seen, hidden]] of Object.entries(count)) {
       const l = figure(k as "cube", 100, 100, 400, 400, false);
@@ -222,6 +231,106 @@ describe("Dựng hình", () => {
     // only a line copied: it hangs on nothing
     expect(cloneStrokes([triangle.find((s) => s.e?.k === "seg")!], newId)[0]!.e).toBeUndefined();
     expect(withMarks(triangle, [named(triangle, "A").id])).toHaveLength(2);
+  });
+});
+
+describe("ready figures on the board", () => {
+  const ink = { c: "#1d4ed8", w: 4, names: true, newId };
+  const put = (k: "pyrq" | "pyra" | "box" | "triangle" | "tetra", extra = false) =>
+    figure(k, 100, 100, 400, 400, true, extra).map((p): BoardStroke => ({
+      ...line(newId(), []),
+      g: "g",
+      ...p,
+      ...(p.o && { o: { ...p.o, n: "s" } }),
+    }));
+  const swap = (l: BoardStroke[], next: BoardStroke[]) =>
+    l.map((s) => next.find((n) => n.id === s.id) ?? s);
+  const ends = (s: BoardStroke) => [s.p.slice(0, 2), s.p.slice(2, 4)] as [number[], number[]];
+
+  it("takes a parallel, a middle, a crossing from the edges of a solid", () => {
+    const l = put("pyrq");
+    const edge = l.find((s) => s.s && !s.d)!;
+    const [[x0, y0], [x1, y1]] = ends(edge) as [[number, number], [number, number]];
+    const [mx, my] = [(x0 + x1) / 2, (y0 + y1) / 2];
+    const mid = geoTap(l, "mid", [], mx, my, ink).add;
+    expect(mid[0]!.p[0]).toBeCloseTo(mx, 0);
+    expect(mid[1]!.t).toBe("M");
+    const first = geoTap(l, "par", [], x0 + (x1 - x0) * 0.35, y0 + (y1 - y0) * 0.35, ink);
+    expect(first.pending).toEqual([edge.id]);
+    const par = geoTap(l, "par", first.pending, 600, 90, ink).add.find((s) => s.e?.k === "par")!;
+    const [u, v] = [par.p[2]! - par.p[0]!, par.p[3]! - par.p[1]!];
+    expect(Math.abs(u * (y1 - y0) - v * (x1 - x0))).toBeLessThan(
+      0.01 * Math.hypot(u, v) * Math.hypot(x1 - x0, y1 - y0),
+    );
+    // a corner keeps its one letter
+    expect(geoTap(l, "seg", [], x0, y0, ink).add.map((s) => s.t)).toEqual([undefined]);
+    // turned: the middle goes with its edge
+    const all = [...l, ...mid];
+    const turned = swap(
+      all,
+      settle(
+        all,
+        l.map((s) => spin(s, 0.5, 0)),
+      ),
+    );
+    const e = turned.find((s) => s.id === edge.id)!;
+    const m = turned.find((s) => s.id === mid[0]!.id)!;
+    expect(m.p[0]).toBeCloseTo((e.p[0]! + e.p[2]!) / 2, 0);
+    // copied with it, not left hanging on the first one
+    const again = cloneStrokes(turned, newId, 50, 0);
+    expect(again.some((s) => s.e?.of.includes(edge.id))).toBe(false);
+    expect(again.some((s) => s.e?.k === "on")).toBe(true);
+  });
+  it("draws from the sides of a triangle, which is one stroke", () => {
+    const l = put("triangle");
+    const c = cornersIn(l);
+    expect(c).toHaveLength(3);
+    const r = geoTap(l, "mid", [], (c[1]!.x + c[2]!.x) / 2, (c[1]!.y + c[2]!.y) / 2, ink).add;
+    expect(r[0]!.e!.of[0]).toBe(`${l[0]!.id}#1`);
+    const all = [...l, ...r];
+    const next = swap(all, settle(all, pull(all, c[2]!, 500, 460)));
+    expect(ok(next)).toBe(true);
+    expect(next.find((s) => s.id === r[0]!.id)!.p[0]).toBeCloseTo((c[1]!.x + 500) / 2, 0);
+    // its letter came along, the other corners stayed
+    expect(cornersIn(next).filter((p) => c.some((q) => q.x === p.x && q.y === p.y))).toHaveLength(
+      2,
+    );
+  });
+  it("pulls corners of solids, and the ready figure stays as it was", () => {
+    for (const k of ["pyrq", "pyra", "box", "tetra"] as const) {
+      const before = JSON.stringify(figure(k, 100, 100, 400, 400));
+      const l = put(k, k === "tetra");
+      const c = cornersIn(l);
+      c.forEach((v, i) => {
+        const next = swap(l, pull(l, v, v.x + 23, v.y - 31));
+        expect(ok(next), k).toBe(true);
+        expect(next, k).toHaveLength(l.length);
+        const to = cornersIn(next)[i]!;
+        expect(Math.hypot(to.x - v.x, to.y - v.y), `${k} ${i}`).toBeGreaterThan(8);
+        // still a solid that turns
+        expect(next.map((s) => spin(s, 0.4, 0)).every((s) => s.p.every(Number.isFinite))).toBe(
+          true,
+        );
+      });
+      expect(JSON.stringify(figure(k, 100, 100, 400, 400))).toBe(before);
+    }
+  });
+  it("lengthens one edge when pulled along it, and only the top of a pyramid moves", () => {
+    const l = put("pyrq");
+    const c = cornersIn(l);
+    const [B, S] = [c[1]!, c[4]!];
+    const next = cornersIn(
+      swap(l, pull(l, S, S.x + (S.x - B.x) * 0.2 + 3, S.y + (S.y - B.y) * 0.2)),
+    );
+    expect(next.slice(0, 4).map((p) => [Math.round(p.x), Math.round(p.y)])).toEqual(
+      c.slice(0, 4).map((p) => [Math.round(p.x), Math.round(p.y)]),
+    );
+    const T = next[4]!;
+    const off =
+      Math.abs((T.x - B.x) * (S.y - B.y) - (T.y - B.y) * (S.x - B.x)) /
+      Math.hypot(S.x - B.x, S.y - B.y);
+    expect(off).toBeLessThan(1);
+    expect(Math.hypot(T.x - B.x, T.y - B.y)).toBeGreaterThan(Math.hypot(S.x - B.x, S.y - B.y));
   });
 });
 

@@ -4,6 +4,7 @@ import { byGivenName } from "./accounts";
 import { assignedStudents, readSettings, scoreAttempt, type AttemptStatus } from "./assignment";
 import { loadAnswers, loadBodies, type AttemptRow } from "./attempt.server";
 import { examDb } from "./db.server";
+import { everyRow } from "./rows";
 import type { StudentAnswer } from "./grading";
 import { blanks, isOpenMark, openings, type Blank } from "./openings";
 import { studentAnswerSchema } from "./assignment";
@@ -265,24 +266,35 @@ export async function teacherAssignmentReport(
   const byId = new Map(attempts.map((x) => [x.id, x]));
   const [events, violations, drops] = ids.length
     ? await Promise.all([
-        inChunks(ids, (chunk) =>
-          db
-            .from("exam_answer_events")
-            .select("attempt_id,item_index,answer,at")
-            .in("attempt_id", chunk)
-            .order("at"),
+        inChunks(
+          ids,
+          (chunk) =>
+            db
+              .from("exam_answer_events")
+              .select("attempt_id,item_index,answer,at")
+              .in("attempt_id", chunk),
+          "at",
+          "id",
         ),
-        inChunks(ids, (chunk) =>
-          db
-            .from("exam_violations")
-            .select("attempt_id,kind,at,counted,away_ms")
-            .in("attempt_id", chunk),
+        inChunks(
+          ids,
+          (chunk) =>
+            db
+              .from("exam_violations")
+              .select("attempt_id,kind,at,counted,away_ms")
+              .in("attempt_id", chunk),
+          "attempt_id",
+          "at",
         ),
-        inChunks(ids, (chunk) =>
-          db
-            .from("exam_connection_events")
-            .select("attempt_id,started_at,ended_at,duration_ms,drop_number,outcome")
-            .in("attempt_id", chunk),
+        inChunks(
+          ids,
+          (chunk) =>
+            db
+              .from("exam_connection_events")
+              .select("attempt_id,started_at,ended_at,duration_ms,drop_number,outcome")
+              .in("attempt_id", chunk),
+          "attempt_id",
+          "started_at",
         ),
       ])
     : [[], [], []];
@@ -370,12 +382,12 @@ export async function teacherAssignmentReport(
 
 async function inChunks<T>(
   ids: string[],
-  query: (chunk: string[]) => PromiseLike<{ data: unknown[] | null }>,
+  query: (chunk: string[]) => unknown,
+  ...by: string[]
 ): Promise<T[]> {
   const out: T[] = [];
   for (let i = 0; i < ids.length; i += 100) {
-    const { data } = await query(ids.slice(i, i + 100));
-    out.push(...((data ?? []) as T[]));
+    out.push(...((await everyRow<T>(() => query(ids.slice(i, i + 100)), ...by)) ?? []));
   }
   return out;
 }

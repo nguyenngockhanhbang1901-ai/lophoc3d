@@ -3,6 +3,7 @@ import { DoubleSide } from 'three';
 import { Canvas, useFrame } from '@react-three/fiber';
 import { Line, OrbitControls } from '@react-three/drei';
 import type { Line2, OrbitControls as Controls } from 'three-stdlib';
+import { KeepView } from './KeepView';
 import { CUBE_LINES, CUBE_VERTICES, cubeLineHidden, type CubePoint } from '@/lib/cube-practice';
 import { PlaneNamePosition } from './PlaneNamePosition';
 import { MathText } from './MathText';
@@ -47,7 +48,7 @@ export default function CubePracticeView() {
  return <div className="cube-practice-view" data-scene-ready={ready || undefined} aria-label="Mô hình lập phương MNPQ M′N′P′Q′">
   {palette && <Canvas camera={{position:CAMERA_POSITION,fov:CAMERA_FOV}} dpr={[1,1.5]}>
    {CUBE_LINES.map(([a,b],i)=><CubeLine key={a+b} from={a} to={b} color={i<12?palette.edge:palette.diagonal}/>)}
-   <CubeBody face={palette.face} vertex={palette.vertex}/><Labels labels={labels}/><OrbitControls ref={controls} enablePan={false} minDistance={4} maxDistance={20}/><Ready onReady={()=>setReady(true)}/>
+   <CubeBody face={palette.face} vertex={palette.vertex}/><Labels labels={labels}/><OrbitControls ref={controls} enablePan={false} minDistance={4} maxDistance={20}/><KeepView controls={controls}/><Ready onReady={()=>setReady(true)}/>
   </Canvas>}
   {Object.keys(CUBE_VERTICES).map((name,i)=><div key={name} ref={el=>{labels.current[i]=el;}} className="pair-math-label absolute left-0 top-0"><MathText text={`$${name}$`}/></div>)}
   <div className="scene-tools"><Button variant="ghost" size="icon" title="Phóng to" aria-label="Phóng to" onClick={()=>zoom(0.85)}><Plus/></Button><Button variant="ghost" size="icon" title="Thu nhỏ" aria-label="Thu nhỏ" onClick={()=>zoom(1.15)}><Minus/></Button><Button variant="ghost" size="icon" title="Góc nhìn ban đầu" aria-label="Góc nhìn ban đầu" onClick={()=>controls.current?.reset()}><RotateCcw/></Button></div>

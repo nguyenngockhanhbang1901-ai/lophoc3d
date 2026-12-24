@@ -218,18 +218,22 @@ export const listClassStudents = createServerFn({ method: "POST" })
     >[];
     const lastLogin = new Map<string, string>();
     if (students.length) {
-      const { data: logs } = await db
-        .from("exam_login_logs")
-        .select("student_id,at")
-        .eq("success", true)
-        .in(
-          "student_id",
-          students.map((s) => s.id),
-        )
-        .order("at", { ascending: false })
-        .limit(2000);
-      for (const l of (logs ?? []) as { student_id: string; at: string }[])
-        if (!lastLogin.has(l.student_id)) lastLogin.set(l.student_id, l.at);
+      const { everyRow } = await import("./rows");
+      const logs = await everyRow<{ student_id: string; at: string }>(
+        () =>
+          db
+            .from("exam_login_logs")
+            .select("student_id,at")
+            .eq("success", true)
+            .in(
+              "student_id",
+              students.map((s) => s.id),
+            ),
+        "at",
+        "id",
+      );
+      // oldest first: the last one stays
+      for (const l of logs ?? []) lastLogin.set(l.student_id, l.at);
     }
     const key = passwordKey();
     const list = await Promise.all(

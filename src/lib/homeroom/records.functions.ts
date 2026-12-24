@@ -5,6 +5,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireOwner } from "@/lib/owner-middleware";
+import { everyRow } from "@/lib/exam/rows";
 import {
   bookItems,
   labelOf,
@@ -365,10 +366,16 @@ export const classBooks = createServerFn({ method: "POST" })
     if (!list.length) return [];
     const ids = list.map((b) => b.id);
     const [scores, bonus] = await Promise.all([
-      d
-        .from("gb_scores")
-        .select("book_id,student_id,column_key,num,txt,updated_at")
-        .in("book_id", ids),
+      everyRow(
+        () =>
+          d
+            .from("gb_scores")
+            .select("book_id,student_id,column_key,num,txt,updated_at")
+            .in("book_id", ids),
+        "book_id",
+        "student_id",
+        "column_key",
+      ).then((data) => ({ data, error: data === null })),
       d
         .from("gb_bonus")
         .select("book_id,student_id,plus,minus,auto_plus,auto_minus,converted")

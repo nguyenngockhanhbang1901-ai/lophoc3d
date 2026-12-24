@@ -5,6 +5,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireOwner } from "@/lib/owner-middleware";
+import { everyRow } from "@/lib/exam/rows";
 import {
   kindSchema,
   shareItems,
@@ -829,9 +830,14 @@ export const smasImportTarget = createServerFn({ method: "POST" })
       .maybeSingle();
     const book = row as { id: string; columns: BookColumn[] | null } | null;
     if (!book) return null;
-    const [{ data: cells }, { data: subs }] = await Promise.all([
+    const [{ data: cells }, subs] = await Promise.all([
       d.from("gb_scores").select("column_key,student_id,num,txt").eq("book_id", book.id),
-      d.from("gb_subscores").select("column_key,student_id").eq("book_id", book.id),
+      everyRow<{ column_key: string; student_id: string }>(
+        () => d.from("gb_subscores").select("column_key,student_id").eq("book_id", book.id),
+        "student_id",
+        "column_key",
+        "slot",
+      ),
     ]);
     const filled: Record<string, number> = {};
     const marks: Record<string, Record<string, number | string>> = {};

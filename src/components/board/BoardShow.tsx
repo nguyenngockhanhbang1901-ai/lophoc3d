@@ -51,7 +51,7 @@ import {
   type Kept,
   type Pane,
 } from "@/lib/board/board";
-import { GEO_TOOLS, settle, type GeoTool } from "@/lib/board/geo";
+import { GEO_TOOLS, nextTap, settle, type GeoTool } from "@/lib/board/geo";
 import { FIGURES, boxOf, cornerName, usualNames } from "@/lib/board/shapes";
 import { refit } from "@/lib/board/solids";
 import { emptied, tableStrokes } from "@/lib/board/table-ink";
@@ -166,6 +166,8 @@ export function BoardShow({
   const [keeping, setKeeping] = useState<BoardStroke[] | null>(null);
   const [figures, setFigures] = useState(false);
   const [names, setNames] = useState(true);
+  /** "Dựng hình": what was tapped first */
+  const [waiting, setWaiting] = useState<"point" | "line" | null>(null);
   const [making, setMaking] = useState("");
   const [full, setFull] = useState(false);
   const [saved, setSaved] = useState<"saved" | "saving" | "error">("saved");
@@ -473,7 +475,7 @@ export function BoardShow({
   const pick = (t: BoardTool, label: string, icon: ReactNode, key: string) =>
     button(label, icon, () => setTool(tool === t ? null : t), { on: tool === t, key });
   const fig = tool?.startsWith("fig:") ? (tool.slice(4) as FigureKind) : null;
-  const tall = extra && (fig === "tetra" || fig === "pyramid");
+  const tall = extra && !!fig && ["tetra", "pyramid", "pyrq", "pyrt"].includes(fig);
   /** with the foot of the height there is one letter more, so its names are kept apart */
   const figKey = fig && (tall ? `${fig}+` : fig);
   const usual = fig && names ? usualNames(fig, tall) : [];
@@ -504,6 +506,12 @@ export function BoardShow({
     onKeep: setKeeping,
     onRename: (s: BoardStroke[]) => setRenaming({ pane: p, s }),
     labels,
+    // chosen at once: its corners can be pulled, it can be kept
+    onDrawn: (ids: string[]) => {
+      setTool("select");
+      window.setTimeout(() => hands[p].current?.pick(ids), 30);
+    },
+    onWaiting: setWaiting,
     onAdd: (s: BoardStroke[]) => write({ k: "add", q: where(p), pane: p, s }),
     onErase: (ids: string[]) => write({ k: "del", q: where(p), pane: p, ids }),
     onSet: (s: BoardStroke[]) => write({ k: "set", q: where(p), pane: p, s }),
@@ -683,7 +691,7 @@ export function BoardShow({
           <span>
             {twice(usual.map((u, i) => labels?.[i] ?? u))
               ? "Đang có hai đỉnh cùng tên."
-              : "Rồi kéo trên bảng để vẽ."}
+              : "Rồi chạm hoặc kéo trên bảng để vẽ."}
           </span>
         </div>
       )}
@@ -699,7 +707,9 @@ export function BoardShow({
               {label}
             </button>
           ))}
-          <span>{GEO_TOOLS.find((t) => t[0] === geo)![2]}.</span>
+          <span data-now={waiting || undefined}>
+            {waiting ? nextTap(geo, waiting) : GEO_TOOLS.find((t) => t[0] === geo)![2]}.
+          </span>
         </div>
       )}
       <footer>

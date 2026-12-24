@@ -1455,6 +1455,9 @@ export function SlideEditor({
                         onDeleteGroup={() => removeMany(chosenIds)}
                         onCommitBox={commitBox}
                         onCommitText={commitText}
+                        onModel={(id, patch) =>
+                          latestEdit.current((c) => updateElement(c, slide.id, id, patch))
+                        }
                         onDelete={removeElement}
                         onDuplicate={copyElement}
                         onActivate={openMediaFor}

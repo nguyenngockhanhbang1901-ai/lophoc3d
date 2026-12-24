@@ -187,6 +187,8 @@ const elementSchema = z.object({
   modelId: z.string().max(60).optional(),
   /** points, segments, planes and marks the teacher drew on a library solid ("solid:…" models) */
   solid: solidExtraSchema.optional(),
+  /** the side the teacher turned the model to (KeepView) */
+  view: z.tuple([z.number(), z.number(), z.number()]).optional(),
   /** formatted paragraphs of a title, text, shape (its text) */
   rich: richSchema.optional(),
   /** each Enter shows the next paragraph ("Từng đoạn"), the first one at the element's own step */

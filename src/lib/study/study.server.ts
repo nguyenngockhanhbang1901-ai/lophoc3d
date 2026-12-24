@@ -1,5 +1,6 @@
 import { readSettings } from "@/lib/exam/assignment";
 import { examDb } from "@/lib/exam/db.server";
+import { everyRow } from "@/lib/exam/rows";
 import { averageNow, comingExams, isLow, needed, type Need } from "@/lib/gradebook/forecast";
 import { alertRule } from "@/lib/gradebook/alerts.server";
 import { vnToday } from "@/lib/homeroom/periods";
@@ -46,17 +47,21 @@ async function examScores(ids: string[]): Promise<Map<string, number[]>> {
   const db = examDb();
   const out = new Map<string, number[]>();
   if (!ids.length) return out;
-  const { data } = await db
-    .from("exam_attempts")
-    .select("student_id,assignment_id,score,status,started_at")
-    .in("student_id", ids)
-    .in("status", ["submitted", "timeout"])
-    .order("started_at");
-  const rows = (data ?? []) as {
-    student_id: string;
-    assignment_id: string;
-    score: number | string | null;
-  }[];
+  const rows =
+    (await everyRow<{
+      student_id: string;
+      assignment_id: string;
+      score: number | string | null;
+    }>(
+      () =>
+        db
+          .from("exam_attempts")
+          .select("student_id,assignment_id,score,status,started_at")
+          .in("student_id", ids)
+          .in("status", ["submitted", "timeout"]),
+      "started_at",
+      "id",
+    )) ?? [];
   const exams = [...new Set(rows.map((r) => r.assignment_id))];
   if (!exams.length) return out;
   const { data: meta } = await db.from("exam_assignments").select("id,settings").in("id", exams);

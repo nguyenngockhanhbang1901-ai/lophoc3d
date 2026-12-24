@@ -7,6 +7,7 @@ import {
   isMobileUserAgent,
   isPhoneUserAgent,
   networkDecision,
+  needsTeacher,
   retakeState,
 } from "./anticheat";
 
@@ -138,4 +139,19 @@ it("tells phones from tablets and computers", () => {
   expect(isPhoneUserAgent("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Safari/605")).toBe(
     false,
   );
+});
+
+describe("needsTeacher", () => {
+  const one = (status: "submitted" | "timeout" | "violation" | "cancelled_network") => [
+    { status, attempt_no: 1 },
+  ];
+  it("says nothing about a paper handed in, closed exam or not", () => {
+    expect(needsTeacher(one("submitted"), { kind: "closed" })).toBeNull();
+    expect(needsTeacher(one("timeout"), { kind: "wait_teacher", reason: "x" })).toBeNull();
+  });
+  it("tells who has not come in, and whose paper was stopped", () => {
+    expect(needsTeacher([], { kind: "closed" })).toMatch("đã đóng");
+    expect(needsTeacher(one("violation"), { kind: "closed" })).toMatch("Cấp quyền");
+    expect(needsTeacher(one("cancelled_network"), { kind: "closed" })).toMatch("chờ thầy cô");
+  });
 });

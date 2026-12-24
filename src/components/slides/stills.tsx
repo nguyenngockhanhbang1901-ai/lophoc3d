@@ -5,7 +5,13 @@ import { SOLID_PREFIX } from "@/lib/slides/model-library";
 import type { Slide, SlideElement } from "@/lib/slides/types";
 import { solidFigure } from "@/lib/solids/catalog";
 import { applyExtras } from "@/lib/solids/extras";
-import { figureDataUrl } from "@/lib/solids/figure";
+import {
+  add,
+  figureCenter,
+  figureDataUrl,
+  figureSvgFromView,
+  svgDataUrl,
+} from "@/lib/solids/figure";
 import { ModelView } from "./ModelView";
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -42,7 +48,7 @@ async function photograph(el: SlideElement): Promise<string | null> {
   document.body.appendChild(host);
   const root = createRoot(box);
   try {
-    root.render(<ModelView id={el.modelId} src={el.src} solid={el.solid} />);
+    root.render(<ModelView id={el.modelId} src={el.src} solid={el.solid} view={el.view} />);
     for (let i = 0; i < 60 && !host.querySelector("canvas"); i++) await wait(100);
     if (!host.querySelector("canvas")) return null;
     await wait(1200);
@@ -75,8 +81,24 @@ export async function modelStills(
     const base = el.modelId?.startsWith(SOLID_PREFIX)
       ? solidFigure(el.modelId.slice(SOLID_PREFIX.length))
       : undefined;
-    if (base) out.set(el.id, figureDataUrl(applyExtras(base, el.solid).figure));
-    else scenes.push(el);
+    if (base) {
+      const figure = applyExtras(base, el.solid).figure;
+      const target = figureCenter(base);
+      const v = el.view;
+      out.set(
+        el.id,
+        v
+          ? svgDataUrl(
+              figureSvgFromView(
+                figure,
+                // three.js (y up) → mathematical (z up)
+                { eye: add(target, [v[0], -v[2], v[1]]), target, up: [0, 0, 1] },
+                false,
+              ),
+            )
+          : figureDataUrl(figure),
+      );
+    } else scenes.push(el);
   }
   if (scenes.length)
     await keepingBuffers(async () => {

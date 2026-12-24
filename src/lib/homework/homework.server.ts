@@ -3,6 +3,7 @@
 // Photos live in the private Storage bucket "homework-photos" (made on first use), shown through
 // short-lived signed links.
 import { examDb } from "@/lib/exam/db.server";
+import { everyRow } from "@/lib/exam/rows";
 import { compareByGivenName } from "@/lib/exam/accounts";
 import type { GameQuestion } from "@/lib/slides/game";
 import { isActive, type StudentStatus } from "@/lib/homeroom/profiles";
@@ -190,19 +191,17 @@ export async function listHomework(ownerId: string): Promise<HwSummary[]> {
   if (!rows.length) return [];
   const ids = rows.map((r) => r.id);
   const classIds = [...new Set(rows.map((r) => r.class_id))];
-  const [
-    { data: classes },
-    { data: targets },
-    { data: subs },
-    { data: photos },
-    { data: students },
-  ] = await Promise.all([
-    db.from("exam_classes").select("id,name").in("id", classIds),
-    db.from("hw_targets").select("assignment_id,student_id").in("assignment_id", ids),
-    db.from("hw_submissions").select("assignment_id,student_id").in("assignment_id", ids),
-    db.from("hw_photos").select("assignment_id,student_id").in("assignment_id", ids),
-    db.from("exam_students").select("id,class_id").in("class_id", classIds),
-  ]);
+  const [{ data: classes }, { data: targets }, { data: subs }, photos, { data: students }] =
+    await Promise.all([
+      db.from("exam_classes").select("id,name").in("id", classIds),
+      db.from("hw_targets").select("assignment_id,student_id").in("assignment_id", ids),
+      db.from("hw_submissions").select("assignment_id,student_id").in("assignment_id", ids),
+      everyRow<{ assignment_id: string; student_id: string }>(
+        () => db.from("hw_photos").select("assignment_id,student_id").in("assignment_id", ids),
+        "id",
+      ),
+      db.from("exam_students").select("id,class_id").in("class_id", classIds),
+    ]);
   const className = new Map(
     ((classes ?? []) as { id: string; name: string }[]).map((c) => [c.id, c.name]),
   );
@@ -212,7 +211,7 @@ export async function listHomework(ownerId: string): Promise<HwSummary[]> {
   const startedOf = new Map<string, Set<string>>();
   for (const s of [
     ...((subs ?? []) as { assignment_id: string; student_id: string }[]),
-    ...((photos ?? []) as { assignment_id: string; student_id: string }[]),
+    ...(photos ?? []),
   ]) {
     const set = startedOf.get(s.assignment_id) ?? new Set<string>();
     set.add(s.student_id);

@@ -72,6 +72,7 @@ const assignment = {
   studentCount: 40,
   startedCount: 40,
   finishedCount: 40,
+  workingCount: 0,
   locked: true,
   slots: [
     { kind: "mcq", points: 3, statementPoints: null },

@@ -5,6 +5,7 @@ import { OrbitControls } from '@react-three/drei';
 import { BufferGeometry, CatmullRomCurve3, DoubleSide, MeshPhysicalMaterial, MeshStandardMaterial, Quaternion, TubeGeometry, Vector3 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { OrbitControls as Controls } from 'three-stdlib';
+import { KeepView } from './KeepView';
 import { ArrowLeft, ArrowRight, Box, Check, ChevronLeft, Clock, Minus, Plus, RotateCcw } from 'lucide-react';
 import { Link } from '@tanstack/react-router';
 import { Button } from '@/components/ui/button';
@@ -205,6 +206,7 @@ export function GoalModelViewer({ highlightedMember, questionNumber, compact = f
         <GoalScene palette={palette} highlightedMember={highlightedMember} />
         <OrbitControls ref={controls} makeDefault target={[0, GOAL_DIMENSIONS.height * GOAL_DISPLAY_SCALE / 2, 0]} enablePan={false} enableDamping dampingFactor={0.08} rotateSpeed={0.72} minDistance={4.2 * GOAL_DISPLAY_SCALE} maxDistance={100} minPolarAngle={0} maxPolarAngle={Math.PI} />
         <FitGoalCamera controls={controls} />
+        <KeepView controls={controls} />
       </Canvas>}
       <div className="goal-view-status"><span className="goal-status-dot" />{ready ? 'Mô hình 3D sẵn sàng' : 'Đang dựng mô hình 3D'}</div>
       <div className="goal-controls">

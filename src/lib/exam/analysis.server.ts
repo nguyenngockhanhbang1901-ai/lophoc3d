@@ -10,6 +10,7 @@ import {
 } from "./assignment";
 import { finishAttempt, loadBodies, type AttemptRow } from "./attempt.server";
 import { examDb } from "./db.server";
+import { everyRow } from "./rows";
 import type { StudentAnswer } from "./grading";
 import { questionStats, type QuestionStat } from "./item-stats";
 import { countedScores } from "./counted.server";
@@ -85,12 +86,17 @@ export async function questionAnalysis(
   const ids = chosen.map((r) => r.id);
   const answers = new Map<string, { item_index: number; answer: unknown }[]>();
   for (let i = 0; i < ids.length; i += 100) {
-    const { data } = await db
-      .from("exam_answers")
-      .select("attempt_id,item_index,answer")
-      .in("attempt_id", ids.slice(i, i + 100));
-    for (const r of (data ?? []) as { attempt_id: string; item_index: number; answer: unknown }[])
-      answers.set(r.attempt_id, [...(answers.get(r.attempt_id) ?? []), r]);
+    const data = await everyRow<{ attempt_id: string; item_index: number; answer: unknown }>(
+      () =>
+        db
+          .from("exam_answers")
+          .select("attempt_id,item_index,answer")
+          .in("attempt_id", ids.slice(i, i + 100)),
+      "attempt_id",
+      "item_index",
+    );
+    if (!data) throw new Error("Không đọc được bài làm của học sinh");
+    for (const r of data) answers.set(r.attempt_id, [...(answers.get(r.attempt_id) ?? []), r]);
   }
   const bodies = await loadBodies([
     ...new Set(chosen.flatMap((r) => r.items.map((it) => it.questionId))),

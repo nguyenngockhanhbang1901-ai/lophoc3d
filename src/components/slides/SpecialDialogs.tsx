@@ -1,7 +1,7 @@
 // Windows for the lesson parts that are filled in rather than typed: films and GeoGebra, bảng
 // biến thiên / xét dấu, the unit circle, worked solutions.
 import { useState, type ReactNode } from "react";
-import { Minus, Plus } from "lucide-react";
+import { Minus, Plus, Redo2, Undo2 } from "lucide-react";
 import {
   geogebraAddress,
   parseTime,
@@ -361,24 +361,43 @@ export function TableForm({
   onClose,
   kind,
   onBoard,
+  start,
+  again,
 }: Form & {
   kind: "vartable" | "signtable";
   /** for the whiteboard: filled in, or only the frame to write in by hand */
+  /** the table to begin with, and the one put on the board before, to go on from */
+  start?: VarTable | undefined;
+  again?: VarTable | undefined;
   onBoard?: (t: VarTable, blank: boolean) => void;
 }) {
-  const [t, setT] = useState<VarTable>(
-    el?.vartable ?? newVarTable(kind === "signtable" ? "sign" : "variation"),
-  );
+  const [past, setPast] = useState(() => {
+    const t = start ?? el?.vartable ?? newVarTable(kind === "signtable" ? "sign" : "variation");
+    return { list: [t], at: 0, box: "" };
+  });
+  const t = past.list[past.at]!;
+  /** `box`: letters typed one after another in the same box are one step back */
+  const setT = (next: VarTable, box = "") =>
+    setPast((h) => {
+      const same = !!box && box === h.box && h.at > 0;
+      const list = [...h.list.slice(0, same ? h.at : h.at + 1), next].slice(-200);
+      return { list, at: list.length - 1, box };
+    });
+  const step = (by: number) =>
+    setPast((h) => ({ ...h, at: Math.max(0, Math.min(h.list.length - 1, h.at + by)), box: "" }));
   const [at, setAt] = useState(0);
   const isFn = !!t.fn;
-  const row = (k: number, patch: Partial<VarTable["rows"][number]>) =>
-    setT({ ...t, rows: t.rows.map((r, i) => (i === k ? { ...r, ...patch } : r)) });
+  const row = (k: number, patch: Partial<VarTable["rows"][number]>, box = "") =>
+    setT({ ...t, rows: t.rows.map((r, i) => (i === k ? { ...r, ...patch } : r)) }, box);
   const value = (i: number, patch: { v?: string; r?: string }) =>
     t.fn &&
-    setT({
-      ...t,
-      fn: { ...t.fn, values: t.fn.values.map((v, k) => (k === i ? { ...v, ...patch } : v)) },
-    });
+    setT(
+      {
+        ...t,
+        fn: { ...t.fn, values: t.fn.values.map((v, k) => (k === i ? { ...v, ...patch } : v)) },
+      },
+      `value ${i} ${Object.keys(patch).join()}`,
+    );
   const last = t.rows[t.rows.length - 1]!;
   const box = "h-8 w-16 px-1 text-center text-sm";
   const tap = "h-8 min-w-9 rounded border bg-background px-1 text-sm hover:bg-muted";
@@ -405,7 +424,36 @@ export function TableForm({
         )
       }
     >
-      <div className="overflow-x-auto rounded-md border p-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <Button size="sm" variant="outline" disabled={!past.at} onClick={() => step(-1)}>
+          <Undo2 />
+          Hoàn tác
+        </Button>
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={past.at + 1 >= past.list.length}
+          onClick={() => step(1)}
+        >
+          <Redo2 />
+          Làm lại
+        </Button>
+        {again && (
+          <Button size="sm" variant="outline" onClick={() => setT(again)}>
+            Mở lại bảng vừa đặt để sửa
+          </Button>
+        )}
+        <span className="text-xs text-muted-foreground">Ctrl + Z cũng hoàn tác được.</span>
+      </div>
+      <div
+        className="overflow-x-auto rounded-md border p-3"
+        onKeyDown={(e) => {
+          if (!(e.ctrlKey || e.metaKey) || !/^[zy]$/i.test(e.key)) return;
+          e.preventDefault();
+          e.stopPropagation();
+          step(e.key.toLowerCase() === "y" || e.shiftKey ? 1 : -1);
+        }}
+      >
         <table className="text-sm">
           <tbody>
             <tr>
@@ -419,7 +467,10 @@ export function TableForm({
                     maxLength={60}
                     onFocus={() => setAt(i)}
                     onChange={(e) =>
-                      setT({ ...t, xs: t.xs.map((v, k) => (k === i ? e.target.value : v)) })
+                      setT(
+                        { ...t, xs: t.xs.map((v, k) => (k === i ? e.target.value : v)) },
+                        `x ${i}`,
+                      )
                     }
                   />
                 </td>
@@ -434,7 +485,7 @@ export function TableForm({
                       className="h-8 w-20 px-1 text-sm"
                       value={r.label}
                       maxLength={60}
-                      onChange={(e) => row(k, { label: e.target.value })}
+                      onChange={(e) => row(k, { label: e.target.value }, `name ${k}`)}
                     />
                     {t.rows.length > 1 && (
                       <button
@@ -490,7 +541,9 @@ export function TableForm({
                     className="h-8 w-20 px-1 text-sm"
                     value={t.fn.label}
                     maxLength={60}
-                    onChange={(e) => setT({ ...t, fn: { ...t.fn!, label: e.target.value } })}
+                    onChange={(e) =>
+                      setT({ ...t, fn: { ...t.fn!, label: e.target.value } }, "name fn")
+                    }
                   />
                 </th>
                 {t.xs.map((_, i) => {

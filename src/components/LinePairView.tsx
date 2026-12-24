@@ -4,6 +4,7 @@ import { Line, OrbitControls } from '@react-three/drei';
 import { MathText } from './MathText';
 import type { Vec3 } from '@/lib/geometry';
 import type { OrbitControls as Controls } from 'three-stdlib';
+import { KeepView } from './KeepView';
 import { Minus, Plus, RotateCcw } from 'lucide-react';
 import { Button } from './ui/button';
 import { pairSegments, type PairKind } from '@/lib/line-pairs';
@@ -43,6 +44,7 @@ export default function LinePairView({ kind }: { kind: PairKind }) {
       {kind === 'intersecting' && <mesh position={[0, 0, -0.6]}><sphereGeometry args={[0.065]} /><meshBasicMaterial color={palette.other} /></mesh>}
       <OrbitControls ref={controls} enablePan={false} minDistance={5} maxDistance={18} />
       <InitialView kind={kind} controls={controls} />
+      <KeepView controls={controls} />
     </Canvas>}
     <div ref={planeName} className="pair-math-label pair-plane-label absolute left-0 top-0"><MathText text="$(P)$" /></div>
     <div ref={lineName} className="pair-math-label pair-line-label absolute left-0 top-0"><MathText text="$d$" /></div>

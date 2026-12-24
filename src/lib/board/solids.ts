@@ -62,6 +62,10 @@ const SHAPES: Record<Exclude<SolidKind, "cylinder" | "cone" | "sphere">, Shape> 
       : [],
     inside: x ? [[4, 5]] : [],
   });
+  const quad = (base: P2[]): Shape => {
+    const v = [...up(base, 0), [-0.12, 0.1, 1] as P3];
+    return { ...four([0, 0], true), v: [...v, diagonals(v)] };
+  };
   return {
     tetra: {
       v: [...up(triangle, 0), [0, 0, 1], [0, 0, 0]],
@@ -77,6 +81,19 @@ const SHAPES: Record<Exclude<SolidKind, "cylinder" | "cone" | "sphere">, Shape> 
     },
     pyramid: four([0, 0], true),
     pyra: four(A, false),
+    // any four corners; the sides AD and BC parallel
+    pyrq: quad([
+      [-0.3, 0.66],
+      [-1, -0.42],
+      [0.42, -0.86],
+      [1.05, 0.5],
+    ]),
+    pyrt: quad([
+      [-0.86, 0.62],
+      [-0.86, -0.62],
+      [0.1, -0.62],
+      [1.06, 0.62],
+    ]),
     prism: {
       v: [...up(triangle, 0), ...up(triangle, 1)],
       names: ["A", "B", "C", "A'", "B'", "C'"],
@@ -88,6 +105,27 @@ const SHAPES: Record<Exclude<SolidKind, "cylinder" | "cone" | "sphere">, Shape> 
     cube: box,
   };
 })();
+
+type Flat = keyof typeof SHAPES;
+const isFlat = (k: SolidKind): k is Flat => k in SHAPES;
+/** Where the diagonals of the base ABCD meet. */
+function diagonals(v: readonly P3[]): P3 {
+  const [A, B, C, D] = v as [P3, P3, P3, P3];
+  const [ux, uy, wx, wy] = [C[0] - A[0], C[1] - A[1], D[0] - B[0], D[1] - B[1]];
+  const det = ux * wy - uy * wx;
+  if (Math.abs(det) < 1e-6) return [(A[0] + C[0]) / 2, (A[1] + C[1]) / 2, 0];
+  const t = ((B[0] - A[0]) * wy - (B[1] - A[1]) * wx) / det;
+  return [A[0] + ux * t, A[1] + uy * t, 0];
+}
+/** The corners as they are now, and what is found from them: H under S, O of the base. */
+function cornersOf(o: Pick<Model, "k" | "v">): P3[] {
+  const shape = SHAPES[o.k as Flat];
+  if (!o.v?.length) return shape.v;
+  const v: P3[] = o.v.map((p): P3 => [...p]);
+  if (o.k === "tetra") v.push([v[3]![0], v[3]![1], 0]);
+  else if (shape.v.length > v.length) v.push(diagonals(v));
+  return v;
+}
 
 /** Where a point goes: right, up, and towards the one who looks. */
 function look(o: Pick<Model, "a" | "b">, [x, y, z]: P3): P3 {
@@ -103,16 +141,133 @@ const cross = (a: P3, b: P3, c: P3): P3 => {
   return [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
 };
 
+/** Between the solid as it is looked at and the board: y goes down, turned about its middle. */
+function sheet(o: Model) {
+  const [cz, sz] = [Math.cos(o.z), Math.sin(o.z)];
+  const mid = look(o, [0, 0, o.r[1] / 2]);
+  return {
+    mid,
+    put: ([x, y]: readonly number[]): P2 => {
+      const [u, v] = [x! - mid[0], mid[1] - y!];
+      return [o.c[0] + u * cz - v * sz, o.c[1] + u * sz + v * cz];
+    },
+    from: (x: number, y: number): P2 => {
+      const [dx, dy] = [x - o.c[0], y - o.c[1]];
+      return [mid[0] + dx * cz + dy * sz, mid[1] + dx * sz - dy * cz];
+    },
+  };
+}
+
+/** What can be pulled on a solid: its corners; the edge of the base and the top of a round one. */
+export function solidCorners(o: Model): P2[] {
+  const { put, mid } = sheet(o);
+  const [R, H] = o.r;
+  if (o.k === "sphere") return [put([mid[0] + R, mid[1]])];
+  if (!isFlat(o.k)) return [put([R, 0]), put(look(o, [0, 0, H]))];
+  const n = Math.max(...SHAPES[o.k].faces.flat()) + 1;
+  return cornersOf(o)
+    .slice(0, n)
+    .map(([x, y, z]) => put(look(o, [x * R, y * R, z * H])));
+}
+/**
+ * A corner pulled to (x, y) on the board. Corners of a base stay in the plane of the base, the top
+ * goes up, down and sideways; an edge goes on in its own direction when it is pulled along it.
+ */
+export function pullCorner<T extends Model>(o: T, i: number, x: number, y: number): T {
+  const [R, H] = o.r;
+  if (!isFlat(o.k)) {
+    const { from, put, mid } = sheet(o);
+    const [u, up] = from(x, y);
+    if (o.k === "sphere" || !i) {
+      const r = Math.hypot(u - mid[0], o.k === "sphere" ? up - mid[1] : 0);
+      return { ...o, r: [Math.min(5000, Math.max(12, r)), H] };
+    }
+    const cb = Math.cos(o.b);
+    if (Math.abs(cb) < 0.15) return o;
+    const next = { ...o, r: [R, Math.min(5000, Math.max(12, up / cb))] as P2 };
+    // the base stays where it is
+    const [a, b] = [put([0, 0]), sheet(next).put([0, 0])];
+    return { ...next, c: [o.c[0] + a[0] - b[0], o.c[1] + a[1] - b[1]] };
+  }
+  const { faces } = SHAPES[o.k];
+  const n = Math.max(...faces.flat()) + 1;
+  const v = cornersOf(o).slice(0, n);
+  const at = solidCorners(o);
+  const twin = o.k === "prism" || o.k === "box" || o.k === "cube" ? n / 2 : 0;
+  const box = twin === 4;
+  if (!box) {
+    let near = 9;
+    const goal: P2 = [x, y];
+    for (const f of faces)
+      f.forEach((a, k) => {
+        const b = f[(k + 1) % f.length]!;
+        if (a !== i && b !== i) return;
+        const [p, q] = [at[i]!, at[a === i ? b : a]!];
+        const l = Math.hypot(p[0] - q[0], p[1] - q[1]);
+        if (l < 8) return;
+        const [ux, uy] = [(p[0] - q[0]) / l, (p[1] - q[1]) / l];
+        const t = (goal[0] - q[0]) * ux + (goal[1] - q[1]) * uy;
+        const away = Math.abs((goal[0] - q[0]) * uy - (goal[1] - q[1]) * ux);
+        if (t < 10 || away >= near) return;
+        [near, x, y] = [away, q[0] + ux * t, q[1] + uy * t];
+      });
+  }
+  const [u, up] = sheet(o).from(x, y);
+  const [ca, sa, cb, sb] = [Math.cos(o.a), Math.sin(o.a), Math.cos(o.b), Math.sin(o.b)];
+  const was = v[i]!;
+  const back = (was[0] * sa + was[1] * ca) * R;
+  /** on the ground plan, in the units of the shape */
+  const ground = (along: number, behind: number): P2 => [
+    (along * ca + behind * sa) / R,
+    (-along * sa + behind * ca) / R,
+  ];
+  const top = twin ? i >= twin : i === n - 1;
+  const next = v.map((p): P3 => [...p]);
+  if (top) {
+    const z = Math.abs(cb) < 0.15 || !H ? was[2] : Math.max(0.08, (up - back * sb) / cb / H);
+    const [gx, gy] = o.k === "pyra" || box ? [was[0], was[1]] : ground(u, back);
+    for (let k = twin; k < n; k++) {
+      if (!twin && k !== i) continue;
+      next[k] = [v[k]![0] + gx - was[0], v[k]![1] + gy - was[1], z];
+    }
+  } else {
+    const [gx, gy] = ground(u, Math.abs(sb) < 0.12 ? back : up / sb);
+    const move = (k: number, to: readonly number[]) => {
+      if (twin) {
+        const other = next[k + twin]!;
+        next[k + twin] = [other[0] + to[0]! - v[k]![0], other[1] + to[1]! - v[k]![1], other[2]];
+      }
+      next[k] = [to[0]!, to[1]!, 0];
+    };
+    if (box) {
+      // its base keeps its angles: the two sides from the opposite corner grow or shrink
+      const [K, P, Q] = [v[(i + 2) % 4]!, v[(i + 1) % 4]!, v[(i + 3) % 4]!];
+      const [e, f] = [
+        [P[0] - K[0], P[1] - K[1]],
+        [Q[0] - K[0], Q[1] - K[1]],
+      ] as [P2, P2];
+      const det = e[0] * f[1] - e[1] * f[0];
+      if (Math.abs(det) < 1e-6) return o;
+      const [dx, dy] = [gx - K[0], gy - K[1]];
+      const s = Math.max(0.1, (dx * f[1] - dy * f[0]) / det);
+      const t = Math.max(0.1, (e[0] * dy - e[1] * dx) / det);
+      move((i + 1) % 4, [K[0] + e[0] * s, K[1] + e[1] * s]);
+      move((i + 3) % 4, [K[0] + f[0] * t, K[1] + f[1] * t]);
+      move(i, [K[0] + e[0] * s + f[0] * t, K[1] + e[1] * s + f[1] * t]);
+    } else {
+      move(i, [gx, gy]);
+      // SA stays upright
+      if (o.k === "pyra" && i === 0) next[n - 1] = [gx, gy, v[n - 1]![2]];
+    }
+  }
+  const short = (q: number) => Math.round(q * 1e4) / 1e4;
+  return { ...o, v: next.map((p): P3 => [short(p[0]), short(p[1]), short(p[2])]) };
+}
+
 /** Every piece, always the same number in the same order for a kind. */
 export function solidPieces(o: Model): SolidPiece[] {
   const [R, H] = o.r;
-  const [cz, sz] = [Math.cos(o.z), Math.sin(o.z)];
-  const mid = look(o, [0, 0, H / 2]);
-  /** to the board: y goes down, turned about the middle of the solid */
-  const put = ([x, y]: readonly number[]): P2 => {
-    const [u, v] = [x! - mid[0], mid[1] - y!];
-    return [o.c[0] + u * cz - v * sz, o.c[1] + u * sz + v * cz];
-  };
+  const { mid, put } = sheet(o);
   const at = (p: P3) => put(look(o, p));
   const out: Omit<SolidPiece, "o">[] = [];
   const line = (a: P2, b: P2, d: boolean) =>
@@ -175,7 +330,7 @@ export function solidPieces(o: Model): SolidPiece[] {
     }
   } else {
     const shape = SHAPES[o.k];
-    const v = shape.v.map(([x, y, z]): P3 => [x * R, y * R, z * H]);
+    const v = cornersOf(o).map(([x, y, z]): P3 => [x * R, y * R, z * H]);
     const n = shape.faces.reduce((m, f) => Math.max(m, ...f), 0) + 1;
     const heart = v
       .slice(0, n)
@@ -228,6 +383,8 @@ const START: Record<SolidKind, P2> = {
   tetra: [-0.38, 0.36],
   pyramid: [0.42, 0.36],
   pyra: [0.42, 0.36],
+  pyrq: [0.1, 0.36],
+  pyrt: [-0.35, 0.36],
   prism: [-0.38, 0.34],
   box: [0.4, 0.36],
   cube: [0.4, 0.36],

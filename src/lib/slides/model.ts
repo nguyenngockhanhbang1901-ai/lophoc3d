@@ -384,6 +384,8 @@ export function patchFor(e: SlideElement, patch: ElementPatch): ElementPatch {
       next.rich = richWithText(e.rich, next.text);
   }
   if (next.table) next.text = tableText(next.table);
+  // another model is seen from its own side
+  if (e.view && !("view" in next) && ("modelId" in next || "src" in next)) next.view = undefined;
   if (e.rich && !("rich" in next)) {
     const drop = RUN_KEYS.filter(([k]) => k in next).map(([, r]) => r);
     if (drop.length) next.rich = withoutRunFormat(next.rich ?? e.rich, drop);

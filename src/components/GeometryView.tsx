@@ -5,6 +5,7 @@ import { MathText } from './MathText';
 import { PlaneNamePosition, placeLabel } from './PlaneNamePosition';
 import { CanvasTexture, SRGBColorSpace, Vector3, type Group, type PerspectiveCamera } from 'three';
 import type { OrbitControls as Controls, Line2 } from 'three-stdlib';
+import { KeepView } from './KeepView';
 import { Button } from '@/components/ui/button';
 import { Plus, Minus, RotateCcw, Maximize, Play, Pause } from 'lucide-react';
 import { containedLinePoints, nameAnchors, animatedLine, advanceMotion, motionIsValid, lineSegment, segmentInsidePlane, splitByVisibility, CAMERA_VIEWS, CAMERA_TARGETS, type CaseIndex, type MotionSpeed, type Segment, type Vec3 } from '@/lib/geometry';
@@ -83,6 +84,7 @@ function Scene({ index, playing, speed, resetVersion, palette, controls, onReady
     {index === 0 && <group ref={marker}><mesh><sphereGeometry args={[0.07,16,16]} /><meshBasicMaterial color={palette.foreground} /></mesh>{!names && <Label text="M" position={[0.35,0.12,0]} color={palette.foreground} />}</group>}
     {index === 2 && ([['A', pointA], ['B', pointB]] as const).map(([name, ref]) => <group key={name} ref={ref}><mesh><sphereGeometry args={[0.07,16,16]} /><meshBasicMaterial color={palette.foreground} /></mesh>{!names && <Label text={name} position={[0,0.42,0]} color={palette.foreground} size={1.5} />}</group>)}
     <OrbitControls ref={controls} enablePan={false} minDistance={4} maxDistance={16} maxPolarAngle={Math.PI} />
+    <KeepView controls={controls} />
   </>;
 }
 /** `lineToken` names the CSS colour token for line d and its label (default `--line`). */

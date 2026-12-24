@@ -1,33 +1,68 @@
 // "Dựng hình" (pure): points, lines and circles that hang on one another. Each is an ordinary
 // stroke, so saving, watching, the PDF and the eraser need nothing new; `e` says what it is made
 // from, and settle() puts everything that hangs on a moved point where it belongs.
-import { freeWay, type BoardStroke, type GeoKind } from "./board";
+import { freeWay, isWords, type BoardStroke, type GeoKind } from "./board";
 import { snapPoint } from "./shapes";
 
 type P = [number, number];
 export const GEO_TOOLS = [
-  ["move", "Kéo điểm", "Kéo một điểm, hình dựng từ điểm đó đổi theo"],
+  ["move", "Kéo điểm", "Kéo một điểm hoặc một đỉnh của hình, cái gì dựng từ đó đổi theo"],
   ["pt", "Điểm", "Chạm để đặt điểm; chạm lên đường thì điểm nằm trên đường"],
   ["seg", "Đoạn thẳng", "Chạm hai điểm, hoặc kéo từ điểm này sang điểm kia"],
   ["line", "Đường thẳng", "Chạm hai điểm, hoặc kéo từ điểm này sang điểm kia"],
   ["circ", "Đường tròn", "Chạm tâm rồi chạm một điểm trên đường tròn"],
-  ["mid", "Trung điểm", "Chạm một đoạn thẳng, hoặc chạm hai điểm"],
-  ["par", "Song song", "Chạm một đường rồi chạm điểm nó đi qua"],
-  ["perp", "Vuông góc", "Chạm một đường rồi chạm điểm nó đi qua"],
+  ["mid", "Trung điểm", "Chạm một đoạn thẳng, một cạnh của hình, hoặc chạm hai điểm"],
+  ["par", "Song song", "Chạm một đường hoặc một cạnh, rồi chạm điểm nó đi qua"],
+  ["perp", "Vuông góc", "Chạm một đường hoặc một cạnh, rồi chạm điểm nó đi qua"],
   ["meet", "Giao điểm", "Chạm chỗ hai đường cắt nhau, hoặc chạm lần lượt hai đường"],
 ] as const;
 export type GeoTool = (typeof GEO_TOOLS)[number][0];
+/** What to do next, once the first thing has been tapped. */
+export const nextTap = (tool: GeoTool, waiting: "point" | "line"): string =>
+  tool === "circ"
+    ? "Đã có tâm. Giờ chạm một điểm trên đường tròn"
+    : tool === "meet"
+      ? "Đã chọn một đường (đang tô cam). Giờ chạm đường thứ hai"
+      : tool === "par" || tool === "perp"
+        ? waiting === "line"
+          ? "Đã chọn đường (đang tô cam). Giờ chạm điểm nó đi qua"
+          : `Đã chọn điểm. Giờ chạm đường mà nó ${tool === "par" ? "song song" : "vuông góc"}`
+        : "Đã có điểm thứ nhất. Giờ chạm điểm thứ hai";
 
 const POINTS: readonly GeoKind[] = ["pt", "on", "mid", "meet"];
 const LINES: readonly GeoKind[] = ["seg", "line", "par", "perp"];
 export const isPoint = (s: BoardStroke | undefined) => !!s?.e && POINTS.includes(s.e.k);
-const isLine = (s: BoardStroke | undefined) => !!s?.e && LINES.includes(s.e.k);
+/** A straight side of a ready figure or of a solid, a line straightened by holding the pen. */
+const isSide = (s: BoardStroke | undefined): s is BoardStroke & { s: 1 } =>
+  !!s && !s.e && !!s.s && s.p.length === 4 && s.t === undefined && s.x === undefined;
+const isLine = (s: BoardStroke | undefined) => isSide(s) || (!!s?.e && LINES.includes(s.e.k));
 const isPath = (s: BoardStroke | undefined) => isLine(s) || s?.e?.k === "circ";
 
 type Get = (id: string) => BoardStroke | undefined;
+/** A figure drawn in one go (a triangle) is many sides: "id#0" is the first of them. */
+const sidesOf = (s: BoardStroke): BoardStroke[] => {
+  if (isSide(s)) return [s];
+  if (s.e || !s.s || isWords(s) || s.p.length < 6 || s.p.length > 24) return [];
+  return Array.from({ length: s.p.length / 2 - 1 }, (_, i) => ({
+    ...s,
+    id: `${s.id}#${i}`,
+    p: s.p.slice(2 * i, 2 * i + 4),
+  }));
+};
+const withSides =
+  (get: Get): Get =>
+  (id) => {
+    const [own, i] = id.split("#") as [string, string?];
+    const s = get(own);
+    return i === undefined || !s ? s : sidesOf(s)[Number(i)];
+  };
 const at = (s: BoardStroke | undefined): P | null => (s ? [s.p[0]!, s.p[1]!] : null);
 /** A point and the way a line goes: from end to end for one through two points, else one long. */
 function lineOf(s: BoardStroke | undefined, get: Get): { a: P; d: P; two: boolean } | null {
+  if (isSide(s)) {
+    const [a, b, c, d] = s.p as [number, number, number, number];
+    return { a: [a, b], d: [c - a, d - b], two: true };
+  }
   if (!s?.e || !isLine(s)) return null;
   const [x, y] = s.e.of;
   if (s.e.k === "seg" || s.e.k === "line") {
@@ -100,7 +135,7 @@ function onto(
   if (!l) return null;
   const n = l.d[0] ** 2 + l.d[1] ** 2 || 1;
   let v = ((x - l.a[0]) * l.d[0] + (y - l.a[1]) * l.d[1]) / n;
-  if (s!.e!.k === "seg") v = Math.min(1, Math.max(0, v));
+  if (!s!.e || s!.e.k === "seg") v = Math.min(1, Math.max(0, v));
   return { v, p: [l.a[0] + l.d[0] * v, l.a[1] + l.d[1] * v] };
 }
 
@@ -130,6 +165,13 @@ function waysFrom(id: string, p: P, get: Get, all: readonly BoardStroke[]): numb
     if (e.k === "seg" && e.of[0] === id) out.push(a);
     else if (e.k === "seg" && e.of[1] === id) out.push(a + Math.PI);
     else out.push(a, a + Math.PI);
+  }
+  // on a side of a ready figure: clear of it, and of the letter at its end
+  for (const ref of own?.of ?? []) {
+    const side = get(ref);
+    if (!isSide(side)) continue;
+    const a = Math.atan2(side.p[3]! - side.p[1]!, side.p[2]! - side.p[0]!);
+    out.push(a, a + Math.PI);
   }
   // the middle of two points: on the line between them
   if (own?.k === "mid") {
@@ -257,7 +299,7 @@ export function settle(
   const given = new Map(changed.map((s) => [s.id, s]));
   const done = new Map<string, BoardStroke>();
   const busy = new Set<string>();
-  const get: Get = (id) => {
+  const get: Get = withSides((id) => {
     const had = done.get(id);
     if (had) return had;
     let s = given.get(id) ?? was.get(id);
@@ -279,7 +321,7 @@ export function settle(
     if (p && (p.length !== s.p.length || p.some((v, i) => v !== s!.p[i]))) s = { ...s, p };
     done.set(id, s);
     return s;
-  };
+  });
   return strokes.flatMap((s) => {
     const next = get(s.id)!;
     return given.has(s.id) || next !== s ? [next] : [];
@@ -315,9 +357,12 @@ export function pointNear(
   }
   return best;
 }
-function pathsNear(strokes: readonly BoardStroke[], x: number, y: number, reach = 13) {
-  const get: Get = (id) => strokes.find((s) => s.id === id);
+const finder = (strokes: readonly BoardStroke[]): Get =>
+  withSides((id) => strokes.find((s) => s.id === id));
+function pathsNear(strokes: readonly BoardStroke[], x: number, y: number, reach = 17) {
+  const get = finder(strokes);
   return strokes
+    .flatMap((v) => (v.e ? [v] : sidesOf(v)))
     .flatMap((s) => {
       if (!isPath(s)) return [];
       const o = onto(s, get, x, y);
@@ -328,9 +373,9 @@ function pathsNear(strokes: readonly BoardStroke[], x: number, y: number, reach 
     .map((v) => v.s);
 }
 const LETTERS: Partial<Record<GeoKind, string>> = { mid: "MNPQ", meet: "IKHO" };
-function nextName(strokes: readonly BoardStroke[], k: GeoKind): string {
+function nextName(strokes: readonly BoardStroke[], k: GeoKind, first = LETTERS[k] ?? ""): string {
   const used = new Set(strokes.map((s) => s.t));
-  const all = `${LETTERS[k] ?? ""}ABCDEFGHIKLMNPQRSTUV`;
+  const all = `${first}ABCDEFGHIKLMNPQRSTUV`;
   for (const l of all) if (!used.has(l)) return l;
   for (let i = 1; ; i++) for (const l of "ABCDEFGH") if (!used.has(`${l}${i}`)) return `${l}${i}`;
 }
@@ -343,6 +388,9 @@ function newPoint(
   x: number,
   y: number,
   ink: GeoInk,
+  /** at a corner that has its letter: only what other lines hang on */
+  plain = false,
+  letters?: string,
 ): BoardStroke[] {
   const id = ink.newId();
   const out: BoardStroke[] = [
@@ -350,17 +398,17 @@ function newPoint(
       id,
       p: [half(x), half(y)],
       c: ink.c,
-      w: Math.max(10, ink.w * 2.4),
+      w: plain ? ink.w : Math.max(10, ink.w * 2.4),
       e: { k, of, ...(v ? { v } : {}) },
     },
   ];
-  if (ink.names)
+  if (ink.names && !plain)
     out.push({
       id: ink.newId(),
       p: [half(x + 7.5), half(y - 32)],
       c: ink.c,
       w: 26,
-      t: nextName(strokes, k),
+      t: nextName(strokes, k, letters),
       e: { k: "name", of: [id] },
     });
   return out;
@@ -369,8 +417,23 @@ function newPoint(
 function pointAt(strokes: readonly BoardStroke[], x: number, y: number, ink: GeoInk) {
   const had = pointNear(strokes, x, y);
   if (had) return { id: had.id, add: [] as BoardStroke[] };
-  const get: Get = (id) => strokes.find((s) => s.id === id);
-  const [a, b] = pathsNear(strokes, x, y);
+  const get = finder(strokes);
+  // a corner of a ready figure, a solid
+  const near = pathsNear(strokes, x, y);
+  for (const s of near) {
+    if (!isSide(s)) continue;
+    for (const end of [0, 1]) {
+      const [u, v] = [s.p[2 * end]!, s.p[2 * end + 1]!];
+      if (Math.hypot(u - x, v - y) > 17) continue;
+      const lettered = strokes.some(
+        (t) =>
+          t.t !== undefined && t.t.length < 4 && Math.hypot(t.p[0]! + 8 - u, t.p[1]! + 17 - v) < 34,
+      );
+      const add = newPoint(strokes, "on", [s.id], [end], u, v, ink, lettered);
+      return { id: add[0]!.id, add };
+    }
+  }
+  const [a, b] = near;
   if (a && b) {
     const all = meets(a, b, get);
     const d = all.map((p) => Math.hypot(p[0] - x, p[1] - y));
@@ -380,9 +443,15 @@ function pointAt(strokes: readonly BoardStroke[], x: number, y: number, ink: Geo
       return { id: add[0]!.id, add };
     }
   }
-  const o = a && onto(a, get, x, y);
+  let o = a ? onto(a, get, x, y) : null;
+  // near the middle of a side: exactly there
+  if (o && a && isSide(a)) {
+    const long = Math.hypot(a.p[2]! - a.p[0]!, a.p[3]! - a.p[1]!);
+    if (Math.abs(o.v - 0.5) * long < 9)
+      o = { v: 0.5, p: [(a.p[0]! + a.p[2]!) / 2, (a.p[1]! + a.p[3]!) / 2] };
+  }
   const add = o
-    ? newPoint(strokes, "on", [a.id], [o.v], ...o.p, ink)
+    ? newPoint(strokes, "on", [a!.id], [o.v], ...o.p, ink)
     : newPoint(strokes, "pt", [], undefined, ...snapPoint(strokes, x, y), ink);
   return { id: add[0]!.id, add };
 }
@@ -420,7 +489,7 @@ function oneTap(
   y: number,
   ink: GeoInk,
 ): { add: BoardStroke[]; pending: string[] } {
-  const get: Get = (id) => strokes.find((s) => s.id === id);
+  const get = finder(strokes);
   const wait = pending.filter((id) => get(id));
   /** a line or circle, drawn where it belongs */
   const path = (k: GeoKind, of: string[], before: BoardStroke[]): BoardStroke[] => {
@@ -433,7 +502,7 @@ function oneTap(
       e: { k, of },
     };
     const all = [...strokes, ...before, s];
-    const p = place(s, (id) => all.find((v) => v.id === id));
+    const p = place(s, finder(all));
     return p ? [{ ...s, p }] : [];
   };
   if (tool === "pt") return { add: pointAt(strokes, x, y, ink).add, pending: [] };
@@ -451,8 +520,18 @@ function oneTap(
       return newPoint(all, "mid", [a, b], undefined, (p[0] + q[0]) / 2, (p[1] + q[1]) / 2, ink);
     };
     const near = pointNear(strokes, x, y);
-    const seg = pathsNear(strokes, x, y).find((s) => s.e!.k === "seg");
-    if (!wait.length && !near && seg)
+    const seg = pathsNear(strokes, x, y).find((s) => !s.e || s.e.k === "seg");
+    // tapped at its end: a point is meant, not the side
+    const end =
+      isSide(seg) && [0, 2].some((i) => Math.hypot(seg.p[i]! - x, seg.p[i + 1]! - y) < 17);
+    if (!wait.length && !near && isSide(seg) && !end) {
+      const [u, v] = [(seg.p[0]! + seg.p[2]!) / 2, (seg.p[1]! + seg.p[3]!) / 2];
+      return {
+        add: newPoint(strokes, "on", [seg.id], [0.5], u, v, ink, false, "MNPQ"),
+        pending: [],
+      };
+    }
+    if (!wait.length && !near && seg?.e)
       return { add: middle(seg.e!.of[0]!, seg.e!.of[1]!, []), pending: [] };
     const now = pointAt(strokes, x, y, ink);
     const first = wait[0];
@@ -463,7 +542,7 @@ function oneTap(
   if (tool === "meet") {
     const near = pathsNear(strokes, x, y);
     const first = get(wait[0] ?? "");
-    const pair = first ? [first, near.find((s) => s !== first)] : [near[0], near[1]];
+    const pair = first ? [first, near.find((s) => s.id !== first.id)] : [near[0], near[1]];
     if (!pair[0]) return { add: [], pending: [] };
     if (!pair[1]) return { add: [], pending: [pair[0].id] };
     const [a, b] = pair as [BoardStroke, BoardStroke];
@@ -510,7 +589,7 @@ function oneTap(
       e: { k: "right", of: [s.id] },
     };
     const all = [...strokes, ...before, s, mark];
-    const p = place(mark, (id) => all.find((v) => v.id === id));
+    const p = place(mark, finder(all));
     return p ? [s, { ...mark, p }] : made;
   }
 }

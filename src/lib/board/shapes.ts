@@ -283,6 +283,8 @@ export const FIGURES = [
   ["tetra", "Tứ diện, chóp S.ABC", "khoi"],
   ["pyramid", "Chóp đều S.ABCD", "khoi"],
   ["pyra", "Chóp S.ABCD, SA ⊥ đáy", "khoi"],
+  ["pyrq", "Chóp S.ABCD, đáy tứ giác thường", "khoi"],
+  ["pyrt", "Chóp S.ABCD, đáy hình thang", "khoi"],
   ["prism", "Lăng trụ tam giác", "khoi"],
   ["box", "Hình hộp chữ nhật", "khoi"],
   ["cube", "Hình lập phương", "khoi"],

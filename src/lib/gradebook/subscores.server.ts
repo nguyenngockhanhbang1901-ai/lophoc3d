@@ -5,6 +5,7 @@
 // value each column with sub-scores shows (stored in gb_scores, so the SMAS export, the homeroom
 // evaluation and every other reader keep reading one mark per column).
 import { examDb } from "@/lib/exam/db.server";
+import { everyRow } from "@/lib/exam/rows";
 import { bonusTotals, examBonuses } from "@/lib/exam/counted.server";
 import { periodRange, vnToday } from "@/lib/homeroom/periods";
 import {
@@ -44,21 +45,27 @@ export interface BookRef {
 type SubMap = Map<string, Map<string, SubCell[]>>;
 
 export async function loadSubs(bookId: string, studentIds?: string[]): Promise<SubMap> {
-  let q = examDb()
-    .from("gb_subscores")
-    .select("student_id,column_key,slot,num,green")
-    .eq("book_id", bookId);
-  if (studentIds) q = q.in("student_id", studentIds);
-  const { data, error } = await q;
-  if (error) throw new Error("Không tải được điểm phụ");
-  const out: SubMap = new Map();
-  for (const r of (data ?? []) as {
+  const data = await everyRow<{
     student_id: string;
     column_key: string;
     slot: number;
     num: number | string;
     green: boolean;
-  }[]) {
+  }>(
+    () => {
+      const q = examDb()
+        .from("gb_subscores")
+        .select("student_id,column_key,slot,num,green")
+        .eq("book_id", bookId);
+      return studentIds ? q.in("student_id", studentIds) : q;
+    },
+    "student_id",
+    "column_key",
+    "slot",
+  );
+  if (!data) throw new Error("Không tải được điểm phụ");
+  const out: SubMap = new Map();
+  for (const r of data) {
     const byCol = out.get(r.student_id) ?? new Map<string, SubCell[]>();
     out.set(r.student_id, byCol);
     byCol.set(r.column_key, [

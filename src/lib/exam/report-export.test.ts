@@ -94,9 +94,7 @@ it("writes the four report sheets, cancelled attempts included", async () => {
     "Vi phạm và mất mạng",
   ]);
   const [summary, attempts, edits, incidents] = written.sheets.map((s) => s.data);
-  expect(summary![1]).toEqual(
-    expect.arrayContaining(["Nguyễn Văn An", 2, 1, 7.5, "Nộp bình thường"]),
-  );
+  expect(summary![1]).toEqual(expect.arrayContaining(["Nguyễn Văn An", 2, 1, 7.5, "Đã nộp bài"]));
   expect(summary![2]).toContain("Chưa làm");
   expect(attempts).toHaveLength(3);
   expect(attempts![1]).toContain("Hủy do sửa đáp án");

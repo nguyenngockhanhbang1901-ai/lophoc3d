@@ -340,10 +340,7 @@ export function ExamAssignments({ userId }: { userId: string }) {
                 <th className="p-2">Đóng</th>
                 <th className="p-2 whitespace-nowrap">Thời lượng</th>
                 <th className="p-2 whitespace-nowrap">Trạng thái</th>
-                <th className="p-2" title="Đã nộp / đã vào / sĩ số">
-                  Nộp / vào /<br />
-                  sĩ số
-                </th>
+                <th className="p-2 whitespace-nowrap">Học sinh</th>
                 <th className="p-2" />
               </tr>
             </thead>
@@ -465,7 +462,23 @@ export function ExamAssignments({ userId }: { userId: string }) {
                     </span>
                   </td>
                   <td className="p-2 whitespace-nowrap">
-                    {a.finishedCount} / {a.startedCount} / {a.studentCount}
+                    <div className="font-medium">
+                      Đã nộp {a.finishedCount}/{a.studentCount} em
+                    </div>
+                    <div className="text-xs text-muted-foreground">
+                      {[
+                        a.workingCount > 0 && `${a.workingCount} em đang làm`,
+                        a.startedCount - a.finishedCount - a.workingCount > 0 &&
+                          `${a.startedCount - a.finishedCount - a.workingCount} em bị hủy bài`,
+                        a.studentCount > a.startedCount &&
+                          a.state !== "scheduled" &&
+                          `${a.studentCount - a.startedCount} em chưa vào làm`,
+                      ]
+                        .filter(Boolean)
+                        .map((t) => (
+                          <div key={String(t)}>{t}</div>
+                        ))}
+                    </div>
                   </td>
                   <td className="p-2">
                     <div className="flex w-[15rem] flex-wrap justify-end gap-1">
@@ -1613,7 +1626,7 @@ function Results({ assignment }: { assignment: AssignmentSummary }) {
               variant="outline"
               onClick={() => setSelected(new Set(waiting.map((r) => r.studentId)))}
             >
-              Chọn {waiting.length} em đang chờ cấp quyền
+              Chọn {waiting.length} em cần cho thi lại
             </Button>
           )}
           {selected.size > 0 && (
@@ -1722,7 +1735,7 @@ function Results({ assignment }: { assignment: AssignmentSummary }) {
                             )}
                           </>
                         ) : (
-                          <span className="text-muted-foreground">Chưa làm</span>
+                          <span className="text-muted-foreground">Chưa vào làm</span>
                         )}
                         {r.grant ? (
                           <div className="text-xs text-green-700">
@@ -1742,9 +1755,7 @@ function Results({ assignment }: { assignment: AssignmentSummary }) {
                             </button>
                           </div>
                         ) : (
-                          r.waiting && (
-                            <div className="text-xs text-amber-700">Chờ cấp quyền: {r.waiting}</div>
-                          )
+                          r.waiting && <div className="text-xs text-amber-700">{r.waiting}</div>
                         )}
                       </td>
                       <td className="p-2 font-mono text-xs">{last?.code ?? ""}</td>

@@ -6,6 +6,7 @@ import {
   type KeyboardEvent,
   type PointerEvent,
 } from "react";
+import { Move } from "lucide-react";
 import {
   HANDLES,
   moveBox,
@@ -19,7 +20,7 @@ import {
 import { groupShift } from "@/lib/slides/group";
 import type { Box, Slide, SlideElement } from "@/lib/slides/types";
 import { isTextElement } from "@/lib/slides/fit";
-import { SlideCanvas, textStyle } from "./SlideCanvas";
+import { SlideCanvas, textStyle, type ModelWork } from "./SlideCanvas";
 
 type Drag = {
   id: string;
@@ -65,6 +66,7 @@ export function SlideStage({
   onGroup,
   onMoveGroup,
   onDeleteGroup,
+  onModel,
 }: {
   slide: Slide;
   selectedId: string | null;
@@ -83,6 +85,8 @@ export function SlideStage({
   onGroup?: (ids: string[]) => void;
   onMoveGroup?: (dx: number, dy: number) => void;
   onDeleteGroup?: () => void;
+  /** a chosen model was turned or drawn on */
+  onModel?: ModelWork;
 }) {
   const wrap = useRef<HTMLDivElement>(null);
   const drag = useRef<Drag | null>(null);
@@ -114,6 +118,12 @@ export function SlideStage({
         }
       : slide;
   const shown = many ? null : (drawn.elements.find((e) => e.id === selectedId) ?? null);
+
+  /** a chosen model takes the mouse itself: it turns; it is moved by its frame and its grip */
+  const worked =
+    onModel && shown?.type === "model3d" && (shown.modelId || shown.src)
+      ? { id: shown.id, work: onModel }
+      : null;
 
   useEffect(() => {
     const el = editRequest ? slide.elements.find((e) => e.id === editRequest) : undefined;
@@ -230,6 +240,7 @@ export function SlideStage({
     if (e.button !== 0) return;
     const target = e.target as HTMLElement;
     if (target.closest(".slide-inline-editor")) return;
+    if (worked && target.closest(".slide-el[data-live] .slide-model3d")) return;
     wrap.current?.focus({ preventScroll: true });
     const handle = target.closest<HTMLElement>("[data-handle]")?.dataset["handle"] as
       Handle | undefined;
@@ -358,6 +369,7 @@ export function SlideStage({
       onDoubleClick={(e) => {
         const target = e.target as HTMLElement;
         if (target.closest(".slide-inline-editor")) return;
+        if (worked && target.closest(".slide-el[data-live] .slide-model3d")) return;
         const id =
           target.closest(".slide-selection") && selected
             ? selected.id
@@ -367,7 +379,7 @@ export function SlideStage({
       }}
       onKeyDown={onKeyDown}
     >
-      <SlideCanvas slide={drawn} edit {...(numbers ? { numbers } : {})}>
+      <SlideCanvas slide={drawn} edit live={worked} {...(numbers ? { numbers } : {})}>
         {drawn.elements
           .filter((el) => el.custom)
           .map((el) => (
@@ -384,8 +396,14 @@ export function SlideStage({
             className="slide-selection"
             data-testid="slide-selection"
             data-custom={shown.custom ? "true" : undefined}
+            data-live={worked ? "true" : undefined}
             style={boxStyle(shown)}
           >
+            {worked && (
+              <span className="slide-grip" data-low={shown.y < 6 || undefined}>
+                <Move size={13} /> Kéo ở đây để di chuyển · kéo trong hình để xoay
+              </span>
+            )}
             {HANDLES.map((h) => (
               <span key={h} className="slide-handle" data-handle={h} aria-hidden="true" />
             ))}

@@ -32,15 +32,16 @@
   touch-action: manipulation;
 }
 .calc[data-model="880"] {
-  --body: #cfd8e3;
-  --edge: #9fb0c3;
-  --fn: #45546a;
+  /* pale words on a dark body: small print is still read on a projector */
+  --body: #14213d;
+  --edge: #0b1428;
+  --fn: #dbe4f3;
+  --fn-ink: #0b1428;
   --num: #ffffff;
-  --lcd: #f7f9f6;
-  --shift: #92400e;
-  --alpha: #9f1239;
-  --third: #075985;
-  color: #1e293b;
+  --num-ink: #0b1428;
+  --lcd: #f4f8ee;
+  --shift: #ffd23f;
+  color: #ffffff;
 }
 .calc header {
   display: flex;
@@ -674,7 +675,7 @@
   outline: calc(2 * var(--u)) solid #fff;
 }
 .calc[data-model="880"] .calc-key[data-on] > span {
-  outline-color: #0f172a;
+  outline-color: #ffffff;
 }
 .calc-key:hover > span {
   filter: brightness(1.08);

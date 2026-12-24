@@ -22,6 +22,12 @@ import { VarTableView } from "./VarTableView";
 import { modelName } from "@/lib/slides/model-library";
 import { GraphView } from "./GraphView";
 import { ModelView } from "./ModelView";
+import type { ModelLook } from "../KeepView";
+import { SOLID_PREFIX } from "@/lib/slides/model-library";
+import type { SolidExtra } from "@/lib/solids/extras";
+
+/** what the teacher did to a model on the slide itself */
+export type ModelWork = (id: string, patch: { view: ModelLook } | { solid: SolidExtra }) => void;
 import "./slides.css";
 
 /** Text size in cqw: stored px of a 1280px slide, times the editor's fit factor. */
@@ -306,6 +312,7 @@ export function ElementView({
   shown,
   lite = false,
   still,
+  work,
 }: {
   el: SlideElement;
   visible: boolean;
@@ -313,6 +320,8 @@ export function ElementView({
   number?: number;
   /** thumbnails: a 3D model is only a labelled box (no 3D scene is started) */
   lite?: boolean;
+  /** the model chosen in the editor: it can be turned and drawn on */
+  work?: ModelWork | undefined;
   /** printing: the picture standing in for a 3D model */
   still?: string | undefined;
   /** "Từng đoạn": how many paragraphs are on screen (all when undefined) */
@@ -345,6 +354,7 @@ export function ElementView({
       data-type={el.type}
       data-hidden={visible ? undefined : "true"}
       data-edit={edit ? "true" : undefined}
+      data-live={work ? "true" : undefined}
       style={{
         left: `${el.x}%`,
         top: `${el.y}%`,
@@ -388,7 +398,18 @@ export function ElementView({
         ) : lite ? (
           <div className="slide-lite-model">{modelName(el.modelId)}</div>
         ) : visible || edit ? (
-          <ModelView id={el.modelId} src={el.src} solid={el.solid} />
+          <ModelView
+            id={el.modelId}
+            src={el.src}
+            solid={el.solid}
+            view={el.view}
+            {...(work && {
+              onView: (view: ModelLook) => work(el.id, { view }),
+              ...(el.modelId?.startsWith(SOLID_PREFIX) && {
+                onSolid: (solid: SolidExtra) => work(el.id, { solid }),
+              }),
+            })}
+          />
         ) : null
       ) : edit ? (
         <div className="slide-placeholder">Chọn {modelName(undefined).toLowerCase()}</div>
@@ -412,6 +433,7 @@ export function SlideCanvas({
   children,
   lite = false,
   stills,
+  live,
 }: {
   slide: Slide;
   step?: number;
@@ -423,6 +445,8 @@ export function SlideCanvas({
   lite?: boolean;
   /** printing: pictures of the 3D models, by element id (stills.tsx) */
   stills?: ReadonlyMap<string, string> | undefined;
+  /** the model being worked on in the editor */
+  live?: { id: string; work: ModelWork } | null;
 }) {
   const shown = edit ? null : visibleIds(slide, step);
   const parts = edit ? null : shownParagraphs(slide, step);
@@ -443,6 +467,7 @@ export function SlideCanvas({
           shown={parts?.get(el.id)}
           lite={lite}
           still={stills?.get(el.id)}
+          {...(live?.id === el.id && { work: live.work })}
           {...(numbers?.has(el.id) ? { number: numbers.get(el.id) as number } : {})}
         />
       ))}

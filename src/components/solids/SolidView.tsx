@@ -9,6 +9,7 @@ import { Line, OrbitControls } from "@react-three/drei";
 import type { Line2, OrbitControls as Controls } from "three-stdlib";
 import { Eraser, Minus, PenLine, Plus, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { KeepView } from "@/components/KeepView";
 import { MathText } from "@/components/MathText";
 import { screenPoint, placeAt } from "@/components/PlaneNamePosition";
 import { applyExtras, type SolidExtra } from "@/lib/solids/extras";
@@ -502,6 +503,7 @@ export default function SolidView({
             maxDistance={radius * 8}
             onChange={() => setInk((cur) => (cur.length ? [] : cur))}
           />
+          <KeepView controls={controls} />
           <ScreenBridge api={screen} controls={controls} />
           <Ready onReady={() => setReady(true)} />
         </Canvas>

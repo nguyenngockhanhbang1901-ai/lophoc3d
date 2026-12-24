@@ -129,7 +129,7 @@ export function FigureMenu({
       </label>
       <label>
         <input type="checkbox" checked={extra} onChange={(e) => onExtra(e.target.checked)} />
-        Hình chóp vẽ cả đường cao, đường chéo đáy
+        Hình chóp vẽ cả đường cao (SO), đường chéo đáy
       </label>
       <h3>Hình của tôi</h3>
       {error && <p className="error-note">{error}</p>}
@@ -166,9 +166,10 @@ export function FigureMenu({
         </div>
       )}
       <p>
-        Chọn hình, đổi tên đỉnh ở thanh bên dưới nếu cần, rồi kéo trên bảng. Vẽ tay bằng bút: vẽ
-        xong giữ yên bút 1 giây, web chỉnh thành đường thẳng, đường tròn, elip, cung tròn, tam giác,
-        tứ giác.
+        Chọn hình, đổi tên đỉnh ở thanh bên dưới nếu cần, rồi chạm hoặc kéo trên bảng. Vẽ xong, kéo
+        các chấm xanh lá để kéo dài, thu ngắn cạnh; ưng ý thì bấm Lưu hình. Hình mẫu ở đây không bị
+        đổi theo. Vẽ tay bằng bút: vẽ xong giữ yên bút 1 giây, web chỉnh thành đường thẳng, đường
+        tròn, elip, cung tròn, tam giác, tứ giác.
       </p>
     </div>
   );

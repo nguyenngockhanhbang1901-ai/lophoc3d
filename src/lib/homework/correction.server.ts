@@ -12,6 +12,7 @@ import {
 import type { AttemptRow } from "@/lib/exam/attempt.server";
 import { NO_SCORE } from "@/lib/exam/counted.server";
 import { examDb } from "@/lib/exam/db.server";
+import { everyRow } from "@/lib/exam/rows";
 import { itemLabels, type ReviewQuestion } from "@/lib/exam/review";
 import type { GameQuestion } from "@/lib/slides/game";
 import type { ShowKey } from "./homework";
@@ -42,14 +43,15 @@ export async function correctionExams(
   const out = new Map<string, CorrectionExam>();
   if (!ids.length) return out;
   const db = examDb();
-  let query = db.from("exam_attempts").select("*").in("assignment_id", ids);
-  if (studentId) query = query.eq("student_id", studentId);
-  const [{ data: exams }, { data: attempts, error }] = await Promise.all([
+  const [{ data: exams }, attempts] = await Promise.all([
     db.from("exam_assignments").select("id,title,closes_at,settings").in("id", ids),
-    query,
+    everyRow<AttemptRow>(() => {
+      const query = db.from("exam_attempts").select("*").in("assignment_id", ids);
+      return studentId ? query.eq("student_id", studentId) : query;
+    }, "id"),
   ]);
-  if (error) throw new Error("Không đọc được bài làm của học sinh");
-  const rows = (attempts ?? []) as unknown as AttemptRow[];
+  if (!attempts) throw new Error("Không đọc được bài làm của học sinh");
+  const rows = attempts;
   for (const e of (exams ?? []) as {
     id: string;
     title: string;

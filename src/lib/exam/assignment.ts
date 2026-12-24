@@ -164,8 +164,8 @@ export type AttemptStatus =
   "in_progress" | "submitted" | "timeout" | "violation" | "cancelled_network" | "cancelled_edit";
 export const ATTEMPT_LABEL: Record<AttemptStatus, string> = {
   in_progress: "Đang làm",
-  submitted: "Nộp bình thường",
-  timeout: "Hết giờ",
+  submitted: "Đã nộp bài",
+  timeout: "Hết giờ, máy tự nộp",
   violation: "Thu bài do vi phạm",
   cancelled_network: "Hủy do mất mạng",
   cancelled_edit: "Hủy do sửa đáp án",
@@ -336,6 +336,32 @@ export function cancelledCounts(
 ): boolean {
   const pick = settings.cancelledScore.picks[attemptId];
   return pick ?? settings.cancelledScore.mode === "keep";
+}
+
+/**
+ * How many of the students given an exam have handed it in, how many have opened it. A paper that
+ * was cancelled is handed in only when its score counts. Who has left the class is not counted.
+ */
+export function examCounts(
+  settings: AssignmentSettings,
+  students: readonly string[],
+  attempts: readonly { id: string; student_id: string; status: AttemptStatus }[],
+) {
+  const own = new Set(students);
+  const mine = attempts.filter((a) => own.has(a.student_id));
+  const handed = mine.filter(
+    (a) =>
+      ["submitted", "timeout", "violation"].includes(a.status) ||
+      (a.status === "cancelled_network" && cancelledCounts(settings, a.id)),
+  );
+  const people = (list: typeof mine) => new Set(list.map((a) => a.student_id)).size;
+  return {
+    studentCount: own.size,
+    startedCount: people(mine),
+    finishedCount: people(handed),
+    /** taking it right now */
+    workingCount: people(mine.filter((a) => a.status === "in_progress")),
+  };
 }
 
 /**
