@@ -5,7 +5,6 @@ import {
   PHOTO,
   PRINT,
   SOFT,
-  WIDTH,
   layoutPaper,
   type Heading,
   type Measure,
@@ -33,7 +32,7 @@ export const fontsReady = () =>
 const SCALE = 1.3;
 export async function paint(sheet: Sheet1, photo: Blob): Promise<HTMLCanvasElement> {
   const c = document.createElement("canvas");
-  c.width = Math.round(WIDTH * SCALE);
+  c.width = Math.round(sheet.w * SCALE);
   c.height = Math.round(sheet.h * SCALE);
   const g = c.getContext("2d")!;
   g.fillStyle = "#fff";
@@ -80,7 +79,7 @@ export async function paperPdf(
     const jpg = await doc.embedJpg(new Uint8Array(await blob.arrayBuffer()));
     // as wide as an A4 sheet lying on its side is tall: comfortable to print and to read
     const w = 595;
-    const h = (w * sheet.h) / WIDTH;
+    const h = (w * sheet.h) / sheet.w;
     doc.addPage([w, h]).drawImage(jpg, { x: 0, y: 0, width: w, height: h });
   }
   return doc.save();

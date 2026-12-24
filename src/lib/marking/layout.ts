@@ -41,6 +41,8 @@ export interface Sheet1 {
   /** height above the photo (first page only) */
   head: number;
   photoH: number;
+  /** width: without the margin when nothing is written there */
+  w: number;
   h: number;
   shapes: Shape[];
 }
@@ -194,16 +196,18 @@ export function layoutPaper(
 
   const total = paperTotal(paper, items);
   /** nothing given yet: the box stays empty for the teacher */
-  const open = paper.status !== "done" && !byHand(paper) && !paper.results.length;
+  const W = paper.scan && !paper.results.length ? PHOTO : WIDTH;
+  const open =
+    paper.base === undefined && paper.status !== "done" && !byHand(paper) && !paper.results.length;
   return paper.pages.map((page, n) => {
     const shapes: Shape[] = [];
     const photoH = (page.h / page.w) * PHOTO;
     let top = 0;
     if (n === 0) {
-      const lines = wrap(paper.comment, WIDTH - 640, (s) => measure(s, 30, true, false));
+      const lines = wrap(paper.comment, W - 640, (s) => measure(s, 30, true, false));
       top = Math.max(168, 62 + lines.length * 33 + 16);
       const line = (d: string) => shapes.push({ t: "path", d, color: "#374151", w: 1.6 });
-      line(`M8 8H${WIDTH - 8}V${top - 8}H8Z M230 8V${top - 8} M610 8V${top - 8}`);
+      line(`M8 8H${W - 8}V${top - 8}H8Z M230 8V${top - 8} M610 8V${top - 8}`);
       const small = (x: number, s: string) =>
         shapes.push({ t: "text", x, y: 36, s, size: 19, color: INK, hand: false });
       small(22, "Điểm");
@@ -362,6 +366,6 @@ export function layoutPaper(
       }
       y += 8;
     }
-    return { head: top, photoH, h: Math.max(top + photoH, y + 8), shapes };
+    return { head: top, photoH, w: W, h: Math.max(top + photoH, y + 8), shapes };
   });
 }

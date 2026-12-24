@@ -3,7 +3,7 @@
 // by spotting each paper's printed first page), the mark the teacher typed on each paper is
 // read, every student gets only their own pages, and the marks go to a gradebook column through
 // the same dialog as "Vào điểm hàng loạt".
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useServerFn } from "@tanstack/react-start";
 import QRCode from "qrcode";
@@ -11,8 +11,10 @@ import {
   ArrowLeft,
   BookCheck,
   Download,
+  Eraser,
   Eye,
   FileUp,
+  PenLine,
   Printer,
   QrCode,
   Send,
@@ -28,6 +30,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { deviceClasses } from "@/lib/exam/devices.functions";
 import {
   createOfflineTest,
+  removeOfflineFiles,
   deleteOfflineTest,
   listOfflineTests,
   markOfflineUploaded,
@@ -63,6 +66,9 @@ import {
   type HandwritingResult,
 } from "@/lib/offline/handwriting";
 
+const MarkingRoom = lazy(() =>
+  import("@/components/marking/MarkingRoom").then((m) => ({ default: m.MarkingRoom })),
+);
 const BUCKET = "offline-tests";
 
 function message(e: unknown): string {
@@ -923,17 +929,23 @@ function OfflineDetail({ id, onBack }: { id: string; onBack: () => void }) {
   const [book, setBook] = useState<BookData | null>(null);
   const [texts, setTexts] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState("");
+  const dropFiles = useServerFn(removeOfflineFiles);
+  /** correcting on the papers: one student's, or the whole class */
+  const [marking, setMarking] = useState<{ only: string | null } | null>(null);
+  /** the class's papers were saved to this computer since the page was opened */
+  const [copied, setCopied] = useState(false);
+  const [freeing, setFreeing] = useState(false);
 
   // Download from the signed links straight to this computer (the files come from Storage, the
   // app's server only made the links), zipped here: one archive, or one paper.
-  async function downloadAll() {
+  async function downloadAll(one: boolean) {
     if (!d) return;
     const rows = d.list.filter((p) => p.url);
     if (!rows.length) return setError("Chưa có bài nào để tải.");
     setError("");
     try {
       const { inParallel } = await import("@/lib/offline/offline");
-      const { paperFileNames, safeFileName, saveBlob, zipPapers } =
+      const { joinPapers, paperFileNames, safeFileName, saveBlob, zipPapers } =
         await import("@/lib/offline/download");
       const names = paperFileNames(rows.map((p) => p.fullName));
       let got = 0;
@@ -945,12 +957,19 @@ function OfflineDetail({ id, onBack }: { id: string; onBack: () => void }) {
         setSaving(`Đang tải ${++got}/${rows.length}…`);
         return { name: names[i]!, bytes };
       });
-      saveBlob(
-        zipPapers(files) as BlobPart,
-        `${safeFileName(d.title)} - ${d.className}.zip`,
-        "application/zip",
+      const name = `${safeFileName(d.title)} - ${d.className}`;
+      if (one) {
+        setSaving("Đang gộp thành 1 file…");
+        const pdf = await joinPapers(
+          files.map((f) => f.bytes),
+          name,
+        );
+        saveBlob(pdf as BlobPart, `${name}.pdf`, "application/pdf");
+      } else saveBlob(zipPapers(files) as BlobPart, `${name}.zip`, "application/zip");
+      setCopied(true);
+      setNotice(
+        `Đã tải ${files.length} bài về máy. Hãy mở file kiểm tra, sau đó có thể bấm “Xóa file trên web” cho nhẹ.`,
       );
-      setNotice("Đã tải bài cả lớp về máy (file .zip).");
     } catch (e) {
       setError(message(e));
     } finally {
@@ -1050,6 +1069,27 @@ function OfflineDetail({ id, onBack }: { id: string; onBack: () => void }) {
         )}
       </div>
     );
+  if (marking)
+    return (
+      <Suspense fallback={<p className="text-muted-foreground">Đang mở…</p>}>
+        <MarkingRoom
+          id={id}
+          test={{
+            date: dateText(d.testDate),
+            only: marking.only,
+            list: d.list.flatMap((p) =>
+              p.url ? [{ studentId: p.studentId, url: p.url, score: p.score }] : [],
+            ),
+          }}
+          onBack={() => {
+            setMarking(null);
+            void refresh();
+          }}
+        />
+      </Suspense>
+    );
+  const size = d.list.reduce((s, p) => s + p.bytes, 0) / 1024 / 1024;
+  const files = d.list.some((p) => p.url);
   const released = !!d.releasedAt && new Date(d.releasedAt) <= new Date();
   const marks = Object.fromEntries(
     d.list.flatMap((p) => (p.score === null ? [] : [[p.studentId, formatScore(p.score)]])),
@@ -1079,11 +1119,31 @@ function OfflineDetail({ id, onBack }: { id: string; onBack: () => void }) {
         )}
         <Button
           variant="outline"
-          onClick={() => void downloadAll()}
-          disabled={!!saving || !d.list.some((p) => p.url)}
+          onClick={() => setMarking({ only: null })}
+          disabled={!!saving || !files}
         >
-          <Download /> {saving || "Tải bài cả lớp về máy"}
+          <PenLine /> Chấm, sửa trên bài
         </Button>
+        <Button
+          variant="outline"
+          onClick={() => void downloadAll(true)}
+          disabled={!!saving || !files}
+        >
+          <Download /> {saving || "Tải cả lớp (1 file PDF)"}
+        </Button>
+        <Button
+          variant="outline"
+          title="Mỗi em một file PDF, gói trong một file .zip"
+          onClick={() => void downloadAll(false)}
+          disabled={!!saving || !files}
+        >
+          <Download /> Tải từng em (.zip)
+        </Button>
+        {files && (
+          <Button variant="outline" disabled={!!saving} onClick={() => setFreeing(true)}>
+            <Eraser /> Xóa file trên web ({size < 1 ? "dưới 1" : Math.round(size)} MB)
+          </Button>
+        )}
         <Button variant="outline" onClick={() => void chooseBook()}>
           <BookCheck /> Ghi điểm vào sổ
         </Button>
@@ -1138,6 +1198,14 @@ function OfflineDetail({ id, onBack }: { id: string; onBack: () => void }) {
                 <td className="p-2">
                   {p.url ? (
                     <span className="flex gap-3">
+                      <button
+                        type="button"
+                        className="font-medium text-primary hover:underline"
+                        aria-label={`Sửa trên bài ${p.fullName}`}
+                        onClick={() => setMarking({ only: p.studentId })}
+                      >
+                        Sửa trên bài
+                      </button>
                       <a
                         href={p.url}
                         target="_blank"
@@ -1156,7 +1224,7 @@ function OfflineDetail({ id, onBack }: { id: string; onBack: () => void }) {
                     </span>
                   ) : (
                     <span className="text-muted-foreground">
-                      {p.uploaded ? "" : "chưa gửi được"}
+                      {p.gone ? "đã xóa file, còn điểm" : p.uploaded ? "" : "chưa gửi được"}
                     </span>
                   )}
                 </td>
@@ -1171,6 +1239,51 @@ function OfflineDetail({ id, onBack }: { id: string; onBack: () => void }) {
         </p>
       )}
 
+      <Dialog open={freeing} onOpenChange={setFreeing}>
+        <DialogContent className="max-w-md">
+          <DialogTitle>Xóa file bài làm trên web?</DialogTitle>
+          <DialogDescription>
+            File của {d.list.filter((p) => p.url).length} bài bị xóa hẳn, học sinh không mở xem bài
+            được nữa. Tên bài kiểm tra và điểm từng em vẫn giữ, học sinh vẫn thấy điểm.
+          </DialogDescription>
+          {!copied && (
+            <p className="rounded-md bg-amber-50 p-2 text-sm text-amber-900">
+              Bạn chưa tải bài về máy trong lần mở này. Nên tải trước rồi hãy xóa.
+            </p>
+          )}
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button variant="outline" onClick={() => setFreeing(false)}>
+              Hủy
+            </Button>
+            {!copied && (
+              <Button
+                onClick={() => {
+                  setFreeing(false);
+                  void downloadAll(true);
+                }}
+              >
+                Tải về trước
+              </Button>
+            )}
+            <Button
+              variant="destructive"
+              onClick={() => {
+                setFreeing(false);
+                setSaving("Đang xóa…");
+                dropFiles({ data: { testId: id } })
+                  .then(() => {
+                    setNotice("Đã xóa file bài làm trên web. Điểm vẫn giữ.");
+                    return refresh();
+                  })
+                  .catch((e) => setError(message(e)))
+                  .finally(() => setSaving(""));
+              }}
+            >
+              Xóa file
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
       <Dialog open={!!books} onOpenChange={(o) => !o && setBooks(null)}>
         <DialogContent className="max-w-sm">
           <DialogTitle>Chọn sổ điểm</DialogTitle>

@@ -3,11 +3,13 @@
 // fingers always scroll.
 import { useEffect, useRef, useState } from "react";
 import { MAX_INK, onStroke, type Ink, type Paper } from "@/lib/marking/marking";
-import { WIDTH, type Sheet1 } from "@/lib/marking/layout";
+import type { Sheet1 } from "@/lib/marking/layout";
 import { pathOf } from "@/lib/board/board";
 import type { Tool } from "./PenBar";
 
 type Look = { color: string; w: number };
+/** correction fluid */
+const COVER: Look = { color: "#ffffff", w: 38 };
 const MARKER: Look = { color: "#facc15", w: 26 };
 const round = (v: number) => Math.round(v * 10) / 10;
 
@@ -49,7 +51,7 @@ export function usePen(
   const at = (e: { clientX: number; clientY: number }, el: Element, s: Sheet1) => {
     const r = el.getBoundingClientRect();
     return {
-      x: round(((e.clientX - r.left) / r.width) * WIDTH),
+      x: round(((e.clientX - r.left) / r.width) * s.w),
       y: round(((e.clientY - r.top) / r.height) * s.h - s.head),
     };
   };
@@ -77,7 +79,7 @@ export function usePen(
         return false;
       }
     }
-    const ink = tool.t === "pen" || tool.t === "marker" || tool.t === "erase";
+    const ink = tool.t === "pen" || tool.t === "marker" || tool.t === "cover" || tool.t === "erase";
     if (e.pointerType === "touch") {
       if (tool.t === "move") return false;
       fingers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -141,11 +143,11 @@ export function usePen(
     const soft = tool.t === "marker";
     const stroke: Ink = {
       page: l.page,
-      ...(soft ? { ...MARKER, soft } : look),
+      ...(soft ? { ...MARKER, soft } : tool.t === "cover" ? COVER : look),
       p: l.p,
     };
     change({ ink: [...had, stroke] });
   };
-  const liveLook = tool.t === "marker" ? MARKER : look;
+  const liveLook = tool.t === "marker" ? MARKER : tool.t === "cover" ? COVER : look;
   return { lines, down, move, up, change, undo, at, canUndo: steps > 0, liveLook };
 }

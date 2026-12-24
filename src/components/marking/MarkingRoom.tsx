@@ -38,6 +38,7 @@ import {
   askMarkingAi,
   deleteMarkedPaper,
   markingPhotoSlots,
+  openTestMarking,
   readMarking,
   saveMarkedPaper,
   saveMarking,
@@ -45,7 +46,10 @@ import {
 import {
   createOfflineTest,
   markOfflineUploaded,
+  offlinePaperReplaced,
   offlineQrRoster,
+  replaceOfflinePaper,
+  restoreOfflinePaper,
 } from "@/lib/offline/offline.functions";
 import { inParallel } from "@/lib/offline/offline";
 import { paperFileNames, safeFileName, saveBlob, zipPapers } from "@/lib/offline/download";
@@ -70,7 +74,24 @@ const day = new Intl.DateTimeFormat("vi-VN", {
 const isoDay = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh" });
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-export function MarkingRoom({ id, onBack }: { id: string; onBack: () => void }) {
+/** A test of "Chấm điểm & trả bài" whose papers are corrected here; the job has the test's id. */
+export interface TestPapers {
+  /** as on the test, for the heading */
+  date: string;
+  list: { studentId: string; url: string; score: number | null }[];
+  /** only this student's paper, straight away */
+  only: string | null;
+}
+
+export function MarkingRoom({
+  id,
+  test,
+  onBack,
+}: {
+  id: string;
+  test?: TestPapers;
+  onBack: () => void;
+}) {
   const [job, setJob] = useState<Job | null>(null);
   const [papers, setPapers] = useState<Paper[]>([]);
   const [urls, setUrls] = useState<Record<string, string>>({});
@@ -102,21 +123,29 @@ export function MarkingRoom({ id, onBack }: { id: string; onBack: () => void }) 
 
   useEffect(() => {
     let gone = false;
-    readMarking({ data: { id } })
+    (test ? openTestMarking({ data: { testId: id } }) : Promise.resolve())
+      .then(() => readMarking({ data: { id } }))
       .then(async (r) => {
         if (gone) return;
         setJob(r.job);
         setPapers(r.papers);
         setUrls(r.urls);
-        setTab(r.job.sheets.length ? "papers" : "key");
+        setTab(test || r.job.sheets.length ? "papers" : "key");
         if (r.job.classId) {
           const c = await offlineQrRoster({ data: { classId: r.job.classId } });
           if (!gone)
             setRoster(
               c.students
+                .filter((s) => !test || test.list.some((p) => p.studentId === s.id))
                 .map(({ id: sid, fullName }) => ({ id: sid, fullName }))
                 .sort((a, b) => compareByGivenName(a.fullName, b.fullName)),
             );
+        }
+        if (test && !gone) {
+          now.current = r.papers;
+          await fetchTest.current(test.only ? [test.only] : test.list.map((p) => p.studentId));
+          const one = now.current.find((p) => p.studentId === test.only);
+          if (one && !gone) setOpen(one.id);
         }
       })
       .catch((e) => !gone && setError(message(e)));
@@ -124,6 +153,8 @@ export function MarkingRoom({ id, onBack }: { id: string; onBack: () => void }) 
       gone = true;
       stop.current = true;
     };
+    // the test's papers are read once, when it is opened
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
   // ---- saving: a paper or the key a moment after the last change, one request at a time
@@ -161,7 +192,8 @@ export function MarkingRoom({ id, onBack }: { id: string; onBack: () => void }) 
   }, [saving]);
 
   const put = useCallback(
-    (p: Paper) => {
+    (given: Paper, renewed = false) => {
+      const p = test ? { ...given, behind: !renewed } : given;
       now.current = now.current.map((x) => (x.id === p.id ? p : x));
       setPapers(now.current);
       later(`p:${p.id}`, async () => {
@@ -169,7 +201,7 @@ export function MarkingRoom({ id, onBack }: { id: string; onBack: () => void }) 
         if (last) await saveMarkedPaper({ data: { id, paper: last } });
       });
     },
-    [id, later],
+    [id, later, test],
   );
   const changeJob = (next: Job) => {
     jobNow.current = next;
@@ -332,13 +364,54 @@ export function MarkingRoom({ id, onBack }: { id: string; onBack: () => void }) 
     pages: Photo[],
     studentId: string | null = null,
     pid: string = crypto.randomUUID(),
+    more: Partial<Paper> = {},
   ) => {
     adding.current = Math.max(Date.now(), adding.current + 1);
-    const paper = { ...newPaper(pid, [], adding.current), studentId };
+    const paper = { ...newPaper(pid, [], adding.current), studentId, ...more };
     paper.pages = await send(pid, pages);
     await saveMarkedPaper({ data: { id, paper } });
     keep([...now.current, paper]);
   };
+  /** The test's papers as pictures to write on; those opened before keep what was written. */
+  const fetchTest = useRef(async (_ids: string[]) => {});
+  fetchTest.current = async (ids) => {
+    const want = test!.list.filter((t) => ids.includes(t.studentId));
+    let n = 0;
+    try {
+      await inParallel(want, 2, async (t) => {
+        if (stop.current) return;
+        setBusy(want.length > 1 ? `Đang mở bài ${++n}/${want.length}…` : "Đang mở bài…");
+        const had = now.current.find((p) => p.studentId === t.studentId);
+        if (had) {
+          // the mark was changed in the list since: that is the newest word
+          const known = had.sent !== undefined ? had.sent : (had.base ?? null);
+          if (known !== t.score && !had.behind) {
+            const next = { ...had, sent: t.score };
+            if (t.score === null) delete next.own;
+            else next.own = t.score;
+            await saveMarkedPaper({ data: { id, paper: next } });
+            keep(now.current.map((p) => (p.id === had.id ? next : p)));
+          }
+          return;
+        }
+        const r = await fetch(t.url);
+        if (!r.ok) throw new Error("Không tải được bài, hãy mở lại trang");
+        const file = new File([await r.blob()], "bai.pdf", { type: "application/pdf" });
+        const pages = await photosFrom([file], () => undefined, MOST_PAGES + 1);
+        if (pages.length > MOST_PAGES)
+          throw new Error(`Có bài dài quá ${MOST_PAGES} trang, không mở để chấm được`);
+        await addPaper(pages, t.studentId, undefined, {
+          scan: true,
+          ...(t.score === null ? {} : { base: t.score }),
+        });
+      });
+    } catch (e) {
+      setError(message(e));
+    } finally {
+      setBusy("");
+    }
+  };
+
   /** Other pages for a paper: whatever was marked on the old ones no longer holds. */
   const setPages = (p: Paper, pages: Paper["pages"]) =>
     put({
@@ -460,12 +533,15 @@ export function MarkingRoom({ id, onBack }: { id: string; onBack: () => void }) 
   const headFor = (p: Paper) => ({
     name: nameFor(p),
     title: job!.title,
-    date: `Ngày ${day.format(p.at)}`,
+    date: `Ngày ${test ? test.date : day.format(p.at)}`,
   });
   const itemsFor = (p: Paper) => sheetFor(job!.sheets, p.code)?.items ?? [];
   const pdfOf = (p: Paper) => paperPdf(p, itemsFor(p), headFor(p), photo);
   const done = papers.filter((p) => p.status === "done");
   const left = papers.length - done.length;
+  const behind = test
+    ? papers.filter((p) => p.behind && p.studentId && (byHand(p) || p.results.length > 0))
+    : [];
   const twice = new Set(
     papers.flatMap((p, i) =>
       p.studentId && papers.some((q, k) => k !== i && q.studentId === p.studentId)
@@ -473,6 +549,62 @@ export function MarkingRoom({ id, onBack }: { id: string; onBack: () => void }) 
         : [],
     ),
   );
+
+  /** The student's copy and mark become what stands here now. */
+  const renew = async (p: Paper) => {
+    const who = { testId: id, studentId: p.studentId! };
+    const score = outOfTen(paperTotal(p, itemsFor(p)));
+    const blob = new Blob([(await pdfOf(p)) as BlobPart], { type: "application/pdf" });
+    const slot = await replaceOfflinePaper({ data: who });
+    for (let t = 0; ; t++) {
+      const { error: e } = await supabase.storage
+        .from("offline-tests")
+        .uploadToSignedUrl(slot.path, slot.token, blob, { contentType: "application/pdf" });
+      if (!e) break;
+      if (t >= 2) throw new Error(`Không gửi được bài của ${nameFor(p)}`);
+      await wait(1000 * (t + 1));
+    }
+    await offlinePaperReplaced({ data: { ...who, score, bytes: blob.size } });
+    // written on again meanwhile: the copy is behind once more
+    const last = now.current.find((x) => x.id === p.id) ?? p;
+    const same = (["ink", "marks", "results", "own", "comment"] as const).every(
+      (k) => last[k] === p[k],
+    );
+    put({ ...last, sent: score }, same);
+    await saveMarkedPaper({ data: { id, paper: now.current.find((x) => x.id === p.id)! } });
+  };
+  const renewAll = async () => {
+    setError("");
+    const list = behind;
+    try {
+      for (const [i, p] of list.entries()) {
+        setBusy(`Đang cập nhật bài ${i + 1}/${list.length}…`);
+        await renew(p);
+      }
+      setReturned(true);
+    } catch (e) {
+      setError(message(e));
+    } finally {
+      setBusy("");
+    }
+  };
+  /** Back to the paper as it was first sent. */
+  const restore = async (p: Paper) => {
+    setError("");
+    setBusy("Đang khôi phục…");
+    try {
+      if (p.sent !== undefined)
+        await restoreOfflinePaper({
+          data: { testId: id, studentId: p.studentId!, score: p.base ?? null },
+        });
+      const clean = { ...newPaper(p.id, p.pages, p.at), studentId: p.studentId, scan: true };
+      put(p.base === undefined ? clean : { ...clean, base: p.base }, true);
+    } catch (e) {
+      setError(message(e));
+    } finally {
+      setBusy("");
+    }
+  };
 
   const save = async () => {
     setError("");
@@ -549,13 +681,13 @@ export function MarkingRoom({ id, onBack }: { id: string; onBack: () => void }) 
     }
   };
 
-  if (!job)
+  if (!job || (test?.only && !papers.some((p) => p.studentId === test.only)))
     return error ? (
       <p className="error-note" role="alert">
         {error}
       </p>
     ) : (
-      <p className="text-muted-foreground">Đang mở…</p>
+      <p className="text-muted-foreground">{busy || "Đang mở…"}</p>
     );
 
   const keyProblem = problemOf(job);
@@ -646,7 +778,12 @@ export function MarkingRoom({ id, onBack }: { id: string; onBack: () => void }) 
               {p.code && ` · mã ${p.code}`}
               {p.status === "done" && !p.studentId && " · chưa chọn học sinh"}
               {p.studentId && twice.has(p.studentId) && " · em này có hai bài"}
-              {p.status !== "done" && byHand(p) && " · có nét bút của bạn"}
+              {test &&
+                p.behind &&
+                (byHand(p) || p.results.length > 0) &&
+                " · chưa cập nhật bài trả"}
+              {test && p.sent !== undefined && !p.behind && " · đã sửa"}
+              {!test && p.status !== "done" && byHand(p) && " · có nét bút của bạn"}
               {marking.has(p.id) && " · đang chấm…"}
             </span>
             {other && other !== p.studentId && (
@@ -668,12 +805,18 @@ export function MarkingRoom({ id, onBack }: { id: string; onBack: () => void }) 
         {p.status === "done" ? (
           <>
             {/* a page that was forgotten: the paper is marked again with it */}
-            {!p.checked && more(key, name, true)}
+            {!test && !p.checked && more(key, name, true)}
             <b className="w-12 text-right text-lg text-red-700">{vn(t.got)}</b>
           </>
         ) : (
           <>
-            {more(key, name, true)}
+            {test ? (
+              <b className="w-12 text-right text-lg text-red-700">
+                {p.base === undefined && !byHand(p) ? "–" : vn(t.got)}
+              </b>
+            ) : (
+              more(key, name, true)
+            )}
             {!p.studentId && loose.indexOf(p) > 0 && (
               <Button
                 size="icon"
@@ -700,16 +843,32 @@ export function MarkingRoom({ id, onBack }: { id: string; onBack: () => void }) 
             </Button>
           </>
         )}
-        <Button
-          size="icon"
-          variant="ghost"
-          className="size-8"
-          aria-label={`Xóa bài ${name}`}
-          disabled={!!busy}
-          onClick={() => setDropping(p)}
-        >
-          <Trash2 />
-        </Button>
+        {test ? (
+          (p.sent !== undefined || byHand(p) || p.results.length > 0) && (
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={!!busy}
+              title="Bỏ mọi thứ đã sửa, trả lại bài và điểm như lúc gửi lên"
+              onClick={() => {
+                if (window.confirm(`Bỏ phần đã sửa của ${name}, lấy lại bài gốc?`)) void restore(p);
+              }}
+            >
+              Lấy lại bài gốc
+            </Button>
+          )
+        ) : (
+          <Button
+            size="icon"
+            variant="ghost"
+            className="size-8"
+            aria-label={`Xóa bài ${name}`}
+            disabled={!!busy}
+            onClick={() => setDropping(p)}
+          >
+            <Trash2 />
+          </Button>
+        )}
       </li>
     );
   };
@@ -773,36 +932,46 @@ export function MarkingRoom({ id, onBack }: { id: string; onBack: () => void }) 
       ) : (
         <>
           <section className="grid gap-3 rounded-lg border bg-card p-4">
-            <div className="flex flex-wrap items-center gap-2">
-              <Button disabled={!!busy} onClick={() => openCamera()}>
-                <Camera />
-                Chụp bài
-              </Button>
-              <Button asChild variant="outline" disabled={!!busy}>
-                <label className={busy ? "pointer-events-none opacity-50" : "cursor-pointer"}>
-                  <FileUp />
-                  Chọn ảnh hoặc PDF
-                  <input
-                    type="file"
-                    multiple
-                    accept=".pdf,image/*"
-                    className="sr-only"
-                    onChange={(e) => {
-                      const l = Array.from(e.target.files ?? []);
-                      e.target.value = "";
-                      if (l.length) void addFiles(l);
-                    }}
-                  />
-                </label>
-              </Button>
-            </div>
-            <p className="text-sm text-muted-foreground">
-              Bấm vào bài để viết, chấm bằng bút lúc nào cũng được, trước hoặc sau khi AI chấm. Mỗi
-              em 1 trang; em viết nhiều hơn thì bấm Thêm trang ở tên em đó.
-              {roster.length > 0 &&
-                " Nút Chọn ảnh hoặc PDF nhận cả xấp bài, web đọc tên trên giấy để xếp vào đúng em."}{" "}
-              Khi chấm, ảnh được gửi tới Google Gemini bằng khóa của bạn.
-            </p>
+            {test && (
+              <p className="text-sm text-muted-foreground">
+                Bấm vào bài để sửa điểm, viết hoặc che dấu cũ. Xong một bài là bài trả cho em đó và
+                điểm được cập nhật ngay. Muốn AI chấm thì vào thẻ Đáp án trước.
+              </p>
+            )}
+            {!test && (
+              <>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button disabled={!!busy} onClick={() => openCamera()}>
+                    <Camera />
+                    Chụp bài
+                  </Button>
+                  <Button asChild variant="outline" disabled={!!busy}>
+                    <label className={busy ? "pointer-events-none opacity-50" : "cursor-pointer"}>
+                      <FileUp />
+                      Chọn ảnh hoặc PDF
+                      <input
+                        type="file"
+                        multiple
+                        accept=".pdf,image/*"
+                        className="sr-only"
+                        onChange={(e) => {
+                          const l = Array.from(e.target.files ?? []);
+                          e.target.value = "";
+                          if (l.length) void addFiles(l);
+                        }}
+                      />
+                    </label>
+                  </Button>
+                </div>
+                <p className="text-sm text-muted-foreground">
+                  Bấm vào bài để viết, chấm bằng bút lúc nào cũng được, trước hoặc sau khi AI chấm.
+                  Mỗi em 1 trang; em viết nhiều hơn thì bấm Thêm trang ở tên em đó.
+                  {roster.length > 0 &&
+                    " Nút Chọn ảnh hoặc PDF nhận cả xấp bài, web đọc tên trên giấy để xếp vào đúng em."}{" "}
+                  Khi chấm, ảnh được gửi tới Google Gemini bằng khóa của bạn.
+                </p>
+              </>
+            )}
             {papers.length > 0 && (
               <div className="flex flex-wrap items-center gap-2 border-t pt-3">
                 <Button
@@ -833,14 +1002,25 @@ export function MarkingRoom({ id, onBack }: { id: string; onBack: () => void }) 
                   <Download />
                   Tải PDF
                 </Button>
-                <Button
-                  variant="outline"
-                  disabled={!!busy || !done.length || saving > 0}
-                  onClick={() => setReturning(true)}
-                >
-                  <Send />
-                  Trả bài
-                </Button>
+                {test ? (
+                  <Button
+                    variant="outline"
+                    disabled={!!busy || !behind.length}
+                    onClick={() => void renewAll()}
+                  >
+                    <Send />
+                    {behind.length ? `Cập nhật ${behind.length} bài trả` : "Bài trả đã mới nhất"}
+                  </Button>
+                ) : (
+                  <Button
+                    variant="outline"
+                    disabled={!!busy || !done.length || saving > 0}
+                    onClick={() => setReturning(true)}
+                  >
+                    <Send />
+                    Trả bài
+                  </Button>
+                )}
                 {keyProblem && (
                   <button
                     type="button"
@@ -852,7 +1032,7 @@ export function MarkingRoom({ id, onBack }: { id: string; onBack: () => void }) 
                 )}
               </div>
             )}
-            {returned && (
+            {returned && !test && (
               <p className="rounded-md border border-green-300 bg-green-50 p-2 text-sm text-green-900">
                 Đã tạo bài trả. Mở{" "}
                 <a className="underline" href="/cham-diem-tra-bai">
@@ -886,6 +1066,7 @@ export function MarkingRoom({ id, onBack }: { id: string; onBack: () => void }) 
               <ul className="divide-y rounded-lg border bg-card" aria-label="Bài theo tên">
                 {roster.map((s) => {
                   const own = papers.filter((p) => p.studentId === s.id);
+                  if (test && !own.length) return null;
                   if (own.length) return own.map((p) => row(p, papers.indexOf(p)));
                   return (
                     <li key={s.id} className="flex items-center gap-2 p-2 text-sm">
@@ -926,14 +1107,31 @@ export function MarkingRoom({ id, onBack }: { id: string; onBack: () => void }) 
           roster={roster}
           position={{ at: shown + 1, of: papers.length }}
           busy={marking.has(seen.id)}
-          onChange={put}
+          onChange={(p) => put(p)}
           onMove={(s) => setOpen(papers[shown + s]?.id ?? seen.id)}
           onAgain={() => {
             setError("");
             stop.current = false;
             void markOne(seen.id).then((e) => e && setError(e));
           }}
-          onClose={() => setOpen(null)}
+          onFinish={
+            test
+              ? (p) => {
+                  const one = !!test.only;
+                  if (one) setOpen(null);
+                  setBusy("Đang cập nhật bài trả…");
+                  renew(p)
+                    .then(() => one && onBack())
+                    .catch((e) => setError(message(e)))
+                    .finally(() => setBusy(""));
+                  return one;
+                }
+              : undefined
+          }
+          onClose={() => {
+            setOpen(null);
+            if (test?.only && !seen.behind) onBack();
+          }}
         />
       )}
       <Dialog open={!!dropping} onOpenChange={(o) => !o && setDropping(null)}>

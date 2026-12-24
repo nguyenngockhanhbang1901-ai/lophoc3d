@@ -375,6 +375,18 @@ describe("the teacher's pen and the AI on one paper", () => {
     expect(byHand(p)).toBe(true);
     expect(byHand(paper())).toBe(false);
   });
+  it("a paper that came with a mark: corrections are added to it", () => {
+    const p = { ...paper(), scan: true, base: 9, marks: [{ ...stamp, points: 0.25 }] };
+    expect(paperTotal(p, sheet.items)).toEqual({ got: 9.25, max: 10 });
+    expect(paperTotal({ ...p, own: 9.5 }, sheet.items).got).toBe(9.5);
+    // nothing is written in the margin: the page keeps its width
+    const m = () => 10;
+    const h = { title: "", name: "", date: "" };
+    expect(layoutPaper(p, sheet.items, h, m)[0]!.w).toBe(PHOTO);
+    const done = applyReply(p, [sheet], reply([{ id: "I.1", doc: "D" }]))!;
+    expect(paperTotal(done, sheet.items)).toEqual({ got: 0.25, max: 3 });
+    expect(layoutPaper(done, sheet.items, h, m)[0]!.w).toBe(WIDTH);
+  });
   it("the AI marking afterwards keeps the writing and pays nothing twice", () => {
     const p = applyReply(
       { ...paper(), ink, own: 2, marks: [{ ...stamp, points: 0.5 }] },

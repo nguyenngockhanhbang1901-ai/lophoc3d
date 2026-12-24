@@ -99,6 +99,39 @@ export const deleteOfflineTest = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+const onePaper = z.object({ testId: uuid, studentId: uuid });
+export const replaceOfflinePaper = createServerFn({ method: "POST" })
+  .middleware([requireOwner])
+  .inputValidator(onePaper)
+  .handler(async ({ data, context }): Promise<UploadSlot> => {
+    const m = await import("./offline.server");
+    return m.replacePaper(context.userId, data.testId, data.studentId);
+  });
+export const offlinePaperReplaced = createServerFn({ method: "POST" })
+  .middleware([requireOwner])
+  .inputValidator(onePaper.extend({ score, bytes: z.number().int().min(1) }))
+  .handler(async ({ data, context }): Promise<{ ok: true }> => {
+    const m = await import("./offline.server");
+    await m.paperReplaced(context.userId, data.testId, data.studentId, data);
+    return { ok: true };
+  });
+export const restoreOfflinePaper = createServerFn({ method: "POST" })
+  .middleware([requireOwner])
+  .inputValidator(onePaper.extend({ score }))
+  .handler(async ({ data, context }): Promise<{ ok: true }> => {
+    const m = await import("./offline.server");
+    await m.restorePaper(context.userId, data.testId, data.studentId, data.score);
+    return { ok: true };
+  });
+export const removeOfflineFiles = createServerFn({ method: "POST" })
+  .middleware([requireOwner])
+  .inputValidator(z.object({ testId: uuid }))
+  .handler(async ({ data, context }): Promise<{ ok: true }> => {
+    const m = await import("./offline.server");
+    await m.removeFiles(context.userId, data.testId);
+    return { ok: true };
+  });
+
 // ---------- student ----------
 
 export const myOfflineTests = createServerFn({ method: "POST" })

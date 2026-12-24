@@ -26,6 +26,18 @@ export function zipPapers(files: readonly { name: string; bytes: Uint8Array }[])
   return zipSync(Object.fromEntries(files.map((f) => [f.name, [f.bytes, { level: 0 }]])));
 }
 
+/** All papers one after another in a single PDF. */
+export async function joinPapers(files: readonly Uint8Array[], title: string): Promise<Uint8Array> {
+  const { PDFDocument } = await import("pdf-lib");
+  const out = await PDFDocument.create();
+  out.setTitle(title);
+  for (const f of files) {
+    const doc = await PDFDocument.load(f, { ignoreEncryption: true });
+    for (const p of await out.copyPages(doc, doc.getPageIndices())) out.addPage(p);
+  }
+  return out.save({ useObjectStreams: false });
+}
+
 /** Offer a file for download in the browser. */
 export function saveBlob(data: BlobPart, fileName: string, type: string): void {
   const url = URL.createObjectURL(new Blob([data], { type }));

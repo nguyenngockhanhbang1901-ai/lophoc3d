@@ -14,7 +14,7 @@ import {
   type Mark,
   type Paper,
 } from "@/lib/marking/marking";
-import { HAND, PHOTO, PRINT, SOFT, WIDTH, layoutPaper, type Heading } from "@/lib/marking/layout";
+import { HAND, PHOTO, PRINT, SOFT, layoutPaper, type Heading } from "@/lib/marking/layout";
 import { NumberInput } from "../exam/NumberInput";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
@@ -40,6 +40,7 @@ export function PaperReview({
   onChange,
   onMove,
   onAgain,
+  onFinish,
   onClose,
 }: {
   paper: Paper;
@@ -53,6 +54,8 @@ export function PaperReview({
   onMove: (step: 1 | -1) => void;
   /** mark this paper once more */
   onAgain: () => void;
+  /** "Xong" on a paper that was marked; true: this was the only one, stay here no longer */
+  onFinish?: ((p: Paper) => boolean) | undefined;
   onClose: () => void;
 }) {
   const [ready, setReady] = useState(false);
@@ -153,9 +156,11 @@ export function PaperReview({
         <Button
           onClick={() => {
             // marked by hand: from now on it counts as marked
-            if (paper.status === "done") change({ checked: true });
-            else if (byHand(paper) || paper.results.length)
-              change({ checked: true, status: "done", error: "" });
+            if (paper.status === "done" || byHand(paper) || paper.results.length) {
+              const next: Paper = { ...paper, checked: true, status: "done", error: "" };
+              onChange(next);
+              if (onFinish?.(next)) return;
+            }
             if (position.at < position.of) onMove(1);
             else onClose();
           }}
@@ -184,7 +189,7 @@ export function PaperReview({
             <svg
               key={paper.pages[n]!.path}
               className="marked-paper"
-              viewBox={`0 0 ${WIDTH} ${s.h}`}
+              viewBox={`0 0 ${s.w} ${s.h}`}
               style={{
                 width: `${zoom * 100}%`,
                 touchAction: tool.t === "move" ? "auto" : "none",
@@ -222,7 +227,7 @@ export function PaperReview({
                 const d = drag.current;
                 if (!d) return;
                 const r = e.currentTarget.getBoundingClientRect();
-                const dx = (((e.clientX - d.x) / r.width) * WIDTH) / PHOTO;
+                const dx = (((e.clientX - d.x) / r.width) * s.w) / PHOTO;
                 const dy = (((e.clientY - d.y) / r.height) * s.h) / s.photoH;
                 if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 4) return;
                 change({
@@ -335,7 +340,13 @@ export function PaperReview({
             </Button>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <span>Tự ghi điểm</span>
+            {paper.base !== undefined && !paper.results.length && (
+              <p className="basis-full">
+                Điểm trên bài gửi lên: <b>{vn(paper.base)}</b>. Bấm +0,25 rồi chạm vào câu cần sửa,
+                hoặc gõ điểm mới. Dùng <b>Che trắng</b> để xóa điểm cũ, dấu cũ trên bài.
+              </p>
+            )}
+            <span>{paper.scan ? "Điểm mới" : "Tự ghi điểm"}</span>
             <Input
               className="h-9 w-20"
               inputMode="decimal"

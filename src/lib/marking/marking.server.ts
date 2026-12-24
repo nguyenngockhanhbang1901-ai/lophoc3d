@@ -64,12 +64,23 @@ async function owned(owner: string, id: string) {
   return row;
 }
 
-export async function create(owner: string, job: Job): Promise<{ id: string }> {
+export async function create(
+  owner: string,
+  job: Job,
+  /** the test these papers belong to */
+  test?: string,
+): Promise<{ id: string }> {
   await ensure();
-  const id = crypto.randomUUID();
+  const id = test ?? crypto.randomUUID();
   await put(`${owner}/${id}/job.json`, job);
   await changeList(owner, (l) => [
-    { id, title: job.title, at: Date.now(), classId: job.classId },
+    {
+      id,
+      title: job.title,
+      at: Date.now(),
+      classId: job.classId,
+      ...(test ? { test: true } : {}),
+    },
     ...l,
   ]);
   return { id };
@@ -81,6 +92,22 @@ export async function saveJob(owner: string, id: string, job: Job) {
     await changeList(owner, (l) =>
       l.map((r) => (r.id === id ? { ...r, title: job.title, classId: job.classId } : r)),
     );
+}
+
+/** The marking of a test's papers, made the first time one is opened. */
+export async function openTest(
+  owner: string,
+  test: { id: string; title: string; classId: string },
+) {
+  if ((await listOf(owner)).some((r) => r.id === test.id)) return;
+  await create(
+    owner,
+    { title: test.title, classId: test.classId, wishes: "", model: "careful", sheets: [] },
+    test.id,
+  );
+}
+export async function dropTest(owner: string, test: string) {
+  if ((await listOf(owner)).some((r) => r.id === test)) await remove(owner, test);
 }
 
 const papersDir = (owner: string, id: string) => `${owner}/${id}/papers`;

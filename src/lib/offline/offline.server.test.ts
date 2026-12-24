@@ -4,6 +4,7 @@ import type { NewOfflineTest } from "./offline.server";
 
 let db: FakeDb;
 const removed: string[] = [];
+const files = new Map<string, string>();
 vi.mock("@/lib/exam/db.server", () => ({ examDb: () => db }));
 vi.mock("@/integrations/supabase/client.server", () => ({
   supabaseAdmin: {
@@ -15,6 +16,20 @@ vi.mock("@/integrations/supabase/client.server", () => ({
           data: { path, token: `tok-${path}`, signedUrl: `https://up/${path}` },
           error: null,
         }),
+        copy: async (a: string, b: string) => {
+          if (files.has(b)) return { error: { message: "The resource already exists" } };
+          files.set(b, files.get(a) ?? "");
+          return { error: null };
+        },
+        download: async (p: string) => ({
+          data: files.has(p)
+            ? { text: async () => files.get(p)!, size: files.get(p)!.length }
+            : null,
+        }),
+        upload: async (p: string, d: { text: () => Promise<string> }) => {
+          files.set(p, await d.text());
+          return { error: null };
+        },
         remove: async (paths: string[]) => {
           removed.push(...paths);
           return { error: null };
@@ -41,6 +56,7 @@ const OUT = { id: "c9c9c9c9-0000-4000-8000-000000000000", class_id: CLASS2 };
 beforeEach(() => {
   db = new FakeDb();
   removed.length = 0;
+  files.clear();
   db.rows("exam_classes").push(
     { id: CLASS, owner_id: OWNER, name: "11C1" },
     { id: CLASS2, owner_id: OWNER, name: "11A1" },
@@ -161,7 +177,52 @@ describe("Chấm điểm & trả bài (server)", () => {
   it("deleting a test removes its files too", async () => {
     const { testId } = await m.createOfflineTest(OWNER, input());
     await m.deleteOfflineTest(OWNER, testId);
-    expect(removed).toEqual([`${OWNER}/${testId}/${S1.id}.pdf`, `${OWNER}/${testId}/${S2.id}.pdf`]);
+    expect(removed.filter((x) => !x.endsWith("-goc.pdf"))).toEqual([
+      `${OWNER}/${testId}/${S1.id}.pdf`,
+      `${OWNER}/${testId}/${S2.id}.pdf`,
+    ]);
     expect(await m.listOfflineTests(OWNER)).toEqual([]);
+  });
+});
+
+describe("correcting on the papers", () => {
+  const make = async () => {
+    const { testId, uploads } = await m.createOfflineTest(
+      OWNER,
+      input({
+        releaseAt: "2026-12-09T00:00:00Z",
+        papers: [{ studentId: S1.id, pages: 1, score: 9 }],
+      }),
+    );
+    files.set(uploads[0]!.path, "goc");
+    await m.markUploaded(OWNER, testId, [{ studentId: S1.id, bytes: 3 }]);
+    return { testId, path: uploads[0]!.path };
+  };
+  it("puts the first copy aside once, renews the mark, and can go back", async () => {
+    const { testId, path } = await make();
+    await m.replacePaper(OWNER, testId, S1.id);
+    files.set(path, "sua lan 1");
+    await m.paperReplaced(OWNER, testId, S1.id, { score: 9.25, bytes: 9 });
+    await m.replacePaper(OWNER, testId, S1.id);
+    files.set(path, "sua lan 2");
+    expect(files.get(path.replace(".pdf", "-goc.pdf"))).toBe("goc");
+    expect((await m.myOfflineTests(S1))[0]!.score).toBe(9.25);
+    await m.restorePaper(OWNER, testId, S1.id, 9);
+    expect(files.get(path)).toBe("goc");
+    expect((await m.myOfflineTests(S1))[0]!.score).toBe(9);
+    await expect(m.replacePaper(OTHER, testId, S1.id)).rejects.toThrow();
+  });
+  it("takes the files off the web and keeps every mark", async () => {
+    const { testId, path } = await make();
+    await expect(m.removeFiles(OTHER, testId)).rejects.toThrow();
+    await m.removeFiles(OWNER, testId);
+    expect(removed).toEqual([path, path.replace(".pdf", "-goc.pdf")]);
+    expect((await m.offlineTestDetail(OWNER, testId)).list[0]).toMatchObject({
+      score: 9,
+      gone: true,
+      url: null,
+    });
+    expect((await m.myOfflineTests(S1))[0]).toMatchObject({ score: 9, url: null });
+    await expect(m.replacePaper(OWNER, testId, S1.id)).rejects.toThrow("không còn file");
   });
 });

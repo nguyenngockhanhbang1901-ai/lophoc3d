@@ -9,7 +9,9 @@ const server = () => import("./marking.server");
 
 export const listMarking = createServerFn({ method: "POST" })
   .middleware([requireOwner])
-  .handler(async ({ context }) => (await server()).listOf(context.userId));
+  .handler(async ({ context }) =>
+    (await (await server()).listOf(context.userId)).filter((j) => !j.test),
+  );
 
 export const createMarking = createServerFn({ method: "POST" })
   .middleware([requireOwner])
@@ -62,3 +64,15 @@ export const askMarkingAi = createServerFn({ method: "POST" })
   .middleware([requireOwner])
   .inputValidator((input: unknown) => markingAiInput.parse(input))
   .handler(({ data }) => askMarking(data));
+
+export const openTestMarking = createServerFn({ method: "POST" })
+  .middleware([requireOwner])
+  .inputValidator(z.object({ testId: id }))
+  .handler(async ({ data, context }) => {
+    const { ownedTest } = await import("@/lib/offline/offline.server");
+    const t = await ownedTest(context.userId, data.testId);
+    await (
+      await server()
+    ).openTest(context.userId, { id: t.id, title: t.title, classId: t.class_id });
+    return { ok: true };
+  });

@@ -6,6 +6,7 @@ import {
   Hand,
   Highlighter,
   Maximize2,
+  PaintRoller,
   PenLine,
   Undo2,
   X,
@@ -19,6 +20,7 @@ export type Tool =
   | { t: "move" }
   | { t: "pen" }
   | { t: "marker" }
+  | { t: "cover" }
   | { t: "erase" }
   | { t: "sign"; kind: Mark["kind"]; points?: number };
 export const COLORS = [
@@ -85,6 +87,9 @@ export function PenBar({
       {button(tool.t === "move", "Di chuyển, chọn dấu", <Hand />, () => onTool({ t: "move" }))}
       {button(inking, "Bút viết", <PenLine />, () => onTool({ t: "pen" }))}
       {button(tool.t === "marker", "Bút dạ quang", <Highlighter />, () => onTool({ t: "marker" }))}
+      {button(tool.t === "cover", "Che trắng dấu cũ", <PaintRoller />, () =>
+        onTool({ t: "cover" }),
+      )}
       {button(tool.t === "erase", "Tẩy nét bút", <Eraser />, () => onTool({ t: "erase" }))}
       {button(wide, "Chỉ xem bài, ẩn bảng điểm", <Maximize2 />, onWide)}
       {button(false, "Hoàn tác", <Undo2 className={canUndo ? "" : "opacity-30"} />, onUndo)}

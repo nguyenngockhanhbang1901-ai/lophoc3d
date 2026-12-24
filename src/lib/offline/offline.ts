@@ -143,6 +143,9 @@ export function paperPath(ownerId: string, testId: string, studentId: string): s
   return `${ownerId}/${testId}/${studentId}.pdf`;
 }
 
+/** Where the paper as first sent is kept once it has been corrected on the web. */
+export const firstCopy = (path: string) => path.replace(/\.pdf$/, "-goc.pdf");
+
 /** Run `fn` over `items` with at most `width` calls at a time (results in order). */
 export async function inParallel<T, R>(
   items: readonly T[],

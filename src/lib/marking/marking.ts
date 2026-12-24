@@ -130,6 +130,13 @@ export const paperSchema = z.object({
   ink: z.array(inkSchema).max(MAX_INK).optional(),
   /** the mark the teacher wrote down, instead of the one added up */
   own: points.optional(),
+  /** a page of a test already marked on paper ("Chấm điểm & trả bài"), and the mark it came with */
+  scan: z.boolean().optional(),
+  base: points.optional(),
+  /** changed since the student's copy was last renewed */
+  behind: z.boolean().optional(),
+  /** the mark the student's copy carries now */
+  sent: points.nullable().optional(),
   comment: z.string().max(1200),
   /** the teacher has looked it through */
   checked: z.boolean(),
@@ -141,6 +148,8 @@ export interface JobSummary {
   title: string;
   at: number;
   classId: string | null;
+  /** belongs to a test of "Chấm điểm & trả bài" (same id), not listed on its own */
+  test?: boolean;
 }
 
 export const newPaper = (id: string, pages: Paper["pages"], at: number): Paper => ({
@@ -278,7 +287,9 @@ export const byHand = (p: Paper) =>
   p.own !== undefined || !!p.ink?.length || p.marks.some((m) => !m.item);
 /** The mark on a paper: the teacher's own, else questions and stamped points added up. */
 export function paperTotal(p: Paper, items: readonly Item[]): Total {
-  const t = totalOf(p.results, items);
+  // a mark that came with the paper is the start, until its questions are marked one by one
+  const from = p.base !== undefined && !p.results.length;
+  const t = from ? { got: p.base!, max: 10 } : totalOf(p.results, items);
   const max = t.max || 10;
   const stamped = p.marks.reduce((s, m) => s + (m.points ?? 0), 0);
   return { got: Math.min(max, Math.max(0, p.own ?? cents(t.got + stamped))), max };
