@@ -74,6 +74,7 @@ function Shell({
   editing,
   onSave,
   onClose,
+  actions,
 }: {
   title: string;
   about: string;
@@ -82,6 +83,8 @@ function Shell({
   editing: boolean;
   onSave: () => void;
   onClose: () => void;
+  /** instead of "Chèn vào slide" */
+  actions?: ReactNode;
 }) {
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
@@ -93,9 +96,11 @@ function Shell({
           <Button variant="ghost" onClick={onClose}>
             Hủy
           </Button>
-          <Button disabled={!ok} onClick={onSave}>
-            {editing ? "Cập nhật" : "Chèn vào slide"}
-          </Button>
+          {actions ?? (
+            <Button disabled={!ok} onClick={onSave}>
+              {editing ? "Cập nhật" : "Chèn vào slide"}
+            </Button>
+          )}
         </div>
       </DialogContent>
     </Dialog>
@@ -350,7 +355,17 @@ const next = <T,>(list: readonly T[], v: T): T => list[(list.indexOf(v) + 1) % l
 const SIGN_FACE = { "+": "+", "-": "−", "": "trống", x: "không xđ" } as const;
 const MARK_FACE = { "": "·", "0": "0", "|": "|", "||": "||" } as const;
 
-function TableForm({ el, onSave, onClose, kind }: Form & { kind: "vartable" | "signtable" }) {
+export function TableForm({
+  el,
+  onSave,
+  onClose,
+  kind,
+  onBoard,
+}: Form & {
+  kind: "vartable" | "signtable";
+  /** for the whiteboard: filled in, or only the frame to write in by hand */
+  onBoard?: (t: VarTable, blank: boolean) => void;
+}) {
   const [t, setT] = useState<VarTable>(
     el?.vartable ?? newVarTable(kind === "signtable" ? "sign" : "variation"),
   );
@@ -379,6 +394,16 @@ function TableForm({ el, onSave, onClose, kind }: Form & { kind: "vartable" | "s
       editing={!!el}
       onSave={() => onSave({ type: "vartable", patch: { vartable: t } })}
       onClose={onClose}
+      actions={
+        onBoard && (
+          <>
+            <Button variant="outline" onClick={() => onBoard(t, true)}>
+              Chỉ lấy khung để viết tay
+            </Button>
+            <Button onClick={() => onBoard(t, false)}>Đặt lên bảng</Button>
+          </>
+        )
+      }
     >
       <div className="overflow-x-auto rounded-md border p-3">
         <table className="text-sm">

@@ -138,7 +138,7 @@ it("gives every ready figure as strokes that can be saved", () => {
     figure("pyramid", 0, 0, 200, 200)
       .filter((p) => p.t)
       .map((p) => p.t),
-  ).toEqual(["S", "A", "B", "C", "D"]);
+  ).toEqual(["A", "B", "C", "D", "S"]);
   expect(figure("pyramid", 0, 0, 200, 200, false).some((p) => p.t)).toBe(false);
 });
 it("snaps to corners and middles, moves and turns", () => {

@@ -1,7 +1,14 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireOwner } from "@/lib/owner-middleware";
-import { MAX_ITEMS, boardItemSchema, boardStateSchema } from "./board";
+import {
+  MAX_ITEMS,
+  MAX_KEPT,
+  boardItemSchema,
+  boardStateSchema,
+  keptSchema,
+  type Kept,
+} from "./board";
 
 const id = z.string().uuid();
 const title = z.string().trim().min(1).max(150);
@@ -81,4 +88,42 @@ export const myBoards = createServerFn({ method: "POST" })
     const { sessionStudent } = await import("@/lib/exam/db.server");
     const { student } = await sessionStudent(data.token);
     return (await import("./board.server")).boardsOfClass(student.class_id);
+  });
+
+// ---------- "Hình của tôi": one small file of the teacher's own
+
+const keptAt = (owner: string) => `${owner}/board-figures.json`;
+async function keptOf(owner: string): Promise<Kept[]> {
+  const { readKept } = await import("@/lib/kept/kept.server");
+  const v = await readKept(keptAt(owner));
+  return (Array.isArray(v) ? v : []).flatMap((x) => {
+    const r = keptSchema.safeParse(x);
+    return r.success ? [r.data] : [];
+  });
+}
+export const listKept = createServerFn({ method: "POST" })
+  .middleware([requireOwner])
+  .handler(async ({ context }) => keptOf(context.userId));
+
+export const keepFigure = createServerFn({ method: "POST" })
+  .middleware([requireOwner])
+  .inputValidator(keptSchema)
+  .handler(async ({ data, context }) => {
+    const had = (await keptOf(context.userId)).filter((k) => k.id !== data.id);
+    if (had.length >= MAX_KEPT)
+      throw new Error(`Kho giữ nhiều nhất ${MAX_KEPT} hình, hãy xóa bớt hình ít dùng`);
+    const { writeKept } = await import("@/lib/kept/kept.server");
+    const next = [data, ...had];
+    await writeKept(keptAt(context.userId), next);
+    return next;
+  });
+
+export const dropFigure = createServerFn({ method: "POST" })
+  .middleware([requireOwner])
+  .inputValidator(z.object({ id: z.string().max(24) }))
+  .handler(async ({ data, context }) => {
+    const next = (await keptOf(context.userId)).filter((k) => k.id !== data.id);
+    const { writeKept } = await import("@/lib/kept/kept.server");
+    await writeKept(keptAt(context.userId), next);
+    return next;
   });

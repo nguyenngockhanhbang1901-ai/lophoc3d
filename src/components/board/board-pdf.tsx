@@ -4,61 +4,19 @@ import { createRoot } from "react-dom/client";
 import {
   PANE_W,
   SCRATCH,
-  headOf,
   lowest,
-  pathOf,
   sheetsOf,
   type BoardItem,
   type BoardState,
-  type BoardStroke,
 } from "@/lib/board/board";
 import { BoardQuestion } from "./BoardQuestion";
+import { canvasOf, drawSheet } from "./draw";
+import { Formulas } from "./Formulas";
 import { Line } from "./InkPane";
 import "./board.css";
 
 const [PAGE_W, PAGE_H, MARGIN] = [595.28, 841.89, 30];
 const ROOM = PAGE_H - 2 * MARGIN;
-const PX = 1.7;
-
-function canvasOf(w: number, h: number) {
-  const c = document.createElement("canvas");
-  c.width = Math.max(1, Math.ceil(w));
-  c.height = Math.max(1, Math.ceil(h));
-  const ctx = c.getContext("2d", { willReadFrequently: true })!;
-  ctx.fillStyle = "#fff";
-  ctx.fillRect(0, 0, c.width, c.height);
-  return { c, ctx };
-}
-
-/** A sheet of writing, dark on white whatever the board looked like. */
-export function drawSheet(strokes: readonly BoardStroke[]): HTMLCanvasElement {
-  let top = Infinity;
-  for (const s of strokes) for (let i = 1; i < s.p.length; i += 2) top = Math.min(top, s.p[i]!);
-  top = Math.max(0, top - 24);
-  const { c, ctx } = canvasOf(PANE_W.b * PX, (lowest(strokes) + 24 - top) * PX);
-  ctx.scale(PX, PX);
-  ctx.translate(0, -top);
-  ctx.lineCap = ctx.lineJoin = "round";
-  for (const s of strokes) {
-    ctx.strokeStyle = ctx.fillStyle = s.c;
-    if (s.t !== undefined) {
-      ctx.font = /^[A-Za-zα-ωΔ][\d'′₀-₉]*$/.test(s.t)
-        ? `italic ${s.w}px "Times New Roman", serif`
-        : `${s.w}px "Be Vietnam Pro", Arial, sans-serif`;
-      ctx.fillText(s.t, s.p[0]!, s.p[1]! + s.w);
-      continue;
-    }
-    ctx.globalAlpha = s.m ? 0.4 : 1;
-    ctx.lineWidth = s.w;
-    ctx.setLineDash(s.d ? [s.w * 2.5 + 4, s.w * 2 + 5] : []);
-    ctx.stroke(new Path2D(pathOf(s.p, !!s.s)));
-    ctx.setLineDash([]);
-    if (s.a && s.p.length > 3) ctx.stroke(new Path2D(headOf(s.p, s.w)));
-    if (s.a === 2 && s.p.length > 3) ctx.stroke(new Path2D(headOf(s.p, s.w, true)));
-    ctx.globalAlpha = 1;
-  }
-  return c;
-}
 
 /** The last empty row at or above `y`, so a page never ends in the middle of a line of writing. */
 export function cutRow(c: HTMLCanvasElement, y: number, least: number): number {
@@ -155,6 +113,7 @@ export async function saveBoardPdf(
                 <Line key={x.id} s={x} paper="trang" />
               ))}
             </svg>
+            <Formulas strokes={state.ink[i.id]?.q ?? []} paper="trang" />
           </div>,
         ),
       );
@@ -171,10 +130,10 @@ export async function saveBoardPdf(
         backgroundColor: "#ffffff",
       });
       await put(c, full * 0.8);
-      for (const sheet of sheetsOf(state, i.id)) await put(drawSheet(sheet), full);
+      for (const sheet of sheetsOf(state, i.id)) await put(await drawSheet(sheet), full);
       y += 10;
     }
-    for (const sheet of sheetsOf(state, SCRATCH)) await put(drawSheet(sheet), full);
+    for (const sheet of sheetsOf(state, SCRATCH)) await put(await drawSheet(sheet), full);
   } finally {
     root.unmount();
     host.remove();

@@ -1,6 +1,6 @@
 // The teacher's screen for "Sửa bài trực tuyến": the question on the left, the whiteboard on the
 // right, saved by itself and sent to the students watching.
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { Suspense, lazy, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import {
   ArrowDown,
   ArrowLeft,
@@ -9,6 +9,7 @@ import {
   ChevronLeft,
   ChevronRight,
   CircleDot,
+  Compass,
   Dices,
   Eraser,
   Eye,
@@ -24,6 +25,7 @@ import {
   Plus,
   Radio,
   Redo2,
+  Settings2,
   Shapes,
   Timer,
   Trash2,
@@ -36,6 +38,7 @@ import {
   PAPERS,
   SCRATCH,
   applyOp,
+  cloneStrokes,
   forStudent,
   hasKey,
   pageKey,
@@ -44,8 +47,13 @@ import {
   type BoardOp,
   type BoardState,
   type BoardStroke,
+  type Kept,
   type Pane,
 } from "@/lib/board/board";
+import { GEO_TOOLS, type GeoTool } from "@/lib/board/geo";
+import { boxOf } from "@/lib/board/shapes";
+import { emptied, tableStrokes } from "@/lib/board/table-ink";
+import { readBarPrefs, saveBarPrefs, type BarPrefs } from "@/lib/board/bar-prefs";
 import { graphPieces } from "@/lib/board/graph-ink";
 import { saveBoardState } from "@/lib/board/board.functions";
 import type { FigureKind } from "@/lib/board/shapes";
@@ -61,11 +69,27 @@ import { Countdown } from "../slides/PresenterTools";
 import { BoardQuestion } from "./BoardQuestion";
 import { FigureMenu } from "./FigureMenu";
 import { GraphAskDialog } from "./GraphAskDialog";
-import { InkPane, type BoardTool } from "./InkPane";
+import { InkPane, type BoardTool, type PaneHandle, type Rubber } from "./InkPane";
+import { BarSettings } from "./BarSettings";
+import { KeepDialog } from "./KeepDialog";
 import { ShareDialog } from "./ShareDialog";
 import "../slides/slides.css";
 import "./board.css";
 
+const FormulaDialog = lazy(() =>
+  import("./FormulaDialog").then((m) => ({ default: m.FormulaDialog })),
+);
+const TableDialog = lazy(() => import("./TableDialog").then((m) => ({ default: m.TableDialog })));
+
+const RUBBERS: [string, Rubber][] = [
+  ["Cả nét", { whole: true, r: 10 }],
+  ["Từng phần, nhỏ", { whole: false, r: 7 }],
+  ["Từng phần, vừa", { whole: false, r: 16 }],
+  ["Từng phần, to", { whole: false, r: 34 }],
+];
+const newId = () => crypto.randomUUID().slice(0, 13);
+/** one thing done, which may be several changes */
+type Step = { op: BoardOp; back: BoardOp }[];
 const COLORS: [string, string][] = [
   ["#0f172a", "đen"],
   ["#1d4ed8", "xanh"],
@@ -113,7 +137,16 @@ export function BoardShow({
   const [panel, setPanel] = useState<"timer" | "names" | null>(null);
   const [share, setShare] = useState(firstShare);
   const [classes, setClasses] = useState(firstClasses);
-  const [asking, setAsking] = useState<"share" | "clear" | "graph" | null>(null);
+  const [asking, setAsking] = useState<
+    "share" | "clear" | "graph" | "vartable" | "signtable" | "bar" | null
+  >(null);
+  const [rubber, setRubber] = useState<Rubber>(RUBBERS[0]![1]);
+  const [extra, setExtra] = useState(false);
+  const [prefs, setPrefs] = useState<BarPrefs>(readBarPrefs);
+  const hands = { q: useRef<PaneHandle | null>(null), b: useRef<PaneHandle | null>(null) };
+  /** strokes a dialog is open for */
+  const [formula, setFormula] = useState<{ pane: Pane; s: BoardStroke[] } | null>(null);
+  const [keeping, setKeeping] = useState<BoardStroke[] | null>(null);
   const [figures, setFigures] = useState(false);
   const [names, setNames] = useState(true);
   const [making, setMaking] = useState("");
@@ -128,8 +161,8 @@ export function BoardShow({
       return 0.42;
     }
   });
-  const undo = useRef<Record<string, { op: BoardOp; back: BoardOp }[]>>({});
-  const redo = useRef<Record<string, { op: BoardOp; back: BoardOp }[]>>({});
+  const undo = useRef<Record<string, Step[]>>({});
+  const redo = useRef<Record<string, Step[]>>({});
   const [, seeUndo] = useState(0);
 
   // ---- saving
@@ -225,29 +258,35 @@ export function BoardShow({
     });
     tell(op);
   };
-  const write = (op: BoardOp) => {
-    const before = now.current.ink[op.q]?.[op.pane] ?? [];
-    const gone =
-      op.k === "add"
-        ? []
-        : before.filter((s) =>
-            op.k === "del" ? op.ids.includes(s.id) : op.s.some((x) => x.id === s.id),
-          );
-    if (op.k !== "add" && !gone.length) return;
-    (undo.current[q] ??= []).push({ op, back: back(op, gone) });
+  const write = (...ops: BoardOp[]) => {
+    const done: Step = [];
+    for (const op of ops) {
+      const before = now.current.ink[op.q]?.[op.pane] ?? [];
+      const gone =
+        op.k === "add"
+          ? []
+          : before.filter((s) =>
+              op.k === "del" ? op.ids.includes(s.id) : op.s.some((x) => x.id === s.id),
+            );
+      if (op.k === "add" ? !op.s.length : !gone.length) continue;
+      done.push({ op, back: back(op, gone) });
+      doOp(op);
+    }
+    if (!done.length) return;
+    (undo.current[q] ??= []).push(done);
     redo.current[q] = [];
     seeUndo((n) => n + 1);
-    doOp(op);
   };
   const step = (from: typeof undo, to: typeof undo, way: "back" | "op") => {
     const last = from.current[q]?.pop();
     if (!last) return;
     // the change may be on another sheet of this question: go and see it
-    const on = Number(last.op.q.split("~")[1] ?? 1);
-    if (last.op.pane === "b" && on !== page) turnPage(on);
+    const { q: where, pane } = last[0]!.op;
+    const on = Number(where.split("~")[1] ?? 1);
+    if (pane === "b" && on !== page) turnPage(on);
     (to.current[q] ??= []).push(last);
     seeUndo((n) => n + 1);
-    doOp(last[way]);
+    for (const x of way === "op" ? last : [...last].reverse()) doOp(x[way]);
   };
   const clear = () => {
     const ids = (ink.b ?? []).map((s) => s.id);
@@ -272,21 +311,33 @@ export function BoardShow({
     change((s) => ({ ...s, pages: { ...s.pages, [q]: pages - 1 }, page: pages - 1 }));
     tell({ k: "at", q, page: pages - 1, pages: pages - 1 });
   };
+  /** onto the part of the whiteboard on screen, chosen so it can be moved at once */
+  const place = (made: BoardStroke[], at?: { x: number; y: number }) => {
+    const b = boxOf(made);
+    if (!b) return;
+    const seen = hands.b.current?.seen() ?? { x: 0, y: 0, w: PANE_W.b, h: 400 };
+    const x = at?.x ?? Math.max(20, seen.x + (seen.w - b.w) / 2);
+    const y = at?.y ?? Math.max(30, seen.y + Math.max(30, (seen.h - b.h) / 2));
+    const s = cloneStrokes(made, newId, Math.round(x - b.x), Math.round(y - b.y));
+    write({ k: "add", q: sheet, pane: "b", s });
+    setTool("select");
+    window.setTimeout(() => hands.b.current?.pick(s.map((v) => v.id)), 30);
+  };
   const drawGraph = (g: Parameters<typeof graphPieces>[0]) => {
     setAsking(null);
     const low = Math.max(
       0,
-      ...(ink.b ?? []).flatMap((s) => (s.t ? [s.p[1]!] : s.p.filter((_, i) => i % 2))),
+      ...(ink.b ?? []).map((s) => boxOf([s])).map((b) => (b ? b.y + b.h : 0)),
     );
     const r = graphPieces(g, 60, low ? low + 60 : 50, 420);
     if (typeof r === "string") return;
-    const group = crypto.randomUUID().slice(0, 13);
-    const made = [
-      ...r.pieces.map((x) => ({ ...x, c: "#0f172a", w: x.t !== undefined ? 20 : 2.5 })),
-      ...r.curve.map((x) => ({ ...x, c: color === "#0f172a" ? "#1d4ed8" : color, w: 4 })),
-    ].map((x): BoardStroke => ({ ...x, id: crypto.randomUUID().slice(0, 13), g: group }));
-    write({ k: "add", q: sheet, pane: "b", s: made });
-    setTool("select");
+    const group = newId();
+    place(
+      [
+        ...r.pieces.map((x) => ({ ...x, c: "#0f172a", w: x.t !== undefined ? 20 : 2.5 })),
+        ...r.curve.map((x) => ({ ...x, c: color === "#0f172a" ? "#1d4ed8" : color, w: 4 })),
+      ].map((x): BoardStroke => ({ ...x, id: newId(), g: group })),
+    );
   };
   const pdf = async () => {
     setMaking("Đang tạo file PDF…");
@@ -333,7 +384,7 @@ export function BoardShow({
   const keys = useRef<(e: KeyboardEvent) => void>(() => undefined);
   keys.current = (e) => {
     const t = e.target as HTMLElement;
-    if (asking || t.closest?.("input,textarea,select,[role=dialog]")) return;
+    if (asking || formula || keeping || t.closest?.("input,textarea,select,[role=dialog]")) return;
     const k = e.key.toLowerCase();
     if (e.ctrlKey || e.metaKey) {
       if (k === "z" && !e.shiftKey) step(undo, redo, "back");
@@ -357,6 +408,7 @@ export function BoardShow({
       n: addPage,
       e: () => setTool("erase"),
       l: () => setTool("laser"),
+      g: () => setTool("geo:pt"),
       v: () => setTool(null),
       a: show,
     };
@@ -398,10 +450,20 @@ export function BoardShow({
     color,
     size,
     names,
+    extra,
+    rubber,
+    pressure: prefs.pressure,
+    handle: hands[p],
+    onSwap: (ids: string[], s: BoardStroke[]) =>
+      write({ k: "del", q: where(p), pane: p, ids }, { k: "add", q: where(p), pane: p, s }),
+    onFormula: (s: BoardStroke[]) => setFormula({ pane: p, s }),
+    onKeep: setKeeping,
     onAdd: (s: BoardStroke[]) => write({ k: "add", q: where(p), pane: p, s }),
     onErase: (ids: string[]) => write({ k: "del", q: where(p), pane: p, ids }),
     onSet: (s: BoardStroke[]) => write({ k: "set", q: where(p), pane: p, s }),
   });
+  const geo = tool?.startsWith("geo:") ? (tool.slice(4) as GeoTool) : null;
+  const has = (k: BarPrefs["hide"][number]) => !prefs.hide.includes(k);
   const scratch = q === SCRATCH;
   const written = new Set(
     Object.entries(state.ink)
@@ -411,7 +473,7 @@ export function BoardShow({
   const emptyLast = !ink.b?.length && pages > 1 && page === pages;
 
   return (
-    <div ref={root} className="board-show">
+    <div ref={root} className="board-show" data-bar={prefs.at}>
       <header>
         {button("Thoát", <LogOut />, leave)}
         <b className="name">{title}</b>
@@ -532,6 +594,35 @@ export function BoardShow({
           {panel === "names" && <NameCaller onClose={() => setPanel(null)} />}
         </div>
       </main>
+      {tool === "erase" && (
+        <div className="board-strip" role="group" aria-label="Kiểu tẩy">
+          {RUBBERS.map(([label, r]) => (
+            <button
+              key={label}
+              type="button"
+              aria-pressed={r.whole === rubber.whole && r.r === rubber.r}
+              onClick={() => setRubber(r)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
+      {geo && (
+        <div className="board-strip" role="group" aria-label="Dựng hình">
+          {GEO_TOOLS.map(([k, label]) => (
+            <button
+              key={k}
+              type="button"
+              aria-pressed={geo === k}
+              onClick={() => setTool(`geo:${k}`)}
+            >
+              {label}
+            </button>
+          ))}
+          <span>{GEO_TOOLS.find((t) => t[0] === geo)![2]}.</span>
+        </div>
+      )}
       <footer>
         {button("Câu trước", <ArrowLeft />, () => turn(-1), { key: "←", off: index === 0 })}
         <i />
@@ -551,28 +642,41 @@ export function BoardShow({
             <b style={{ background: c }} />
           </button>
         ))}
-        {SIZES.map(([w, name]) => (
-          <button
-            key={w}
-            type="button"
-            aria-label={name}
-            title={name}
-            aria-pressed={size === w}
-            className="ink"
-            onClick={() => setSize(w)}
-          >
-            <b style={{ width: w * 2.2, height: w * 2.2, background: "currentColor" }} />
-          </button>
-        ))}
+        {has("size") &&
+          SIZES.map(([w, name]) => (
+            <button
+              key={w}
+              type="button"
+              aria-label={name}
+              title={name}
+              aria-pressed={size === w}
+              className="ink"
+              onClick={() => setSize(w)}
+            >
+              <b style={{ width: w * 2.2, height: w * 2.2, background: "currentColor" }} />
+            </button>
+          ))}
         {button("Hình vẽ sẵn", <Shapes />, () => setFigures(!figures), {
           on: figures || !!tool?.startsWith("fig:"),
           text: "Hình",
         })}
-        {pick("text", "Gõ chữ, tên điểm", <Type />, "T")}
-        {pick("select", "Chọn để di chuyển, phóng to, xoay", <MousePointer2 />, "S")}
-        {pick("mark", "Bút tô", <Highlighter />, "H")}
+        {has("geo") &&
+          button(
+            "Dựng hình: điểm, đường, trung điểm, song song, vuông góc",
+            <Compass />,
+            () => setTool(geo ? null : "geo:pt"),
+            { on: !!geo, key: "G", text: "Dựng" },
+          )}
+        {has("text") && pick("text", "Gõ chữ, tên điểm", <Type />, "T")}
+        {pick(
+          "select",
+          "Chọn: khoanh quanh hoặc kéo khung, rồi di chuyển, phóng to, xoay",
+          <MousePointer2 />,
+          "S",
+        )}
+        {has("mark") && pick("mark", "Bút tô", <Highlighter />, "H")}
         {pick("erase", "Tẩy", <Eraser />, "E")}
-        {pick("laser", "Bút laser", <CircleDot />, "L")}
+        {has("laser") && pick("laser", "Bút laser", <CircleDot />, "L")}
         <i />
         {button("Hoàn tác", <Undo2 />, () => step(undo, redo, "back"), {
           key: "Ctrl+Z",
@@ -582,26 +686,31 @@ export function BoardShow({
           key: "Ctrl+Y",
           off: !redo.current[q]?.length,
         })}
-        {button("Xóa trang này", <Trash2 />, () => (emptyLast ? dropPage() : setAsking("clear")), {
-          off: !ink.b?.length && !ink.q?.length && !emptyLast,
-        })}
+        {has("clear") &&
+          button("Xóa trang này", <Trash2 />, () => (emptyLast ? dropPage() : setAsking("clear")), {
+            off: !ink.b?.length && !ink.q?.length && !emptyLast,
+          })}
         <i />
-        {button("Đổi nền bảng: trắng, ô li, xanh", <Grid3x3 />, () => {
-          const paper = PAPERS[(PAPERS.indexOf(now.current.paper) + 1) % PAPERS.length]!;
-          change((s) => ({ ...s, paper }));
-          tell({ k: "paper", paper });
-        })}
-        {button("Đếm ngược", <Timer />, () => setPanel(panel === "timer" ? null : "timer"), {
-          on: panel === "timer",
-        })}
-        {button(
-          "Gọi tên ngẫu nhiên",
-          <Dices />,
-          () => setPanel(panel === "names" ? null : "names"),
-          {
-            on: panel === "names",
-          },
-        )}
+        {has("paper") &&
+          button("Đổi nền bảng: trắng, ô li, xanh", <Grid3x3 />, () => {
+            const paper = PAPERS[(PAPERS.indexOf(now.current.paper) + 1) % PAPERS.length]!;
+            change((s) => ({ ...s, paper }));
+            tell({ k: "paper", paper });
+          })}
+        {has("timer") &&
+          button("Đếm ngược", <Timer />, () => setPanel(panel === "timer" ? null : "timer"), {
+            on: panel === "timer",
+          })}
+        {has("names") &&
+          button(
+            "Gọi tên ngẫu nhiên",
+            <Dices />,
+            () => setPanel(panel === "names" ? null : "names"),
+            {
+              on: panel === "names",
+            },
+          )}
+        {button("Sắp xếp thanh công cụ", <Settings2 />, () => setAsking("bar"))}
         {item &&
           hasKey(item) &&
           button(shown ? "Ẩn đáp án" : "Hiện đáp án", shown ? <EyeOff /> : <Eye />, show, {
@@ -640,11 +749,62 @@ export function BoardShow({
           onClose={() => setAsking(null)}
         />
       )}
+      {asking === "bar" && (
+        <BarSettings
+          prefs={prefs}
+          onChange={(p) => {
+            setPrefs(p);
+            saveBarPrefs(p);
+          }}
+          onClose={() => setAsking(null)}
+        />
+      )}
+      {(asking === "vartable" || asking === "signtable") && (
+        <Suspense fallback={null}>
+          <TableDialog
+            kind={asking}
+            onClose={() => setAsking(null)}
+            onDraw={async (t, blank) => {
+              setAsking(null);
+              const { measureFormula } = await import("./Formulas");
+              const wide = Math.min(PANE_W.b - 60, 190 + 130 * t.xs.length);
+              place(await tableStrokes(blank ? emptied(t) : t, 0, 0, wide, measureFormula, newId));
+            }}
+          />
+        </Suspense>
+      )}
+      {formula && (
+        <Suspense fallback={null}>
+          <FormulaDialog
+            strokes={formula.s}
+            onClose={() => setFormula(null)}
+            onDone={(made) => {
+              const [p, ids] = [formula.pane, formula.s.map((s) => s.id)];
+              setFormula(null);
+              write(
+                { k: "del", q: where(p), pane: p, ids },
+                { k: "add", q: where(p), pane: p, s: made },
+              );
+            }}
+          />
+        </Suspense>
+      )}
+      {keeping && <KeepDialog strokes={keeping} onClose={() => setKeeping(null)} />}
       {asking === "graph" && <GraphAskDialog onClose={() => setAsking(null)} onDraw={drawGraph} />}
       {figures && (
         <FigureMenu
           current={tool?.startsWith("fig:") ? (tool.slice(4) as FigureKind) : null}
           names={names}
+          extra={extra}
+          onExtra={setExtra}
+          onTable={(kind) => {
+            setFigures(false);
+            setAsking(kind);
+          }}
+          onKept={(k: Kept) => {
+            setFigures(false);
+            place(k.s);
+          }}
           onNames={setNames}
           onPick={(k) => {
             setTool(`fig:${k}`);

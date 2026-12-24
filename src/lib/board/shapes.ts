@@ -1,8 +1,9 @@
 // Figures for the board: a rough line held still becomes the figure meant (recognise), and the
 // ready figures of the toolbar (figure). Both give points of ordinary strokes. Pure.
-import type { BoardStroke } from "./board";
+import { isWords, wordsSize, type BoardStroke } from "./board";
+import { refit, solidIn } from "./solids";
 
-export type Piece = Pick<BoardStroke, "p" | "s" | "d" | "a" | "t">;
+export type Piece = Pick<BoardStroke, "p" | "s" | "d" | "a" | "t" | "o">;
 type P = [number, number];
 
 const flat = (l: P[]) => l.flat().map((v) => Math.round(v * 2) / 2);
@@ -280,7 +281,8 @@ export const FIGURES = [
   ["axis", "Trục số", "phang"],
   ["unit", "Đường tròn lượng giác", "phang"],
   ["tetra", "Tứ diện, chóp S.ABC", "khoi"],
-  ["pyramid", "Chóp S.ABCD", "khoi"],
+  ["pyramid", "Chóp đều S.ABCD", "khoi"],
+  ["pyra", "Chóp S.ABCD, SA ⊥ đáy", "khoi"],
   ["prism", "Lăng trụ tam giác", "khoi"],
   ["box", "Hình hộp chữ nhật", "khoi"],
   ["cube", "Hình lập phương", "khoi"],
@@ -291,7 +293,7 @@ export const FIGURES = [
 export type FigureKind = (typeof FIGURES)[number][0];
 /** Drawn from a point to a point; the others fill the box dragged. */
 export const isLinear = (k: FigureKind) => k === "line" || k === "dash" || k === "arrow";
-const KEEP_SQUARE: FigureKind[] = ["circle", "square", "cube", "sphere", "unit"];
+const KEEP_SQUARE: FigureKind[] = ["circle", "square", "sphere", "unit"];
 
 /** A ready figure in the box from (x0, y0) to (x1, y1); `names` puts letters at the vertices. */
 export function figure(
@@ -301,6 +303,8 @@ export function figure(
   x1: number,
   y1: number,
   names = true,
+  /** solids: with the height and the diagonals of the base */
+  extra = false,
 ): Piece[] {
   if (kind === "line") return [{ p: [x0, y0, x1, y1], s: 1 }];
   if (kind === "dash") return [{ p: [x0, y0, x1, y1], s: 1, d: 1 }];
@@ -315,11 +319,6 @@ export function figure(
   const at = (x: number, y: number): P => [l + x * w, t + y * h];
   const loop = (...c: P[]): Piece => ({ p: flat([...c, c[0]!]), s: 1 });
   const path = (...c: P[]): Piece => ({ p: flat(c), s: 1 });
-  const hidden = (...c: P[]): Piece => ({ p: flat(c), s: 1, d: 1 });
-  const name = (text: string, p: P, dx: number, dy: number): Piece[] =>
-    names ? [{ t: text, p: flat([[p[0] + dx, p[1] + dy]]) }] : [];
-  /** the same solid labels: below-left, below-right… measured from the vertex */
-  const [L, R, U, D] = [-24, 8, -30, 6];
   switch (kind) {
     case "circle":
     case "ellipse":
@@ -378,104 +377,8 @@ export function figure(
         { t: "B", p: flat([[l + w / 2 + 6, t + h * k - 30]]) },
       ];
     }
-    case "tetra": {
-      const [S, A, B, C] = [at(0.42, 0), at(0, 0.72), at(0.4, 1), at(1, 0.72)];
-      return [
-        path(S, A, B, C, S),
-        path(S, B),
-        hidden(A, C),
-        ...name("S", S, -8, U),
-        ...name("A", A, L, -12),
-        ...name("B", B, -8, D),
-        ...name("C", C, R, -12),
-      ];
-    }
-    case "pyramid": {
-      const [S, A, B, C, E] = [at(0.38, 0), at(0.28, 0.68), at(0, 1), at(0.72, 1), at(1, 0.68)];
-      return [
-        path(S, B, C, E, S),
-        path(S, C),
-        hidden(B, A, E),
-        hidden(S, A),
-        ...name("S", S, -8, U),
-        ...name("A", A, 6, -28),
-        ...name("B", B, L, D),
-        ...name("C", C, 0, D),
-        ...name("D", E, R, -12),
-      ];
-    }
-    case "prism": {
-      const [A, B, C] = [at(0, 0.82), at(0.42, 1), at(1, 0.82)];
-      const [A1, B1, C1] = [at(0, 0), at(0.42, 0.18), at(1, 0)];
-      return [
-        loop(A1, B1, C1),
-        path(A1, A, B, C, C1),
-        path(B1, B),
-        hidden(A, C),
-        ...name("A", A, L, -6),
-        ...name("B", B, -8, D),
-        ...name("C", C, R, -6),
-        ...name("A'", A1, L - 4, U),
-        ...name("B'", B1, 8, 2),
-        ...name("C'", C1, R, U),
-      ];
-    }
-    case "box":
-    case "cube": {
-      const k = 0.28;
-      const [A, B, C, E] = [at(k, 1 - k), at(0, 1), at(1 - k, 1), at(1, 1 - k)];
-      const [A1, B1, C1, E1] = [at(k, 0), at(0, k), at(1 - k, k), at(1, 0)];
-      return [
-        loop(A1, B1, C1, E1),
-        path(B1, B, C, E, E1),
-        path(C1, C),
-        hidden(B, A, E),
-        hidden(A1, A),
-        ...name("A", A, 6, -28),
-        ...name("B", B, L, D),
-        ...name("C", C, 0, D),
-        ...name("D", E, R, -8),
-        ...name("A'", A1, -16, U),
-        ...name("B'", B1, L - 6, -16),
-        ...name("C'", C1, 6, 2),
-        ...name("D'", E1, R, U),
-      ];
-    }
-    case "cylinder": {
-      const ry = Math.min(h * 0.14, w * 0.22);
-      const [cx, rx, y0b] = [l + w / 2, w / 2, t + h - ry];
-      return [
-        round(cx, t + ry, rx, ry),
-        path([l, t + ry], [l, y0b]),
-        path([l + w, t + ry], [l + w, y0b]),
-        { p: flat(arcPoints(cx, y0b, rx, ry, 0, Math.PI)) },
-        { p: flat(arcPoints(cx, y0b, rx, ry, Math.PI, 2 * Math.PI)), d: 1 },
-        hidden([cx, t + ry], [cx, y0b]),
-        ...name("O'", [cx, t + ry], 6, -28),
-        ...name("O", [cx, y0b], 6, -28),
-      ];
-    }
-    case "cone": {
-      const ry = Math.min(h * 0.14, w * 0.22);
-      const [cx, rx, by] = [l + w / 2, w / 2, t + h - ry];
-      return [
-        path([l, by], [cx, t], [l + w, by]),
-        { p: flat(arcPoints(cx, by, rx, ry, 0, Math.PI)) },
-        { p: flat(arcPoints(cx, by, rx, ry, Math.PI, 2 * Math.PI)), d: 1 },
-        hidden([cx, t], [cx, by], [l + w, by]),
-        ...name("S", [cx, t], -8, U),
-        ...name("O", [cx, by], L, -12),
-      ];
-    }
-    case "sphere": {
-      const [cx, cy, r] = [l + w / 2, t + h / 2, w / 2];
-      return [
-        round(cx, cy, r, r),
-        { p: flat(arcPoints(cx, cy, r, r * 0.3, 0, Math.PI)) },
-        { p: flat(arcPoints(cx, cy, r, r * 0.3, Math.PI, 2 * Math.PI)), d: 1 },
-        ...name("O", [cx, cy], 6, -26),
-      ];
-    }
+    default:
+      return solidIn(kind, l, t, w, h, names, extra);
   }
 }
 
@@ -493,7 +396,8 @@ export function snapPoint(
     if (d < near) [near, best] = [d, p];
   };
   for (const s of strokes) {
-    if (!s.s || s.t !== undefined) continue;
+    if (isWords(s) || (!s.s && !s.e)) continue;
+    if (s.e && s.p.length !== 2 && s.p.length !== 4) continue;
     const l = pairs(s.p);
     l.forEach((p, i) => {
       tryAt(p);
@@ -513,12 +417,13 @@ export interface Box {
 export function boxOf(strokes: readonly BoardStroke[]): Box | null {
   let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
   for (const s of strokes) {
-    if (s.t !== undefined) {
+    if (isWords(s)) {
       const [x, y] = [s.p[0]!, s.p[1]!];
+      const [w, h] = wordsSize(s);
       x0 = Math.min(x0, x);
       y0 = Math.min(y0, y);
-      x1 = Math.max(x1, x + textWidth(s));
-      y1 = Math.max(y1, y + s.w * 1.3);
+      x1 = Math.max(x1, x + w);
+      y1 = Math.max(y1, y + h);
       continue;
     }
     for (let i = 0; i + 1 < s.p.length; i += 2) {
@@ -530,7 +435,6 @@ export function boxOf(strokes: readonly BoardStroke[]): Box | null {
   }
   return x1 < x0 ? null : { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
 }
-export const textWidth = (s: Pick<BoardStroke, "t" | "w">) => (s.t?.length ?? 0) * s.w * 0.56 + 4;
 
 /** Moved, stretched about the box's top left corner, or turned about its middle. */
 export function reshape(
@@ -540,15 +444,34 @@ export function reshape(
   const { dx = 0, dy = 0, sx = 1, sy = 1, turn = 0, box } = o;
   const [cx, cy] = [box.x + box.w / 2, box.y + box.h / 2];
   const [co, si] = [Math.cos(turn), Math.sin(turn)];
-  const p = pairs(s.p).map(([x, y]): P => {
+  const place = ([x, y]: P, half: P = [0, 0]): P => {
     // words turn with their middle, their letters stay upright
-    const [ox, oy] = s.t !== undefined ? [textWidth(s) / 2, s.w * 0.65] : [0, 0];
+    const [ox, oy] = half;
     let [u, v] = [box.x + (x - box.x) * sx, box.y + (y - box.y) * sy];
     if (turn) {
       const [a, b] = [u + ox - cx, v + oy - cy];
       [u, v] = [cx + a * co - b * si - ox, cy + a * si + b * co - oy];
     }
     return [u + dx, v + dy];
-  });
-  return { ...s, p: flat(p) };
+  };
+  if (s.o)
+    return refit(s, {
+      ...s.o,
+      c: place(s.o.c),
+      r: [s.o.r[0] * sx, s.o.r[1] * sx],
+      z: s.o.z + turn,
+    });
+  const [w, h] = isWords(s) ? wordsSize(s) : [0, 0];
+  const p = flat(pairs(s.p).map((q) => place(q, [w / 2, h / 2])));
+  // a formula grows with what is around it, letters at the corners of a figure do not
+  if (s.x !== undefined && sx !== 1)
+    return {
+      ...s,
+      p,
+      w: Math.min(60, Math.max(8, s.w * sx)),
+      ...(s.b
+        ? { b: [Math.max(1, s.b[0] * sx), Math.max(1, s.b[1] * sx)] as [number, number] }
+        : {}),
+    };
+  return { ...s, p };
 }

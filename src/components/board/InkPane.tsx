@@ -4,19 +4,34 @@ import {
   memo,
   useCallback,
   useEffect,
+  useImperativeHandle,
+  useLayoutEffect,
   useRef,
   useState,
   type PointerEvent,
   type ReactNode,
+  type RefObject,
 } from "react";
-import { Copy, Group, MoreHorizontal, Palette, Trash2 } from "lucide-react";
 import {
+  BookmarkPlus,
+  Copy,
+  Group,
+  MoreHorizontal,
+  Palette,
+  Rotate3d,
+  SquareFunction,
+  Trash2,
+} from "lucide-react";
+import {
+  cloneStrokes,
   headOf,
   inkColor,
+  isWords,
   lowest,
   pathOf,
   ruled,
-  thin,
+  runsOf,
+  thinPen,
   touched,
   type BoardStroke,
   type Paper,
@@ -31,16 +46,48 @@ import {
   type Box,
   type FigureKind,
 } from "@/lib/board/shapes";
+import { cutStroke, insideLoop, isDiagonal } from "@/lib/board/erase";
+import {
+  geoTap,
+  isPoint,
+  pointNear,
+  settle as follow,
+  withMarks,
+  type GeoTool,
+} from "@/lib/board/geo";
+import { oneSolid, spin } from "@/lib/board/solids";
+import { Formulas } from "./Formulas";
 
 export type BoardTool =
-  "pen" | "mark" | "erase" | "laser" | "select" | "text" | `fig:${FigureKind}` | null;
+  | "pen"
+  | "mark"
+  | "erase"
+  | "laser"
+  | "select"
+  | "text"
+  | `fig:${FigureKind}`
+  | `geo:${GeoTool}`
+  | null;
+/** The eraser: whole lines, or only what it passes over within r. */
+export interface Rubber {
+  whole: boolean;
+  r: number;
+}
+export interface PaneHandle {
+  /** the part of the sheet on screen, in its own units */
+  seen: () => Box;
+  pick: (ids: string[]) => void;
+}
+const MOST_ZOOM = 4;
 /** a pen kept still this long: the rough line becomes the figure meant */
 const HOLD_MS = 850;
 const newId = () => crypto.randomUUID().slice(0, 13);
+const geoOf = (t: BoardTool) => (t?.startsWith("geo:") ? (t.slice(4) as GeoTool) : null);
 const figOf = (t: BoardTool) => (t?.startsWith("fig:") ? (t.slice(4) as FigureKind) : null);
 
 export const Line = memo(function Line({ s, paper }: { s: BoardStroke; paper: Paper }) {
   const color = inkColor(s.c, paper);
+  if (s.x !== undefined) return null;
   if (s.t !== undefined)
     return (
       <text
@@ -61,6 +108,14 @@ export const Line = memo(function Line({ s, paper }: { s: BoardStroke; paper: Pa
     strokeLinejoin: "round",
     opacity: s.m ? 0.4 : 1,
   } as const;
+  if (s.f)
+    return (
+      <>
+        {runsOf(s).map((r, i) => (
+          <path key={i} {...pen} strokeWidth={r.w} d={r.d} />
+        ))}
+      </>
+    );
   return (
     <>
       <path
@@ -82,9 +137,16 @@ export function InkPane({
   size = 4,
   paper = "trang",
   names = true,
+  extra = false,
+  rubber = { whole: true, r: 10 },
+  pressure = true,
+  handle,
   onAdd,
   onErase,
   onSet,
+  onSwap,
+  onFormula,
+  onKeep,
   children,
   label,
   grow = false,
@@ -99,9 +161,21 @@ export function InkPane({
   paper?: Paper;
   /** letters at the vertices of ready figures */
   names?: boolean;
+  /** solids with their height and the diagonals of the base */
+  extra?: boolean;
+  rubber?: Rubber;
+  /** a real pen pressed harder writes thicker */
+  pressure?: boolean;
+  handle?: RefObject<PaneHandle | null>;
   onAdd?: (s: BoardStroke[]) => void;
   onErase?: (ids: string[]) => void;
   onSet?: (s: BoardStroke[]) => void;
+  /** these go, those come, as one step to undo */
+  onSwap?: (ids: string[], add: BoardStroke[]) => void;
+  /** handwriting to be read as a formula, or one formula to be written anew */
+  onFormula?: (s: BoardStroke[]) => void;
+  /** into "Hình của tôi" */
+  onKeep?: (s: BoardStroke[]) => void;
   children?: ReactNode;
   label: string;
   /** a whiteboard: always more room below the last line */
@@ -119,7 +193,9 @@ export function InkPane({
   const live = useRef<BoardStroke[] | null>(null);
   const start = useRef<[number, number]>([0, 0]);
   const active = useRef<number | null>(null);
-  const touches = useRef(new Map<number, number>());
+  const touches = useRef(new Map<number, [number, number]>());
+  /** the pen's pressure along the line being written */
+  const force = useRef<number[]>([]);
   /** once a real pen has written, fingers and the palm only move the sheet */
   const penSeen = useRef(false);
   const hold = useRef<{ timer: number; x: number; y: number } | null>(null);
@@ -127,8 +203,21 @@ export function InkPane({
   // ---- select
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const [frame, setFrame] = useState<Box | null>(null);
-  const [change, setChange] = useState<Parameters<typeof reshape>[1] | null>(null);
-  const job = useRef<"move" | "size" | "turn" | "frame" | null>(null);
+  const [loop, setLoop] = useState<number[] | null>(null);
+  const way = useRef<number[]>([]);
+  /** how things look while they are dragged: these instead of the strokes with their ids */
+  const [change, setChange] = useState<BoardStroke[] | null>(null);
+  const job = useRef<"move" | "size" | "turn" | "spin" | "frame" | "pull" | null>(null);
+  const pulled = useRef<BoardStroke | null>(null);
+  // ---- the eraser: what is left of each stroke it went over
+  const cuts = useRef(new Map<string, BoardStroke[]>());
+  const [cut, setCut] = useState<ReadonlyMap<string, BoardStroke[]> | null>(null);
+  const [rubbing, setRubbing] = useState<[number, number] | null>(null);
+  // ---- "Dựng hình": tapped before for the same figure
+  const [pending, setPending] = useState<string[]>([]);
+  // ---- zoom
+  const [zoom, setZoom] = useState(1);
+  const keepAt = useRef<{ x: number; y: number; left: number; top: number } | null>(null);
   // ---- words
   const [typing, setTyping] = useState<{ x: number; y: number; id?: string; text: string } | null>(
     null,
@@ -150,9 +239,11 @@ export function InkPane({
   }, []);
   useEffect(() => {
     if (tool !== "select") setPicked((p) => (p.size ? new Set() : p));
+    setPending((p) => (p.length ? [] : p));
+    setRubbing(null);
   }, [tool]);
 
-  const scale = view.w ? view.w / width : 1;
+  const scale = view.w ? (view.w * zoom) / width : 1;
   const low = lowest(strokes);
   const height = fit
     ? Math.max(content, low ? low + 30 : 0, grow ? 120 : 0)
@@ -160,7 +251,11 @@ export function InkPane({
 
   const chosen = strokes.filter((s) => picked.has(s.id));
   const chosenBox = boxOf(chosen);
-  const shownBox = change ? boxOf(chosen.map((s) => reshape(s, change))) : chosenBox;
+  const changed = change && new Map(change.map((s) => [s.id, s]));
+  const shownBox = changed ? boxOf(chosen.map((s) => changed.get(s.id) ?? s)) : chosenBox;
+  const solid = oneSolid(chosen);
+  const byHand = chosen.filter((s) => !isWords(s) && !s.s && !s.e && !s.o && !s.m);
+  const formulaOnly = chosen.length === 1 && chosen[0]!.x !== undefined;
   const words = Math.max(20, size * 6);
 
   const at = (e: { clientX: number; clientY: number }): [number, number] => {
@@ -183,7 +278,11 @@ export function InkPane({
     job.current = null;
     show(null);
     setFrame(null);
+    setLoop(null);
     setChange(null);
+    pulled.current = null;
+    cuts.current = new Map();
+    setCut(null);
   };
   useEffect(() => () => letGo(), []);
   const make = (pieces: ReturnType<typeof figure>): BoardStroke[] => {
@@ -194,6 +293,7 @@ export function InkPane({
       ...x,
       w: x.t !== undefined ? 26 : size,
       ...(g ? { g } : {}),
+      ...(x.o ? { o: { ...x.o, n: g ?? "s" } } : {}),
     }));
   };
   /** the pen has stopped: what was drawn so far becomes a clean figure */
@@ -228,8 +328,8 @@ export function InkPane({
   function down(e: PointerEvent<SVGSVGElement>) {
     if (e.pointerType === "pen") penSeen.current = true;
     if (e.pointerType === "touch") {
-      touches.current.set(e.pointerId, e.clientY);
-      // a second finger moves the sheet instead of writing
+      touches.current.set(e.pointerId, [e.clientX, e.clientY]);
+      // a second finger moves and stretches the sheet instead of writing
       if (penSeen.current || !tool || touches.current.size > 1) return drop();
     }
     if (!tool || e.button !== 0 || active.current !== null) return;
@@ -240,15 +340,24 @@ export function InkPane({
     const [x, y] = at(e);
     start.current = [x, y];
     const fig = figOf(tool);
+    const geo = geoOf(tool);
     if (tool === "laser") setLaser([x, y]);
-    else if (tool === "erase") rub([[x, y]]);
-    else if (tool === "text") return;
-    else if (fig) {
+    else if (tool === "erase") {
+      setRubbing([x, y]);
+      rub([[x, y]]);
+    } else if (tool === "text") return;
+    else if (geo) {
+      if (geo === "move") {
+        const s = pointNear(strokes, x, y, 26);
+        pulled.current = s && (s.e!.k === "pt" || s.e!.k === "on") ? s : null;
+        job.current = "pull";
+      } else tap(geo, x, y);
+    } else if (fig) {
       if (isLinear(fig)) start.current = snapPoint(strokes, x, y);
     } else if (tool === "select") {
       const part = (e.target as Element).getAttribute("data-handle");
       if (part && chosenBox) {
-        job.current = part as "size" | "turn";
+        job.current = part as "size" | "turn" | "spin";
         return;
       }
       const hit = touched(strokes, x, y).pop();
@@ -258,9 +367,11 @@ export function InkPane({
       if (hit || inside) job.current = "move";
       else {
         job.current = "frame";
+        way.current = [x, y];
         setPicked(new Set());
       }
     } else {
+      force.current = tool === "pen" && e.pointerType === "pen" && pressure ? [pressed(e)] : [];
       show([
         {
           id: newId(),
@@ -274,48 +385,109 @@ export function InkPane({
     }
   }
   const rub = (points: [number, number][]) => {
-    const ids = new Set(points.flatMap(([x, y]) => touched(strokes, x, y)));
-    if (ids.size) onErase?.([...ids]);
+    if (rubber.whole || !onSwap) {
+      const ids = new Set(points.flatMap(([x, y]) => touched(strokes, x, y)));
+      if (ids.size) onErase?.(withMarks(strokes, ids));
+      return;
+    }
+    const [x, y] = points[points.length - 1]!;
+    const path = [...start.current, ...points.flat()];
+    start.current = [x, y];
+    let any = false;
+    for (const s of strokes) {
+      const had = cuts.current.get(s.id);
+      let hit = false;
+      const left = (had ?? [s]).flatMap((c) => {
+        const r = cutStroke(c, path, rubber.r, newId);
+        if (r) hit = true;
+        return r ?? [c];
+      });
+      if (!hit) continue;
+      any = true;
+      cuts.current.set(s.id, left);
+    }
+    if (any) setCut(new Map(cuts.current));
+  };
+  const tap = (geo: Exclude<GeoTool, "move">, x: number, y: number) => {
+    const r = geoTap(strokes, geo, pending, x, y, { c: color, w: size, names, newId });
+    if (r.drop && onSwap) onSwap(r.drop, r.add);
+    else if (r.add.length) onAdd?.(r.add);
+    setPending(r.pending);
+    // two taps, or one drag from the first point to the second
+    job.current = r.pending.length && !pending.length ? "pull" : null;
   };
   function selecting(x: number, y: number) {
     const [x0, y0] = start.current;
     const b = chosenBox;
-    if (job.current === "frame")
-      setFrame({
-        x: Math.min(x, x0),
-        y: Math.min(y, y0),
-        w: Math.abs(x - x0),
-        h: Math.abs(y - y0),
-      });
-    else if (!b) return;
-    else if (job.current === "move") setChange({ box: b, dx: x - x0, dy: y - y0 });
+    if (job.current === "frame") {
+      way.current.push(x, y);
+      const plain = isDiagonal(way.current);
+      setLoop(plain ? null : [...way.current]);
+      setFrame(
+        plain
+          ? { x: Math.min(x, x0), y: Math.min(y, y0), w: Math.abs(x - x0), h: Math.abs(y - y0) }
+          : null,
+      );
+      return;
+    }
+    if (!b) return;
+    const to = (o: Omit<Parameters<typeof reshape>[1], "box">) =>
+      setChange(
+        follow(
+          strokes,
+          chosen.map((s) => reshape(s, { box: b, ...o })),
+        ),
+      );
+    if (job.current === "move") to({ dx: x - x0, dy: y - y0 });
     else if (job.current === "size") {
       const k = Math.max(0.1, ((x - b.x) / (b.w || 1) + (y - b.y) / (b.h || 1)) / 2);
-      setChange({ box: b, sx: k, sy: k });
-    } else if (job.current === "turn") {
+      to({ sx: k, sy: k });
+    } else if (job.current === "spin")
+      setChange(chosen.map((s) => spin(s, (x - x0) / 130, (y - y0) / 150)));
+    else if (job.current === "turn") {
       const a = Math.atan2(y - b.y - b.h / 2, x - b.x - b.w / 2) + Math.PI / 2;
       const near = Math.round(a / (Math.PI / 12)) * (Math.PI / 12);
-      setChange({ box: b, turn: Math.abs(a - near) < 0.05 ? near : a });
+      to({ turn: Math.abs(a - near) < 0.05 ? near : a });
     }
   }
   function move(e: PointerEvent<SVGSVGElement>) {
     if (e.pointerType === "touch" && touches.current.has(e.pointerId) && active.current === null) {
       const was = touches.current.get(e.pointerId)!;
-      touches.current.set(e.pointerId, e.clientY);
-      if (box.current) box.current.scrollTop -= (e.clientY - was) / touches.current.size;
+      touches.current.set(e.pointerId, [e.clientX, e.clientY]);
+      // two fingers: pinch() below
+      if (box.current && touches.current.size === 1) {
+        box.current.scrollTop -= e.clientY - was[1];
+        box.current.scrollLeft -= e.clientX - was[0];
+      }
       return;
     }
     if (tool === "laser") return setLaser(at(e));
+    if (tool === "erase" && !rubber.whole && e.pointerType !== "touch") setRubbing(at(e));
     if (active.current !== e.pointerId) return;
     const all = e.nativeEvent.getCoalescedEvents?.() ?? [];
     const points = (all.length ? all : [e]).map(at);
     const [x, y] = points[points.length - 1]!;
-    if (tool === "erase") return rub(points);
+    if (tool === "erase") {
+      if (!rubber.whole) setRubbing([x, y]);
+      return rub(points);
+    }
     if (tool === "select") return selecting(x, y);
+    const geo = geoOf(tool);
+    if (geo) {
+      if (job.current !== "pull") return;
+      if (geo === "move") {
+        if (pulled.current) setChange(follow(strokes, [{ ...pulled.current, p: [x, y] }]));
+      } else if (geo === "seg" || geo === "line" || geo === "circ") {
+        const from = strokes.find((s) => s.id === pending[0]);
+        if (from && Math.hypot(x - from.p[0]!, y - from.p[1]!) > 14)
+          show([{ id: "d", c: color, w: size, s: 1, d: 1, p: [from.p[0]!, from.p[1]!, x, y] }]);
+      }
+      return;
+    }
     const fig = figOf(tool);
     if (fig) {
       const [x0, y0] = start.current;
-      if (!isLinear(fig)) return show(make(figure(fig, x0, y0, x, y, names)));
+      if (!isLinear(fig)) return show(make(figure(fig, x0, y0, x, y, names, extra)));
       const near = snapPoint(strokes, x, y);
       const [, , x1, y1] = near[0] !== x || near[1] !== y ? [x0, y0, ...near] : ruled(x0, y0, x, y);
       return show(make(figure(fig, x0, y0, x1!, y1!, names)));
@@ -331,7 +503,15 @@ export function InkPane({
         { ...s, p: near[0] !== x || near[1] !== y ? [x0, y0, ...near] : ruled(x0, y0, x, y) },
       ]);
     }
-    show([{ ...s, p: [...s.p, ...points.flat()] }]);
+    if (force.current.length)
+      force.current.push(...(all.length ? all : [e]).map((v) => pressed(v)));
+    show([
+      {
+        ...s,
+        p: [...s.p, ...points.flat()],
+        ...(force.current.length ? { f: smooth(force.current) } : {}),
+      },
+    ]);
     if (tool === "pen") wait(x, y);
   }
   function up(e: PointerEvent<SVGSVGElement>) {
@@ -340,10 +520,25 @@ export function InkPane({
     const made = live.current;
     const [x, y] = at(e);
     const clean = !!snapped.current || !!figOf(tool);
-    const [doing, moved, area] = [job.current, change, frame];
+    const [doing, moved, area, round, from] = [job.current, change, frame, loop, start.current];
+    const gone = cuts.current;
     drop();
+    if (tool === "erase") {
+      if (e.pointerType === "touch") setRubbing(null);
+      if (gone.size) onSwap?.(withMarks(strokes, gone.keys()), [...gone.values()].flat());
+      return;
+    }
+    const geo = geoOf(tool);
+    if (geo) {
+      if (geo === "move") {
+        if (moved) onSet?.(moved);
+      } else if (doing === "pull" && Math.hypot(x - from[0], y - from[1]) > 14) tap(geo, x, y);
+      return;
+    }
     if (tool === "text") {
       const hit = touched(strokes, x, y).pop();
+      const formula = strokes.find((s) => s.id === hit && s.x !== undefined);
+      if (formula && onFormula) return onFormula([formula]);
       const old = strokes.find((s) => s.id === hit && s.t !== undefined);
       setTyping(
         old
@@ -353,6 +548,7 @@ export function InkPane({
       return;
     }
     if (doing === "frame") {
+      if (round) return setPicked(withGroup(insideLoop(strokes, round)));
       if (!area || area.w + area.h < 8) return;
       const ids = strokes.filter((s) => {
         const b = boxOf([s])!;
@@ -367,14 +563,22 @@ export function InkPane({
       return;
     }
     if (doing) {
-      if (moved) onSet?.(chosen.map((s) => reshape(s, moved)));
+      if (moved) onSet?.(moved);
       return;
     }
     if (!made) return;
     if (clean) {
       const b = boxOf(made);
       if (b && b.w + b.h > 6) onAdd?.(made);
-    } else onAdd?.(made.map((s) => ({ ...s, p: thin(s.p) })));
+    } else
+      onAdd?.(
+        made.map((s) => {
+          const { f, ...rest } = s;
+          // hardly any difference: an ordinary line
+          const even = !f || Math.max(...f) - Math.min(...f) < 14;
+          return { ...rest, ...thinPen(s.p, even ? undefined : f) };
+        }),
+      );
   }
 
   const write = () => {
@@ -391,25 +595,16 @@ export function InkPane({
   };
   const act = {
     remove: () => {
-      onErase?.([...picked]);
+      onErase?.(withMarks(strokes, picked));
       setPicked(new Set());
     },
     copy: () => {
-      const groups = new Map<string, string>();
-      const again = chosen.map((s) => {
-        const g = s.g && (groups.get(s.g) ?? groups.set(s.g, newId()).get(s.g)!);
-        return {
-          ...s,
-          ...(g ? { g } : {}),
-          id: newId(),
-          p: s.p.map((v) => v + 24),
-        };
-      });
+      const again = cloneStrokes(chosen, newId, 24, 24);
       onAdd?.(again);
       setPicked(new Set(again.map((s) => s.id)));
     },
     dash: () => {
-      const lines = chosen.filter((s) => s.t === undefined && !s.m);
+      const lines = chosen.filter((s) => !isWords(s) && !s.m);
       const all = lines.every((s) => s.d);
       onSet?.(
         lines.map((s) => {
@@ -447,6 +642,106 @@ export function InkPane({
     window.addEventListener("keydown", on);
     return () => window.removeEventListener("keydown", on);
   }, []);
+
+  useImperativeHandle(
+    handle,
+    () => ({
+      seen: () => {
+        const el = box.current;
+        const k = scale || 1;
+        return el
+          ? {
+              x: el.scrollLeft / k,
+              y: el.scrollTop / k,
+              w: el.clientWidth / k,
+              h: el.clientHeight / k,
+            }
+          : { x: 0, y: 0, w: width, h: 400 };
+      },
+      pick: (ids) => setPicked(new Set(ids)),
+    }),
+    [scale, width],
+  );
+
+  // ---- two fingers, or Ctrl and the wheel: larger and smaller where they are
+  const zoomTo = useCallback(
+    (z: number, cx: number, cy: number, dx = 0, dy = 0) => {
+      const el = box.current;
+      if (!el || fit) return;
+      const r = el.getBoundingClientRect();
+      const [px, py] = [cx - r.left, cy - r.top];
+      const next = Math.min(MOST_ZOOM, Math.max(1, z));
+      const k = next / zoomNow.current;
+      const from = keepAt.current ?? { x: 0, y: 0, left: el.scrollLeft, top: el.scrollTop };
+      keepAt.current = {
+        x: 0,
+        y: 0,
+        left: (from.left + px) * k - px - dx,
+        top: (from.top + py) * k - py - dy,
+      };
+      zoomNow.current = next;
+      if (k === 1) {
+        el.scrollLeft = keepAt.current.left;
+        el.scrollTop = keepAt.current.top;
+        keepAt.current = null;
+      } else setZoom(next);
+    },
+    [fit],
+  );
+  const zoomNow = useRef(1);
+  useLayoutEffect(() => {
+    const el = box.current;
+    const to = keepAt.current;
+    keepAt.current = null;
+    if (!el || !to) return;
+    el.scrollLeft = to.left;
+    el.scrollTop = to.top;
+  }, [zoom]);
+  useEffect(() => {
+    const el = box.current;
+    if (!el || fit) return;
+    let last: { d: number; x: number; y: number } | null = null;
+    const two = (e: TouchEvent) => {
+      const [a, b] = [e.touches[0]!, e.touches[1]!];
+      return {
+        d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) || 1,
+        x: (a.clientX + b.clientX) / 2,
+        y: (a.clientY + b.clientY) / 2,
+      };
+    };
+    const begin = (e: TouchEvent) => {
+      last = e.touches.length === 2 ? two(e) : null;
+      if (last) e.preventDefault();
+    };
+    const go = (e: TouchEvent) => {
+      if (e.touches.length !== 2 || !last) return;
+      e.preventDefault();
+      const now = two(e);
+      zoomTo((zoomNow.current * now.d) / last.d, now.x, now.y, now.x - last.x, now.y - last.y);
+      last = now;
+    };
+    const end = (e: TouchEvent) => {
+      if (e.touches.length < 2) last = null;
+    };
+    const wheel = (e: WheelEvent) => {
+      if (!e.ctrlKey) return;
+      e.preventDefault();
+      zoomTo(zoomNow.current * Math.exp(-e.deltaY / 250), e.clientX, e.clientY);
+    };
+    el.addEventListener("touchstart", begin, { passive: false });
+    el.addEventListener("touchmove", go, { passive: false });
+    el.addEventListener("touchend", end);
+    el.addEventListener("touchcancel", end);
+    el.addEventListener("wheel", wheel, { passive: false });
+    return () => {
+      el.removeEventListener("touchstart", begin);
+      el.removeEventListener("touchmove", go);
+      el.removeEventListener("touchend", end);
+      el.removeEventListener("touchcancel", end);
+      el.removeEventListener("wheel", wheel);
+    };
+  }, [fit, zoomTo]);
+
   const focus = useCallback((el: HTMLInputElement | null) => {
     // after the pointer that opened it has gone up, or it would take the focus back
     if (el) window.setTimeout(() => el.focus(), 30);
@@ -461,7 +756,13 @@ export function InkPane({
       role="group"
       aria-label={label}
     >
-      <div className="board-sheet" style={{ height: height * scale }}>
+      <div
+        className="board-sheet"
+        style={{
+          height: height * scale,
+          ...(zoom > 1 ? { width: `${zoom * 100}%`, ["--zoom" as string]: zoom } : {}),
+        }}
+      >
         <div
           ref={under}
           className="board-under"
@@ -483,21 +784,35 @@ export function InkPane({
             touches.current.delete(e.pointerId);
             if (active.current === e.pointerId) drop();
           }}
-          onPointerLeave={() => setLaser(null)}
+          onPointerLeave={() => {
+            setLaser(null);
+            setRubbing(null);
+          }}
         >
           {strokes.map((s) =>
-            s.id === typing?.id ? null : (
-              <Line
-                key={s.id}
-                s={change && picked.has(s.id) ? reshape(s, change) : s}
-                paper={paper}
-              />
-            ),
+            s.id === typing?.id
+              ? null
+              : (cut?.get(s.id) ?? [changed?.get(s.id) ?? s]).map((x) => (
+                  <Line key={x.id} s={x} paper={paper} />
+                )),
           )}
+          {pending.map((id) => {
+            const s = strokes.find((x) => x.id === id);
+            if (!s) return null;
+            return isPoint(s) ? (
+              <circle key={`w${id}`} className="waiting" cx={s.p[0]} cy={s.p[1]} r={15} />
+            ) : (
+              <path key={`w${id}`} className="waiting" d={pathOf(s.p, !!s.s)} />
+            );
+          })}
           {draft?.map((s, i) => (
             <Line key={i} s={s} paper={paper} />
           ))}
           {frame && <rect className="frame" {...rectOf(frame)} />}
+          {loop && <path className="frame" d={`${pathOf(loop, true)}Z`} />}
+          {rubbing && !rubber.whole && (
+            <circle className="rubber" cx={rubbing[0]} cy={rubbing[1]} r={rubber.r} />
+          )}
           {shownBox && (
             <g className="picked">
               <rect
@@ -519,6 +834,15 @@ export function InkPane({
                 cy={shownBox.y - 34}
                 r={10}
               />
+              {solid && (
+                <g
+                  className="spin"
+                  transform={`translate(${shownBox.x + shownBox.w / 2} ${shownBox.y + shownBox.h / 2})`}
+                >
+                  <circle data-handle="spin" r={19} />
+                  <Rotate3d x={-12} y={-12} width={24} height={24} />
+                </g>
+              )}
             </g>
           )}
           {tool === "laser" && laser && (
@@ -528,6 +852,12 @@ export function InkPane({
             </g>
           )}
         </svg>
+        <div className="board-words" style={{ width, transform: `scale(${scale})` }}>
+          <Formulas
+            strokes={strokes.flatMap((s) => cut?.get(s.id) ?? [changed?.get(s.id) ?? s])}
+            paper={paper}
+          />
+        </div>
         {typing && (
           <input
             ref={focus}
@@ -554,7 +884,7 @@ export function InkPane({
           <div
             className="board-picked"
             style={{
-              left: Math.max(4, Math.min(shownBox.x * scale, view.w - 236)),
+              left: Math.max(4, Math.min(shownBox.x * scale, view.w * zoom - 320)),
               top: (shownBox.y + shownBox.h + 26) * scale,
             }}
           >
@@ -587,6 +917,26 @@ export function InkPane({
                 <Group />
               </button>
             )}
+            {onFormula && (byHand.length > 0 || formulaOnly) && (
+              <button
+                type="button"
+                onClick={() => onFormula(formulaOnly ? chosen : byHand)}
+                aria-label={formulaOnly ? "Sửa công thức" : "Đổi thành công thức in"}
+                title={formulaOnly ? "Sửa công thức" : "Đổi chữ viết tay thành công thức in"}
+              >
+                <SquareFunction />
+              </button>
+            )}
+            {onKeep && (
+              <button
+                type="button"
+                onClick={() => onKeep(chosen)}
+                aria-label="Lưu vào Hình của tôi"
+                title="Lưu vào Hình của tôi"
+              >
+                <BookmarkPlus />
+              </button>
+            )}
             <button
               type="button"
               onClick={act.remove}
@@ -598,7 +948,29 @@ export function InkPane({
           </div>
         )}
       </div>
+      {zoom > 1 && (
+        <button
+          type="button"
+          className="board-zoom"
+          title="Về cỡ thường"
+          onClick={() => {
+            const r = box.current!.getBoundingClientRect();
+            zoomTo(1, r.left, r.top);
+          }}
+        >
+          {Math.round(zoom * 100)}% ✕
+        </button>
+      )}
     </div>
   );
+}
+/** 0…1 from the pen → how thick, percent */
+const pressed = (e: { pressure: number }) => Math.round(45 + 110 * Math.min(1, e.pressure || 0.5));
+/** the hand's trembling taken out of the pressure */
+function smooth(f: readonly number[]): number[] {
+  return f.map((_, i) => {
+    const l = f.slice(Math.max(0, i - 3), i + 4);
+    return Math.round(l.reduce((a, b) => a + b, 0) / l.length);
+  });
 }
 const rectOf = (b: Box) => ({ x: b.x, y: b.y, width: b.w, height: b.h });
