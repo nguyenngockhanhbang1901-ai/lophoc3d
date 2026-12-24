@@ -3,12 +3,13 @@
 import { z } from "zod";
 import { geminiAnswer, geminiErrorMessage, isLocationBlocked } from "@/lib/lesson-ai";
 import { CHECK_SYSTEM, SIMILAR_SYSTEM } from "@/lib/exam/similar";
+import { MISTAKES_SYSTEM } from "./mistakes";
 import { MODELS, PAPER_SYSTEM, RUBRIC_SYSTEM } from "./marking";
 
 export const markingAiInput = z.object({
   apiKey: z.string().trim().min(1, "Hãy nhập API key Gemini.").max(256),
   /** similar, check: "AI tạo câu tương tự" of the question bank */
-  task: z.enum(["rubric", "paper", "similar", "check"]),
+  task: z.enum(["rubric", "paper", "similar", "check", "mistakes"]),
   model: z.enum(["careful", "quick"]),
   prompt: z.string().max(120_000),
   /** base64 JPEG without the data: prefix */
@@ -27,6 +28,7 @@ const SYSTEMS = {
   paper: PAPER_SYSTEM,
   similar: SIMILAR_SYSTEM,
   check: CHECK_SYSTEM,
+  mistakes: MISTAKES_SYSTEM,
 };
 type Fetcher = (url: string, init: RequestInit) => Promise<Response>;
 

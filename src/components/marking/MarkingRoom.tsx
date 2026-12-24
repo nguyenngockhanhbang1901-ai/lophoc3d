@@ -6,6 +6,7 @@ import {
   Download,
   FileUp,
   ImagePlus,
+  ListChecks,
   Merge,
   RotateCw,
   Send,
@@ -58,6 +59,7 @@ import { Button } from "../ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../ui/dialog";
 import { CameraCapture, MOST_PAGES, type Frame } from "./CameraCapture";
 import { KeyEditor } from "./KeyEditor";
+import { MistakesDialog } from "./MistakesDialog";
 import { PaperReview } from "./PaperReview";
 import { paperPdf } from "./paint";
 import { base64Of, photosFrom, readSources, turned, type Photo } from "./photos";
@@ -110,6 +112,7 @@ export function MarkingRoom({
   const [dropping, setDropping] = useState<Paper | null>(null);
   const [returning, setReturning] = useState(false);
   const [returned, setReturned] = useState(false);
+  const [mistakes, setMistakes] = useState(false);
   /** the key was changed after papers had been marked */
   const [stale, setStale] = useState(false);
   const stop = useRef(false);
@@ -1002,6 +1005,12 @@ export function MarkingRoom({
                   <Download />
                   Tải PDF
                 </Button>
+                {done.some((p) => p.results.length > 0) && (
+                  <Button variant="outline" disabled={!!busy} onClick={() => setMistakes(true)}>
+                    <ListChecks />
+                    Lỗi của lớp
+                  </Button>
+                )}
                 {test ? (
                   <Button
                     variant="outline"
@@ -1132,6 +1141,21 @@ export function MarkingRoom({
             setOpen(null);
             if (test?.only && !seen.behind) onBack();
           }}
+        />
+      )}
+      {mistakes && (
+        <MistakesDialog
+          jobId={id}
+          job={job}
+          papers={papers}
+          nameOf={(pid) => {
+            const i = papers.findIndex((p) => p.id === pid);
+            return (papers[i] && nameFor(papers[i])) || `Bài ${i + 1}`;
+          }}
+          photo={photo}
+          ask={ask}
+          hasKey={!!ai.apiKey.trim()}
+          onClose={() => setMistakes(false)}
         />
       )}
       <Dialog open={!!dropping} onOpenChange={(o) => !o && setDropping(null)}>

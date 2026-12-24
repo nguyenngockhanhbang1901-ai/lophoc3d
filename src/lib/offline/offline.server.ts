@@ -117,6 +117,8 @@ export interface OfflineTestSummary {
   testDate: string;
   releasedAt: string | null;
   papers: number;
+  /** students waiting for an answer to "Phúc khảo" */
+  appeals: number;
   createdAt: string;
 }
 
@@ -132,9 +134,11 @@ export async function listOfflineTests(ownerId: string): Promise<OfflineTestSumm
   if (!tests.length) return [];
   const ids = tests.map((t) => t.id);
   const classIds = [...new Set(tests.map((t) => t.class_id))];
-  const [{ data: classes }, { data: papers }] = await Promise.all([
+  const { openAppeals } = await import("@/lib/appeals/appeals.server");
+  const [{ data: classes }, { data: papers }, waiting] = await Promise.all([
     db.from("exam_classes").select("id,name").in("id", classIds),
     db.from("offline_test_papers").select("test_id").in("test_id", ids),
+    openAppeals(ownerId).catch(() => new Map<string, number>()),
   ]);
   const names = new Map(
     ((classes ?? []) as { id: string; name: string }[]).map((c) => [c.id, c.name]),
@@ -151,6 +155,7 @@ export async function listOfflineTests(ownerId: string): Promise<OfflineTestSumm
     testDate: t.test_date,
     releasedAt: t.released_at,
     papers: count.get(t.id) ?? 0,
+    appeals: waiting.get(t.id) ?? 0,
     createdAt: t.created_at,
   }));
 }
@@ -266,7 +271,7 @@ export interface OfflinePaperView {
   url: string | null;
 }
 
-export interface OfflineTestDetail extends OfflineTestSummary {
+export interface OfflineTestDetail extends Omit<OfflineTestSummary, "appeals"> {
   papers: number;
   list: OfflinePaperView[];
   /** students of the class without a paper in this test */
@@ -460,8 +465,71 @@ export async function deleteOfflineTest(ownerId: string, testId: string): Promis
   await ownedTest(ownerId, testId);
   const db = examDb();
   await dropFiles(ownerId, testId);
+  const { dropAppeals } = await import("@/lib/appeals/appeals.server");
+  await dropAppeals(ownerId, testId).catch(() => undefined);
   const { error } = await db.from("offline_tests").delete().eq("id", testId);
   if (error) throw new Error("Không xóa được bài kiểm tra");
+}
+
+// ---------- for "Phúc khảo" (src/lib/appeals) ----------
+
+export async function ownedRelease(ownerId: string, testId: string) {
+  const t = await ownedTest(ownerId, testId);
+  return { id: t.id, releasedAt: t.released_at };
+}
+export async function ownedPaper(ownerId: string, testId: string, studentId: string) {
+  const t = await ownedTest(ownerId, testId);
+  const { data } = await examDb()
+    .from("offline_test_papers")
+    .select("*")
+    .eq("test_id", testId)
+    .eq("student_id", studentId)
+    .maybeSingle();
+  if (!data) throw new Error("Không tìm thấy bài của em này");
+  return { title: t.title, score: num((data as PaperRow).score) };
+}
+/** Tests handed back to this student. */
+export async function releasedTests(student: { id: string; class_id: string }): Promise<string[]> {
+  const db = examDb();
+  const { data: papers } = await db
+    .from("offline_test_papers")
+    .select("test_id")
+    .eq("student_id", student.id);
+  const ids = ((papers ?? []) as { test_id: string }[]).map((p) => p.test_id);
+  if (!ids.length) return [];
+  const { data } = await db
+    .from("offline_tests")
+    .select("id")
+    .in("id", ids)
+    .eq("class_id", student.class_id)
+    .lte("released_at", new Date().toISOString());
+  return ((data ?? []) as { id: string }[]).map((t) => t.id);
+}
+/** The student's own paper of a test that was handed back; anything else is refused. */
+export async function releasedPaper(
+  student: { id: string; class_id: string },
+  testId: string,
+): Promise<{ releasedAt: string; score: number | null; hasFile: boolean }> {
+  const db = examDb();
+  const [{ data: test }, { data: paper }] = await Promise.all([
+    db
+      .from("offline_tests")
+      .select("*")
+      .eq("id", testId)
+      .eq("class_id", student.class_id)
+      .maybeSingle(),
+    db
+      .from("offline_test_papers")
+      .select("*")
+      .eq("test_id", testId)
+      .eq("student_id", student.id)
+      .maybeSingle(),
+  ]);
+  const at = (test as TestRow | null)?.released_at;
+  if (!at || !paper || new Date(at).getTime() > Date.now())
+    throw new Error("Bài này chưa được trả");
+  const row = paper as PaperRow;
+  return { releasedAt: at, score: num(row.score), hasFile: !!(row.path && row.bytes) };
 }
 
 // ---------- student ----------

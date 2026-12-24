@@ -162,6 +162,34 @@ export async function readPdfPages(
   return out;
 }
 
+/** Every page as a picture, one after another as they are ready. */
+export async function pagePictures(
+  bytes: Uint8Array,
+  onPage: (p: { src: string; w: number; h: number }, index: number, total: number) => boolean,
+  width = 1200,
+): Promise<void> {
+  const lib = await pdfjs();
+  const task = lib.getDocument({ data: bytes.slice() });
+  const doc = await task.promise;
+  try {
+    for (let i = 0; i < doc.numPages; i++) {
+      const page = await doc.getPage(i + 1);
+      const base = page.getViewport({ scale: 1 });
+      const viewport = page.getViewport({ scale: width / base.width });
+      const canvas = canvasOf(viewport.width, viewport.height);
+      const ctx = canvas.getContext("2d")!;
+      ctx.fillStyle = "#fff";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      await page.render({ canvas, canvasContext: ctx, viewport }).promise;
+      const src = canvas.toDataURL("image/jpeg", 0.85);
+      if (!onPage({ src, w: canvas.width, h: canvas.height }, i, doc.numPages)) return;
+      canvas.width = canvas.height = 0;
+    }
+  } finally {
+    await task.destroy();
+  }
+}
+
 /** A bigger picture of one page, for looking closely (JPEG data URL). */
 export async function pagePicture(bytes: Uint8Array, index: number, width = 1000): Promise<string> {
   const lib = await pdfjs();

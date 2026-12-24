@@ -36,6 +36,8 @@ export interface TodayHomework {
 export interface Today {
   exams: TodayExam[];
   homework: TodayHomework[];
+  /** "Phúc khảo" waiting for an answer */
+  appeals: { id: string; title: string; className: string; waiting: number }[];
 }
 
 type Rows<T> = { data: unknown } & { __t?: T };
@@ -140,7 +142,25 @@ export async function teacherToday(ownerId: string, now = Date.now()): Promise<T
     ),
   ]);
 
+  const { openAppeals } = await import("@/lib/appeals/appeals.server");
+  const waiting = await openAppeals(ownerId).catch(() => new Map<string, number>());
+  const asked = waiting.size
+    ? list<{ id: string; title: string; class_id: string }>(
+        await db
+          .from("offline_tests")
+          .select("id,title,class_id")
+          .eq("owner_id", ownerId)
+          .in("id", [...waiting.keys()]),
+      )
+    : [];
+
   return {
+    appeals: asked.map((t) => ({
+      id: t.id,
+      title: t.title,
+      className: className.get(t.class_id) ?? "",
+      waiting: waiting.get(t.id)!,
+    })),
     exams: exams
       .map((e): TodayExam => {
         const settings = readSettings(e.settings);

@@ -10,6 +10,7 @@ import {
   ClipboardCheck,
   Clock,
   GraduationCap,
+  MessageCircleQuestion,
 } from "lucide-react";
 import { getTeacherStats, getTeacherToday } from "@/lib/exam/insights.functions";
 import type { TeacherStats } from "@/lib/exam/insights.server";
@@ -90,6 +91,8 @@ export function TodayPanel() {
     .sort((a, b) => a.opensAt.localeCompare(b.opensAt));
   const closed = today.exams.filter((e) => e.state === "closed").reverse();
   const waiting = today.homework.filter((h) => h.waiting > 0);
+  // the answer remembered from an older version has none
+  const appeals = today.appeals ?? [];
   const homework = today.homework.filter((h) => h.open);
   const classes = stats?.classes.filter((c) => c.papers > 0) ?? [];
   return (
@@ -119,6 +122,35 @@ export function TodayPanel() {
           )}
         </section>
         <div className="grid gap-5">
+          {appeals.length > 0 && (
+            <section className="site-card p-4">
+              <h2 className={title}>
+                <MessageCircleQuestion size={18} className="text-primary" />
+                Phúc khảo
+                <span className="status-pill ml-auto bg-amber-100 text-amber-900">
+                  {appeals.reduce((n, a) => n + a.waiting, 0)} em chờ trả lời
+                </span>
+              </h2>
+              <ul className="divide-y">
+                {appeals.map((a) => (
+                  <li key={a.id}>
+                    <a
+                      href={`/cham-diem-tra-bai?bai=${a.id}`}
+                      className="flex items-center gap-3 rounded px-1 py-2 text-sm hover:bg-muted"
+                    >
+                      <span className="min-w-0 flex-1">
+                        <b className="block truncate">{a.title}</b>
+                        <span className="text-xs text-muted-foreground">
+                          Lớp {a.className} · {a.waiting} em chờ trả lời
+                        </span>
+                      </span>
+                      <ArrowRight size={16} className="shrink-0 text-muted-foreground" />
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
           <section className="site-card p-4">
             <h2 className={title}>
               <Camera size={18} className="text-primary" />

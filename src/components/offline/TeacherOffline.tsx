@@ -54,6 +54,8 @@ import {
   type PageGroup,
 } from "@/lib/offline/offline";
 import type { PageInfo } from "@/lib/offline/pdf-pages";
+import { getAppeals } from "@/lib/appeals/appeals.functions";
+import type { TestAppeals } from "@/lib/appeals/appeals.server";
 import { formatScore, parseScore } from "@/lib/gradebook/scores";
 import { bookData, listBooks, type BookData } from "@/lib/gradebook/gradebook.functions";
 import { BulkEntryDialog } from "@/components/gradebook/BulkEntryDialog";
@@ -68,6 +70,9 @@ import {
 
 const MarkingRoom = lazy(() =>
   import("@/components/marking/MarkingRoom").then((m) => ({ default: m.MarkingRoom })),
+);
+const TeacherAppeals = lazy(() =>
+  import("@/components/appeals/TeacherAppeals").then((m) => ({ default: m.TeacherAppeals })),
 );
 const BUCKET = "offline-tests";
 
@@ -102,7 +107,10 @@ type View = { kind: "list" } | { kind: "new" } | { kind: "detail"; id: string } 
 export function TeacherOffline() {
   const loadList = useServerFn(listOfflineTests);
   const loadClasses = useServerFn(deviceClasses);
-  const [view, setView] = useState<View>({ kind: "list" });
+  const [view, setView] = useState<View>(() => {
+    const id = new URLSearchParams(window.location.search).get("bai");
+    return id && /^[0-9a-f-]{36}$/.test(id) ? { kind: "detail", id } : { kind: "list" };
+  });
   const [list, setList] = useState<OfflineTestSummary[] | null>(null);
   const [classes, setClasses] = useState<{ id: string; name: string }[]>([]);
   const [error, setError] = useState("");
@@ -187,6 +195,11 @@ export function TeacherOffline() {
                     {t.title}
                     {t.subject && (
                       <span className="ml-1 text-xs text-muted-foreground">· {t.subject}</span>
+                    )}
+                    {t.appeals > 0 && (
+                      <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-xs text-amber-900">
+                        {t.appeals} em phúc khảo
+                      </span>
                     )}
                   </td>
                   <td className="p-2">{t.className}</td>
@@ -935,6 +948,9 @@ function OfflineDetail({ id, onBack }: { id: string; onBack: () => void }) {
   /** the class's papers were saved to this computer since the page was opened */
   const [copied, setCopied] = useState(false);
   const [freeing, setFreeing] = useState(false);
+  const loadAppeals = useServerFn(getAppeals);
+  const [asking, setAsking] = useState<string | null>(null);
+  const [appeals, setAppeals] = useState<TestAppeals | null>(null);
 
   // Download from the signed links straight to this computer (the files come from Storage, the
   // app's server only made the links), zipped here: one archive, or one paper.
@@ -991,13 +1007,17 @@ function OfflineDetail({ id, onBack }: { id: string; onBack: () => void }) {
 
   const refresh = useCallback(async () => {
     try {
-      const r = await load({ data: { testId: id } });
+      const [r, asked] = await Promise.all([
+        load({ data: { testId: id } }),
+        loadAppeals({ data: { testId: id } }).catch(() => null),
+      ]);
       setD(r);
+      setAppeals(asked);
       setTexts(Object.fromEntries(r.list.map((p) => [p.studentId, formatScore(p.score)])));
     } catch (e) {
       setError(message(e));
     }
-  }, [load, id]);
+  }, [load, loadAppeals, id]);
   useEffect(() => {
     void refresh();
   }, [refresh]);
@@ -1167,6 +1187,25 @@ function OfflineDetail({ id, onBack }: { id: string; onBack: () => void }) {
       </div>
       {notice && <p className="rounded-md bg-emerald-50 p-2 text-sm text-emerald-800">{notice}</p>}
       {error && <p className="error-note">{error}</p>}
+      {appeals && (released || appeals.list.length > 0) && (
+        <Suspense fallback={null}>
+          <TeacherAppeals
+            testId={id}
+            data={appeals}
+            papers={d.list}
+            open={asking}
+            onOpen={setAsking}
+            onMark={(only) => setMarking({ only })}
+            onChanged={async (m) => {
+              if (m)
+                setNotice(
+                  `Điểm của ${m.name}: ${formatScore(m.from) || "trống"} → ${formatScore(m.to) || "trống"}. Nếu điểm bài này đã ghi vào sổ, hãy bấm “Ghi điểm vào sổ” để cập nhật.`,
+                );
+              await refresh();
+            }}
+          />
+        </Suspense>
+      )}
       <div className="overflow-x-auto rounded-lg border">
         <table className="w-full text-sm">
           <thead className="bg-muted/50 text-left">

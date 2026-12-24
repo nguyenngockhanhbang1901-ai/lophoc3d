@@ -224,7 +224,7 @@ describe("Hôm nay", () => {
       missing: ["Em a2"],
     });
     expect(t.homework).toMatchObject([{ id: "h1", sent: 2, waiting: 1, open: false }]);
-    expect(await teacherToday(OTHER)).toEqual({ exams: [], homework: [] });
+    expect(await teacherToday(OTHER)).toEqual({ appeals: [], exams: [], homework: [] });
   });
 });
 
