@@ -10,7 +10,14 @@ const PER_SHEET = 24;
 const PX = 96 / 72;
 const FAMILIES = ["Main", "Math", "AMS", "Caligraphic", "Script", "Fraktur"]
   .concat(["Size1", "Size2", "Size3", "Size4"])
-  .map((f) => `KaTeX_${f}`);
+  .map((f) => `KaTeX_${f}`)
+  .concat(['"Formula Times"', '"Formula Symbol"']);
+/** One sign each, where KaTeX lays a stroke over another sign and the two would not meet. */
+const SIGNS = {
+  "\\ne": '\\mathrel{\\char"2260}',
+  "\\neq": "\\ne",
+  "\\notin": '\\mathrel{\\char"2209}',
+};
 
 export async function drawFormulas(
   list: Asked[],
@@ -37,7 +44,11 @@ export async function drawFormulas(
   try {
     // the letters must be there before anything is measured
     await Promise.all(
-      FAMILIES.map((f) => document.fonts?.load(`16px ${f}`).catch(() => undefined)),
+      FAMILIES.flatMap((f) =>
+        ["", "italic "].map((look) =>
+          document.fonts?.load(`${look}16px ${f}`, "xếα≤").catch(() => undefined),
+        ),
+      ),
     );
     const fonts = await getFontEmbedCSS(every);
     for (let i = 0; i < todo.length; i += PER_SHEET) {
@@ -56,7 +67,7 @@ export async function drawFormulas(
             strict: false,
             throwOnError: true,
             output: "html",
-            macros: { "\\ss": "\\mathrel{/\\mkern-5mu/}" },
+            macros: { ...SIGNS, "\\ss": "\\mathrel{/\\mkern-1mu/}", "\\parallel": "\\ss" },
           });
         } catch {
           cell.textContent = "";
