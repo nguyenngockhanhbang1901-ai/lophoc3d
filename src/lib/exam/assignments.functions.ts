@@ -878,19 +878,19 @@ export const setGradebookLink = createServerFn({ method: "POST" })
     }
     let gradebook = null;
     if (target) {
-      // remember the column's marks now, so "higher"/"average" always compare with them
+      // remember the column's marks now: "higher"/"average" always compare with them, and they
+      // come back when the exam is turned into points
       let base: Record<string, number> = {};
       const before = readSettings(a.settings).gradebook;
       if (
         before &&
         before.bookId === target.bookId &&
         before.column === target.column &&
-        before.slot === slot &&
-        Object.keys(before.base).length
+        before.slot === slot
       )
         // linked to this column already: the cells now hold this exam's marks, keep the old ones
         base = before.base;
-      else if (data.target!.mode !== "replace") {
+      else {
         const { data: students } = await db
           .from("exam_students")
           .select("id")
@@ -925,6 +925,22 @@ export const setGradebookLink = createServerFn({ method: "POST" })
       .eq("id", data.id);
     if (error) throw new Error("Không lưu được");
     const { syncGradebook } = await import("./regrade.server");
+    let withdrawn: { cells: number; columns: string[] } = { cells: 0, columns: [] };
+    if (bonus) {
+      // never a mark and points for the same exam
+      const { withdrawMarks } = await import("./withdraw.server");
+      const was = readSettings(a.settings);
+      withdrawn = await withdrawMarks(data.id, bonus.bookId, was);
+      if (was.gradebook && was.gradebook.bookId !== bonus.bookId) {
+        const other = await withdrawMarks(data.id, was.gradebook.bookId, was);
+        withdrawn = {
+          cells: withdrawn.cells + other.cells,
+          columns: [...withdrawn.columns, ...other.columns],
+        };
+        const { refreshBookById } = await import("@/lib/gradebook/subscores.server");
+        await refreshBookById(was.gradebook.bookId);
+      }
+    }
     const old = readSettings(a.settings).bonus;
     if (old && old.bookId !== bonus?.bookId) {
       // no longer counted there: that book's bonus goes back to what it was
@@ -935,5 +951,7 @@ export const setGradebookLink = createServerFn({ method: "POST" })
       written: target || bonus ? await syncGradebook(data.id) : 0,
       column: columnLabel,
       addedColumn,
+      /** marks of this exam taken out of the columns, as it now gives points */
+      withdrawn,
     };
   });

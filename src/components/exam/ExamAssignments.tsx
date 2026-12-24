@@ -631,7 +631,7 @@ export function ExamAssignments({ userId }: { userId: string }) {
                   });
                   setNotice(
                     bonus
-                      ? `Đã bật cộng/trừ điểm theo bài “${linking.title}”: ${tiersText(bonus.tiers, linking.settings.scale)}. Đã tính cho ${r.written} em có điểm; bài nộp sau và mỗi lần chấm lại sẽ tự cập nhật.`
+                      ? `Đã bật cộng/trừ điểm theo bài “${linking.title}”: ${tiersText(bonus.tiers, linking.settings.scale)}. Đã tính cho ${r.written} em có điểm; bài nộp sau và mỗi lần chấm lại sẽ tự cập nhật.${r.withdrawn.cells ? ` Đã gỡ ${r.withdrawn.cells} điểm của bài này khỏi cột ${r.withdrawn.columns.join(", ")} để không tính hai lần.` : ""}`
                       : `Đã bật lấy điểm bài “${linking.title}” vào cột ${r.column ?? ""}${r.addedColumn ? " (cột mới vừa thêm vào sổ)" : ""}: ghi ${r.written} điểm. Bài nộp sau và mỗi lần chấm lại sẽ tự cập nhật.`,
                   );
                   setLinking(null);
@@ -2421,6 +2421,10 @@ function GradebookLinkForm({
           {way === "bonus" ? (
             <>
               <BonusTiersEditor tiers={tiers} scale={scale} onChange={setTiers} />
+              <p className="rounded-md bg-amber-50 p-2 text-xs text-amber-900">
+                Bài thi chỉ tính một lần: nếu điểm bài này đã ghi vào một cột trong sổ, khi lưu web
+                sẽ gỡ các điểm đó ra, chỉ còn điểm cộng/trừ. Điểm thầy cô tự sửa tay vẫn giữ nguyên.
+              </p>
               <p className="text-xs text-muted-foreground">
                 Em chưa làm bài, hoặc có điểm nằm ngoài các khoảng trên, giữ nguyên. Điểm này cộng
                 chung với Ghi nhận trong tiết và áp vào cột nhận điểm cộng của sổ; tắt “Lấy điểm”

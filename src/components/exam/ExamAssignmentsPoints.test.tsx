@@ -99,7 +99,12 @@ beforeEach(() => {
       ],
     },
   ]);
-  fns.setGradebookLink.mockResolvedValue({ written: 38, column: "TX3", addedColumn: true });
+  fns.setGradebookLink.mockResolvedValue({
+    written: 38,
+    column: "TX3",
+    addedColumn: true,
+    withdrawn: { cells: 28, columns: ["O5"] },
+  });
 });
 
 describe("assignment points and Lấy điểm", () => {
@@ -148,6 +153,7 @@ describe("assignment points and Lấy điểm", () => {
     expect(sent.bonus.bookId).toBe("b1");
     expect(sent.bonus.tiers.map((t: { points: number }) => t.points)).toEqual([1.5, -1]);
     expect(await screen.findByText(/Đã tính cho 38 em có điểm/)).toBeTruthy();
+    expect(screen.getByText(/Đã gỡ 28 điểm của bài này khỏi cột O5/)).toBeTruthy();
   });
 
   it("chooses the TX column automatically by default", async () => {
