@@ -1,11 +1,43 @@
 import { useEffect, useRef, type ReactNode } from "react";
-import { UNKNOWNS, lineRow, type Act, type State } from "@/lib/calc/machine";
+import { baseText } from "@/lib/calc/basen";
+import { DISTS } from "@/lib/calc/dist";
 import { int, type Val } from "@/lib/calc/exact";
-import { show } from "@/lib/calc/show";
-import { RowView } from "./Rows";
+import {
+  COLS,
+  UNKNOWNS,
+  cellName,
+  fmtOf,
+  lineRow,
+  sheetValue,
+  statCols,
+  tally,
+  type Act,
+  type State,
+} from "@/lib/calc/machine";
+import { VARS } from "@/lib/calc/expr";
+import { decimal, show, type Form } from "@/lib/calc/show";
+import { CirclePicture, NumberLine } from "./Pictures";
+import { Look, RowView } from "./Rows";
 
 const LETTERS = ["a", "b", "c", "d", "e"];
 const FIELDS = ["f(x) =", "g(x) =", "Bắt đầu", "Kết thúc", "Bước"];
+/** small pictures of the first menu, by what the item opens */
+const ICONS: Record<string, string> = {
+  calc: "×÷",
+  cx: "i∠",
+  base: "10₂",
+  mat: "[▦]",
+  vec: "↗",
+  stat: "▂▅▃",
+  dist: "◠",
+  table: "▤",
+  eq: "xy=0",
+  ineq: "xy>0",
+  verify: "✓",
+  ratio: "□:□",
+  sheet: "▦",
+  box: "⚂",
+};
 
 export function Screen({ s, onAct }: { s: State; onAct: (a: Act) => void }) {
   const box = useRef<HTMLDivElement>(null);
@@ -28,7 +60,40 @@ export function Screen({ s, onAct }: { s: State; onAct: (a: Act) => void }) {
       if (p === el) break;
     }
   });
-  const val = (v: Val, form = s.form) => <RowView row={show(v, form, s.fix)} />;
+  const fmt = fmtOf(s);
+  const w = s.work;
+  const base = w.app === "calc" && w.mode === "base" ? w.base : null;
+  const val = (v: Val, form: Form = s.form): ReactNode => {
+    if (base)
+      return (
+        <span className="digits">
+          {baseText(v.n, base)
+            .match(/.{1,16}/g)!
+            .map((t, i) => (
+              <span key={i}>{t}</span>
+            ))}
+        </span>
+      );
+    if (v.m)
+      return (
+        <span className="calc-matrix">
+          <table>
+            <tbody>
+              {v.m.map((r, i) => (
+                <tr key={i}>
+                  {r.map((q, k) => (
+                    <td key={k}>
+                      <RowView row={show(q, form, fmt)} />
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </span>
+      );
+    return <RowView row={show(v, form, fmt)} />;
+  };
   const typing = (before?: string) => (
     <div className="calc-typed">
       {before && <b>{before}</b>}
@@ -42,35 +107,110 @@ export function Screen({ s, onAct }: { s: State; onAct: (a: Act) => void }) {
       <small>AC: xóa · ◀ ▶: sửa lại</small>
     </div>
   );
-  const w = s.work;
+  const hint = (t: ReactNode) => <small className="calc-hint">{t}</small>;
+  const EXE = s.model === "880" ? "EXE" : "=";
+
+  /** numbers in boxes; `at` is where the next one goes */
+  const cells = (
+    heads: ReactNode[] | null,
+    rows: ReactNode[][],
+    at: [number, number] | null,
+    names?: (i: number) => ReactNode,
+  ) => (
+    <div className="calc-cells">
+      <table>
+        {heads && (
+          <thead>
+            <tr>
+              {names && <th />}
+              {heads.map((h, i) => (
+                <th key={i}>{h}</th>
+              ))}
+            </tr>
+          </thead>
+        )}
+        <tbody>
+          {rows.map((r, i) => (
+            <tr key={i}>
+              {names && <th>{names(i)}</th>}
+              {r.map((v, k) => (
+                <td key={k} data-at={(at && i === at[0] && k === at[1]) || undefined}>
+                  {v}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
 
   const body = (): ReactNode => {
     if (!s.on) return null;
-    if (s.menu)
+    if (s.menu) {
+      const m = s.menu;
+      const page = m.per ? Math.floor(m.at / m.per) : 0;
+      const pages = m.per ? Math.ceil(m.items.length / m.per) : 1;
+      const list = m.per ? m.items.slice(page * m.per, (page + 1) * m.per) : m.items;
+      if (m.cols > 1)
+        return (
+          <div className="calc-apps" style={{ gridTemplateColumns: `repeat(${m.cols}, 1fr)` }}>
+            {m.items.map((q, i) => (
+              <button
+                key={q.act}
+                type="button"
+                tabIndex={-1}
+                data-at={i === m.at || undefined}
+                onClick={() => onAct(`pick:${i}`)}
+              >
+                <b>{ICONS[q.act.slice(4)]}</b>
+                {m.per > 0 && <i>{i < 9 ? i + 1 : "ABC"[i - 9]}</i>}
+                <span>{q.label}</span>
+              </button>
+            ))}
+          </div>
+        );
       return (
-        <div className="calc-menu">
-          <b>{s.menu.title}</b>
+        <div className="calc-menu" data-two={(m.per > 4 && list.length > 5) || undefined}>
+          <b>
+            {m.title}
+            {pages > 1 && ` ${page + 1}/${pages}`}
+          </b>
           <ol>
-            {s.menu.items.map((m, i) => (
-              <li key={m.label}>
+            {list.map((q, i) => (
+              <li key={q.label}>
                 <button
                   type="button"
                   tabIndex={-1}
-                  data-at={i === s.menu!.at || undefined}
-                  onClick={() => onAct(`pick:${i}`)}
+                  data-at={page * m.per + i === m.at || undefined}
+                  onClick={() => onAct(`pick:${page * m.per + i}`)}
                 >
-                  {i < 9 ? `${i + 1}: ` : ""}
-                  {m.label}
+                  {m.per > 0 && m.title.slice(0, 3) !== "Fix" && m.title.slice(0, 3) !== "Sci"
+                    ? `${i + m.first}: `
+                    : ""}
+                  {q.label}
                 </button>
               </li>
             ))}
           </ol>
         </div>
       );
+    }
+    if (s.mod === "rcl")
+      return (
+        <div className="calc-vars">
+          {VARS.map((v) => (
+            <span key={v}>
+              <b>{v}=</b>
+              <RowView row={show(s.vars[v] ?? int(0), "dec", { ...fmt, sep: false })} />
+            </span>
+          ))}
+        </div>
+      );
     if (s.define) return typing(`${s.define}(x) =`);
     if (s.ask) {
       const v = s.ask.letters[s.ask.i]!;
-      const start = s.ask.solve && s.ask.i + 1 === s.ask.letters.length;
+      const start = s.ask.kind === "solve" && s.ask.i + 1 === s.ask.letters.length;
       return (
         <>
           <div className="calc-typed small">
@@ -80,9 +220,7 @@ export function Screen({ s, onAct }: { s: State; onAct: (a: Act) => void }) {
           {!err && !s.ed.row.length && (
             <div className="calc-res">{val(s.vars[v] ?? int(0), "std")}</div>
           )}
-          <small className="calc-hint">
-            {start ? `Nhập số ${v} bắt đầu dò, rồi bấm =` : `Nhập ${v}, rồi bấm =`}
-          </small>
+          {hint(start ? `Nhập số ${v} bắt đầu dò, rồi bấm ${EXE}` : `Nhập ${v}, rồi bấm ${EXE}`)}
         </>
       );
     }
@@ -94,7 +232,7 @@ export function Screen({ s, onAct }: { s: State; onAct: (a: Act) => void }) {
             {all.map((l, i) => (
               <li key={i} data-at={i === at || undefined}>
                 {l.label && <b>{l.label} =</b>}
-                <RowView row={lineRow(l, i === at ? s.form : "std", s.fix)} />
+                <RowView row={lineRow(l, i === at ? s.form : "std", fmt)} />
               </li>
             ))}
           </ul>
@@ -104,138 +242,278 @@ export function Screen({ s, onAct }: { s: State; onAct: (a: Act) => void }) {
         <>
           <div className="calc-typed">{l.label && <b>{l.label} =</b>}</div>
           <div className="calc-res">
-            <RowView row={lineRow(l, s.form, s.fix)} />
+            <RowView row={lineRow(l, s.form, fmt)} />
           </div>
-          {all.length > 1 && (
-            <small className="calc-hint">
-              {at + 1}/{all.length}{" "}
-              {at + 1 < all.length ? "· bấm = hoặc ▼ xem tiếp" : "· bấm = để về"}
-            </small>
-          )}
+          {all.length > 1 &&
+            hint(
+              `${at + 1}/${all.length} ${at + 1 < all.length ? `· ${EXE} hoặc ▼: xem tiếp` : `· ${EXE}: về`}`,
+            )}
         </>
       );
     }
-    if (w.app === "calc") {
-      const note = s.res && "note" in s.res ? s.res.note?.split("|") : null;
-      return (
-        <>
-          {typing()}
-          {failed}
-          {s.res && "val" in s.res && (
-            <div className="calc-res">
-              {note && <b>{note[0]} =</b>}
-              {val(s.res.val)}
-            </div>
-          )}
-          {note && (
-            <small className="calc-hint">Vế trái − vế phải = {note[1]!.replace(".", ",")}</small>
-          )}
-        </>
-      );
-    }
-    if (w.app === "table") {
-      if (!w.rows)
+    switch (w.app) {
+      case "calc": {
+        const res = s.res && "val" in s.res ? s.res : null;
+        const note = res?.note?.split("|");
+        const pair = res?.val.pair;
         return (
           <>
-            {err ? failed : typing(FIELDS[w.field])}
-            {w.field >= 2 && !s.ed.row.length && !err && (
-              <div className="calc-res">{val(w.range[w.field - 2]!, "std")}</div>
+            {typing()}
+            {failed}
+            {res && (
+              <div className="calc-res">
+                {note && <b>{note[0]} =</b>}
+                {pair
+                  ? pair.map(([k, v]) => (
+                      <span key={k} className="calc-pair">
+                        {k && <b>{k} =</b>}
+                        {val(v)}
+                      </span>
+                    ))
+                  : val(res.val)}
+              </div>
             )}
-            {w.field === 1 && <small className="calc-hint">Không cần g(x) thì bấm = luôn</small>}
+            {note && (
+              <div className="calc-res small">
+                <b>L−R =</b>
+                <RowView row={decimal(Number(note[1]), fmt)} />
+              </div>
+            )}
+            {res?.more !== undefined && hint(`Bấm ${EXE} để tính biểu thức sau dấu :`)}
+            {!s.ed.row.length &&
+              !s.res &&
+              w.mode === "stat" &&
+              hint("Bấm OPTN hoặc CATALOG để chọn Σx, x̄, a, b…")}
+            {!s.ed.row.length &&
+              !s.res &&
+              w.mode === "solver" &&
+              hint("Nhập phương trình, ví dụ x² − 2 = 0")}
           </>
         );
-      return (
-        <div className="calc-cells">
-          <table>
-            <thead>
-              <tr>
-                <th />
-                <th>x</th>
-                <th>f(x)</th>
-                {w.rows[0]!.y.length > 1 && <th>g(x)</th>}
-              </tr>
-            </thead>
-            <tbody>
-              {w.rows.map((r, i) => (
-                <tr key={i} data-at={i === w.at || undefined}>
-                  <th>{i + 1}</th>
-                  <td>{val(r.x)}</td>
-                  {r.y.map((y, k) => (
-                    <td key={k}>{y ? val(y) : "Lỗi"}</td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      );
-    }
-    // coefficients or the values of a sample
-    const heads =
-      w.app === "stat"
-        ? ["x", "Tần số"]
-        : w.kind === "sys"
-          ? [...UNKNOWNS.slice(0, w.n), "="]
-          : LETTERS.slice(0, w.n + 1);
-    const top =
-      w.app === "eq" && w.kind !== "sys"
-        ? heads.map((h, i) => `${h}${["", "x", "x²", "x³", "x⁴"][w.n - i]}`).join("+") +
-          (w.kind === "ineq" ? ` ${w.sign} 0` : " = 0")
-        : null;
-    return (
-      <>
-        {top && <small className="calc-hint">{top}</small>}
-        <div className="calc-cells">
-          <table>
-            <thead>
-              <tr>
-                {w.app === "stat" && <th />}
-                {heads.map((h) => (
-                  <th key={h}>{h}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {w.cells.map((r, i) => (
-                <tr key={i}>
-                  {w.app === "stat" && <th>{i + 1}</th>}
-                  {r.map((v, k) => (
-                    <td key={k} data-at={(i === w.at[0] && k === w.at[1]) || undefined}>
-                      {w.app === "stat" && i + 1 === w.cells.length ? "" : val(v, "std")}
-                    </td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        {err ? (
-          failed
-        ) : s.ed.row.length ? (
-          typing()
-        ) : (
-          <small className="calc-hint">Nhập số rồi bấm =. Nhập xong bấm = để tính.</small>
-        )}
-      </>
-    );
-  };
-  return (
-    <div className="calc-screen" ref={box} data-off={!s.on || undefined} aria-live="polite">
-      <div className="calc-status">
-        <span data-on={s.mod === "shift" || undefined}>S</span>
-        <span data-on={s.mod === "alpha" || undefined}>A</span>
-        {s.on && (
+      }
+      case "table":
+        if (!w.rows) {
+          if (w.field < 0)
+            return hint(
+              <>
+                FUNCTION: đặt f(x), g(x)
+                <br />
+                TOOLS: đặt khoảng giá trị x
+              </>,
+            );
+          return (
+            <>
+              {err ? failed : typing(FIELDS[w.field])}
+              {w.field >= 2 && !s.ed.row.length && !err && (
+                <div className="calc-res">{val(w.range[w.field - 2]!, "std")}</div>
+              )}
+              {w.field === 1 && hint(`Không cần g(x) thì bấm ${EXE} luôn`)}
+            </>
+          );
+        }
+        return (
           <>
-            {s.mod === "sto" && <span data-on>STO: chọn chữ</span>}
-            {s.mod === "rcl" && <span data-on>RECALL: chọn chữ</span>}
-            {s.vars["M"] && s.vars["M"].n !== 0 && <span data-on>M</span>}
-            <span data-on className="end">
-              {s.deg ? "Độ" : "Radian"}
-            </span>
+            {err && failed}
+            {cells(
+              ["x", ...(w.rows[0]!.y.length > 1 ? ["f(x)", "g(x)"] : ["f(x)"])],
+              w.rows.map((r) => [
+                val(r.x, "std"),
+                ...r.y.map((y) => (y ? val(y, "std") : "ERROR")),
+              ]),
+              [w.at, 0],
+              (i) => i + 1,
+            )}
           </>
-        )}
+        );
+      case "stat": {
+        const cols = statCols(s);
+        return (
+          <>
+            {cells(
+              cols.map((k) => ["x", "y", "Tần số"][k]),
+              s.stat.cells.map((r, i) =>
+                cols.map((k) => (i + 1 === s.stat.cells.length ? "" : val(r[k]!, "std"))),
+              ),
+              [w.at[0], cols.indexOf(w.at[1])],
+              (i) => i + 1,
+            )}
+            {err
+              ? failed
+              : s.ed.row.length
+                ? typing()
+                : hint(`Nhập số rồi bấm ${EXE}. Nhập xong bấm ${EXE} lần nữa.`)}
+          </>
+        );
+      }
+      case "eq": {
+        const heads =
+          w.kind === "sys" ? [...UNKNOWNS.slice(0, w.n), "="] : LETTERS.slice(0, w.n + 1);
+        const top =
+          w.kind === "sys"
+            ? null
+            : heads.map((h, i) => `${h}${["", "x", "x²", "x³", "x⁴"][w.n - i]}`).join("+") +
+              (w.kind === "ineq" ? ` ${w.sign} 0` : " = 0");
+        return (
+          <>
+            {top && hint(top)}
+            {cells(
+              heads,
+              w.cells.map((r) => r.map((v) => val(v, "std"))),
+              w.at,
+            )}
+            {err
+              ? failed
+              : s.ed.row.length
+                ? typing()
+                : hint(`Nhập số rồi bấm ${EXE}. Nhập xong bấm ${EXE} để giải.`)}
+          </>
+        );
+      }
+      case "grid":
+        return (
+          <>
+            {hint(`${w.name} (${w.cells.length}×${w.cells[0]!.length})`)}
+            {cells(
+              null,
+              w.cells.map((r) => r.map((v) => val(v, "std"))),
+              w.at,
+            )}
+            {err
+              ? failed
+              : s.ed.row.length
+                ? typing()
+                : hint(`Nhập xong bấm ${s.model === "880" ? "EXE" : "AC"} để tính.`)}
+          </>
+        );
+      case "form":
+        return (
+          <>
+            {hint(w.title)}
+            {cells(
+              null,
+              w.cells.map((v) => [val(v, "std")]),
+              [w.at, 0],
+              (i) => w.labels[i],
+            )}
+            {err ? failed : s.ed.row.length ? typing() : null}
+          </>
+        );
+      case "dlist":
+        return (
+          <>
+            {hint(DISTS[w.dist]!.name)}
+            {cells(
+              ["x", "P"],
+              w.xs.map((x, i) => [
+                !w.ps && i + 1 === w.xs.length ? "" : val(x, "std"),
+                w.ps ? (w.ps[i] ? val(w.ps[i]!, "dec") : "ERROR") : "",
+              ]),
+              [w.at, 0],
+              (i) => i + 1,
+            )}
+            {err ? failed : s.ed.row.length ? typing() : null}
+          </>
+        );
+      case "sheet": {
+        const name = cellName(w.at);
+        const own = w.cells[name];
+        return (
+          <>
+            {cells(
+              [...COLS],
+              Array.from({ length: 45 }, (_, r) =>
+                [...COLS].map((_c, k) => {
+                  const v = sheetValue(s, cellName([r, k]));
+                  return v === null ? "" : typeof v === "string" ? "ERROR" : val(v, "dec");
+                }),
+              ),
+              w.at,
+              (i) => i + 1,
+            )}
+            {err ? (
+              failed
+            ) : w.fill ? (
+              typing(w.fill.what ? "Vùng:" : w.fill.kind === "f" ? "Công thức:" : "Giá trị:")
+            ) : s.ed.row.length ? (
+              typing(`${name}:`)
+            ) : w.grab ? (
+              hint(`Chọn ô rồi bấm OK: ${name}`)
+            ) : (
+              <div className="calc-typed small">
+                <b>{name}:</b>
+                {own && <RowView row={own} />}
+              </div>
+            )}
+          </>
+        );
+      }
+      case "box":
+        if (w.kind === "line") return <NumberLine sets={w.sets} />;
+        if (w.kind === "circle")
+          return <CirclePicture type={w.type} a={w.a} b={w.b} unit={s.set.unit} />;
+        return w.freq
+          ? cells(
+              [
+                w.kind === "dice" ? (w.n > 1 ? "Tổng" : "Mặt") : "Số mặt ngửa",
+                "Số lần",
+                "Tần số tương đối",
+              ],
+              tally(w).map(([k, n]) => [
+                k,
+                n,
+                <RowView key="r" row={decimal(n / w.out.length, fmt)} />,
+              ]),
+              [w.at, 0],
+            )
+          : cells(
+              [
+                ...Array.from({ length: w.n }, (_, i) => "ABC"[i]),
+                ...(w.n > 1 ? [w.kind === "dice" ? "Tổng" : "Ngửa"] : []),
+              ],
+              w.out.map((r) => [
+                ...r.map((v) => (w.kind === "dice" ? v : v ? "Ngửa" : "Sấp")),
+                ...(w.n > 1 ? [r.reduce((a, b) => a + b, 0)] : []),
+              ]),
+              [w.at, 0],
+              (i) => i + 1,
+            );
+    }
+  };
+  const flag = (t: string, now: boolean) => (now ? <span data-on>{t}</span> : null);
+  return (
+    <Look.Provider value={{ comma: s.set.comma, line: s.set.io > 1 }}>
+      <div className="calc-screen" ref={box} data-off={!s.on || undefined} aria-live="polite">
+        <div className="calc-status">
+          {s.on && (
+            <>
+              {flag("S", s.mod === "shift")}
+              {flag("A", s.mod === "alpha")}
+              {flag("STO", s.mod === "sto")}
+              {flag("RECALL", s.mod === "rcl")}
+              {flag("INS", s.ins)}
+              {flag("M", !!s.vars["M"]?.n)}
+              {flag({ d: "D", r: "R", g: "G" }[s.set.unit], true)}
+              {flag("FIX", s.set.num.k === "fix")}
+              {flag("SCI", s.set.num.k === "sci")}
+              {flag("✓?", s.verify)}
+              {flag("i", w.app === "calc" && w.mode === "cx")}
+              {base && (
+                <span data-on>{{ 10: "[Dec]", 16: "[Hex]", 2: "[Bin]", 8: "[Oct]" }[base]}</span>
+              )}
+              {w.app === "calc" && ["mat", "vec", "verify", "stat"].includes(w.mode) && (
+                <span data-on className="end">
+                  {
+                    { mat: "Ma trận", vec: "Vectơ", verify: "Kiểm tra", stat: "Thống kê" }[
+                      w.mode as "mat"
+                    ]
+                  }
+                </span>
+              )}
+            </>
+          )}
+        </div>
+        {body()}
       </div>
-      {body()}
-    </div>
+    </Look.Provider>
   );
 }

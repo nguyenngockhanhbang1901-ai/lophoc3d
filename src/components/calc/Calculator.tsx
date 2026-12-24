@@ -1,8 +1,8 @@
-// The pocket calculator over the board and the slide show: dragged by its head, three sizes, two
-// keyboards. What was being worked out stays while it is closed. For the teacher only: exams have
-// no calculator of ours.
-import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { Minus, Plus, X } from "lucide-react";
+// The pocket calculator over the board and the slide show: dragged by its head, several sizes, two
+// keyboards, and a whole screen for the class on a television. What was being worked out stays
+// while it is closed. For the teacher only: exams have no calculator of ours.
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { Maximize2, Minimize2, Minus, Plus, X } from "lucide-react";
 import { PADS, meaning, typed, type Key } from "@/lib/calc/keys";
 import { act, fresh, type Act, type Model, type State } from "@/lib/calc/machine";
 import { Screen } from "./Screen";
@@ -15,7 +15,7 @@ interface Look {
   scale: number;
 }
 /** whole on a low laptop screen too */
-const usual = () => (window.innerHeight < 740 || window.innerWidth < 360 ? 0.8 : 1);
+const usual = () => (window.innerHeight < 760 || window.innerWidth < 360 ? 0.8 : 1);
 function readLook(): Look {
   try {
     const v = JSON.parse(localStorage.getItem(KEY) ?? "{}") as Partial<Look>;
@@ -28,10 +28,24 @@ function readLook(): Look {
   }
 }
 /** of this visit, for both models */
-const kept: { s: Record<Model, State>; at: { x: number; y: number } | null } = {
+const kept: { s: Record<Model, State>; at: { x: number; y: number } | null; big: boolean } = {
   s: { "580": fresh("580"), "880": fresh("880") },
   at: null,
+  big: false,
 };
+/** drawn as on the key: ▭/▭ */
+const Fraction = ({ whole }: { whole?: boolean }) => (
+  <span className="calc-frac">
+    {whole && <b />}
+    <span>
+      <b />
+      <hr />
+      <b />
+    </span>
+  </span>
+);
+const face = (t: string | undefined): ReactNode =>
+  t === "▭/▭" ? <Fraction /> : t === "▯▭/▭" ? <Fraction whole /> : t;
 
 export function Calculator({ onClose }: { onClose: () => void }) {
   const [look, setLook] = useState(readLook);
@@ -41,12 +55,15 @@ export function Calculator({ onClose }: { onClose: () => void }) {
   /** the keys as pressed, to read them out to the class */
   const [trail, setTrail] = useState<string[]>([]);
   const [at, setAt] = useState(kept.at);
+  /** the whole screen, for the last row of the class */
+  const [big, setBig] = useState(kept.big);
   const box = useRef<HTMLElement>(null);
   const drag = useRef<{ x: number; y: number } | null>(null);
   useEffect(() => {
     kept.s = states;
     kept.at = at;
-  }, [states, at]);
+    kept.big = big;
+  }, [states, at, big]);
   const change = (l: Look) => {
     setLook(l);
     try {
@@ -57,28 +74,22 @@ export function Calculator({ onClose }: { onClose: () => void }) {
   };
   const run = (a: Act) => setStates((all) => ({ ...all, [model]: act(all[model], a) }));
   const press = (k: Key) => {
-    const a = meaning(k, s.mod);
+    const a = meaning(k, s);
     // the word for what it does now: SHIFT, then x! and not x⁻¹
     const word =
       a === k.shift?.[1] && a !== k.act
         ? k.shift[0]
         : a === k.alpha?.[1] && a !== k.act
           ? k.alpha[0]
-          : k.id === "frac"
-            ? "▭/▭"
-            : k.label;
-    setTrail((t) =>
-      ["ac", "on", "off"].includes(a)
-        ? []
-        : a === "home"
-          ? [word]
-          : [
-              ...(s.res && !["sd", "sto", "shift", "alpha"].includes(a) && t.at(-1) === "="
-                ? []
-                : t),
-              word,
-            ].slice(-60),
-    );
+          : a === "ins:i" || a === "ins:∠"
+            ? a.slice(4)
+            : (k.cap ?? k.label);
+    setTrail((t) => {
+      if (["ac", "on", "off"].includes(a)) return [];
+      if (a === "home") return [word];
+      const done = s.res && !["sd", "sto", "shift", "alpha", "format", "mplus"].includes(a);
+      return [...(done && ["=", "EXE"].includes(t.at(-1) ?? "") ? [] : t), word].slice(-60);
+    });
     run(a);
   };
 
@@ -95,7 +106,7 @@ export function Calculator({ onClose }: { onClose: () => void }) {
   useEffect(() => {
     const fit = () => {
       const r = box.current?.getBoundingClientRect();
-      if (!r || !r.width || !at) return;
+      if (!r || !r.width || !at || big) return;
       const x = Math.min(Math.max(at.x, 60 - r.width), window.innerWidth - 60);
       const y = Math.min(Math.max(at.y, 0), window.innerHeight - 40);
       if (x !== at.x || y !== at.y) setAt({ x, y });
@@ -103,19 +114,20 @@ export function Calculator({ onClose }: { onClose: () => void }) {
     fit();
     window.addEventListener("resize", fit);
     return () => window.removeEventListener("resize", fit);
-  }, [at, scale]);
+  }, [at, scale, big]);
 
   const read = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
     if (read.current) read.current.scrollTop = read.current.scrollHeight;
   }, [trail]);
   const pad = PADS[model];
-  const key = (k: Key) => (
+  const key = (k: Key, style?: CSSProperties) => (
     <button
       key={k.id}
       type="button"
       tabIndex={-1}
       className="calc-key"
+      style={style}
       data-tone={k.tone}
       data-on={
         (k.id === "SHIFT" && s.mod === "shift") ||
@@ -126,10 +138,12 @@ export function Calculator({ onClose }: { onClose: () => void }) {
       onClick={() => press(k)}
     >
       <small>
-        <i>{k.shift?.[0]}</i>
+        {k.cap && <u>{k.cap}</u>}
+        <i>{face(k.shift?.[0])}</i>
         <em>{k.alpha?.[0]}</em>
+        <s>{k.third}</s>
       </small>
-      <span>{k.label}</span>
+      <span>{face(k.label)}</span>
     </button>
   );
   const arrow = (a: Act, sign: string, name: string) => (
@@ -157,10 +171,11 @@ export function Calculator({ onClose }: { onClose: () => void }) {
       tabIndex={-1}
       aria-label="Máy tính"
       data-model={model}
+      data-big={big || undefined}
       style={
         {
           "--k": scale,
-          ...(at && { left: at.x, top: at.y, right: "auto", bottom: "auto" }),
+          ...(at && !big && { left: at.x, top: at.y, right: "auto", bottom: "auto" }),
         } as CSSProperties
       }
       onMouseDown={(e) => {
@@ -185,7 +200,7 @@ export function Calculator({ onClose }: { onClose: () => void }) {
     >
       <header
         onPointerDown={(e) => {
-          if ((e.target as HTMLElement).closest("button")) return;
+          if (big || (e.target as HTMLElement).closest("button")) return;
           const r = box.current!.getBoundingClientRect();
           e.currentTarget.setPointerCapture?.(e.pointerId);
           drag.current = { x: e.clientX - r.left, y: e.clientY - r.top };
@@ -215,45 +230,63 @@ export function Calculator({ onClose }: { onClose: () => void }) {
         <button
           type="button"
           tabIndex={-1}
-          aria-label="Thu nhỏ máy tính"
-          disabled={scale === SCALES[0]}
-          onClick={() => size(-1)}
+          className="tv"
+          aria-pressed={big}
+          title="Phóng to màn hình máy tính cho cả lớp thấy"
+          onClick={() => setBig(!big)}
         >
-          <Minus />
+          {big ? <Minimize2 /> : <Maximize2 />}
+          {big ? "Thu nhỏ lại" : "Tivi"}
         </button>
-        <button
-          type="button"
-          tabIndex={-1}
-          aria-label="Phóng to máy tính"
-          disabled={scale === SCALES.at(-1)}
-          onClick={() => size(1)}
-        >
-          <Plus />
-        </button>
+        {!big && (
+          <>
+            <button
+              type="button"
+              tabIndex={-1}
+              aria-label="Thu nhỏ máy tính"
+              disabled={scale === SCALES[0]}
+              onClick={() => size(-1)}
+            >
+              <Minus />
+            </button>
+            <button
+              type="button"
+              tabIndex={-1}
+              aria-label="Phóng to máy tính"
+              disabled={scale === SCALES.at(-1)}
+              onClick={() => size(1)}
+            >
+              <Plus />
+            </button>
+          </>
+        )}
         <button type="button" tabIndex={-1} aria-label="Đóng máy tính" onClick={onClose}>
           <X />
         </button>
       </header>
       <Screen s={s} onAct={run} />
-      <div className="calc-top">
-        <div>{pad.top[0].map(key)}</div>
-        <div className="calc-arrows" role="group" aria-label="Phím mũi tên">
-          {arrow("up", "▲", "Lên")}
-          {arrow("left", "◀", "Trái")}
-          {model === "880" ? arrow("ok", "OK", "OK") : <span />}
-          {arrow("right", "▶", "Phải")}
-          {arrow("down", "▼", "Xuống")}
+      <div className="calc-pad">
+        <div className="calc-head">
+          {pad.head.flatMap((r, y) =>
+            r.map((k, x) => k && key(k, { gridRow: y + 1, gridColumn: x + 1 })),
+          )}
+          <div className="calc-arrows" role="group" aria-label="Phím mũi tên">
+            {arrow("up", "▲", "Lên")}
+            {arrow("left", "◀", "Trái")}
+            {model === "880" && arrow("ok", "OK", "OK")}
+            {arrow("right", "▶", "Phải")}
+            {arrow("down", "▼", "Xuống")}
+          </div>
         </div>
-        <div>{pad.top[1].map(key)}</div>
+        {[...pad.fn, ...pad.num].map((r, i) => (
+          <div key={i} className="calc-row" data-num={i >= pad.fn.length || undefined}>
+            {r.map((k) => key(k))}
+          </div>
+        ))}
       </div>
-      {[...pad.fn, ...pad.num].map((r, i) => (
-        <div key={i} className="calc-row" data-num={i >= pad.fn.length || undefined}>
-          {r.map(key)}
-        </div>
-      ))}
       <p ref={read} className="calc-trail" aria-label="Các phím đã bấm">
         {trail.length
-          ? trail.map((t, i) => <kbd key={i}>{t}</kbd>)
+          ? trail.map((t, i) => <kbd key={i}>{face(t)}</kbd>)
           : "Các phím đã bấm sẽ hiện ở đây"}
       </p>
     </section>

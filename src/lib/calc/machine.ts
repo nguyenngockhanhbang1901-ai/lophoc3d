@@ -1,5 +1,7 @@
 // The pocket calculator itself: what each key does. Pure, so that it can be tried without a screen.
-import { abs, int, isZero, sub, type Val } from "./exact";
+import { baseValue, type Base } from "./basen";
+import { DISTS, sample, type Point } from "./dist";
+import { CalcError, int, isZero, sub, type Val } from "./exact";
 import {
   VARS,
   blank,
@@ -15,14 +17,18 @@ import {
   signs,
   solve,
   valueOf,
+  verify,
   vertical,
   type Ed,
   type Env,
   type Node,
   type Row,
+  type Unit,
 } from "./expr";
-import { show, type Form } from "./show";
-import { inequality, polyRoots, slope, statistics, system, valueAt, type Sign } from "./solve";
+import { APPS, menuOf } from "./menus";
+import { FMT, decimal, show, type Fmt, type Form } from "./show";
+import { inequality, polyRoots, slope, system, valueAt, type Sign } from "./solve";
+import { gAdd, gSub, matrix } from "./value";
 
 export type Model = "580" | "880";
 export type Act = string;
@@ -31,8 +37,9 @@ export interface Line {
   label: string;
   parts: (string | Val)[];
 }
+export type Mode = "calc" | "cx" | "base" | "mat" | "vec" | "verify" | "stat" | "solver";
 export type Work =
-  | { app: "calc" }
+  | { app: "calc"; mode: Mode; base: Base }
   | {
       app: "eq";
       kind: "sys" | "poly" | "ineq";
@@ -41,50 +48,139 @@ export type Work =
       cells: Val[][];
       at: [number, number];
     }
-  | { app: "stat"; cells: Val[][]; at: [number, number] }
+  | { app: "stat"; at: [number, number] }
+  /** MatA…, VctA… being filled */
+  | { app: "grid"; name: string; cells: Val[][]; at: [number, number] }
+  /** a few named numbers and what comes of them */
+  | { app: "form"; id: string; title: string; labels: string[]; cells: Val[]; at: number }
+  | { app: "dlist"; dist: string; xs: Val[]; at: number; ps: (Val | null)[] | null }
   | {
       app: "table";
-      /** 0 f(x), 1 g(x), 2 start, 3 end, 4 step */
+      /** −1 nothing yet, 0 f(x), 1 g(x), 2 start, 3 end, 4 step */
       field: number;
       range: [Val, Val, Val];
       rows: { x: Val; y: (Val | null)[] }[] | null;
       at: number;
-    };
+    }
+  | {
+      app: "sheet";
+      cells: Record<string, Row>;
+      at: [number, number];
+      clip: string | null;
+      fill: Fill | null;
+      grab: Ed | null;
+    }
+  | {
+      app: "box";
+      kind: "dice" | "coin";
+      n: number;
+      out: number[][];
+      freq: boolean;
+      at: number;
+    }
+  | { app: "box"; kind: "line"; sets: { type: number; a: Val; b: Val }[] }
+  | { app: "box"; kind: "circle"; type: string; a: Val; b: Val | null };
+interface Fill {
+  kind: "f" | "v";
+  what: Row | null;
+}
+export interface Settings {
+  /** MathI/MathO, MathI/DecimalO, LineI/LineO, LineI/DecimalO */
+  io: number;
+  unit: Unit;
+  num: Fmt["num"];
+  eng: boolean;
+  mixed: boolean;
+  polar: boolean;
+  freq: boolean;
+  roots: boolean;
+  two: boolean;
+  rec: boolean;
+  comma: boolean;
+  sep: boolean;
+}
 export interface State {
   model: Model;
   on: boolean;
   mod: "" | "shift" | "alpha" | "sto" | "rcl";
-  deg: boolean;
-  /** decimals kept, null for as many as there are */
-  fix: number | null;
+  /** INS: the next shape takes in what stands behind the cursor */
+  ins: boolean;
+  set: Settings;
   form: Form;
+  /** how many times ENG was pressed again */
+  step: number;
   vars: Record<string, Val>;
+  mats: Record<string, Val>;
+  stat: { kind: string; cells: Val[][] };
   fns: { f: Row; g: Row };
   ans: Val;
+  pre: Val;
+  verify: boolean;
   work: Work;
+  /** the list the present work was chosen from */
+  last: string;
   ed: Ed;
-  res: { val: Val; note?: string | undefined } | { err: string } | null;
+  undo: Ed | null;
+  res: { val: Val; note?: string | undefined; more?: number | undefined } | { err: string } | null;
   past: { row: Row; val: Val }[];
   /** how far back in the past; 0 is now */
   back: number;
-  ask: { solve: boolean; row: Row; letters: string[]; i: number } | null;
+  ask: { kind: "calc" | "solve" | "edit"; row: Row; letters: string[]; i: number } | null;
   /** f(x) or g(x) being set */
   define: "f" | "g" | null;
-  menu: { title: string; items: { label: string; act: Act }[]; at: number } | null;
+  menu: {
+    title: string;
+    items: { label: string; act: Act }[];
+    at: number;
+    /** as many as one screen holds, numbered from 1; 0: no numbers, arrows only (880) */
+    per: number;
+    /** the number of the first item: "2 ẩn" is chosen with 2 */
+    first: number;
+    /** pictures side by side: the first menu */
+    cols: number;
+    from: State["menu"];
+  } | null;
   lines: { all: Line[]; at: number; list: boolean } | null;
+  /** kept from one question to the next: the x of a list, sets on the number line, the cell left */
+  carry: {
+    xs?: Val[];
+    sets?: { type: number; a: Val; b: Val }[];
+    from?: [number, number];
+  };
 }
+export const SETTINGS: Settings = {
+  io: 0,
+  unit: "d",
+  num: { k: "norm", n: 1 },
+  eng: false,
+  mixed: false,
+  polar: false,
+  freq: false,
+  roots: true,
+  two: true,
+  rec: true,
+  comma: false,
+  sep: false,
+};
 export const fresh = (model: Model): State => ({
   model,
   on: true,
   mod: "",
-  deg: true,
-  fix: null,
+  ins: false,
+  set: SETTINGS,
   form: "std",
+  step: 0,
   vars: {},
+  mats: {},
+  stat: { kind: "one", cells: [[int(0), int(0), int(1)]] },
   fns: { f: [], g: [] },
   ans: int(0),
-  work: { app: "calc" },
+  pre: int(0),
+  verify: false,
+  work: { app: "calc", mode: "calc", base: 10 },
+  last: "eq",
   ed: blank(),
+  undo: null,
   res: null,
   past: [],
   back: 0,
@@ -92,148 +188,186 @@ export const fresh = (model: Model): State => ({
   define: null,
   menu: null,
   lines: null,
+  carry: {},
 });
-const env = (s: State): Env => ({ deg: s.deg, vars: s.vars, ans: s.ans, fns: s.fns });
-const wipe = { ed: blank(), res: null, lines: null, form: "std" as Form, back: 0 };
+export const fmtOf = (s: State): Fmt => ({
+  ...FMT,
+  num: s.set.num,
+  mixed: s.set.mixed,
+  eng: s.set.eng,
+  sep: s.set.sep,
+  polar: s.set.polar,
+  unit: s.set.unit,
+  step: s.step,
+});
+export const firstForm = (s: State): Form => (s.set.io % 2 ? "dec" : "std");
 
-type Item = [string, Act];
-const menu = (s: State, title: string, items: Item[]): State => ({
-  ...s,
-  mod: "",
-  menu: { title, at: 0, items: items.map(([label, act]) => ({ label, act })) },
+function points(s: State): Point[] {
+  // the empty row at the end is not a value
+  return s.stat.cells
+    .slice(0, -1)
+    .map(([x, y, f]) => ({ x: x!, y: y!, f: s.set.freq ? f!.n : 1 }))
+    .filter((p) => p.f);
+}
+function env(s: State): Env {
+  const mode = s.work.app === "calc" ? s.work.mode : "";
+  let stat: Env["stat"];
+  if (mode === "stat") {
+    try {
+      stat = sample(s.stat.kind, points(s));
+    } catch {
+      stat = undefined;
+    }
+  }
+  return {
+    unit: s.set.unit,
+    vars: s.vars,
+    ans: s.ans,
+    pre: s.pre,
+    fns: s.fns,
+    cx: mode === "cx",
+    mats: s.mats,
+    stat,
+  };
+}
+/** The value of a row, as the present work understands it. */
+function value(s: State, row: Row): Val | string {
+  const w = s.work;
+  if (w.app === "calc" && !s.ask && !s.define) {
+    if (w.mode === "base") {
+      try {
+        const n = baseValue(row, w.base, s.ans.n);
+        return { ...int(n) };
+      } catch (e) {
+        return e instanceof CalcError ? e.message : "Math ERROR";
+      }
+    }
+    const compared = row.some((n) => n.k === "c" && ["=", "≠", ">", "<", "≥", "≤"].includes(n.v));
+    if (w.mode === "verify" || (s.verify && compared)) return verify(row, env(s));
+  }
+  return valueOf(row, env(s));
+}
+const wipe = (s: State) => ({
+  ed: blank(),
+  res: null,
+  lines: null,
+  form: firstForm(s),
+  step: 0,
+  back: 0,
+  ins: false,
 });
-export const APPS: Item[] = [
-  ["Tính toán", "app:calc"],
-  ["Bảng giá trị", "app:table"],
-  ["Phương trình, hệ", "app:eq"],
-  ["Bất phương trình", "app:ineq"],
-  ["Thống kê 1 biến", "app:stat"],
-];
-const FORMS: Item[] = [
-  ["Chuẩn", "form:std"],
-  ["Số thập phân", "form:dec"],
-  ["Hỗn số", "form:mixed"],
-  ["Phân tích thừa số nguyên tố", "form:factor"],
-  ["Độ, phút, giây", "form:dms"],
-  ["Dạng ×10ⁿ (ENG)", "form:eng"],
-];
-const CATALOG: [string, Item[]][] = [
-  [
-    "Tích phân, đạo hàm, tổng, logarit",
-    [
-      ["∫ tích phân", "int"],
-      ["d/dx đạo hàm", "diff"],
-      ["Σ tổng", "sum"],
-      ["log cơ số a", "logb"],
-      ["log", "ins:log("],
-      ["ln", "ins:ln("],
-    ],
-  ],
-  [
-    "Tổ hợp, xác suất",
-    [
-      ["! giai thừa", "ins:!"],
-      ["nPr chỉnh hợp", "ins:P"],
-      ["nCr tổ hợp", "ins:C'"],
-      ["% phần trăm", "ins:%"],
-      ["Ran# số ngẫu nhiên", "ins:Ran#"],
-      ["RanInt# số nguyên ngẫu nhiên", "ins:RanInt#("],
-    ],
-  ],
-  [
-    "Số học",
-    [
-      ["|x| giá trị tuyệt đối", "abs"],
-      ["ƯCLN (GCD)", "ins:GCD("],
-      ["BCNN (LCM)", "ins:LCM("],
-      ["Phần nguyên (Int)", "ins:Int("],
-      ["Làm tròn (Rnd)", "ins:Rnd("],
-    ],
-  ],
-  [
-    "Góc, lượng giác",
-    [
-      ["° ' \" độ phút giây", "ins:°"],
-      ["sin⁻¹", "ins:sin⁻¹("],
-      ["cos⁻¹", "ins:cos⁻¹("],
-      ["tan⁻¹", "ins:tan⁻¹("],
-    ],
-  ],
-];
+
+// ---------- menus ----------
+type Items = [string, Act][];
+function list(s: State, title: string, items: Items, per = 4, cols = 1, first = 1): State {
+  return {
+    ...s,
+    mod: "",
+    menu: {
+      title,
+      at: 0,
+      items: items.map(([label, act]) => ({ label, act })),
+      per: s.model === "880" ? 0 : per,
+      cols,
+      first,
+      from: s.menu,
+    },
+  };
+}
+function openMenu(s: State, name: string): State {
+  const m = menuOf(name, s);
+  return m ? list(s, m.title, m.items, m.per, 1, m.first) : s;
+}
 
 const isErr = (r: State["res"]): r is { err: string } => !!r && "err" in r;
+const fail = (s: State, err: string): State => ({ ...s, res: { err } });
 /** after "=": an operation goes on from Ans, anything else starts anew */
 function ready(s: State, goesOn: boolean): State {
   if (!s.res) return s;
-  const row = goesOn && !isErr(s.res) ? [c("Ans")] : [];
-  return { ...s, ...wipe, ed: blank(row) };
+  const last = isErr(s.res) ? null : s.res.val;
+  const row = goesOn && last ? [c(last.m ? (last.vec ? "VctAns" : "MatAns") : "Ans")] : [];
+  return { ...s, ...wipe(s), ed: blank(row) };
 }
-const GO_ON = new Set(["+", "-", "×", "÷", "!", "%", "P", "C'"]);
+const GO_ON = /^(\+|-|×|÷|÷R|•|!|%|P|C'|∠|°ʹ|ʳ|ᵍ|and|or|xor|xnor|=|≠|>|<|≥|≤|u:.*|v:.*)$/;
 
+const inner = (e: Ed): Row => e.path.reduce((q, [i, k]) => (q[i] as { s: Row[] }).s[k]!, e.row);
 /** What stands just before the cursor and can go into a numerator: 12, 3x, (1+2). */
 function takeBefore(e: Ed): [Ed, Row] {
-  let taken: Row = [];
-  let now = e;
-  const before = () => {
-    const r = now.path.reduce((q, [i, k]) => (q[i] as { s: Row[] }).s[k]!, now.row);
-    return r.slice(0, now.pos);
-  };
-  const cut = (k: number) => {
-    const list = before();
-    taken = [...list.slice(-k), ...taken];
-    for (let i = 0; i < k; i++) now = dropOne(now);
-  };
-  const list = before();
-  const last = list.at(-1);
+  const all = inner(e).slice(0, e.pos);
+  const last = all.at(-1);
+  let k = 0;
   if (last?.k === "c" && last.v === ")") {
     let deep = 0;
-    for (let i = list.length - 1; i >= 0; i--) {
-      const n = list[i]!;
+    for (let i = all.length - 1; i >= 0; i--) {
+      const n = all[i]!;
       if (n.k !== "c") continue;
       if (n.v === ")") deep++;
       else if (n.v.endsWith("(") && --deep === 0) {
-        cut(list.length - i);
+        k = all.length - i;
         break;
       }
     }
-    return [now, taken];
-  }
-  let k = 0;
-  while (k < list.length) {
-    const n = list[list.length - 1 - k]!;
-    const fits =
-      n.k === "c"
-        ? /^[\d.]$/.test(n.v) || VARS.includes(n.v) || ["π", "e", "Ans"].includes(n.v)
-        : n.k !== "frac";
-    if (!fits) break;
-    k++;
-  }
-  if (k) cut(k);
-  return [now, taken];
+  } else while (k < all.length && operand(all[all.length - 1 - k]!)) k++;
+  return [cut(e, e.pos - k, k), all.slice(all.length - k)];
 }
-function dropOne(e: Ed): Ed {
+const operand = (n: Node) =>
+  n.k === "c"
+    ? /^[\d.]$/.test(n.v) || VARS.includes(n.v) || ["π", "e", "i", "Ans", "PreAns"].includes(n.v)
+    : n.k !== "frac" && n.k !== "mixed";
+/** What stands just behind the cursor, for INS: one number, one bracket or one shape. */
+function takeAfter(e: Ed): [Ed, Row] {
+  const all = inner(e).slice(e.pos);
+  const n = all[0];
+  let k = 0;
+  if (n?.k === "c" && n.v.endsWith("(")) {
+    let deep = 0;
+    do {
+      const v = all[k];
+      if (v?.k === "c") deep += v.v.endsWith("(") ? 1 : v.v === ")" ? -1 : 0;
+      k++;
+    } while (deep && k < all.length);
+  } else if (n && n.k !== "c") k = 1;
+  else if (n) {
+    while (all[k]?.k === "c" && /^[\d.]$/.test((all[k] as { v: string }).v)) k++;
+    k ||= operand(n) ? 1 : 0;
+  }
+  return [cut(e, e.pos, k), all.slice(0, k)];
+}
+function cut(e: Ed, from: number, k: number): Ed {
   const go = (r: Row, path: Ed["path"]): Row => {
     const [f, ...rest] = path;
-    if (!f) return r.filter((_, i) => i !== e.pos - 1);
+    if (!f) return [...r.slice(0, from), ...r.slice(from + k)];
     return r.map((n, i) =>
       i === f[0] && n.k !== "c"
         ? { ...n, s: n.s.map((q, j) => (j === f[1] ? go(q, rest) : q)) }
         : n,
     );
   };
-  return { ...e, row: go(e.row, e.path), pos: e.pos - 1 };
+  return { ...e, row: go(e.row, e.path), pos: from };
 }
 
 function type(s: State, n: Node, goesOn = false): State {
   const t = ready(s, goesOn);
+  if (n.k !== "c" && s.ins && !s.res) {
+    const [e, taken] = takeAfter(t.ed);
+    const at = n.s.findIndex((r) => !r.length);
+    if (taken.length && at >= 0)
+      return {
+        ...t,
+        ins: false,
+        ed: putShape(e, { ...n, s: n.s.map((r, i) => (i === at ? taken : r)) }),
+      };
+  }
   if (n.k === "frac" && !s.res) {
     const [e, top] = takeBefore(t.ed);
-    return { ...t, ed: putShape(e, top.length ? shape("frac", top) : n) };
+    return { ...t, ins: false, ed: putShape(e, top.length ? shape("frac", top) : n) };
   }
-  return { ...t, ed: n.k === "c" ? put(t.ed, n) : putShape(t.ed, n) };
+  return { ...t, ins: false, ed: n.k === "c" ? put(t.ed, n) : putShape(t.ed, n) };
 }
 const SHAPES: Record<string, () => Node[]> = {
   frac: () => [shape("frac")],
+  mixedin: () => [shape("mixed")],
+  rec: () => [shape("rec")],
   sqrt: () => [shape("sqrt")],
   cbrt: () => [shape("root", signs("3"))],
   root: () => [shape("root")],
@@ -248,198 +382,278 @@ const SHAPES: Record<string, () => Node[]> = {
   int: () => [shape("int")],
   diff: () => [shape("diff")],
   sum: () => [shape("sum")],
+  prod: () => [shape("prod")],
 };
 const POWERS = new Set(["sq", "cube", "inv", "pow"]);
 
 // ---------- "=" ----------
-function finish(s: State, row: Row, val: Val, note?: string): State {
+/** sentences between ":" */
+const statements = (row: Row): Row[] => {
+  const out: Row[] = [[]];
+  for (const n of row) {
+    if (n.k === "c" && n.v === ":") out.push([]);
+    else out.at(-1)!.push(n);
+  }
+  return out;
+};
+function finish(s: State, row: Row, val: Val, note?: string, more?: number): State {
+  const mats = val.m ? { ...s.mats, [val.vec ? "VctAns" : "MatAns"]: val } : s.mats;
+  let vars = s.vars;
+  if (val.pair) {
+    // Pol, Rec leave x and y; ÷R leaves E and F
+    const [a, b] = val.pair as [[string, Val], [string, Val]];
+    vars = b[0] === "R" ? { ...vars, E: a[1], F: b[1] } : { ...vars, x: a[1], y: b[1] };
+  }
+  const plain: Val = { ...val };
+  delete plain.pair;
   return {
     ...s,
     ed: blank(row),
-    ans: val,
-    res: { val, note },
-    form: "std",
+    mats,
+    vars,
+    ...(val.m ? {} : { pre: s.ans, ans: plain }),
+    res: { val, note, more },
+    form: firstForm(s),
+    step: 0,
     back: 0,
     past: [...s.past, { row, val }].slice(-30),
   };
 }
 function equals(s: State, form: Form): State {
-  if (s.define) return { ...s, ...wipe, define: null, fns: { ...s.fns, [s.define]: s.ed.row } };
+  if (s.define) {
+    const t: State = { ...s, ...wipe(s), define: null, fns: { ...s.fns, [s.define]: s.ed.row } };
+    return t.work.app === "table" && t.model === "880" && t.fns.f.length + t.fns.g.length
+      ? tabulate(t)
+      : t;
+  }
   if (s.ask) return answer(s);
   if (s.lines) {
     const n = s.lines.all.length;
     return s.lines.at + 1 < n && !s.lines.list
-      ? { ...s, form: "std", lines: { ...s.lines, at: s.lines.at + 1 } }
-      : { ...s, form: "std", lines: null };
+      ? { ...s, form: firstForm(s), step: 0, lines: { ...s.lines, at: s.lines.at + 1 } }
+      : { ...s, form: firstForm(s), step: 0, lines: null };
   }
   if (s.work.app !== "calc") return enter(s);
   if (!s.ed.row.length || isErr(s.res)) return s;
+  if (s.work.mode === "solver") return begin(s, "solve");
   // "=" once more after CALC, SOLVE asks again
-  const v = valueOf(s.ed.row, env(s));
-  if (typeof v === "string") return { ...s, res: { err: v } };
-  return { ...finish(s, s.ed.row, v), form };
+  const parts = statements(s.ed.row);
+  const at = s.res?.more ?? 0;
+  const v = value(s, parts[at]!);
+  if (typeof v === "string") return fail(s, v);
+  const next = at + 1 < parts.length ? at + 1 : undefined;
+  return { ...finish(s, s.ed.row, v, undefined, next), form };
 }
-function begin(s: State, solving: boolean): State {
+function begin(s: State, kind: "calc" | "solve"): State {
   const row = s.ed.row;
   if (s.work.app !== "calc" || !row.length || isErr(s.res)) return s;
   const all = lettersOf(row).sort((a, b) => VARS.indexOf(a) - VARS.indexOf(b));
-  if (!all.length) return solving ? { ...s, res: { err: "Không có ẩn" } } : equals(s, "std");
-  const x = all.includes("x") ? "x" : all[0]!;
+  if (kind === "calc") {
+    if (!all.length) return equals(s, firstForm(s));
+    return { ...s, ...wipe(s), ask: { kind, row, letters: all, i: 0 } };
+  }
+  // x, or the letter told after a comma: x²−a, a
+  const tail = row.at(-1);
+  const comma = row.at(-2);
+  const told = tail?.k === "c" && comma?.k === "c" && comma.v === "," ? tail.v : null;
+  const x = told ?? "x";
+  if (!all.includes(x)) return fail(s, "Variable ERROR");
   // the unknown last: its value is only where the search starts
-  const letters = solving ? [...all.filter((v) => v !== x), x] : all;
-  return { ...s, ...wipe, ask: { solve: solving, row, letters, i: 0 } };
+  const letters = [...all.filter((v) => v !== x), x];
+  return { ...s, ...wipe(s), ask: { kind, row, letters, i: 0 } };
 }
 function answer(s: State): State {
   const ask = s.ask!;
   let vars = s.vars;
   if (s.ed.row.length) {
     const v = valueOf(s.ed.row, env(s));
-    if (typeof v === "string") return { ...s, res: { err: v } };
+    if (typeof v === "string") return fail(s, v);
     vars = { ...vars, [ask.letters[ask.i]!]: v };
   }
-  const next: State = { ...s, ...wipe, vars };
+  const next: State = { ...s, ...wipe(s), vars };
+  if (ask.kind === "edit") return { ...next, ask: null };
   if (ask.i + 1 < ask.letters.length) return { ...next, ask: { ...ask, i: ask.i + 1 } };
   const done: State = { ...next, ask: null, ed: blank(ask.row) };
-  const [l, r] = sides(ask.row);
-  if (!ask.solve) {
-    const e = env(done);
-    const v = valueOf(l, e);
-    if (typeof v === "string") return { ...done, res: { err: v } };
-    return finish(done, ask.row, v);
+  if (ask.kind === "calc") {
+    const [l, r] = sides(ask.row);
+    // A = B² + C gives the value of the right side
+    const letter = l.length === 1 && ask.row.length > 2 && lettersOf(l).length === 1;
+    const v = value(done, letter && r.length ? r : ask.row);
+    return typeof v === "string" ? fail(done, v) : finish(done, ask.row, v);
   }
   const x = ask.letters.at(-1)!;
+  const comma = ask.row.at(-2);
+  const row = comma?.k === "c" && comma.v === "," ? ask.row.slice(0, -2) : ask.row;
+  const [l, r] = sides(row);
   const gap = (n: number) => {
-    const e = { ...env(done), vars: { ...vars, [x]: { n, x: null } } };
+    const e = { ...env(done), cx: false, vars: { ...vars, [x]: { n, x: null } } };
     const [a, b] = [valueOf(l, e), valueOf(r, e)];
     return typeof a === "string" || typeof b === "string" ? NaN : a.n - b.n;
   };
   for (const side of [l, r]) {
     const v = valueOf(side, env(done));
-    if (v === "Syntax ERROR") return { ...done, res: { err: v } };
+    if (v === "Syntax ERROR") return fail(done, v);
   }
   const n = solve(gap, (vars[x] ?? int(0)).n);
-  if (n === null) return { ...done, res: { err: "Không tìm được nghiệm" } };
+  if (n === null) return fail(done, "Không tìm được nghiệm (Cannot Solve)");
   const val: Val = Number.isInteger(n) && Math.abs(n) < 1e15 ? int(n) : { n, x: null };
-  const left = Math.abs(gap(n)) < 1e-9 ? 0 : gap(n);
-  return {
-    ...finish(done, ask.row, val, `${x}|${left}`),
-    vars: { ...vars, [x]: val },
-  };
+  const rest = Math.abs(gap(n)) < 1e-9 ? 0 : gap(n);
+  return { ...finish(done, ask.row, val, `${x}|${rest}`), vars: { ...vars, [x]: val } };
 }
 
 // ---------- the other apps ----------
 const zeros = (r: number, k: number) =>
   Array.from({ length: r }, () => Array.from({ length: k }, () => int(0)));
-function open(s: State, work: Work): State {
-  return { ...s, ...wipe, work, ask: null, define: null, menu: null, mod: "" };
+function open(s: State, work: Work, ed: Ed = blank()): State {
+  return { ...s, ...wipe(s), work, ed, undo: null, ask: null, define: null, menu: null, mod: "" };
+}
+function tabulate(s: State): State {
+  const w = s.work as Extract<Work, { app: "table" }>;
+  const [from, to, step] = w.range;
+  const both = s.set.two && s.fns.g.length > 0;
+  const count = step.n ? Math.floor((to.n - from.n) / step.n + 1e-9) + 1 : 0;
+  const most = both ? 30 : 45;
+  if (count < 1) return fail(s, "Range ERROR");
+  if (count > most) return fail(s, `Range ERROR (nhiều nhất ${most} dòng)`);
+  const rows: { x: Val; y: (Val | null)[] }[] = [];
+  let x = from;
+  for (let i = 0; i < count; i++) {
+    const at = { ...env(s), vars: { ...s.vars, x } };
+    const y = [...(s.fns.f.length || !both ? [s.fns.f] : []), ...(both ? [s.fns.g] : [])].map(
+      (f) => {
+        const v = valueOf(f, at);
+        return typeof v === "string" ? null : v;
+      },
+    );
+    rows.push({ x, y });
+    x = sub(x, sub(int(0), step));
+  }
+  return { ...s, ...wipe(s), work: { ...w, field: 0, rows, at: 0 } };
 }
 function enter(s: State): State {
   const w = s.work;
-  if (w.app === "calc") return s;
-  if (w.app === "table") {
-    if (w.rows) return { ...s, work: { ...w, rows: null, field: 0 }, ed: blank(s.fns.f) };
-    if (w.field < 2) {
-      const fns = { ...s.fns, [w.field ? "g" : "f"]: s.ed.row };
-      if (!w.field && !s.ed.row.length) return s;
-      const bad = s.ed.row.length ? valueOf(s.ed.row, env(s)) : "";
-      if (bad === "Syntax ERROR") return { ...s, res: { err: bad } };
+  const typed = s.ed.row.length ? value(s, s.ed.row) : null;
+  switch (w.app) {
+    case "calc":
+      return s;
+    case "table": {
+      if (w.rows)
+        return s.model === "880"
+          ? s
+          : { ...s, work: { ...w, rows: null, field: 0 }, ed: blank(s.fns.f) };
+      if (w.field < 0) return s;
+      if (w.field < 2) {
+        if (!w.field && !s.ed.row.length) return s;
+        if (typed === "Syntax ERROR") return fail(s, typed);
+        const fns = { ...s.fns, [w.field ? "g" : "f"]: s.ed.row };
+        const field = w.field === 0 && !s.set.two ? 2 : w.field + 1;
+        return {
+          ...s,
+          ...wipe(s),
+          fns,
+          work: { ...w, field },
+          ed: blank(field === 1 ? s.fns.g : []),
+        };
+      }
+      if (typeof typed === "string") return fail(s, typed);
+      const range = typed
+        ? (w.range.map((q, i) => (i === w.field - 2 ? typed : q)) as typeof w.range)
+        : w.range;
+      const next: State = { ...s, ...wipe(s), work: { ...w, range } };
+      return w.field < 4 ? { ...next, work: { ...w, range, field: w.field + 1 } } : tabulate(next);
+    }
+    case "form": {
+      if (typeof typed === "string") return fail(s, typed);
+      const cells = typed ? w.cells.map((v, i) => (i === w.at ? typed : v)) : w.cells;
+      const next: State = { ...s, ...wipe(s), work: { ...w, cells } };
+      return w.at + 1 < cells.length
+        ? { ...next, work: { ...w, cells, at: w.at + 1 } }
+        : outcome(next);
+    }
+    case "dlist": {
+      if (w.ps) return { ...s, work: { ...w, ps: null, at: 0 } };
+      if (typeof typed === "string") return fail(s, typed);
+      if (!typed) return w.xs.length > 1 ? askFor(s, `dist:${w.dist}`, w.xs.slice(0, -1)) : s;
+      const xs = w.xs.map((v, i) => (i === w.at ? typed : v));
+      if (w.at + 1 === xs.length && xs.length < 45) xs.push(int(0));
+      return { ...s, ...wipe(s), work: { ...w, xs, at: Math.min(w.at + 1, xs.length - 1) } };
+    }
+    case "stat": {
+      if (typeof typed === "string") return fail(s, typed);
+      if (!typed) return openMenu(s, "stat");
+      const [r, k] = w.at;
+      let cells = s.stat.cells.map((q, i) =>
+        i === r ? q.map((o, j) => (j === k ? typed : o)) : q,
+      );
+      if (r + 1 === cells.length && cells.length < 160)
+        cells = [...cells, [int(0), int(0), int(1)]];
+      // down the column, as on the real one
       return {
         ...s,
-        ...wipe,
-        fns,
-        work: { ...w, field: w.field + 1 },
-        ed: blank(w.field ? [] : s.fns.g),
+        ...wipe(s),
+        stat: { ...s.stat, cells },
+        work: { ...w, at: [Math.min(r + 1, cells.length - 1), k] },
       };
     }
-    let range = w.range;
-    if (s.ed.row.length) {
-      const v = valueOf(s.ed.row, env(s));
-      if (typeof v === "string") return { ...s, res: { err: v } };
-      range = range.map((q, i) => (i === w.field - 2 ? v : q)) as typeof range;
-    }
-    if (w.field < 4) return { ...s, ...wipe, work: { ...w, range, field: w.field + 1 } };
-    const [from, to, step] = range;
-    const count = step.n ? Math.floor((to.n - from.n) / step.n + 1e-9) + 1 : 0;
-    if (count < 1 || count > 45)
-      return { ...s, res: { err: count > 45 ? "Quá 45 dòng" : "Khoảng không hợp lệ" } };
-    const both = s.fns.g.length > 0;
-    const rows: { x: Val; y: (Val | null)[] }[] = [];
-    let x = from;
-    for (let i = 0; i < count; i++) {
-      const at = { ...env(s), vars: { ...s.vars, x } };
-      const y = [s.fns.f, ...(both ? [s.fns.g] : [])].map((f) => {
-        const v = valueOf(f, at);
-        return typeof v === "string" ? null : v;
-      });
-      rows.push({ x, y });
-      x = sub(x, { n: -step.n, x: step.x && step.x.map((t) => ({ ...t, n: -t.n })) });
-    }
-    return { ...s, ...wipe, work: { ...w, range, rows, at: 0 } };
-  }
-  // a cell of numbers
-  const [r, k] = w.at;
-  if (s.ed.row.length) {
-    const v = valueOf(s.ed.row, env(s));
-    if (typeof v === "string") return { ...s, res: { err: v } };
-    const cells = w.cells.map((q, i) => (i === r ? q.map((o, j) => (j === k ? v : o)) : q));
-    if (w.app === "stat") {
-      // down the column, as on the real one; a new row waits at the end
-      const more = r + 1 === cells.length && k === 0 && cells.length < 80;
+    case "sheet":
+      return sheetEnter(s, w);
+    case "box":
+      return w.kind === "dice" || w.kind === "coin"
+        ? { ...s, work: { ...w, freq: !w.freq, at: 0 } }
+        : openMenu(s, w.kind === "line" ? "sets/add" : "circle");
+    default: {
+      // rows of numbers: coefficients, a matrix
+      if (typeof typed === "string") return fail(s, typed);
+      const [r, k] = w.at;
+      if (!typed) {
+        if (w.app === "eq") return results(s);
+        const mats = { ...s.mats, [w.name]: matrix(w.cells, w.name.startsWith("Vct")) };
+        return open(
+          { ...s, mats },
+          { app: "calc", mode: w.name.startsWith("Vct") ? "vec" : "mat", base: 10 },
+        );
+      }
+      const cells = w.cells.map((q, i) => (i === r ? q.map((o, j) => (j === k ? typed : o)) : q));
+      const last = k + 1 === cells[0]!.length;
+      const at: [number, number] = !last ? [r, k + 1] : r + 1 < cells.length ? [r + 1, 0] : [r, k];
       return {
         ...s,
-        ...wipe,
-        work: {
-          ...w,
-          cells: more ? [...cells, [int(0), int(1)]] : cells,
-          at: [Math.min(r + 1, cells.length - (more ? 0 : 1)), k],
-        },
+        ...wipe(s),
+        ...(w.app === "grid" && {
+          mats: { ...s.mats, [w.name]: matrix(cells, w.name.startsWith("Vct")) },
+        }),
+        work: { ...w, cells, at },
       };
     }
-    const last = k + 1 === q0(cells);
-    const at: [number, number] = !last ? [r, k + 1] : r + 1 < cells.length ? [r + 1, 0] : [r, k];
-    return { ...s, ...wipe, work: { ...w, cells, at } };
   }
-  return results(s);
 }
-const q0 = (cells: Val[][]) => cells[0]!.length;
-const lines = (s: State, all: Line[], list = false): State => ({
+const lines = (s: State, all: Line[], many = false): State => ({
   ...s,
-  ...wipe,
-  lines: { all, at: 0, list },
+  ...wipe(s),
+  lines: { all, at: 0, list: many },
 });
 export const UNKNOWNS = ["x", "y", "z", "t"];
 function results(s: State): State {
   const w = s.work;
-  const bad = (err: string): State => ({ ...s, res: { err } });
+  if (w.app !== "eq") return s;
+  const say = (t: string) => lines(s, [{ label: "", parts: [t] }]);
   try {
-    if (w.app === "stat") {
-      // the empty row at the end is not a value
-      const list = statistics(w.cells.slice(0, -1).map(([x, f]) => ({ x: x!, f: f!.n })));
-      return list
-        ? lines(
-            s,
-            list.map(([label, v]) => ({ label, parts: [v] })),
-            true,
-          )
-        : bad("Chưa có số liệu");
-    }
-    if (w.app !== "eq") return s;
     if (w.kind === "sys") {
       const v = system(w.cells);
-      if (v === "none") return lines(s, [{ label: "", parts: ["Hệ vô nghiệm"] }]);
-      if (v === "many") return lines(s, [{ label: "", parts: ["Hệ có vô số nghiệm"] }]);
+      if (v === "none") return say("Vô nghiệm");
+      if (v === "many") return say("Vô số nghiệm");
       return lines(
         s,
         v.map((q, i) => ({ label: UNKNOWNS[i]!, parts: [q] })),
       );
     }
     const k = w.cells[0]!;
-    if (isZero(k[0]!)) return bad("Math ERROR");
+    if (isZero(k[0]!)) return fail(s, "Math ERROR");
     if (w.kind === "ineq") {
       const parts = inequality(k, w.sign);
       const wide = w.sign === "≥" || w.sign === "≤";
       const lt = wide ? "≤" : "<";
-      if (!parts.length) return lines(s, [{ label: "", parts: ["Vô nghiệm"] }]);
+      if (!parts.length) return say("Vô nghiệm");
       return lines(
         s,
         parts.map(({ from, to }): Line => ({
@@ -458,27 +672,20 @@ function results(s: State): State {
         true,
       );
     }
-    const roots = polyRoots(k);
+    const every = polyRoots(k);
+    const roots = s.set.roots ? every : every.filter((r) => !r.im);
     const SUB = ["₁", "₂", "₃", "₄"];
-    const all: Line[] = roots.map((r, i) => ({
-      label: roots.length > 1 ? `x${SUB[i]}` : "x",
-      parts: r.im
-        ? [
-            ...(isZero(r.re) ? [] : [r.re]),
-            r.im.n < 0 ? "-" : isZero(r.re) ? "" : "+",
-            ...(Math.abs(Math.abs(r.im.n) - 1) < 1e-12 ? [] : [abs(r.im)]),
-            "i",
-          ]
-        : [r.re],
-    }));
+    const all: Line[] = roots.length
+      ? roots.map((r, i) => ({
+          label: roots.length > 1 ? `x${SUB[i]}` : "x",
+          parts: [r.im ? { n: r.re.n, x: r.re.x, im: r.im } : r.re],
+        }))
+      : [{ label: "", parts: ["Không có nghiệm thực"] }];
     // the top or the bottom of the parabola, the two bends of the cubic
     if (w.n === 2) {
       const x = polyRoots(slope(k))[0]!.re;
-      const kind = k[0]!.n > 0 ? "nhỏ nhất" : "lớn nhất";
-      all.push(
-        { label: `x để y ${kind}`, parts: [x] },
-        { label: `y ${kind}`, parts: [valueAt(k, x)] },
-      );
+      const kind = k[0]!.n > 0 ? "cực tiểu" : "cực đại";
+      all.push({ label: `x ${kind}`, parts: [x] }, { label: `y ${kind}`, parts: [valueAt(k, x)] });
     }
     if (w.n === 3) {
       const bends = polyRoots(slope(k)).filter((r) => !r.im);
@@ -491,62 +698,334 @@ function results(s: State): State {
               { label: i ? "y cực tiểu" : "y cực đại", parts: [valueAt(k, r.re)] },
             ),
           );
+      else all.push({ label: "", parts: ["Không có cực trị"] });
     }
     return lines(s, all);
   } catch {
-    return bad("Math ERROR");
+    return fail(s, "Math ERROR");
   }
 }
+function statistic(s: State, what: "results" | "reg"): State {
+  try {
+    const t = sample(s.stat.kind, points(s));
+    if (what === "results")
+      return lines(
+        s,
+        [...t.names].map(([label, v]) => ({ label, parts: [v] })),
+        true,
+      );
+    const names = s.stat.kind === "quad" ? ["a", "b", "c"] : ["a", "b", "r"];
+    return lines(
+      s,
+      names.map((label) => ({ label, parts: [t.get(label)] })),
+      true,
+    );
+  } catch (e) {
+    return fail(s, e instanceof CalcError ? e.message : "Math ERROR");
+  }
+}
+
+// ---------- a few numbers asked for ----------
+function askFor(s: State, id: string, xs?: Val[]): State {
+  const [kind, arg = ""] = id.split(":") as [string, string];
+  const form = (title: string, labels: string[], cells: Val[]): State =>
+    open(s, { app: "form", id: xs ? `dlist:${arg}` : id, title, labels, cells, at: 0 });
+  switch (kind) {
+    case "ratio":
+      return arg === "1"
+        ? form("A:B = X:D", ["A", "B", "D"], [int(0), int(0), int(0)])
+        : form("A:B = C:X", ["A", "B", "C"], [int(0), int(0), int(0)]);
+    case "dist": {
+      const d = DISTS[arg]!;
+      if (!xs)
+        return form(
+          d.name,
+          d.fields,
+          d.first.map((n) => int(n)),
+        );
+      const t = form(
+        d.name,
+        d.fields.slice(1),
+        d.first.slice(1).map((n) => int(n)),
+      );
+      return { ...t, carry: { xs } };
+    }
+    case "dlist":
+      return open(s, { app: "dlist", dist: arg, xs: [int(0)], at: 0, ps: null });
+    case "dice":
+    case "coin":
+      return form(
+        kind === "dice" ? `Gieo ${arg} xúc xắc` : `Tung ${arg} đồng xu`,
+        ["Số lần (1 đến 250)"],
+        [int(10)],
+      );
+    case "line": {
+      const t = Number(arg[0]);
+      return form("Trục số", t < 5 ? ["a"] : ["a", "b"], t < 5 ? [int(0)] : [int(0), int(1)]);
+    }
+    case "circle":
+      return arg === "clock"
+        ? form("Mặt đồng hồ", ["Giờ (1 đến 12)"], [int(3)])
+        : form(
+            arg === "unit" ? "Đường tròn đơn vị" : "Nửa đường tròn",
+            ["θ₁", "θ₂"],
+            [int(s.set.unit === "r" ? 1 : 30), int(0)],
+          );
+    default:
+      return s;
+  }
+}
+function outcome(s: State): State {
+  const w = s.work as Extract<Work, { app: "form" }>;
+  const [kind, arg = ""] = w.id.split(":") as [string, string];
+  const v = w.cells.map((q) => q.n);
+  const back: State = { ...s, work: { ...w, at: 0 } };
+  try {
+    switch (kind) {
+      case "ratio": {
+        const [a, b, d] = w.cells as [Val, Val, Val];
+        const zero = w.cells.some(isZero);
+        if (zero) return fail(back, "Math ERROR");
+        const x =
+          arg === "1"
+            ? valueOf([shape("frac", [c("A"), c("C")], [c("B")])], {
+                ...env(s),
+                vars: { A: a, B: b, C: d },
+              })
+            : valueOf([shape("frac", [c("B"), c("C")], [c("A")])], {
+                ...env(s),
+                vars: { A: a, B: b, C: d },
+              });
+        return typeof x === "string"
+          ? fail(back, x)
+          : { ...lines(back, [{ label: "X", parts: [x] }]), ans: x, pre: s.ans };
+      }
+      case "dist": {
+        const p: Val = { n: Number(DISTS[arg]!.f(v).toPrecision(12)), x: null };
+        return {
+          ...lines(back, [{ label: arg === "inv" ? "xInv" : "p", parts: [p] }]),
+          form: "dec",
+          ans: p,
+          pre: s.ans,
+        };
+      }
+      case "dlist": {
+        const xs = s.carry.xs ?? [];
+        const ps = xs.map((x) => {
+          try {
+            return { n: Number(DISTS[arg]!.f([x.n, ...v]).toPrecision(12)), x: null };
+          } catch {
+            return null;
+          }
+        });
+        return open(s, { app: "dlist", dist: arg, xs, at: 0, ps });
+      }
+      case "dice":
+      case "coin": {
+        const n = v[0]!;
+        if (!Number.isInteger(n) || n < 1 || n > 250) return fail(back, "Số lần từ 1 đến 250");
+        const one = () =>
+          kind === "dice" ? 1 + Math.floor(Math.random() * 6) : Math.floor(Math.random() * 2);
+        const out = Array.from({ length: n }, () => Array.from({ length: Number(arg) }, one));
+        return open(s, { app: "box", kind, n: Number(arg), out, freq: false, at: 0 });
+      }
+      case "line": {
+        const type = Number(arg[0]);
+        const [a, b] = [w.cells[0]!, w.cells[1] ?? int(0)];
+        if (type > 4 && a.n >= b.n) return fail(back, "Cần a < b");
+        const had = s.carry.sets ?? [];
+        const sets = [...(arg.endsWith("n") ? [] : had), { type, a, b }].slice(-3);
+        return { ...open(s, { app: "box", kind: "line", sets }), carry: { sets } };
+      }
+      case "circle": {
+        if (arg === "clock" && (!Number.isInteger(v[0]) || v[0]! < 1 || v[0]! > 12))
+          return fail(back, "Giờ từ 1 đến 12");
+        return open(s, {
+          app: "box",
+          kind: "circle",
+          type: arg,
+          a: w.cells[0]!,
+          b: w.cells[1] && !isZero(w.cells[1]) ? w.cells[1] : null,
+        });
+      }
+      default:
+        return s;
+    }
+  } catch (e) {
+    return fail(back, e instanceof CalcError ? e.message : "Math ERROR");
+  }
+}
+
+// ---------- the spreadsheet ----------
+export const COLS = "ABCDE";
+export const cellName = ([r, k]: [number, number]) => `${COLS[k]}${r + 1}`;
+type Sheet = Extract<Work, { app: "sheet" }>;
+export function sheetValue(s: State, name: string, seen: string[] = []): Val | string | null {
+  const cells = (s.work as Sheet).cells;
+  const row = cells[name];
+  if (!row) return null;
+  if (seen.includes(name)) return "Circular ERROR";
+  const first = row[0];
+  const formula = first?.k === "c" && first.v === "=";
+  let circular = false;
+  const v = valueOf(formula ? row.slice(1) : row, {
+    ...env(s),
+    cell: (q) => {
+      const soft = q.endsWith("?");
+      const at = soft ? q.slice(0, -1) : q;
+      if (Number(at.slice(1)) > 45 || Number(at.slice(1)) < 1) throw new CalcError("ERROR");
+      const x = sheetValue(s, at, [...seen, name]);
+      if (x === "Circular ERROR") circular = true;
+      if (typeof x === "string") throw new CalcError(x);
+      return x ?? (soft ? { n: NaN, x: null } : int(0));
+    },
+  });
+  return circular ? "Circular ERROR" : v;
+}
+/** A formula moved by some rows and columns: A1 follows, $A$1 stays. */
+export function shifted(row: Row, dr: number, dk: number): Row {
+  const out: Row = [];
+  for (let i = 0; i < row.length; i++) {
+    const n = row[i]!;
+    if (n.k !== "c") {
+      out.push({ ...n, s: n.s.map((r) => shifted(r, dr, dk)) });
+      continue;
+    }
+    const next = row[i + 1];
+    const v = next?.k === "c" ? next.v : "";
+    if (!/^[A-E]$/.test(n.v) || !(v === "$" || /^\d$/.test(v))) {
+      out.push(n);
+      continue;
+    }
+    const before = row[i - 1];
+    const fixed = before?.k === "c" && before.v === "$";
+    const k = COLS.indexOf(n.v) + (fixed ? 0 : dk);
+    out.push(c(COLS[k] ?? "?"));
+    if (v === "$") continue;
+    let digits = "";
+    while (row[i + 1]?.k === "c" && /^\d$/.test((row[i + 1] as { v: string }).v))
+      digits += (row[++i] as { v: string }).v;
+    out.push(...signs(`${Number(digits) + dr}`));
+  }
+  return out;
+}
+function sheetEnter(s: State, w: Sheet): State {
+  const row = s.ed.row;
+  if (w.fill) {
+    if (!row.length) return s;
+    if (!w.fill.what)
+      return {
+        ...s,
+        ...wipe(s),
+        work: { ...w, fill: { ...w.fill, what: row } },
+        ed: blank([...signs(cellName(w.at)), c(":"), ...signs(cellName(w.at))]),
+      };
+    const m = /^([A-E])(\d+):([A-E])(\d+)$/.exec(
+      row.map((n) => (n.k === "c" ? n.v : "?")).join(""),
+    );
+    if (!m || Number(m[4]) > 45 || Number(m[2]) < 1) return fail(s, "Range ERROR");
+    const [k0, r0, k1, r1] = [
+      COLS.indexOf(m[1]!),
+      Number(m[2]) - 1,
+      COLS.indexOf(m[3]!),
+      Number(m[4]) - 1,
+    ];
+    const cells = { ...w.cells };
+    const what =
+      w.fill.kind === "f" && w.fill.what[0]?.k === "c" && w.fill.what[0].v === "="
+        ? w.fill.what.slice(1)
+        : w.fill.what;
+    for (let r = r0; r <= r1; r++)
+      for (let k = k0; k <= k1; k++)
+        cells[cellName([r, k])] =
+          w.fill.kind === "f" ? [c("="), ...shifted(what, r - r0, k - k0)] : what;
+    return { ...s, ...wipe(s), work: { ...w, cells, fill: null } };
+  }
+  const down: [number, number] = [Math.min(44, w.at[0] + 1), w.at[1]];
+  if (!row.length) return { ...s, work: { ...w, at: down } };
+  const name = cellName(w.at);
+  const cells = { ...w.cells, [name]: row };
+  const next: State = { ...s, ...wipe(s), work: { ...w, cells, at: down, grab: null } };
+  const v = sheetValue(next, name);
+  // a plain value is worked out at once; a wrong one is not taken
+  const formula = row[0]?.k === "c" && row[0].v === "=";
+  if (!formula && typeof v === "string") return fail(s, v);
+  if (v === "Syntax ERROR") return fail(s, v);
+  return next;
+}
+
 /** The number on the screen now, for S⇔D, STO, M+. */
 function shown(s: State): Val | null {
-  if (s.lines)
-    return s.lines.all[s.lines.at]?.parts.find((p): p is Val => typeof p !== "string") ?? null;
-  if (s.res) return isErr(s.res) ? null : s.res.val;
-  const v = s.work.app === "calc" && s.ed.row.length ? valueOf(s.ed.row, env(s)) : null;
+  if (s.lines) {
+    const p = s.lines.all[s.lines.at]?.parts.find((q): q is Val => typeof q !== "string");
+    return p ?? null;
+  }
+  if (s.res) return isErr(s.res) || s.res.val.m ? null : s.res.val;
+  const w = s.work;
+  if (w.app === "table" && w.rows && !s.define) return w.rows[w.at]?.y[0] ?? null;
+  const v = w.app === "calc" && s.ed.row.length ? value(s, s.ed.row) : null;
   return typeof v === "string" ? null : v;
 }
 
+const clamp = (n: number, most: number) => Math.max(0, Math.min(most, n));
 function move(s: State, way: "left" | "right" | "up" | "down"): State {
+  const by = way === "down" || way === "right" ? 1 : -1;
+  const upDown = way === "up" || way === "down";
   if (s.lines) {
-    if (way === "left" || way === "right") return s;
-    const at = s.lines.at + (way === "down" ? 1 : -1);
+    if (!upDown) return s;
+    const at = s.lines.at + by;
     return at < 0 || at >= s.lines.all.length
       ? s
-      : { ...s, form: "std", lines: { ...s.lines, at } };
+      : { ...s, form: firstForm(s), step: 0, lines: { ...s.lines, at } };
   }
-  const by = way === "down" || way === "right" ? 1 : -1;
   const w = s.work;
-  if (!s.define && w.app === "table" && w.rows) {
-    return way === "up" || way === "down"
-      ? { ...s, work: { ...w, at: Math.max(0, Math.min(w.rows.length - 1, w.at + by)) } }
-      : s;
+  const typing = s.ed.row.length > 0 || !!s.define || !!s.ask;
+  if (!typing) {
+    const grid = (rows: number, cols: number, at: [number, number]): [number, number] =>
+      upDown ? [clamp(at[0] + by, rows - 1), at[1]] : [at[0], clamp(at[1] + by, cols - 1)];
+    if (w.app === "table" && w.rows)
+      return upDown ? { ...s, work: { ...w, at: clamp(w.at + by, w.rows.length - 1) } } : s;
+    if (w.app === "eq" || w.app === "grid")
+      return {
+        ...s,
+        res: null,
+        work: { ...w, at: grid(w.cells.length, w.cells[0]!.length, w.at) },
+      };
+    if (w.app === "stat") {
+      const cols = statCols(s);
+      const [r, k] = grid(s.stat.cells.length, cols.length, [w.at[0], cols.indexOf(w.at[1])]);
+      return { ...s, res: null, work: { ...w, at: [r, cols[k]!] } };
+    }
+    if (w.app === "form")
+      return { ...s, res: null, work: { ...w, at: clamp(w.at + by, w.cells.length - 1) } };
+    if (w.app === "dlist")
+      return { ...s, res: null, work: { ...w, at: clamp(w.at + by, w.xs.length - 1) } };
+    if (w.app === "sheet" && !w.fill)
+      return { ...s, res: null, work: { ...w, at: grid(45, 5, w.at) } };
+    if (w.app === "box" && (w.kind === "dice" || w.kind === "coin"))
+      return {
+        ...s,
+        work: { ...w, at: clamp(w.at + by, (w.freq ? tally(w).length : w.out.length) - 1) },
+      };
   }
-  if (!s.define && (w.app === "eq" || w.app === "stat") && !s.ed.row.length) {
-    const [r, k] = w.at;
-    const at: [number, number] =
-      way === "up" || way === "down"
-        ? [Math.max(0, Math.min(w.cells.length - 1, r + by)), k]
-        : [r, Math.max(0, Math.min(q0(w.cells) - 1, k + by))];
-    return { ...s, res: null, work: { ...w, at } };
-  }
-  if (s.res && (way === "left" || way === "right")) {
+  if (s.res && !upDown) {
     // back to what was typed
     const row = s.ed.row;
     return {
       ...s,
       res: null,
-      form: "std",
+      form: firstForm(s),
       ed: { row, path: [], pos: way === "left" ? row.length : 0 },
     };
   }
-  if (way === "left") return { ...s, ed: left(s.ed) ?? { ...blank(s.ed.row) } };
+  if (way === "left") return { ...s, ed: left(s.ed) ?? blank(s.ed.row) };
   if (way === "right") return { ...s, ed: right(s.ed) ?? { row: s.ed.row, path: [], pos: 0 } };
   const inside = s.res ? null : vertical(s.ed, by);
   if (inside) return { ...s, ed: inside };
-  if (!s.define && w.app === "table" && w.field > 0 && way === "up")
+  if (!s.define && w.app === "table" && w.field > 0 && way === "up" && s.model === "580")
     return {
       ...s,
-      ...wipe,
+      ...wipe(s),
       work: { ...w, field: w.field - 1 },
       ed: blank(w.field === 1 ? s.fns.f : w.field === 2 ? s.fns.g : []),
     };
@@ -554,95 +1033,180 @@ function move(s: State, way: "left" | "right" | "up" | "down"): State {
   const back = s.back - by + (s.res && !s.back && way === "up" ? 1 : 0);
   if (back < 1 || back > s.past.length) return s;
   const old = s.past[s.past.length - back]!;
-  return { ...s, back, ed: blank(old.row), res: { val: old.val }, form: "std" };
+  return { ...s, back, ed: blank(old.row), res: { val: old.val }, form: firstForm(s), step: 0 };
+}
+/** which of x, y, frequency are shown */
+export const statCols = (s: State): number[] => [
+  0,
+  ...(s.stat.kind === "one" ? [] : [1]),
+  ...(s.set.freq ? [2] : []),
+];
+/** How often each outcome came: number of points, or number of heads. */
+export function tally(w: {
+  kind: "dice" | "coin";
+  n: number;
+  out: number[][];
+}): [number, number][] {
+  const sum = (r: number[]) => r.reduce((a, b) => a + b, 0);
+  const [from, to] = w.kind === "dice" ? [w.n, 6 * w.n] : [0, w.n];
+  return Array.from({ length: to - from + 1 }, (_, i) => [
+    from + i,
+    w.out.filter((r) => sum(r) === from + i).length,
+  ]);
 }
 
 /** What a key does now; the keys carry these words. */
 export function act(s: State, a: Act): State {
+  const next = step(s, a);
+  // UNDO goes back over one change of what is typed
+  if (a !== "undo" && next.ed.row !== s.ed.row && !["left", "right", "up", "down"].includes(a))
+    return { ...next, undo: s.ed };
+  return next;
+}
+const KEEPS =
+  /^(left|right|up|down|page|eq$|ok|approx|sd|form|format|mixed|dms|eng|sto|rcl|ac|back|home|m:|fact|set|editor|results|reg)/;
+function step(s: State, a: Act): State {
   if (a === "on")
     return s.on
-      ? { ...s, ...wipe, menu: null, ask: null, define: null, mod: "" }
+      ? { ...s, ...wipe(s), menu: null, ask: null, define: null, mod: "" }
       : { ...s, on: true };
   if (!s.on) return s;
   if (a === "off")
-    return { ...s, ...wipe, on: false, menu: null, ask: null, define: null, mod: "" };
+    return { ...s, ...wipe(s), on: false, menu: null, ask: null, define: null, mod: "" };
   if (a === "shift" || a === "alpha") return { ...s, mod: s.mod === a ? "" : a };
   if (s.menu) return inMenu({ ...s, mod: "" }, a);
   const keep = s.mod;
   s = { ...s, mod: "" };
-  if (a.startsWith("ins:") && VARS.includes(a.slice(4)) && (keep === "sto" || keep === "rcl"))
-    return memory(s, keep, a.slice(4));
-
-  // while a value or a table is on the screen, typing begins anew
-  if (
-    s.lines &&
-    !/^(left|right|up|down|eq|approx|sd|form|format|mixed|dms|eng|sto|ac|back|home|settings)/.test(
-      a,
-    )
-  )
-    s = { ...s, ...wipe };
+  if (keep === "sto" || keep === "rcl") {
+    if (a.startsWith("ins:") && VARS.includes(a.slice(4))) return memory(s, keep, a.slice(4));
+    if (a === "ac" || a === "back") return s;
+  }
+  // while values are on the screen, typing begins anew
+  if (s.lines && !KEEPS.test(a)) s = { ...s, ...wipe(s) };
+  const w = s.work;
   if (isErr(s.res) && (a === "ac" || a === "back"))
-    return { ...s, ...(s.work.app === "calc" ? wipe : { res: null, ed: blank() }) };
+    return w.app === "calc" ? { ...s, ...wipe(s) } : { ...s, res: null };
 
+  const [head, rest] = a.includes(":")
+    ? [a.slice(0, a.indexOf(":")), a.slice(a.indexOf(":") + 1)]
+    : [a, ""];
+  const idle =
+    !s.define &&
+    ((w.app === "table" && (!!w.rows || w.field < 0)) ||
+      w.app === "box" ||
+      (w.app === "dlist" && !!w.ps));
   if (a.startsWith("ins:")) {
-    const v = a.slice(4);
-    if (v === "°" && s.res && !isErr(s.res))
-      return { ...s, form: s.form === "dms" ? "std" : "dms" };
-    if (s.work.app === "table" && s.work.rows && !s.define) return s;
-    return type(s, c(v), GO_ON.has(v));
+    if (rest === "°" && s.res && !isErr(s.res) && !s.res.val.m)
+      return { ...s, form: s.form === "dms" ? firstForm(s) : "dms" };
+    if (idle) return s;
+    if (w.app === "sheet" && w.grab && !s.res)
+      return type({ ...s, work: { ...w, grab: null } }, c(rest));
+    return type(s, c(rest), GO_ON.test(rest));
   }
   if (SHAPES[a]) {
-    if (s.work.app === "table" && s.work.rows && !s.define) return s;
-    const [first, ...rest] = SHAPES[a]!();
+    if (idle) return s;
+    const [first, ...more] = SHAPES[a]!();
     let t = type(s, first!, POWERS.has(a));
-    for (const n of rest) t = type(t, n);
+    for (const n of more) t = type(t, n);
     return t;
   }
-  if (a.startsWith("form:")) return shown(s) ? { ...s, form: a.slice(5) as Form } : s;
-  if (a.startsWith("app:")) return start(s, a.slice(4));
-  if (a.startsWith("sys:")) {
-    const n = Number(a.slice(4));
-    return open(s, { app: "eq", kind: "sys", n, sign: ">", cells: zeros(n, n + 1), at: [0, 0] });
-  }
-  if (a.startsWith("poly:")) {
-    const n = Number(a.slice(5));
-    return open(s, { app: "eq", kind: "poly", n, sign: ">", cells: zeros(1, n + 1), at: [0, 0] });
-  }
-  if (a.startsWith("ineq:")) {
-    const [n, sign] = a.slice(5).split(":");
-    if (!sign)
-      return menu(
-        s,
-        "Dấu của bất phương trình",
-        ([">", "<", "≥", "≤"] as const).map((q): Item => [
-          `${n === "2" ? "ax²+bx+c" : n === "3" ? "ax³+bx²+cx+d" : "ax⁴+bx³+cx²+dx+e"} ${q} 0`,
-          `ineq:${n}:${q}`,
-        ]),
+  switch (head) {
+    case "m":
+      return openMenu(s, rest);
+    case "form":
+      return shown(s) ? { ...s, form: rest as Form, step: 0 } : s;
+    case "app":
+      return start(s, rest);
+    case "ask":
+      return askFor(s, rest);
+    case "sys": {
+      const n = Number(rest);
+      return open(
+        { ...s, last: "eq" },
+        { app: "eq", kind: "sys", n, sign: ">", cells: zeros(n, n + 1), at: [0, 0] },
       );
-    return open(s, {
-      app: "eq",
-      kind: "ineq",
-      n: Number(n),
-      sign: sign as Sign,
-      cells: zeros(1, Number(n) + 1),
-      at: [0, 0],
-    });
-  }
-  if (a.startsWith("deg:")) return { ...s, ...wipe, deg: a === "deg:1" };
-  if (a.startsWith("fix:")) return { ...s, fix: a === "fix:" ? null : Number(a.slice(4)) };
-  if (a.startsWith("cat:")) return menu(s, ...CATALOG[Number(a.slice(4))]!);
-  if (a.startsWith("var:")) {
-    const v = a.slice(4);
-    return menu(s, `Biến ${v}`, [
-      ["Gọi ra", `rcl:${v}`],
-      ["Lưu kết quả vào", `sto:${v}`],
-    ]);
-  }
-  if (a.startsWith("sto:") || a.startsWith("rcl:"))
-    return memory(s, a.slice(0, 3) as "sto" | "rcl", a.slice(4));
-  if (a.startsWith("def:")) {
-    const f = a.slice(4) as "f" | "g";
-    return { ...s, ...wipe, define: f, ed: blank(s.fns[f]) };
+    }
+    case "poly": {
+      const n = Number(rest);
+      return open(
+        { ...s, last: "eq" },
+        { app: "eq", kind: "poly", n, sign: ">", cells: zeros(1, n + 1), at: [0, 0] },
+      );
+    }
+    case "ineq": {
+      const [n, sign] = rest.split(":") as [string, Sign];
+      return open(
+        { ...s, last: "ineq" },
+        { app: "eq", kind: "ineq", n: Number(n), sign, cells: zeros(1, Number(n) + 1), at: [0, 0] },
+      );
+    }
+    case "size": {
+      const [name, r, k] = rest.split("-") as [string, string, string];
+      return open(s, { app: "grid", name, cells: zeros(Number(r), Number(k)), at: [0, 0] });
+    }
+    case "edit": {
+      const m = s.mats[rest]?.m;
+      if (m) return open(s, { app: "grid", name: rest, cells: m, at: [0, 0] });
+      return VARS.includes(rest)
+        ? { ...s, ...wipe(s), ask: { kind: "edit", row: [], letters: [rest], i: 0 } }
+        : fail(s, `Chưa đặt ${rest}`);
+    }
+    case "base":
+      return w.app === "calc"
+        ? { ...s, work: { ...w, base: Number(rest) as Base }, ...(s.res ? {} : { ed: s.ed }) }
+        : s;
+    case "stat":
+      return open(
+        { ...s, stat: { kind: rest, cells: [[int(0), int(0), int(1)]] } },
+        { app: "stat", at: [0, 0] },
+      );
+    case "reg":
+      return statistic({ ...s, ...(rest && { stat: { ...s.stat, kind: rest } }) }, "reg");
+    case "verify":
+      return { ...s, verify: rest === "1" };
+    case "set": {
+      const [k, v] = rest.split(":") as [keyof Settings, string];
+      const value =
+        k === "io"
+          ? Number(v)
+          : k === "unit"
+            ? v
+            : k === "num"
+              ? { k: v.slice(0, -1), n: Number(v.at(-1)) }
+              : v === "1";
+      const t: State = { ...s, set: { ...s.set, [k]: value } as Settings };
+      if (w.app === "table" && k === "two" && w.rows) return tabulate(t);
+      if (w.app === "stat") return { ...t, work: { ...w, at: [w.at[0], 0] } };
+      return { ...t, form: firstForm(t) };
+    }
+    case "var":
+      return list(s, `Biến ${rest}`, [
+        ["Gọi ra", `rcl:${rest}`],
+        ["Lưu kết quả vào", `sto:${rest}`],
+        ["Sửa", `edit:${rest}`],
+      ]);
+    case "sto":
+    case "rcl":
+      return rest ? memory(s, head, rest) : { ...s, mod: head === "rcl" || shown(s) ? head : "" };
+    case "def": {
+      const f = rest as "f" | "g";
+      return { ...s, ...wipe(s), define: f, ed: blank(s.fns[f]) };
+    }
+    case "reset": {
+      const clean = fresh(s.model);
+      if (rest === "all") return clean;
+      if (rest === "set") return { ...s, ...wipe(s), set: SETTINGS };
+      return { ...s, ...wipe(s), vars: {}, ans: int(0), pre: int(0), mats: {} };
+    }
+    case "fill":
+      return w.app === "sheet"
+        ? {
+            ...s,
+            ...wipe(s),
+            work: { ...w, fill: { kind: rest as "f", what: null } },
+            ed: blank(rest === "f" ? [c("=")] : []),
+          }
+        : s;
   }
   switch (a) {
     case "left":
@@ -650,116 +1214,182 @@ export function act(s: State, a: Act): State {
     case "up":
     case "down":
       return move(s, a);
+    case "pageup":
+    case "pagedown": {
+      let t = s;
+      for (let i = 0; i < 4; i++) t = move(t, a === "pageup" ? "up" : "down");
+      return t;
+    }
     case "del":
       if (isErr(s.res)) return { ...s, res: null };
       if (s.res || s.lines) return s;
+      if (!s.ed.row.length) {
+        if (w.app === "sheet") {
+          const cells = { ...w.cells };
+          delete cells[cellName(w.at)];
+          return { ...s, work: { ...w, cells } };
+        }
+        if (w.app === "stat" && w.at[0] + 1 < s.stat.cells.length)
+          return { ...s, stat: { ...s.stat, cells: s.stat.cells.filter((_, i) => i !== w.at[0]) } };
+        if (w.app === "table" && w.rows)
+          return {
+            ...s,
+            work: {
+              ...w,
+              rows: w.rows.length > 1 ? w.rows.filter((_, i) => i !== w.at) : w.rows,
+              at: Math.max(0, w.at - 1),
+            },
+          };
+        if (w.app === "box" && w.kind === "line" && w.sets.length > 1)
+          return { ...s, work: { ...w, sets: w.sets.slice(0, -1) } };
+      }
       return { ...s, ed: erase(s.ed) };
+    case "undo":
+      return s.undo ? { ...s, res: null, ed: s.undo, undo: s.ed } : s;
+    case "ins":
+      return { ...s, ins: !s.ins };
     case "ac":
     case "back":
-      if (s.ask) return { ...s, ...wipe, ask: null, ed: blank(s.ask.row) };
-      if (s.define) return { ...s, ...wipe, define: null };
-      if (s.lines) return { ...s, ...wipe };
-      if (s.work.app === "table" && s.work.rows)
-        return { ...s, ...wipe, work: { ...s.work, rows: null, field: 0 }, ed: blank(s.fns.f) };
-      return { ...s, ...wipe };
+      if (s.ask) return { ...s, ...wipe(s), ask: null, ed: blank(s.ask.row) };
+      if (s.define) return { ...s, ...wipe(s), define: null };
+      if (s.lines || s.ed.row.length || s.res) {
+        const t = { ...s, ...wipe(s) };
+        return w.app === "sheet" && w.fill ? { ...t, work: { ...w, fill: null } } : t;
+      }
+      if (w.app === "table" && w.rows && s.model === "580")
+        return { ...s, ...wipe(s), work: { ...w, rows: null, field: 0 }, ed: blank(s.fns.f) };
+      if (w.app === "dlist" && w.ps) return { ...s, work: { ...w, ps: null } };
+      if (w.app === "grid")
+        return open(s, { app: "calc", mode: w.name.startsWith("Vct") ? "vec" : "mat", base: 10 });
+      if (w.app === "sheet" && (w.fill || w.grab))
+        return { ...s, work: { ...w, fill: null, grab: null } };
+      return { ...s, ...wipe(s) };
     case "eq":
     case "ok":
-      return equals(s, "std");
+      if (w.app === "sheet" && w.grab) {
+        // the cell pointed at goes into the formula
+        const at = signs(cellName(w.at));
+        const home = w.grab;
+        return {
+          ...s,
+          work: { ...w, grab: null, at: s.carry.from ?? w.at },
+          ed: put(home, ...at),
+        };
+      }
+      return equals(s, firstForm(s));
     case "approx":
       return equals(s, "dec");
-    case "sd":
-      return shown(s) ? { ...s, form: s.form === "std" ? "dec" : "std" } : s;
+    case "again":
+      return openMenu(s, s.last);
+    case "sd": {
+      const v = shown(s);
+      if (!v) return s;
+      // fraction → 0,(3) → 0,3333…
+      const loops = s.set.rec && v.x && !v.im && textDiffers(v);
+      const order: Form[] = loops ? ["std", "rec", "dec"] : ["std", "dec"];
+      const i = order.indexOf(s.form);
+      return { ...s, form: order[(i + 1) % order.length]!, step: 0 };
+    }
     case "mixed":
-      return shown(s) ? { ...s, form: s.form === "mixed" ? "std" : "mixed" } : s;
+      return shown(s)
+        ? {
+            ...s,
+            form: s.form === "mixed" || (s.set.mixed && s.form === "std") ? "improper" : "mixed",
+          }
+        : s;
     case "fact":
-      return shown(s) ? { ...s, form: s.form === "factor" ? "std" : "factor" } : s;
+      return shown(s) ? { ...s, form: s.form === "factor" ? firstForm(s) : "factor" } : s;
     case "eng":
-      return shown(s) ? { ...s, form: s.form === "eng" ? "std" : "eng" } : s;
+    case "engback":
+      if (!shown(s)) return s;
+      return {
+        ...s,
+        form: "eng",
+        step: s.form === "eng" ? s.step + (a === "eng" ? 1 : -1) : a === "eng" ? 0 : -1,
+      };
     case "calc":
-      return begin(s, false);
     case "solve":
-      return begin(s, true);
-    case "sto":
-      return { ...s, mod: shown(s) ? "sto" : "" };
-    case "rcl":
-      return { ...s, mod: "rcl" };
+      return w.app === "calc" && (w.mode === "calc" || (w.mode === "cx" && a === "calc"))
+        ? begin(s, a)
+        : s;
     case "mplus":
     case "mminus": {
       const v = shown(s);
       if (!v) return s;
-      const t = !s.res && s.work.app === "calc" && s.ed.row.length ? equals(s, "std") : s;
+      const t = !s.res && w.app === "calc" && s.ed.row.length ? equals(s, firstForm(s)) : s;
       const was = s.vars["M"] ?? int(0);
-      const M = a === "mplus" ? sub(was, sub(int(0), v)) : sub(was, v);
-      return { ...t, vars: { ...t.vars, M } };
+      return { ...t, vars: { ...t.vars, M: (a === "mplus" ? gAdd : gSub)(was, v) } };
     }
     case "home":
-      return menu(s, s.model === "580" ? "MENU" : "HOME", APPS);
+      return list(
+        s,
+        s.model === "580" ? "MENU" : "HOME",
+        APPS[s.model],
+        12,
+        s.model === "580" ? 4 : 3,
+      );
     case "format":
-      return shown(s) ? menu(s, "FORMAT", FORMS) : s;
-    case "catalog":
-      return menu(
-        s,
-        "CATALOG",
-        CATALOG.map(([t], i): Item => [t, `cat:${i}`]),
-      );
-    case "settings":
-      return menu(s, "Cài đặt", [
-        [`Góc: độ${s.deg ? " ✓" : ""}`, "deg:1"],
-        [`Góc: radian${s.deg ? "" : " ✓"}`, "deg:0"],
-        [`Hiện đủ chữ số${s.fix === null ? " ✓" : ""}`, "fix:"],
-        ...[1, 2, 3, 4].map((n): Item => [
-          `Làm tròn ${n} chữ số thập phân${s.fix === n ? " ✓" : ""}`,
-          `fix:${n}`,
-        ]),
-        ["Xóa hết bộ nhớ", "reset"],
-      ]);
-    case "reset":
-      return { ...fresh(s.model) };
-    case "tools":
-    case "optn":
-      return menu(
-        s,
-        a === "optn" ? "OPTN" : "TOOLS",
-        [
-          ...(s.work.app === "calc"
-            ? ([
-                ["CALC: thay số vào biểu thức", "calc"],
-                ["SOLVE: dò nghiệm", "solve"],
-                ["Dấu =", "ins:="],
-              ] as Item[])
-            : []),
-          ...(s.work.app === "stat"
-            ? ([
-                ["Tính các số đặc trưng", "results"],
-                ["Xóa số liệu", "app:stat"],
-              ] as Item[])
-            : []),
-          ...(a === "optn" ? CATALOG.map(([t], i): Item => [t, `cat:${i}`]) : []),
-        ].concat(
-          s.work.app === "calc" || s.work.app === "stat" || a === "optn"
-            ? []
-            : ([["CATALOG", "catalog"]] as Item[]),
-        ),
-      );
-    case "results":
-      return results({ ...s, ...wipe });
+      if (w.app === "calc" && w.mode === "base") return openMenu(s, "format");
+      return shown(s) ? openMenu(s, "format") : s;
     case "variable":
-      return menu(
+      return list(
         s,
         "Biến nhớ",
-        [...VARS].map((v): Item => [`${v}`, `var:${v}`]),
+        VARS.filter((v) => v !== "M").map((v) => [
+          `${v} = ${plain(s, s.vars[v] ?? int(0))}`,
+          `var:${v}`,
+        ]),
       );
-    case "function":
-      return menu(s, "Hàm số", [
-        ["f(x)", "ins:f("],
-        ["g(x)", "ins:g("],
-        ["Đặt f(x) = …", "def:f"],
-        ["Đặt g(x) = …", "def:g"],
-      ]);
+    case "results":
+      return statistic(s, "results");
+    case "statcalc":
+      return points(s).length
+        ? open(s, { app: "calc", mode: "stat", base: 10 })
+        : fail(s, "Chưa có số liệu");
+    case "editor":
+      return open(s, { app: "stat", at: [0, 0] });
+    case "range":
+      return w.app === "table" ? { ...s, ...wipe(s), work: { ...w, rows: null, field: 2 } } : s;
+    case "freq":
+      return w.app === "box" && (w.kind === "dice" || w.kind === "coin")
+        ? { ...s, work: { ...w, freq: !w.freq, at: 0 } }
+        : s;
+    case "copy":
+      return w.app === "sheet" ? { ...s, work: { ...w, clip: cellName(w.at) } } : s;
+    case "paste": {
+      if (w.app !== "sheet" || !w.clip || !w.cells[w.clip]) return s;
+      const from: [number, number] = [Number(w.clip.slice(1)) - 1, COLS.indexOf(w.clip[0]!)];
+      const row = shifted(w.cells[w.clip]!, w.at[0] - from[0], w.at[1] - from[1]);
+      return { ...s, work: { ...w, cells: { ...w.cells, [cellName(w.at)]: row } } };
+    }
+    case "grab":
+      return w.app === "sheet" && s.ed.row.length
+        ? { ...s, work: { ...w, grab: s.ed }, carry: { from: w.at }, ed: blank() }
+        : s;
+    case "qr":
+      return fail(s, "Máy giả lập không tạo mã QR");
     default:
       return s;
   }
 }
+const textDiffers = (v: Val) => {
+  const x = v.x!;
+  if (x.length !== 1 || x[0]!.r !== 1n || x[0]!.p) return false;
+  let d = x[0]!.d;
+  for (const p of [2n, 5n]) while (d % p === 0n) d /= p;
+  return d > 1n;
+};
+const plain = (s: State, v: Val) =>
+  (v.im ? show(v, "dec", fmtOf(s)) : decimal(v.n))
+    .map((n) =>
+      n.k === "c"
+        ? n.v === "neg" || n.v === "-"
+          ? "−"
+          : n.v
+        : `^${n.s[0]!.map((q) => (q.k === "c" ? (q.v === "neg" ? "−" : q.v) : "")).join("")}`,
+    )
+    .join("")
+    .replace(".", s.set.comma ? "," : ".");
 function memory(s: State, how: "sto" | "rcl", v: string): State {
   if (how === "rcl") {
     const t = ready(s, false);
@@ -767,35 +1397,47 @@ function memory(s: State, how: "sto" | "rcl", v: string): State {
   }
   const val = shown(s);
   if (!val) return s;
-  const t = !s.res && !s.lines ? equals(s, "std") : s;
-  return { ...t, vars: { ...t.vars, [v]: val } };
+  const t = !s.res && !s.lines && s.work.app === "calc" ? equals(s, firstForm(s)) : s;
+  const { pair: _, ...bare } = val;
+  return { ...t, vars: { ...t.vars, [v]: bare } };
 }
 function start(s: State, app: string): State {
+  const calc = (mode: Mode) => open(s, { app: "calc", mode, base: 10 });
   switch (app) {
-    case "table":
-      return {
-        ...open(s, { app: "table", field: 0, range: [int(1), int(5), int(1)], rows: null, at: 0 }),
-        ed: blank(s.fns.f),
-      };
-    case "eq":
-      return menu(s, "Phương trình, hệ", [
-        ["Hệ 2 ẩn", "sys:2"],
-        ["Hệ 3 ẩn", "sys:3"],
-        ["Hệ 4 ẩn", "sys:4"],
-        ["Phương trình bậc 2", "poly:2"],
-        ["Phương trình bậc 3", "poly:3"],
-        ["Phương trình bậc 4", "poly:4"],
-      ]);
-    case "ineq":
-      return menu(s, "Bất phương trình", [
-        ["Bậc 2", "ineq:2"],
-        ["Bậc 3", "ineq:3"],
-        ["Bậc 4", "ineq:4"],
-      ]);
+    case "table": {
+      const t = open(s, {
+        app: "table",
+        field: s.model === "880" ? -1 : 0,
+        range: [int(1), int(5), int(1)],
+        rows: null,
+        at: 0,
+      });
+      if (s.model === "880") return s.fns.f.length ? tabulate(t) : t;
+      return { ...t, ed: blank(s.fns.f) };
+    }
     case "stat":
-      return open(s, { app: "stat", cells: [[int(0), int(1)]], at: [0, 0] });
+      return s.stat.cells.length > 1
+        ? open(s, { app: "stat", at: [0, 0] })
+        : openMenu(calc("calc"), "stattype");
+    case "eq":
+    case "ineq":
+    case "dist":
+    case "ratio":
+    case "box":
+      return openMenu({ ...calc("calc"), last: app }, app);
+    case "mat":
+      return s.model === "580" ? openMenu(calc("mat"), "defmat") : calc("mat");
+    case "vec":
+      return s.model === "580" ? openMenu(calc("vec"), "defvec") : calc("vec");
+    case "sheet":
+      return open(s, { app: "sheet", cells: {}, at: [0, 0], clip: null, fill: null, grab: null });
+    case "cx":
+    case "base":
+    case "verify":
+    case "solver":
+      return calc(app);
     default:
-      return open(s, { app: "calc" });
+      return calc("calc");
   }
 }
 function inMenu(s: State, a: Act): State {
@@ -803,19 +1445,57 @@ function inMenu(s: State, a: Act): State {
   const n = m.items.length;
   const pick = (i: number) => {
     const item = m.items[i];
-    return item ? act({ ...s, menu: null }, item.act) : s;
+    if (!item) return s;
+    // a list opened from a list remembers where it came from
+    return item.act.startsWith("m:")
+      ? openMenu(s, item.act.slice(2))
+      : step({ ...s, menu: null }, item.act);
   };
   if (a.startsWith("pick:")) return pick(Number(a.slice(5)));
-  if (/^ins:[1-9]$/.test(a)) return pick(Number(a.slice(4)) - 1);
-  if (a === "eq" || a === "ok") return pick(m.at);
-  if (a === "down" || a === "right") return { ...s, menu: { ...m, at: (m.at + 1) % n } };
-  if (a === "up" || a === "left") return { ...s, menu: { ...m, at: (m.at + n - 1) % n } };
-  if (a === "ac" || a === "back" || a === "del") return { ...s, menu: null };
-  if (a === "home" || a === "settings") return act({ ...s, menu: null }, a);
-  return s;
+  if (m.per) {
+    const page = Math.floor(m.at / m.per) * m.per;
+    const digit = /^ins:([0-9])$/.exec(a);
+    if (digit) {
+      const d = Number(digit[1]);
+      const k = d || (m.per === 10 ? 10 : 0);
+      return k >= m.first && k - m.first < m.per ? pick(page + k - m.first) : s;
+    }
+    // A, B, C stand on these keys
+    const more = { "ins:neg": 9, "ins:A": 9, "ins:°": 10, "ins:B": 10, inv: 11, "ins:C": 11 }[a];
+    if (more !== undefined && m.per > 10) return pick(more);
+  }
+  const go = (to: number) => ({ ...s, menu: { ...m, at: clamp(to, n - 1) } });
+  switch (a) {
+    case "eq":
+    case "ok":
+      return pick(m.at);
+    case "right":
+      return m.cols > 1 ? go(m.at + 1) : s;
+    case "left":
+      return m.cols > 1 ? go(m.at - 1) : m.from ? { ...s, menu: m.from } : s;
+    case "down":
+    case "up": {
+      const by = a === "down" ? 1 : -1;
+      if (m.cols > 1) return m.at + by * m.cols < 0 ? s : go(m.at + by * m.cols);
+      return go(m.at + by);
+    }
+    case "pagedown":
+      return go(m.at + 4);
+    case "pageup":
+      return go(m.at - 4);
+    case "ac":
+      return { ...s, menu: null };
+    case "back":
+    case "del":
+      return { ...s, menu: m.from };
+    case "home":
+      return step({ ...s, menu: null }, a);
+    default:
+      return a.startsWith("m:") ? openMenu({ ...s, menu: null }, a.slice(2)) : s;
+  }
 }
 /** The row of a line of an answer. */
-export const lineRow = (l: Line, form: Form, fix: number | null): Row =>
+export const lineRow = (l: Line, form: Form, f: Fmt = FMT): Row =>
   l.parts.flatMap((p) =>
-    typeof p === "string" ? (/ /.test(p) ? [c(p)] : signs(p)) : show(p, form, fix),
+    typeof p === "string" ? (/ /.test(p) ? [c(p)] : signs(p)) : show(p, form, f),
   );

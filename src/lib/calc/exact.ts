@@ -12,6 +12,15 @@ export type Ex = Term[];
 export interface Val {
   n: number;
   x: Ex | null;
+  /** a complex number: n, x are its real part (value.ts) */
+  im?: Val;
+  /** a matrix, or a vector as one row */
+  m?: Val[][];
+  vec?: boolean;
+  /** what Verify says */
+  t?: boolean;
+  /** two answers at once: Pol, Rec, ÷R */
+  pair?: [string, Val][];
 }
 
 const size = (a: bigint) => (a < 0n ? -a : a);

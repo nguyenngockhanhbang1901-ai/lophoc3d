@@ -21,8 +21,41 @@ import {
   whole,
   type Val,
 } from "./exact";
+import { ATOMS, CONST, CONVERT, UNITS } from "./tables";
+import {
+  argument,
+  complex,
+  determinant,
+  dot,
+  gAbs,
+  gAdd,
+  gDiv,
+  gMul,
+  gNeg,
+  gPow,
+  gRoot,
+  gSqrt,
+  gSub,
+  identity,
+  re,
+  transpose,
+  unit,
+} from "./value";
 
-export type Shape = "frac" | "sqrt" | "root" | "pow" | "abs" | "logb" | "int" | "diff" | "sum";
+export type Shape =
+  | "frac"
+  | "mixed"
+  | "sqrt"
+  | "root"
+  | "pow"
+  | "abs"
+  | "logb"
+  | "int"
+  | "diff"
+  | "sum"
+  | "prod"
+  /** the digits that come again and again: 0,1(6) */
+  | "rec";
 export type Node = { k: "c"; v: string } | { k: Shape; s: Row[] };
 export type Row = Node[];
 export const c = (v: string): Node => ({ k: "c", v });
@@ -30,6 +63,7 @@ export const c = (v: string): Node => ({ k: "c", v });
 export const signs = (t: string): Row => [...t].map(c);
 const SLOTS: Record<Shape, number> = {
   frac: 2,
+  mixed: 3,
   sqrt: 1,
   root: 2,
   pow: 1,
@@ -38,6 +72,8 @@ const SLOTS: Record<Shape, number> = {
   int: 3,
   diff: 2,
   sum: 3,
+  prod: 3,
+  rec: 1,
 };
 export const shape = (k: Shape, ...s: Row[]): Node => ({
   k,
@@ -106,10 +142,12 @@ export function right(e: Ed): Ed | null {
 export function vertical(e: Ed, by: -1 | 1): Ed | null {
   const WAYS: Partial<Record<Shape, Record<string, number>>> = {
     frac: { "0,1": 1, "1,-1": 0 },
+    mixed: { "0,1": 2, "0,-1": 1, "1,1": 2, "2,-1": 1 },
     root: { "0,1": 1, "1,-1": 0 },
     logb: { "0,-1": 1, "1,1": 0 },
     int: { "0,1": 1, "0,-1": 2, "1,-1": 2, "2,1": 1 },
     sum: { "0,1": 1, "0,-1": 2, "1,-1": 2, "2,1": 1 },
+    prod: { "0,1": 1, "0,-1": 2, "1,-1": 2, "2,1": 1 },
     diff: { "0,1": 1, "1,-1": 0 },
   };
   for (let d = e.path.length - 1; d >= 0; d--) {
@@ -149,10 +187,21 @@ export function erase(e: Ed): Ed {
 }
 
 // ---------- its value ----------
+/** degrees, radians, gradians */
+export type Unit = "d" | "r" | "g";
 export interface Env {
-  deg: boolean;
+  unit: Unit;
   vars: Record<string, Val>;
   ans: Val;
+  pre?: Val;
+  /** complex numbers may come out */
+  cx?: boolean;
+  /** MatA…, VctA… */
+  mats?: Record<string, Val>;
+  /** Σx, x̄, a, b… of the sample, and what goes with them */
+  stat?: { get: (name: string) => Val; post: (name: string, v: Val) => Val } | undefined;
+  /** a cell of the spreadsheet */
+  cell?: (name: string) => Val;
   /** f(x), g(x) set by the teacher */
   fns?: { f: Row; g: Row };
 }
@@ -167,26 +216,27 @@ const FIFTEENTHS = (() => {
   return [int(0), mul(q, sub(r6, r2)), h, mul(h, r2), mul(h, r3), mul(q, add(r6, r2)), int(1)];
 })();
 /** The angle in steps of 15°, when it is one of those. */
-function steps(a: Val, deg: boolean): number | null {
+function steps(a: Val, u: Unit): number | null {
   if (!a.x) return null;
-  const v = deg ? div(a, int(15)) : div(mul(a, int(12)), PI);
+  const v = u === "d" ? div(a, int(15)) : div(mul(a, int(12)), u === "r" ? PI : int(200));
   return v.x && isRational(v.x) && Number.isInteger(v.n) && Math.abs(v.n) < 1e9 ? v.n : null;
 }
-function sine(a: Val, deg: boolean, shift = 0): Val {
-  const k = steps(a, deg);
-  if (k === null)
-    return made(Math.sin((deg ? (a.n * Math.PI) / 180 : a.n) + (shift * Math.PI) / 12), null);
+const HALF: Record<Unit, number> = { d: 180, r: Math.PI, g: 200 };
+export const toRad = (n: number, u: Unit) => (u === "r" ? n : (n * Math.PI) / HALF[u]);
+function sine(a: Val, u: Unit, shift = 0): Val {
+  const k = steps(re(a), u);
+  if (k === null) return made(Math.sin(toRad(a.n, u) + (shift * Math.PI) / 12), null);
   const t = (((k + shift) % 24) + 24) % 24;
   const half = t % 12;
   const v = FIFTEENTHS[half <= 6 ? half : 12 - half]!;
   return t >= 12 ? neg(v) : v;
 }
-const cosine = (a: Val, deg: boolean) => sine(a, deg, 6);
+const cosine = (a: Val, u: Unit) => sine(a, u, 6);
 /** An angle found again: a multiple of π/12, or whole degrees. */
-function angle(rad: number, deg: boolean, of: Val): Val {
-  if (deg) return snap((rad * 180) / Math.PI, 1e-12, 1);
+export function angle(rad: number, u: Unit, exact = true): Val {
+  if (u !== "r") return snap((rad * HALF[u]) / Math.PI, 1e-12, 1);
   const k = (rad * 12) / Math.PI;
-  return of.x && Math.abs(k - Math.round(k)) < 1e-11
+  return exact && Math.abs(k - Math.round(k)) < 1e-11
     ? mul(int(Math.round(k), 12), PI)
     : made(rad, null);
 }
@@ -215,19 +265,56 @@ const asWhole = (v: Val) => {
   if (n === null || Math.abs(n) > 1e15) throw mathError();
   return BigInt(n);
 };
+const real = (f: (x: number) => number) => (a: Val[]) => snap(f(re(a[0]!).n), 1e-13, 1);
 const CALLS: Record<string, (a: Val[], env: Env) => Val> = {
-  sin: ([a], e) => sine(a!, e.deg),
-  cos: ([a], e) => cosine(a!, e.deg),
-  tan: ([a], e) => div(sine(a!, e.deg), cosine(a!, e.deg)),
+  sinh: real(Math.sinh),
+  cosh: real(Math.cosh),
+  tanh: real(Math.tanh),
+  "sinh⁻¹": real(Math.asinh),
+  "cosh⁻¹": real((x) => (x < 1 ? NaN : Math.acosh(x))),
+  "tanh⁻¹": real((x) => (Math.abs(x) >= 1 ? NaN : Math.atanh(x))),
+  Intg: ([a]) => int(Math.floor(whole(re(a!)) ?? a!.n)),
+  Pol: ([a, b], e) => {
+    const r = sqrt(add(mul(re(a!), a!), mul(re(b!), b!)));
+    return {
+      ...r,
+      pair: [
+        ["r", r],
+        ["θ", angle(Math.atan2(b!.n, a!.n), e.unit, !!a!.x)],
+      ],
+    };
+  },
+  Rec: ([r, t], e) => {
+    const x = mul(re(r!), cosine(t!, e.unit));
+    return {
+      ...x,
+      pair: [
+        ["x", x],
+        ["y", mul(r!, sine(t!, e.unit))],
+      ],
+    };
+  },
+  Conjg: ([a]) => complex({ n: a!.n, x: a!.x }, neg(a!.im ?? int(0))),
+  Arg: ([a], e) => angle(argument(a!), e.unit),
+  ReP: ([a]) => ({ n: a!.n, x: a!.x }),
+  ImP: ([a]) => a!.im ?? int(0),
+  Det: ([a]) => determinant(a!),
+  Trn: ([a]) => transpose(a!),
+  Identity: ([a]) => identity(a!),
+  UnitV: ([a]) => unit(a!),
+  Angle: ([a, b], e) => angle(Math.acos(dot(a!, b!).n / (gAbs(a!).n * gAbs(b!).n)), e.unit, true),
+  sin: ([a], e) => sine(a!, e.unit),
+  cos: ([a], e) => cosine(a!, e.unit),
+  tan: ([a], e) => div(sine(a!, e.unit), cosine(a!, e.unit)),
   "sin⁻¹": ([a], e) => {
     if (Math.abs(a!.n) > 1) throw mathError();
-    return angle(Math.asin(a!.n), e.deg, a!);
+    return angle(Math.asin(a!.n), e.unit, !!a!.x);
   },
   "cos⁻¹": ([a], e) => {
     if (Math.abs(a!.n) > 1) throw mathError();
-    return angle(Math.acos(a!.n), e.deg, a!);
+    return angle(Math.acos(a!.n), e.unit, !!a!.x);
   },
-  "tan⁻¹": ([a], e) => angle(Math.atan(a!.n), e.deg, a!),
+  "tan⁻¹": ([a], e) => angle(Math.atan(a!.n), e.unit, !!a!.x),
   log: (a) => logOf(a[1] ?? a[0]!, a[1] ? a[0]! : int(10)),
   ln: ([a]) => logOf(a!, null),
   GCD: ([a, b]) => int(gcd(asWhole(a!), asWhole(b!))),
@@ -249,7 +336,7 @@ for (const name of ["f", "g"] as const)
     if (!row?.length) throw syntaxError();
     return compile(row)({ ...e, vars: { ...e.vars, x: x! } });
   };
-const TWO = new Set(["GCD", "LCM", "RanInt#"]);
+const TWO = new Set(["GCD", "LCM", "RanInt#", "Pol", "Rec", "Angle"]);
 function logOf(a: Val, base: Val | null): Val {
   if (a.n <= 0 || (base && (base.n <= 0 || base.n === 1))) throw mathError();
   return snap(base ? Math.log(a.n) / Math.log(base.n) : Math.log(a.n));
@@ -278,6 +365,9 @@ function integrate(f: (x: number) => number, a: number, b: number): number {
   return go(a, b, one(a, b), 0);
 }
 
+const half: Record<Unit, Val> = { d: int(180), r: PI, g: int(200) };
+/** x̂, ŷ, ▸t stand after their number */
+const POST = new Set(["s:x̂", "s:x̂₁", "s:x̂₂", "s:ŷ", "s:▸t"]);
 /** Reads the row; throws "Syntax ERROR" when it makes no sense. */
 export function compile(row: Row): F {
   let i = 0;
@@ -291,27 +381,53 @@ export function compile(row: Row): F {
       const minus = sign() !== "+";
       i++;
       const [a, b] = [l, product()];
-      l = (e) => (minus ? sub(a(e), b(e)) : add(a(e), b(e)));
+      l = (e) => (minus ? gSub(a(e), b(e)) : gAdd(a(e), b(e)));
     }
     return l;
   };
   const product = (): F => {
     let l = pick();
-    while (sign() === "×" || sign() === "÷") {
-      const over = sign() === "÷";
+    while (["×", "÷", "÷R", "•"].includes(sign())) {
+      const op = sign();
       i++;
       const [a, b] = [l, pick()];
-      l = (e) => (over ? div(a(e), b(e)) : mul(a(e), b(e)));
+      l = (e) => {
+        const [p, q] = [a(e), b(e)];
+        if (op === "×") return gMul(p, q);
+        if (op === "•") return dot(p, q);
+        const [m, n] = [op === "÷R" ? whole(re(p)) : null, op === "÷R" ? whole(re(q)) : null];
+        if (op === "÷R" && m !== null && n !== null && m >= 0 && n > 0) {
+          const quotient = int(Math.floor(m / n));
+          return {
+            ...quotient,
+            pair: [
+              ["", quotient],
+              ["R", int(m % n)],
+            ],
+          };
+        }
+        return gDiv(p, q);
+      };
     }
     return l;
   };
   const pick = (): F => {
     let l = side();
-    while (sign() === "P" || sign() === "C'") {
+    while (sign() === "P" || sign() === "C'" || sign() === "∠") {
+      if (sign() === "∠") {
+        i++;
+        const [a, b] = [l, side()];
+        l = (e) => {
+          if (!e.cx) throw syntaxError();
+          const [r, t] = [re(a(e)), b(e)];
+          return complex(mul(r, cosine(t, e.unit)), mul(r, sine(t, e.unit)));
+        };
+        continue;
+      }
       const order = sign() === "P";
       i++;
       const [a, b] = [l, side()];
-      l = (e) => choose(a(e), b(e), order);
+      l = (e) => choose(re(a(e)), re(b(e)), order);
     }
     return l;
   };
@@ -320,7 +436,7 @@ export function compile(row: Row): F {
     let l = minus();
     while (at() && starts()) {
       const [a, b] = [l, tail()];
-      l = (e) => mul(a(e), b(e));
+      l = (e) => gMul(a(e), b(e));
     }
     return l;
   };
@@ -332,14 +448,16 @@ export function compile(row: Row): F {
       n.v === "(" ||
       n.v.endsWith("(") ||
       VARS.includes(n.v) ||
-      ["π", "e", "Ans", "Ran#", "E"].includes(n.v)
+      ["π", "e", "i", "Ans", "PreAns", "Ran#", "E"].includes(n.v) ||
+      /^(k:|w:|Mat|Vct)/.test(n.v) ||
+      (n.v.startsWith("s:") && !POST.has(n.v))
     );
   };
   const minus = (): F => {
     if (sign() === "neg" || sign() === "-") {
       i++;
       const a = minus();
-      return (e) => neg(a(e));
+      return (e) => gNeg(a(e));
     }
     return tail();
   };
@@ -350,10 +468,26 @@ export function compile(row: Row): F {
       const a = l;
       if (n?.k === "pow") {
         const p = compile(n.s[0]!);
-        l = (e) => pow(a(e), p(e));
-      } else if (sign() === "!") l = (e) => factorial(a(e));
-      else if (sign() === "%") l = (e) => div(a(e), int(100));
-      else return l;
+        l = (e) => gPow(a(e), p(e), !!e.cx);
+      } else if (sign() === "!") l = (e) => factorial(re(a(e)));
+      else if (sign() === "%") l = (e) => div(re(a(e)), int(100));
+      else if (sign() === "°ʹ" || sign() === "ʳ" || sign() === "ᵍ") {
+        // 90° while the calculator is in radians…
+        const from = ({ "°ʹ": "d", ʳ: "r", ᵍ: "g" } as const)[sign() as "ʳ"];
+        l = (e) => (from === e.unit ? a(e) : mul(re(a(e)), div(half[e.unit], half[from])));
+      } else if (sign().startsWith("u:")) {
+        const k = UNITS[sign().slice(2)]!;
+        l = (e) => mul(re(a(e)), k < 0 ? int(1, 10n ** BigInt(-k)) : int(10n ** BigInt(k)));
+      } else if (sign().startsWith("v:")) {
+        const f = CONVERT[sign().slice(2)]!;
+        l = (e) => snap(f(re(a(e)).n), 1e-13, 1);
+      } else if (POST.has(sign())) {
+        const name = sign().slice(2);
+        l = (e) => {
+          if (!e.stat) throw syntaxError();
+          return e.stat.post(name, re(a(e)));
+        };
+      } else return l;
       i++;
     }
   };
@@ -361,6 +495,17 @@ export function compile(row: Row): F {
     let t = "";
     while (isDigit(sign())) t += sign(row[i++]);
     if (t && !/^(\d+\.?\d*|\.\d+)$/.test(t)) throw syntaxError();
+    const again = at();
+    if (again?.k === "rec") {
+      const d = again.s[0]!.map((n) => sign(n)).join("");
+      if (!t.includes(".") || !/^\d{1,14}$/.test(d)) throw syntaxError();
+      i++;
+      const [w = "", f = ""] = t.split(".");
+      return int(
+        BigInt(w + f + d) - BigInt(w + f || "0"),
+        10n ** BigInt(f.length) * (10n ** BigInt(d.length) - 1n),
+      );
+    }
     let ten = 0;
     if (sign() === "E") {
       i++;
@@ -381,7 +526,7 @@ export function compile(row: Row): F {
     const n = at();
     if (!n) throw syntaxError();
     if (n.k !== "c") {
-      if (n.k === "pow") throw syntaxError();
+      if (n.k === "pow" || n.k === "rec") throw syntaxError();
       i++;
       return shapeOf(n);
     }
@@ -408,10 +553,81 @@ export function compile(row: Row): F {
     if (n.v === "π") return () => PI;
     if (n.v === "e") return () => ({ n: Math.E, x: null });
     if (n.v === "Ans") return (e) => e.ans;
+    if (n.v === "PreAns") return (e) => e.pre ?? int(0);
+    if (n.v === "i")
+      return (e) => {
+        if (!e.cx) throw syntaxError();
+        return complex(int(0), int(1));
+      };
+    if (n.v.startsWith("k:") || n.v.startsWith("w:")) {
+      const v = n.v[0] === "k" ? CONST[n.v.slice(2)] : ATOMS[n.v.slice(2)];
+      if (v === undefined) throw syntaxError();
+      return () => ({ n: v, x: null });
+    }
+    if (/^(Mat|Vct)/.test(n.v))
+      return (e) => {
+        const m = e.mats?.[n.v];
+        if (!m) throw new CalcError("Chưa đặt " + n.v);
+        return m;
+      };
+    if (n.v.startsWith("s:") && !n.v.endsWith("("))
+      return (e) => {
+        if (!e.stat) throw syntaxError();
+        return e.stat.get(n.v.slice(2));
+      };
+    // A1, B12 in a spreadsheet, $ before what does not move
+    if (n.v === "$" || (/^[A-E]$/.test(n.v) && (sign() === "$" || /^\d$/.test(sign())))) {
+      let t = n.v;
+      while (sign() === "$" || /^\d$/.test(sign()) || (t === "$" && /^[A-E]$/.test(sign())))
+        t += sign(row[i++]);
+      const name = t.replace(/\$/g, "");
+      if (row.some((q) => q.k === "c" && q.v === "$") || /^[A-E]\d+$/.test(name)) {
+        const back = i;
+        return (e) => {
+          if (e.cell) return e.cell(name);
+          // letters times numbers elsewhere: A2 = A×2
+          if (t.includes("$")) throw syntaxError();
+          void back;
+          return mul(e.vars[n.v] ?? int(0), int(BigInt(name.slice(1))));
+        };
+      }
+      throw syntaxError();
+    }
+    // Sum(A1:B5)
+    if (/^(Min|Max|Mean|Sum)\($/.test(n.v)) {
+      const list: string[] = [];
+      while (at() && sign() !== ")") {
+        list.push(sign());
+        i++;
+      }
+      close();
+      const m = /^([A-E])(\d+):([A-E])(\d+)$/.exec(list.join("").replace(/\$/g, ""));
+      if (!m) throw syntaxError();
+      return (e) => {
+        if (!e.cell) throw syntaxError();
+        const all: Val[] = [];
+        for (let k = m[1]!.charCodeAt(0); k <= m[3]!.charCodeAt(0); k++)
+          for (let r = Number(m[2]); r <= Math.min(45, Number(m[4])); r++)
+            all.push(e.cell(`${String.fromCharCode(k)}${r}?`));
+        const seen = all.filter((v) => !Number.isNaN(v.n));
+        if (!seen.length) throw mathError();
+        const sum = seen.reduce(add, int(0));
+        if (n.v === "Sum(") return sum;
+        if (n.v === "Mean(") return div(sum, int(seen.length));
+        return seen.reduce((p, q) => ((n.v === "Min(" ? p.n <= q.n : p.n >= q.n) ? p : q));
+      };
+    }
     if (n.v === "Ran#") return () => int(Math.floor(Math.random() * 1000), 1000);
     if (VARS.includes(n.v)) return (e) => e.vars[n.v] ?? int(0);
     const name = n.v.slice(0, -1);
-    const call = n.v.endsWith("(") ? CALLS[name] : undefined;
+    const call = n.v.startsWith("s:")
+      ? (a: Val[], e: Env) => {
+          if (!e.stat) throw syntaxError();
+          return e.stat.post(name.slice(2), re(a[0]!));
+        }
+      : n.v.endsWith("(")
+        ? CALLS[name]
+        : undefined;
     if (!call) throw syntaxError();
     const args = [sum()];
     while (sign() === ",") {
@@ -439,22 +655,21 @@ export function compile(row: Row): F {
     const [a, b, d] = n.s.map(compile) as [F, F, F];
     const under = (f: F, e: Env) => (x: Val) => f({ ...e, vars: { ...e.vars, x } });
     switch (n.k) {
+      case "mixed":
+        return (e) => add(re(a(e)), div(re(b(e)), re(d(e))));
       case "frac":
-        return (e) => div(a(e), b(e));
+        return (e) => gDiv(a(e), b(e));
       case "sqrt":
-        return (e) => sqrt(a(e));
+        return (e) => gSqrt(a(e), !!e.cx);
       case "root":
-        return (e) => root(b(e), a(e));
+        return (e) => gRoot(b(e), a(e), !!e.cx);
       case "abs":
-        return (e) => {
-          const v = a(e);
-          return v.n < 0 ? neg(v) : v;
-        };
+        return (e) => gAbs(a(e));
       case "logb":
-        return (e) => logOf(b(e), a(e));
+        return (e) => logOf(re(b(e)), re(a(e)));
       case "int":
         return (e) => {
-          const f = under(a, { ...e, deg: e.deg });
+          const f = under(a, e);
           const [l, r] = [b(e).n, d(e).n];
           return snap(l === r ? 0 : integrate((x) => f({ n: x, x: null }).n, l, r), 1e-11);
         };
@@ -472,12 +687,14 @@ export function compile(row: Row): F {
           return snap(Number(w.toPrecision(11)), 1e-9);
         };
       case "sum":
+      case "prod":
         return (e) => {
           const f = under(a, e);
           const [l, r] = [whole(b(e)), whole(d(e))];
           if (l === null || r === null || l > r || r - l > 1e5) throw mathError();
-          let s = int(0);
-          for (let x = l; x <= r; x++) s = add(s, f(int(x)));
+          const times = n.k === "prod";
+          let s = int(times ? 1 : 0);
+          for (let x = l; x <= r; x++) s = times ? mul(s, f(int(x))) : add(s, f(int(x)));
           return s;
         };
       default:
@@ -487,6 +704,30 @@ export function compile(row: Row): F {
   const all = sum();
   if (i < row.length) throw syntaxError();
   return all;
+}
+const SIGNS = ["=", "≠", ">", "<", "≥", "≤"];
+/** A true or false sentence, also a chain: 1 < 2 < 3. */
+export function verify(row: Row, env: Env): Val | string {
+  const at = row.flatMap((n, i) => (n.k === "c" && SIGNS.includes(n.v) ? [i] : []));
+  if (!at.length) return "Syntax ERROR";
+  const cuts = [-1, ...at, row.length];
+  const v = cuts.slice(1).map((c, i) => valueOf(row.slice(cuts[i]! + 1, c), env));
+  const bad = v.find((x) => typeof x === "string");
+  if (typeof bad === "string") return bad;
+  const all = v as Val[];
+  const t = at.every((i, k) => {
+    const d = gSub(all[k]!, all[k + 1]!);
+    const size = Math.max(1, Math.abs(all[k]!.n));
+    const same = Math.abs(d.n) < 1e-11 * size && Math.abs(d.im?.n ?? 0) < 1e-11 * size;
+    const s = (row[i] as { v: string }).v;
+    if (s === "=") return same;
+    if (s === "≠") return !same;
+    if (d.im) return false;
+    if (s === "≥") return same || d.n > 0;
+    if (s === "≤") return same || d.n < 0;
+    return !same && (s === ">" ? d.n > 0 : d.n < 0);
+  });
+  return { ...int(t ? 1 : 0), t };
 }
 /** The value, or what the screen says instead. */
 export function valueOf(row: Row, env: Env): Val | string {
@@ -508,7 +749,10 @@ export function lettersOf(row: Row): string[] {
     r.forEach((n) => {
       if (n.k === "c") {
         if (VARS.includes(n.v) && !(own && n.v === "x")) out.add(n.v);
-      } else n.s.forEach((s, k) => go(s, own || (k === 0 && ["int", "diff", "sum"].includes(n.k))));
+      } else
+        n.s.forEach((s, k) =>
+          go(s, own || (k === 0 && ["int", "diff", "sum", "prod"].includes(n.k))),
+        );
     });
   go(row, false);
   return [...out];
