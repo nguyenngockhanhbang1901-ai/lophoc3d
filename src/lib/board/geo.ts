@@ -170,7 +170,10 @@ function place(s: BoardStroke, get: Get, all: readonly BoardStroke[] = []): numb
       // put somewhere by hand
       if (v.length > 1) return one([p[0] + v[0]!, p[1] + v[1]!]);
       const w = freeWay(waysFrom(of[0]!, p, get, all));
-      return one([p[0] + 21 * Math.cos(w) - 7.5, p[1] + 21 * Math.sin(w) - 17]);
+      return one([
+        p[0] + 21 * Math.cos(w) - 7.5 * (s.t?.length ?? 1),
+        p[1] + 21 * Math.sin(w) - 17,
+      ]);
     }
     case "seg":
     case "line": {

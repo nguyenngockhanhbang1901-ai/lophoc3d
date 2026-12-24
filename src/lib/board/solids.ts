@@ -296,7 +296,14 @@ export function refit(s: BoardStroke, o: Solid): BoardStroke {
   if (!x) return s;
   const { d: _d, ...rest } = s;
   void _d;
-  return { ...rest, p: x.p, o, ...(x.d ? { d: 1 as const } : {}) };
+  // a longer name than the usual one is still set in the middle
+  const wider = x.t !== undefined && s.t !== undefined ? 7.5 * (s.t.length - x.t.length) : 0;
+  return {
+    ...rest,
+    p: wider ? [half(x.p[0]! - wider), x.p[1]!] : x.p,
+    o,
+    ...(x.d ? { d: 1 as const } : {}),
+  };
 }
 /** Turned by hand: across turns it about its axis, up and down changes where one looks from. */
 export function spin(s: BoardStroke, across: number, down: number): BoardStroke {

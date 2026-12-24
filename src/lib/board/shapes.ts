@@ -1,6 +1,6 @@
 // Figures for the board: a rough line held still becomes the figure meant (recognise), and the
 // ready figures of the toolbar (figure). Both give points of ordinary strokes. Pure.
-import { isWords, wordsSize, type BoardStroke } from "./board";
+import { freeWay, isWords, wordsSize, type BoardStroke } from "./board";
 import { refit, solidIn } from "./solids";
 
 export type Piece = Pick<BoardStroke, "p" | "s" | "d" | "a" | "t" | "o">;
@@ -319,24 +319,42 @@ export function figure(
   const at = (x: number, y: number): P => [l + x * w, t + y * h];
   const loop = (...c: P[]): Piece => ({ p: flat([...c, c[0]!]), s: 1 });
   const path = (...c: P[]): Piece => ({ p: flat(c), s: 1 });
+  /** letters at the corners, clear of the sides */
+  const called = (letters: string, ...c: P[]): Piece[] =>
+    names
+      ? c.map(([x, y], i) => {
+          const to = [c[(i + 1) % c.length]!, c[(i + c.length - 1) % c.length]!];
+          const a = freeWay(to.map((q) => Math.atan2(q[1] - y, q[0] - x)));
+          return {
+            t: letters[i]!,
+            p: flat([[x + 21 * Math.cos(a) - 7.5, y + 21 * Math.sin(a) - 17]]),
+          };
+        })
+      : [];
+  const shape = (letters: string, ...c: P[]): Piece[] => [loop(...c), ...called(letters, ...c)];
   switch (kind) {
     case "circle":
     case "ellipse":
       return [round(l + w / 2, t + h / 2, w / 2, h / 2)];
     case "rect":
     case "square":
-      return [loop(at(0, 0), at(1, 0), at(1, 1), at(0, 1))];
+      return shape("ABCD", at(0, 0), at(1, 0), at(1, 1), at(0, 1));
     case "triangle":
-      return [loop(at(0.35, 0), at(1, 1), at(0, 1))];
+      return shape("ABC", at(0.35, 0), at(0, 1), at(1, 1));
     case "right": {
       const k = Math.min(w, h) * 0.1;
       const [x, y] = at(0, 1);
-      return [loop(at(0, 0), at(1, 1), at(0, 1)), path([x, y - k], [x + k, y - k], [x + k, y])];
+      return [
+        loop(at(0, 0), at(1, 1), at(0, 1)),
+        path([x, y - k], [x + k, y - k], [x + k, y]),
+        // the right angle at A
+        ...called("ABC", at(0, 1), at(0, 0), at(1, 1)),
+      ];
     }
     case "para":
-      return [loop(at(0.25, 0), at(1, 0), at(0.75, 1), at(0, 1))];
+      return shape("ABCD", at(0.25, 0), at(1, 0), at(0.75, 1), at(0, 1));
     case "trap":
-      return [loop(at(0.25, 0), at(0.75, 0), at(1, 1), at(0, 1))];
+      return shape("ABCD", at(0.25, 0), at(0.75, 0), at(1, 1), at(0, 1));
     case "axes": {
       const [ox, oy] = at(0.5, 0.5);
       return [
@@ -380,6 +398,33 @@ export function figure(
     default:
       return solidIn(kind, l, t, w, h, names, extra);
   }
+}
+
+/** A corner's name: a letter, perhaps with a number or dashes. */
+export const isLetter = (t: string | undefined) =>
+  t !== undefined && /^[A-Za-zα-ωΔ][\d'′₀-₉]*$/.test(t);
+/** As typed: "A1" → A₁, "a'" stays; no blanks, short enough to stand at a corner. */
+export const cornerName = (typed: string) =>
+  typed
+    .replace(/\s+/g, "")
+    .replace(/[’`´]/g, "'")
+    .replace(/\d/g, (d) => "₀₁₂₃₄₅₆₇₈₉"[Number(d)]!)
+    .slice(0, 6);
+/** The letters a ready figure comes with, in their usual order. */
+export const usualNames = (kind: FigureKind, extra = false): string[] =>
+  figure(kind, 0, 0, 200, 200, true, extra).flatMap((p) => p.t ?? []);
+/** The figure with the teacher's own names; an empty one leaves the corner without. */
+export function named(pieces: Piece[], own: readonly string[] | undefined): Piece[] {
+  if (!own?.length) return pieces;
+  let i = 0;
+  return pieces.flatMap((x) => {
+    if (x.t === undefined) return [x];
+    const t = own[i++];
+    if (t === undefined || t === x.t) return [x];
+    if (!t) return [];
+    const wider = 7.5 * (t.length - x.t.length);
+    return [{ ...x, t, p: [Math.round((x.p[0]! - wider) * 2) / 2, x.p[1]!] }];
+  });
 }
 
 /** An end near a corner or the middle of a straight side goes exactly there. */

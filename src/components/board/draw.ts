@@ -11,7 +11,7 @@ import {
   runsOf,
   type BoardStroke,
 } from "@/lib/board/board";
-import { boxOf } from "@/lib/board/shapes";
+import { boxOf, isLetter } from "@/lib/board/shapes";
 import { Formulas } from "./Formulas";
 import "./board.css";
 
@@ -31,7 +31,7 @@ function drawInk(ctx: CanvasRenderingContext2D, strokes: readonly BoardStroke[])
     if (s.x !== undefined) continue;
     ctx.strokeStyle = ctx.fillStyle = s.c;
     if (s.t !== undefined) {
-      ctx.font = /^[A-Za-zα-ωΔ][\d'′₀-₉]*$/.test(s.t)
+      ctx.font = isLetter(s.t)
         ? `italic ${s.w}px "Times New Roman", serif`
         : `${s.w}px "Be Vietnam Pro", Arial, sans-serif`;
       ctx.fillText(s.t, s.p[0]!, s.p[1]! + s.w);

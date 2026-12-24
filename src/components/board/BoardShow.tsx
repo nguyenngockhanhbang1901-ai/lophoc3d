@@ -50,10 +50,18 @@ import {
   type Kept,
   type Pane,
 } from "@/lib/board/board";
-import { GEO_TOOLS, type GeoTool } from "@/lib/board/geo";
-import { boxOf } from "@/lib/board/shapes";
+import { GEO_TOOLS, settle, type GeoTool } from "@/lib/board/geo";
+import { FIGURES, boxOf, cornerName, usualNames } from "@/lib/board/shapes";
+import { refit } from "@/lib/board/solids";
 import { emptied, tableStrokes } from "@/lib/board/table-ink";
-import { readBarPrefs, saveBarPrefs, type BarPrefs } from "@/lib/board/bar-prefs";
+import {
+  readBarPrefs,
+  readNames,
+  saveBarPrefs,
+  saveNames,
+  type BarPrefs,
+  type OwnNames,
+} from "@/lib/board/bar-prefs";
 import { graphPieces } from "@/lib/board/graph-ink";
 import { saveBoardState } from "@/lib/board/board.functions";
 import type { FigureKind } from "@/lib/board/shapes";
@@ -72,6 +80,7 @@ import { GraphAskDialog } from "./GraphAskDialog";
 import { InkPane, type BoardTool, type PaneHandle, type Rubber } from "./InkPane";
 import { BarSettings } from "./BarSettings";
 import { KeepDialog } from "./KeepDialog";
+import { RenameDialog, twice } from "./RenameDialog";
 import { ShareDialog } from "./ShareDialog";
 import "../slides/slides.css";
 import "./board.css";
@@ -146,6 +155,9 @@ export function BoardShow({
   const hands = { q: useRef<PaneHandle | null>(null), b: useRef<PaneHandle | null>(null) };
   /** strokes a dialog is open for */
   const [formula, setFormula] = useState<{ pane: Pane; s: BoardStroke[] } | null>(null);
+  const [renaming, setRenaming] = useState<{ pane: Pane; s: BoardStroke[] } | null>(null);
+  /** own letters by figure, kept on this device */
+  const [own, setOwn] = useState<OwnNames>(readNames);
   const [keeping, setKeeping] = useState<BoardStroke[] | null>(null);
   const [figures, setFigures] = useState(false);
   const [names, setNames] = useState(true);
@@ -384,7 +396,14 @@ export function BoardShow({
   const keys = useRef<(e: KeyboardEvent) => void>(() => undefined);
   keys.current = (e) => {
     const t = e.target as HTMLElement;
-    if (asking || formula || keeping || t.closest?.("input,textarea,select,[role=dialog]")) return;
+    if (
+      asking ||
+      formula ||
+      keeping ||
+      renaming ||
+      t.closest?.("input,textarea,select,[role=dialog]")
+    )
+      return;
     const k = e.key.toLowerCase();
     if (e.ctrlKey || e.metaKey) {
       if (k === "z" && !e.shiftKey) step(undo, redo, "back");
@@ -442,6 +461,20 @@ export function BoardShow({
   );
   const pick = (t: BoardTool, label: string, icon: ReactNode, key: string) =>
     button(label, icon, () => setTool(tool === t ? null : t), { on: tool === t, key });
+  const fig = tool?.startsWith("fig:") ? (tool.slice(4) as FigureKind) : null;
+  const tall = extra && (fig === "tetra" || fig === "pyramid");
+  /** with the foot of the height there is one letter more, so its names are kept apart */
+  const figKey = fig && (tall ? `${fig}+` : fig);
+  const usual = fig && names ? usualNames(fig, tall) : [];
+  const labels = figKey ? own[figKey] : undefined;
+  const nameFig = (l: string[] | null) => {
+    if (!figKey) return;
+    const { [figKey]: _was, ...rest } = own;
+    void _was;
+    const next = l ? { ...rest, [figKey]: l } : rest;
+    setOwn(next);
+    saveNames(next);
+  };
   const where = (p: Pane) => (p === "b" ? sheet : q);
   const pane = (p: Pane) => ({
     width: PANE_W[p],
@@ -458,6 +491,8 @@ export function BoardShow({
       write({ k: "del", q: where(p), pane: p, ids }, { k: "add", q: where(p), pane: p, s }),
     onFormula: (s: BoardStroke[]) => setFormula({ pane: p, s }),
     onKeep: setKeeping,
+    onRename: (s: BoardStroke[]) => setRenaming({ pane: p, s }),
+    labels,
     onAdd: (s: BoardStroke[]) => write({ k: "add", q: where(p), pane: p, s }),
     onErase: (ids: string[]) => write({ k: "del", q: where(p), pane: p, ids }),
     onSet: (s: BoardStroke[]) => write({ k: "set", q: where(p), pane: p, s }),
@@ -606,6 +641,37 @@ export function BoardShow({
               {label}
             </button>
           ))}
+        </div>
+      )}
+      {fig && usual.length > 0 && (
+        <div className="board-strip" role="group" aria-label="Tên đỉnh của hình">
+          <span>{FIGURES.find((f) => f[0] === fig)![1]}, tên đỉnh:</span>
+          {usual.map((u, i) => (
+            <input
+              key={`${figKey}-${i}`}
+              aria-label={`Tên thay cho ${u}`}
+              maxLength={6}
+              autoCapitalize="characters"
+              value={labels?.[i] ?? u}
+              onFocus={(e) => e.currentTarget.select()}
+              onChange={(e) => {
+                const l = usual.map((v, k) => labels?.[k] ?? v);
+                l[i] = cornerName(e.target.value);
+                nameFig(l);
+              }}
+              onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+            />
+          ))}
+          {labels && (
+            <button type="button" onClick={() => nameFig(null)}>
+              Về tên gốc
+            </button>
+          )}
+          <span>
+            {twice(usual.map((u, i) => labels?.[i] ?? u))
+              ? "Đang có hai đỉnh cùng tên."
+              : "Rồi kéo trên bảng để vẽ."}
+          </span>
         </div>
       )}
       {geo && (
@@ -788,6 +854,24 @@ export function BoardShow({
             }}
           />
         </Suspense>
+      )}
+      {renaming && (
+        <RenameDialog
+          strokes={renaming.s}
+          onClose={() => setRenaming(null)}
+          onDone={(changed, gone) => {
+            const p = renaming.pane;
+            setRenaming(null);
+            const s = settle(
+              ink[p] ?? [],
+              changed.map((x) => (x.o ? refit(x, x.o) : x)),
+            );
+            write(
+              { k: "set", q: where(p), pane: p, s },
+              { k: "del", q: where(p), pane: p, ids: gone },
+            );
+          }}
+        />
       )}
       {keeping && <KeepDialog strokes={keeping} onClose={() => setKeeping(null)} />}
       {asking === "graph" && <GraphAskDialog onClose={() => setAsking(null)} onDraw={drawGraph} />}

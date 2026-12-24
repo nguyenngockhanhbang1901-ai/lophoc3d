@@ -166,8 +166,9 @@ export function FigureMenu({
         </div>
       )}
       <p>
-        Chọn hình rồi kéo trên bảng. Vẽ tay bằng bút: vẽ xong giữ yên bút 1 giây, web chỉnh thành
-        đường thẳng, đường tròn, elip, cung tròn, tam giác, tứ giác.
+        Chọn hình, đổi tên đỉnh ở thanh bên dưới nếu cần, rồi kéo trên bảng. Vẽ tay bằng bút: vẽ
+        xong giữ yên bút 1 giây, web chỉnh thành đường thẳng, đường tròn, elip, cung tròn, tam giác,
+        tứ giác.
       </p>
     </div>
   );

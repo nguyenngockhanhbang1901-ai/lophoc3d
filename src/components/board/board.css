@@ -717,3 +717,22 @@
   height: 14px;
   color: #b91c1c;
 }
+
+.board-strip input {
+  width: 46px;
+  height: 36px;
+  border-radius: 8px;
+  background: #fff;
+  color: #0f172a;
+  font-family: "Times New Roman", serif;
+  font-size: 18px;
+  font-style: italic;
+  text-align: center;
+}
+.board-ink-still text {
+  font-family: "Be Vietnam Pro", Arial, sans-serif;
+}
+.board-ink-still text.letter {
+  font-family: "Times New Roman", serif;
+  font-style: italic;
+}

@@ -15,7 +15,7 @@ import { mend, plainOf, readLines } from "./formula";
 import { geoTap, settle, withMarks, type GeoTool } from "./geo";
 import { newVarTable } from "@/lib/slides/var-table";
 import { emptied, tableStrokes } from "./table-ink";
-import { boxOf, figure, reshape } from "./shapes";
+import { boxOf, cornerName, figure, named as withNames, usualNames, reshape } from "./shapes";
 import { oneSolid, solidPieces, spin } from "./solids";
 
 let n = 0;
@@ -234,6 +234,23 @@ it("puts a table on the board, filled in or only its frame", async () => {
   const blank = await tableStrokes(emptied(newVarTable("variation")), 20, 30, 600, size, newId);
   expect(blank.some((s) => s.a)).toBe(false);
   expect(blank.filter((s) => s.x)).toHaveLength(6);
+});
+
+it("ready figures take other letters, also after they were turned", () => {
+  expect(usualNames("triangle")).toEqual(["A", "B", "C"]);
+  expect(usualNames("pyramid", true)).toEqual(["A", "B", "C", "D", "S", "O"]);
+  expect(["a1", " B' ", "M’2"].map(cornerName)).toEqual(["a₁", "B'", "M'₂"]);
+  const l = withNames(figure("pyra", 0, 0, 300, 300), ["M", "N", "P", "", "S₁"]).map((p) => ({
+    ...line(newId(), []),
+    ...p,
+    o: { ...p.o!, n: "s" },
+  }));
+  expect(l.flatMap((s) => s.t ?? [])).toEqual(["M", "N", "P", "S₁"]);
+  expect(ok(l)).toBe(true);
+  const turned = l.map((s) => spin(s, 0.7, 0));
+  expect(turned.flatMap((s) => s.t ?? [])).toEqual(["M", "N", "P", "S₁"]);
+  // turned back: the long name stands where it was first put
+  expect(turned.map((s) => spin(s, -0.7, 0).p)).toEqual(l.map((s) => s.p));
 });
 
 it("reads the AI's lines", () => {

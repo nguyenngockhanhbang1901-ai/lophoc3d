@@ -37,3 +37,22 @@ export function saveBarPrefs(p: BarPrefs): void {
     /* private window: only this time */
   }
 }
+
+// ---------- the teacher's own letters for each ready figure
+const NAMES_KEY = "lophoc.sua-bai.ten-dinh";
+const ownNames = z.record(z.string().max(20), z.array(z.string().max(6)).max(12));
+export type OwnNames = z.infer<typeof ownNames>;
+export function readNames(): OwnNames {
+  try {
+    return ownNames.parse(JSON.parse(localStorage.getItem(NAMES_KEY) ?? "{}"));
+  } catch {
+    return {};
+  }
+}
+export function saveNames(n: OwnNames): void {
+  try {
+    localStorage.setItem(NAMES_KEY, JSON.stringify(n));
+  } catch {
+    /* private window: only this time */
+  }
+}

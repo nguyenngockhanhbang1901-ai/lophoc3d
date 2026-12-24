@@ -14,6 +14,7 @@ import {
 } from "react";
 import {
   BookmarkPlus,
+  CaseSensitive,
   Copy,
   Group,
   MoreHorizontal,
@@ -39,7 +40,9 @@ import {
 import {
   boxOf,
   figure,
+  isLetter,
   isLinear,
+  named,
   recognise,
   reshape,
   snapPoint,
@@ -95,7 +98,7 @@ export const Line = memo(function Line({ s, paper }: { s: BoardStroke; paper: Pa
         y={s.p[1]! + s.w}
         fontSize={s.w}
         fill={color}
-        className={/^[A-Za-zα-ωΔ][\d'′₀-₉]*$/.test(s.t) ? "letter" : undefined}
+        className={isLetter(s.t) ? "letter" : undefined}
       >
         {s.t}
       </text>
@@ -137,6 +140,7 @@ export function InkPane({
   size = 4,
   paper = "trang",
   names = true,
+  labels,
   extra = false,
   rubber = { whole: true, r: 10 },
   pressure = true,
@@ -147,6 +151,7 @@ export function InkPane({
   onSwap,
   onFormula,
   onKeep,
+  onRename,
   children,
   label,
   grow = false,
@@ -161,6 +166,8 @@ export function InkPane({
   paper?: Paper;
   /** letters at the vertices of ready figures */
   names?: boolean;
+  /** the teacher's own letters for the figure being drawn */
+  labels?: readonly string[] | undefined;
   /** solids with their height and the diagonals of the base */
   extra?: boolean;
   rubber?: Rubber;
@@ -176,6 +183,8 @@ export function InkPane({
   onFormula?: (s: BoardStroke[]) => void;
   /** into "Hình của tôi" */
   onKeep?: (s: BoardStroke[]) => void;
+  /** other letters at the corners of what is chosen */
+  onRename?: (s: BoardStroke[]) => void;
   children?: ReactNode;
   label: string;
   /** a whiteboard: always more room below the last line */
@@ -487,7 +496,7 @@ export function InkPane({
     const fig = figOf(tool);
     if (fig) {
       const [x0, y0] = start.current;
-      if (!isLinear(fig)) return show(make(figure(fig, x0, y0, x, y, names, extra)));
+      if (!isLinear(fig)) return show(make(named(figure(fig, x0, y0, x, y, names, extra), labels)));
       const near = snapPoint(strokes, x, y);
       const [, , x1, y1] = near[0] !== x || near[1] !== y ? [x0, y0, ...near] : ruled(x0, y0, x, y);
       return show(make(figure(fig, x0, y0, x1!, y1!, names)));
@@ -884,7 +893,7 @@ export function InkPane({
           <div
             className="board-picked"
             style={{
-              left: Math.max(4, Math.min(shownBox.x * scale, view.w * zoom - 320)),
+              left: Math.max(4, Math.min(shownBox.x * scale, view.w * zoom - 350)),
               top: (shownBox.y + shownBox.h + 26) * scale,
             }}
           >
@@ -925,6 +934,16 @@ export function InkPane({
                 title={formulaOnly ? "Sửa công thức" : "Đổi chữ viết tay thành công thức in"}
               >
                 <SquareFunction />
+              </button>
+            )}
+            {onRename && chosen.some((s) => isLetter(s.t)) && (
+              <button
+                type="button"
+                onClick={() => onRename(chosen)}
+                aria-label="Đổi tên đỉnh"
+                title="Đổi tên đỉnh"
+              >
+                <CaseSensitive />
               </button>
             )}
             {onKeep && (
