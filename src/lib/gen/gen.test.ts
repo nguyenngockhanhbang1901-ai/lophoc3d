@@ -2,12 +2,14 @@ import { describe, expect, it } from "vitest";
 import { QuotaError, type FreeQuestion } from "@/lib/ai/gemini-free";
 import type { QuestionBody } from "@/lib/exam/questions";
 import {
+  levelsOf,
   NATIONAL,
   newItem,
   readMade,
   requestsFor,
   specsFromRequest,
   specsFromSamples,
+  wantedOf,
   wantedTotal,
   wholeRows,
   writeBatches,
@@ -45,6 +47,18 @@ describe("Sinh đề bằng AI", () => {
     // far below the twenty requests a day of Flash
     expect(requestsFor(specs)).toEqual({ write: 4, check: 3 });
   });
+  it("any number of questions can be asked for", () => {
+    expect(wantedOf(22)).toEqual(NATIONAL);
+    for (const n of [1, 5, 10, 17, 40]) expect(wantedTotal(wantedOf(n))).toBe(n);
+    expect(levelsOf("mcq", 7)).toEqual({ nb: 4, th: 2, vd: 1, vdc: 0 });
+    const list = ["a", "b", "c"].map((stem) => ({
+      body: { ...sample, stem },
+      level: "th" as const,
+    }));
+    expect(specsFromSamples(list, 5).map((s) => s.sample!.stem)).toEqual(["a", "b", "c", "a", "b"]);
+    expect(specsFromSamples(list, 2)).toHaveLength(2);
+    expect(specsFromSamples([], 4)).toEqual([]);
+  });
   it("a sample comes with its key and its picture's number", () => {
     const specs = specsFromSamples([{ body: sample, level: "th" }], 2);
     const p = writePrompt(specs, { grade: "11", wishes: "thực tế" }, [sample]);
@@ -75,7 +89,9 @@ const job = (items: Item[]): Job => ({
   title: "Đề",
   grade: "11",
   wishes: "",
-  strongOnly: false,
+  writer: null,
+  checker: null,
+  fallback: true,
   items,
 });
 function setup(answer: (q: FreeQuestion, n: number) => string) {

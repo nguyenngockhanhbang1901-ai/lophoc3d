@@ -108,15 +108,22 @@ describe("Gemini on the free tier", () => {
     expect(w.now - NOON).toBeGreaterThanOrEqual(17_500);
     expect(models(w).some((m) => m.includes("lite"))).toBe(false);
   });
-  it("Flash that keeps refusing gives way to Flash-Lite; with strongOnly the job stops with the hour", async () => {
+  it("Flash that keeps refusing gives way to Flash-Lite", async () => {
     const { g } = world((m) => (m.includes("lite") ? ok() : bare));
     expect((await g.ask(q())).model).toBe("gemini-3.5-flash-lite");
-    const day = world((m) => (m.includes("lite") ? ok() : perDay));
-    await expect(day.g.ask(q({ strongOnly: true }))).rejects.toThrow(/15:00/);
-    expect(models(day.w)).toEqual(["3.8-flash", "3.6-flash"]);
+  });
+  it("a chosen model goes first; alone it stops the job with the hour it comes back", async () => {
+    const lite = world(() => ok());
+    expect((await lite.g.ask(q({ model: "gemini-3.1-flash-lite" }))).model).toBe(
+      "gemini-3.1-flash-lite",
+    );
+    expect(lite.w.now).toBe(NOON);
+    const day = world((m) => (m === "gemini-3.6-flash" ? perDay : ok()));
+    expect((await day.g.ask(q({ model: "gemini-3.6-flash" }))).model).toBe("gemini-3.8-flash");
+    const alone = { model: "gemini-3.6-flash", only: true } as const;
+    await expect(day.g.ask(q(alone))).rejects.toThrow(/hết lượt.*15:00/);
     // and nothing is sent when it is known to be refused
-    await expect(day.g.ask(q({ strongOnly: true }))).rejects.toThrow(/hết lượt/);
-    expect(day.w.sent).toHaveLength(2);
+    expect(models(day.w)).toEqual(["3.6-flash", "3.8-flash"]);
   });
   it("sorting and checking spare 3.8 Flash", async () => {
     const { w, g } = world(() => ok());

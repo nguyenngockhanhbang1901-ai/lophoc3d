@@ -56,7 +56,8 @@ export async function runJob(job: Job, o: RunOptions): Promise<Item[]> {
         system: GEN_SYSTEM,
         prompt: writePrompt(sent, job, before),
         images,
-        strongOnly: job.strongOnly,
+        model: job.writer,
+        only: !job.fallback,
         onStatus: status(`Đã có ${before.length}/${items.length} câu`),
         stopped: o.stopped,
       });
@@ -104,6 +105,8 @@ export async function runJob(job: Job, o: RunOptions): Promise<Item[]> {
       system: CHECK_SYSTEM,
       prompt: [notes.join(" "), checkPrompt(bodies)].filter(Boolean).join("\n\n"),
       images,
+      model: job.checker,
+      only: !job.fallback,
       onStatus: status(`Giải lại để kiểm tra đáp án, ${at}/${open.length} câu`),
       stopped: o.stopped,
     });

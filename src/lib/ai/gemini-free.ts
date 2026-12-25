@@ -14,6 +14,7 @@ export const FREE = {
   "gemini-3.1-flash-lite": { name: "3.1 Flash-Lite", perMinute: 10, perDay: 500, strong: false },
 } as const;
 export type FreeModel = keyof typeof FREE;
+export const FREE_MODELS = Object.keys(FREE) as FreeModel[];
 
 /**
  * Who does what, best first. Writing gets the best model; solving again goes to another one, so
@@ -152,8 +153,10 @@ export interface FreeQuestion {
   prompt: string;
   /** base64 JPEG without the data: prefix */
   images?: string[];
-  /** never fall back to Flash-Lite */
-  strongOnly?: boolean;
+  /** the model the teacher chose; null: the best for the task */
+  model?: FreeModel | null;
+  /** with a chosen model: stop when it is used up instead of going on with another */
+  only?: boolean;
   onStatus?: (text: string) => void;
   stopped?: () => boolean;
 }
@@ -236,7 +239,11 @@ export function freeGemini(apiKey: string, tools: Tools = BROWSER) {
 
   async function ask(q: FreeQuestion): Promise<FreeAnswer> {
     if (!key) throw new Error("Hãy nhập API key Gemini trước.");
-    const chain = CHAIN[q.task].filter((m) => !q.strongOnly || FREE[m].strong);
+    const chain: readonly FreeModel[] = !q.model
+      ? CHAIN[q.task]
+      : q.only
+        ? [q.model]
+        : [q.model, ...CHAIN[q.task].filter((m) => m !== q.model)];
     const unusable = new Set<FreeModel>();
     const refused = new Map<FreeModel, number>();
     let lost = 0;
@@ -251,7 +258,7 @@ export function freeGemini(apiKey: string, tools: Tools = BROWSER) {
       const model = alive.find((m) => spent(m).coolUntil <= now);
       // for writing, a short wait for Flash is better than a question from Flash-Lite
       const worth =
-        q.task === "write" && model && !FREE[model].strong
+        q.task === "write" && model && model !== q.model && !FREE[model].strong
           ? alive.filter(
               (m) =>
                 FREE[m].strong &&
@@ -308,7 +315,7 @@ export function freeGemini(apiKey: string, tools: Tools = BROWSER) {
 
   /** What was sent today from this browser; Google's own count may be higher. */
   function usage() {
-    return (Object.keys(FREE) as FreeModel[]).map((m) => {
+    return FREE_MODELS.map((m) => {
       const u = spent(m);
       return {
         model: m,

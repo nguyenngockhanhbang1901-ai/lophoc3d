@@ -23,6 +23,7 @@ import {
   type QuestionKind,
   type QuestionLevel,
 } from "@/lib/exam/questions";
+import { FREE_MODELS, type FreeModel } from "@/lib/ai/gemini-free";
 import { GRADES, levelSchema } from "@/lib/prep/prep";
 
 const uuid = z.string().uuid();
@@ -63,8 +64,11 @@ export const jobSchema = z.object({
   grade: z.enum(GRADES),
   /** what the teacher asked for, or a pasted specification */
   wishes: z.string().max(8000),
-  /** wait for Flash rather than use Flash-Lite for writing */
-  strongOnly: z.boolean(),
+  /** models the teacher chose for writing and for solving again; null = the web decides */
+  writer: z.enum(FREE_MODELS as [FreeModel, ...FreeModel[]]).nullable(),
+  checker: z.enum(FREE_MODELS as [FreeModel, ...FreeModel[]]).nullable(),
+  /** go on with another model when the chosen one is used up */
+  fallback: z.boolean(),
   items: z.array(itemSchema).min(1).max(60),
 });
 export type Job = z.infer<typeof jobSchema>;
@@ -264,21 +268,57 @@ export function specsFromRequest(w: Wanted, lessons: readonly string[]): Spec[] 
     ),
   );
 }
+/**
+ * `total` questions like the samples: every sample once, then again from the first; fewer than
+ * there are samples takes the first ones.
+ */
 export function specsFromSamples(
   samples: readonly { body: QuestionBody; level: QuestionLevel; lesson?: string }[],
-  copies = 1,
+  total = samples.length,
 ): Spec[] {
-  const all = samples.flatMap((s) =>
-    Array.from({ length: copies }, () => ({
+  if (!samples.length) return [];
+  const all = Array.from({ length: Math.max(0, total) }, (_, i) => {
+    const s = samples[i % samples.length]!;
+    return {
       id: crypto.randomUUID(),
       kind: s.body.data.kind,
       level: s.level,
       lesson: (s.lesson ?? "").slice(0, 500),
       bankId: null,
       sample: s.body,
-    })),
-  );
+    };
+  });
   return KINDS.flatMap((k) => all.filter((s) => s.kind === k));
+}
+
+/** `total` shared out as the weights say, whole numbers that add up (largest remainder). */
+export function share(total: number, weights: readonly number[]): number[] {
+  const sum = weights.reduce((a, b) => a + b, 0);
+  if (!sum) return weights.map(() => 0);
+  const exact = weights.map((w) => (total * w) / sum);
+  const out = exact.map(Math.floor);
+  const order = exact
+    .map((x, i) => ({ i, rest: x - Math.floor(x) }))
+    .sort((a, b) => b.rest - a.rest || a.i - b.i);
+  for (let k = total - out.reduce((a, b) => a + b, 0), n = 0; n < k; n++) out[order[n]!.i]!++;
+  return out;
+}
+/** So many questions of one kind, over the levels as in the national exam. */
+export const levelsOf = (kind: QuestionKind, total: number): Record<QuestionLevel, number> => {
+  const n = share(
+    total,
+    LEVELS.map((l) => NATIONAL[kind][l]),
+  );
+  return Object.fromEntries(LEVELS.map((l, i) => [l, n[i]!])) as Record<QuestionLevel, number>;
+};
+export const kindTotal = (w: Wanted, k: QuestionKind) => LEVELS.reduce((n, l) => n + w[k][l], 0);
+/** A whole exam of so many questions, 12 – 4 – 6 when it is 22. */
+export function wantedOf(total: number): Wanted {
+  const n = share(
+    total,
+    KINDS.map((k) => kindTotal(NATIONAL, k)),
+  );
+  return Object.fromEntries(KINDS.map((k, i) => [k, levelsOf(k, n[i]!)])) as Wanted;
 }
 
 export const newItem = (spec: Spec): Item => ({ spec, made: null, keep: false });

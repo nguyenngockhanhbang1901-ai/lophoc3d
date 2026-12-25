@@ -23,21 +23,26 @@ import { ancestors, pathLabels, type BankRef, type Topic } from "@/lib/exam/topi
 import { getWordExamQuestions } from "@/lib/exam/word-exam.functions";
 import {
   KINDS,
+  kindTotal,
   LEVELS,
+  levelsOf,
   NATIONAL,
   newItem,
   requestsFor,
   specsFromRequest,
   specsFromSamples,
+  wantedOf,
   wantedTotal,
   type Job,
   type Spec,
   type Wanted,
 } from "@/lib/gen/gen";
+import type { FreeModel } from "@/lib/ai/gemini-free";
 import { getMissedQuestions } from "@/lib/gen/gen.functions";
 import type { Missed } from "@/lib/gen/gen.server";
 import { GRADES, gradeOf, type Grade, type PrepMeta } from "@/lib/prep/prep";
 import { getPrepList, readPrep } from "@/lib/prep/prep.functions";
+import { ModelPick } from "./ModelPick";
 
 const message = (e: unknown) => (e instanceof Error ? e.message : "Có lỗi, hãy thử lại");
 type Way = "request" | "sample" | "missed";
@@ -62,7 +67,9 @@ export function NewJob({
   const [grade, setGrade] = useState<Grade>("11");
   const [title, setTitle] = useState("");
   const [wishes, setWishes] = useState("");
-  const [strongOnly, setStrongOnly] = useState(false);
+  const [writer, setWriter] = useState<FreeModel | null>(null);
+  const [checker, setChecker] = useState<FreeModel | null>(null);
+  const [fallback, setFallback] = useState(true);
   const [topics, setTopics] = useState<Topic[]>([]);
   const [banks, setBanks] = useState<BankRef[]>([]);
   const [matrices, setMatrices] = useState<MatrixRow[]>([]);
@@ -88,7 +95,9 @@ export function NewJob({
         title: (title.trim() || name).slice(0, 150),
         grade,
         wishes: wishes.trim(),
-        strongOnly,
+        writer,
+        checker,
+        fallback,
         items: specs.map(newItem),
       });
     } catch (e) {
@@ -156,18 +165,24 @@ export function NewJob({
           onChange={(e) => setWishes(e.target.value)}
         />
       </label>
-      <label className="flex items-start gap-2 text-sm">
-        <input
-          type="checkbox"
-          className="mt-1"
-          checked={strongOnly}
-          onChange={(e) => setStrongOnly(e.target.checked)}
-        />
-        <span>
-          Chỉ soạn bằng bản Flash. Câu tốt hơn, nhưng hết lượt trong ngày thì dừng và làm tiếp hôm
-          sau. Bỏ tích thì web chuyển sang Flash-Lite để xong luôn.
-        </span>
-      </label>
+      <div className="flex flex-wrap gap-4">
+        <ModelPick label="Bản AI soạn câu" value={writer} onChange={setWriter} />
+        <ModelPick label="Bản AI giải lại để kiểm tra" value={checker} onChange={setChecker} />
+      </div>
+      {(writer || checker) && (
+        <label className="flex items-start gap-2 text-sm">
+          <input
+            type="checkbox"
+            className="mt-1"
+            checked={fallback}
+            onChange={(e) => setFallback(e.target.checked)}
+          />
+          <span>
+            Bản đã chọn hết lượt thì tự chuyển sang bản khác. Bỏ tích thì web dừng lại, hôm sau bấm
+            Làm tiếp.
+          </span>
+        </label>
+      )}
       {way === "request" ? (
         <RequestPart
           key={grade}
@@ -205,6 +220,64 @@ function Finish({ count, busy, onGo }: { count: Spec[]; busy: boolean; onGo: () 
         <Sparkles />
         {busy ? "Đang mở…" : "Sinh đề"}
       </Button>
+    </div>
+  );
+}
+
+/** A number that may be emptied while typing. */
+function CountBox({
+  label,
+  value,
+  max,
+  onChange,
+}: {
+  label: string;
+  value: number;
+  max: number;
+  onChange: (n: number) => void;
+}) {
+  const [text, setText] = useState<string | null>(null);
+  return (
+    <label className="grid gap-1 text-sm">
+      {label}
+      <Input
+        type="number"
+        inputMode="numeric"
+        min={0}
+        max={max}
+        className="w-24"
+        value={text ?? value}
+        onFocus={(e) => e.target.select()}
+        onBlur={() => setText(null)}
+        onChange={(e) => {
+          setText(e.target.value);
+          if (e.target.value !== "")
+            onChange(Math.max(0, Math.min(max, Math.round(Number(e.target.value)) || 0)));
+        }}
+      />
+    </label>
+  );
+}
+function HowMany({
+  value,
+  samples,
+  onChange,
+}: {
+  value: number;
+  samples: number;
+  onChange: (n: number) => void;
+}) {
+  return (
+    <div className="flex flex-wrap items-end gap-3">
+      <CountBox label="Số câu cần sinh" value={value} max={MAX} onChange={onChange} />
+      <p className="flex-1 basis-60 pb-2 text-sm text-muted-foreground">
+        Có {samples} câu mẫu.{" "}
+        {value > samples
+          ? "Nhiều hơn số câu mẫu thì web lấy lại mẫu từ câu đầu, mỗi lần ra một câu khác."
+          : value < samples
+            ? `Web dùng ${value} câu mẫu đầu tiên.`
+            : "Mỗi câu mẫu ra một câu mới."}
+      </p>
     </div>
   );
 }
@@ -311,9 +384,31 @@ function RequestPart({
               onChange={(e) => setOther(e.target.value)}
             />
           </fieldset>
+          <fieldset className="grid gap-2">
+            <legend className="mb-1 text-sm">Số câu cần sinh</legend>
+            <div className="flex flex-wrap gap-4">
+              <CountBox
+                label="Cả đề"
+                value={total}
+                max={MAX}
+                onChange={(n) => setWanted(wantedOf(n))}
+              />
+              {KINDS.map((k) => (
+                <CountBox
+                  key={k}
+                  label={KIND_LABEL[k]}
+                  value={kindTotal(wanted, k)}
+                  max={MAX}
+                  onChange={(n) => setWanted({ ...wanted, [k]: levelsOf(k, n) })}
+                />
+              ))}
+            </div>
+          </fieldset>
           <div className="overflow-x-auto">
             <table className="text-sm">
-              <caption className="mb-1 text-left text-sm">Số câu theo mức độ</caption>
+              <caption className="mb-1 text-left text-sm">
+                Chia theo mức độ (web tự chia, sửa được)
+              </caption>
               <thead>
                 <tr className="text-left text-xs text-muted-foreground">
                   <th className="p-1" />
@@ -429,6 +524,8 @@ function SamplePart({
     }
   }
   const chosen = (samples ?? []).filter((_, i) => !off.has(i));
+  const [count, setCount] = useState<number | null>(null);
+  const total = count ?? chosen.length;
   return (
     <div className="grid gap-4">
       <div className="flex flex-wrap items-end gap-3">
@@ -475,10 +572,11 @@ function SamplePart({
           onOff={setOff}
         />
       )}
+      {chosen.length > 0 && <HowMany value={total} samples={chosen.length} onChange={setCount} />}
       {finish(
         `${name || "Đề mẫu"} (đề tương tự)`,
-        () => specsFromSamples(chosen),
-        specsFromSamples(chosen),
+        () => specsFromSamples(chosen, total),
+        specsFromSamples(chosen, total),
       )}
       <Dialog open={file} onOpenChange={setFile}>
         <DialogContent className="max-h-[94vh] max-w-5xl overflow-y-auto">
@@ -522,7 +620,7 @@ function MissedPart({
   const [classId, setClassId] = useState(initialClass);
   const [studentId, setStudentId] = useState("");
   const [days, setDays] = useState(60);
-  const [copies, setCopies] = useState(1);
+  const [count, setCount] = useState<number | null>(null);
   const [rows, setRows] = useState<Missed[] | null>(null);
   const [off, setOff] = useState<Set<number>>(new Set());
   const [error, setError] = useState("");
@@ -576,6 +674,7 @@ function MissedPart({
     };
   }, [load, classId, studentId, days]);
   const chosen = (rows ?? []).filter((_, i) => !off.has(i));
+  const total = count ?? chosen.length;
   const who = studentId ? (students.find((s) => s.id === studentId)?.fullName ?? "") : name;
   return (
     <div className="grid gap-4">
@@ -627,20 +726,6 @@ function MissedPart({
             <option value={365}>1 năm qua</option>
           </select>
         </label>
-        <label className="grid gap-1">
-          Mỗi câu ra
-          <select
-            className="entry-select"
-            value={copies}
-            onChange={(e) => setCopies(Number(e.target.value))}
-          >
-            {[1, 2, 3].map((n) => (
-              <option key={n} value={n}>
-                {n} câu mới
-              </option>
-            ))}
-          </select>
-        </label>
       </div>
       {error && <p className="error-note">{error}</p>}
       {!rows ? (
@@ -663,10 +748,11 @@ function MissedPart({
           onOff={setOff}
         />
       )}
+      {chosen.length > 0 && <HowMany value={total} samples={chosen.length} onChange={setCount} />}
       {finish(
         `Bài tập từ câu hay sai${who ? `, ${who}` : ""}`,
-        () => specsFromSamples(chosen, copies),
-        specsFromSamples(chosen, copies),
+        () => specsFromSamples(chosen, total),
+        specsFromSamples(chosen, total),
       )}
     </div>
   );

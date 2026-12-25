@@ -7,6 +7,7 @@ import {
   ArrowLeft,
   CheckCircle2,
   Database,
+  Download,
   Dumbbell,
   Pause,
   Pencil,
@@ -33,7 +34,9 @@ import { requestsFor, summaryOf, type Item, type Job, type JobSummary } from "@/
 import { dropGenJob, getGenJobs, keepGenJob, openGenJob } from "@/lib/gen/gen.functions";
 import { runJob } from "@/lib/gen/run";
 import { addPrep, makeOtherDrafts } from "@/lib/prep/prep.functions";
+import { ModelPick } from "./ModelPick";
 import { NewJob } from "./NewJob";
+import { downloadExamDocx } from "./word-file";
 
 const message = (e: unknown) => (e instanceof Error ? e.message : "Có lỗi, hãy thử lại");
 
@@ -222,6 +225,12 @@ function JobRoom({
     [save],
   );
 
+  const setModels = (patch: Partial<Pick<Job, "writer" | "checker" | "fallback">>) => {
+    now.current = { ...now.current, ...patch };
+    setJob(now.current);
+    void save();
+  };
+
   const gemini = useMemo(() => freeGemini(ai.apiKey), [ai.apiKey]);
   const run = async () => {
     if (running) return;
@@ -361,6 +370,33 @@ function JobRoom({
         )}
         {saveError && <p className="error-note">{saveError}</p>}
         <AiKeyField ai={ai} />
+        {pending.length > 0 && (
+          <div className="flex flex-wrap items-end gap-4">
+            <ModelPick
+              label="Bản AI soạn câu"
+              value={job.writer}
+              disabled={running}
+              onChange={(writer) => setModels({ writer })}
+            />
+            <ModelPick
+              label="Bản AI giải lại"
+              value={job.checker}
+              disabled={running}
+              onChange={(checker) => setModels({ checker })}
+            />
+            {(job.writer || job.checker) && (
+              <label className="flex items-center gap-2 pb-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={job.fallback}
+                  disabled={running}
+                  onChange={(e) => setModels({ fallback: e.target.checked })}
+                />
+                Hết lượt thì chuyển bản khác
+              </label>
+            )}
+          </div>
+        )}
         {!running && need.write > 0 && (
           <p className="text-xs text-muted-foreground">
             Còn cần khoảng {need.write} lượt soạn và {Math.max(1, need.check)} lượt giải lại.
@@ -457,6 +493,23 @@ function JobRoom({
         <span className="mr-auto text-sm text-muted-foreground">
           Dùng {kept.length} câu đã tích. AI vẫn có thể sai, thầy cô đọc lại đáp án trước khi dùng.
         </span>
+        {([true, false] as const).map((key) => (
+          <Button
+            key={String(key)}
+            variant="outline"
+            disabled={!kept.length}
+            onClick={() => {
+              downloadExamDocx(
+                job.title,
+                kept.map((i) => i.made!.body),
+                key,
+              ).catch((e) => setError(message(e)));
+            }}
+          >
+            <Download />
+            {key ? "Word có đáp án" : "Word đề"}
+          </Button>
+        ))}
         <Button
           variant="outline"
           disabled={!kept.length || running}

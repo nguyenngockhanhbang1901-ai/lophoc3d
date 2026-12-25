@@ -66,7 +66,9 @@ describe("jobs kept", () => {
       title: "Đề",
       grade: "11" as const,
       wishes: "",
-      strongOnly: false,
+      writer: null,
+      checker: null,
+      fallback: true,
       items: specsFromRequest(NATIONAL, []).map(newItem),
     };
     await m.saveJob("o", id, job);

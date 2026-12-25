@@ -2,7 +2,9 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { GraduationCap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useTeacher } from "@/components/slides/use-teacher";
+import { useState } from "react";
 import { FormulaConverter } from "@/components/doctools/FormulaConverter";
+import { LatexToWord } from "@/components/doctools/LatexToWord";
 import { TeacherShell } from "@/components/site/TeacherShell";
 
 export const Route = createFileRoute("/xu-ly-van-ban")({
@@ -12,12 +14,14 @@ export const Route = createFileRoute("/xu-ly-van-ban")({
       { title: "Xử lý văn bản · Lớp Học Số" },
       {
         name: "description",
-        content: "Chuyển công thức trong file Word giữa Equation và MathType.",
+        content:
+          "Chuyển LaTeX sang Word, chuyển công thức trong file Word giữa Equation và MathType.",
       },
       { property: "og:title", content: "Xử lý văn bản" },
       {
         property: "og:description",
-        content: "Chuyển công thức trong file Word giữa Equation và MathType.",
+        content:
+          "Chuyển LaTeX sang Word, chuyển công thức trong file Word giữa Equation và MathType.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -44,9 +48,41 @@ function DocToolsPage() {
         </div>
       ) : (
         <div className="mx-auto max-w-3xl">
-          <FormulaConverter />
+          <Tools />
         </div>
       )}
     </TeacherShell>
+  );
+}
+
+const TOOLS = [
+  ["latex", "LaTeX sang Word"],
+  ["formula", "Equation ↔ MathType"],
+] as const;
+function Tools() {
+  const [tool, setTool] = useState<(typeof TOOLS)[number][0]>("latex");
+  return (
+    <div className="grid gap-4">
+      <div className="flex flex-wrap gap-2" role="group" aria-label="Công cụ">
+        {TOOLS.map(([k, name]) => (
+          <button
+            key={k}
+            type="button"
+            aria-pressed={tool === k}
+            onClick={() => setTool(k)}
+            className={`rounded-full border px-4 py-2 text-sm font-medium ${tool === k ? "border-primary bg-primary text-primary-foreground" : "bg-card hover:bg-muted"}`}
+          >
+            {name}
+          </button>
+        ))}
+      </div>
+      {/* both stay, so changing over does not lose a file being worked on */}
+      <div hidden={tool !== "latex"}>
+        <LatexToWord />
+      </div>
+      <div hidden={tool !== "formula"}>
+        <FormulaConverter />
+      </div>
+    </div>
   );
 }
