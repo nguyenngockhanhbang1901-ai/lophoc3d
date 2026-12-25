@@ -6,7 +6,7 @@ import { AiKeyField, useHomeroomAi } from "@/components/homeroom/AiDraft";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { freeGemini } from "@/lib/ai/gemini-free";
+import { freeGemini, type FreeModel } from "@/lib/ai/gemini-free";
 import type { QuestionBody, QuestionRow } from "@/lib/exam/questions";
 import {
   CHECK_SYSTEM,
@@ -66,23 +66,28 @@ export function SimilarQuestions({
     if (!ai.apiKey.trim()) return setError("Hãy nhập API key Gemini trước.");
     setError("");
     const gemini = freeGemini(ai.apiKey);
+    let writer: FreeModel | null = null;
     const ask = async (
       task: "write" | "check",
       system: string,
       prompt: string,
       images: string[],
       what: string,
-    ) =>
-      (
-        await gemini.ask({
-          task,
-          system,
-          prompt,
-          images,
-          onStatus: (t) => setBusy(`${what}. ${t}`),
-          stopped: () => closed.current,
-        })
-      ).text;
+    ) => {
+      const reply = await gemini.ask({
+        task,
+        system,
+        prompt,
+        images,
+        // questions come as LaTeX, the check as a short list
+        plain: task === "write",
+        avoid: writer ? [writer] : [],
+        onStatus: (t) => setBusy(`${what}. ${t}`),
+        stopped: () => closed.current,
+      });
+      if (task === "write") writer = reply.model;
+      return reply.text;
+    };
     setBusy("AI đang soạn câu mới, có thể mất khoảng một phút…");
     try {
       const made = readSimilar(
@@ -134,7 +139,8 @@ export function SimilarQuestions({
       <DialogContent className="max-h-[94vh] max-w-3xl overflow-y-auto">
         <DialogTitle>AI tạo câu tương tự</DialogTitle>
         <DialogDescription>
-          Cùng dạng, cùng mức độ nhưng hỏi theo cách khác. Thầy cô đọc lại rồi chọn câu muốn lưu.
+          Cùng dạng, cùng cách giải, cùng mức độ với câu mẫu; số liệu và cách diễn đạt mới. Thầy cô
+          đọc lại rồi chọn câu muốn lưu.
         </DialogDescription>
         <AiKeyField ai={ai} />
         <details className="rounded-lg border p-3 text-sm" open={!list.length}>

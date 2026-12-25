@@ -19,7 +19,7 @@ import {
   TriangleAlert,
 } from "lucide-react";
 import { AiKeyField, useHomeroomAi } from "@/components/homeroom/AiDraft";
-import { QuestionView } from "@/components/exam/ExamMath";
+import { ExamMath, QuestionView } from "@/components/exam/ExamMath";
 import { QuestionEditor } from "@/components/exam/QuestionEditor";
 import { pictureOf } from "@/components/exam/SimilarQuestions";
 import { SettingsForm } from "@/components/prep/TeacherPrep";
@@ -79,7 +79,8 @@ export function ExamMaker({ userId }: { userId: string }) {
       <div>
         <h1 className="text-2xl font-bold text-[color:var(--site-navy)]">Sinh đề bằng AI</h1>
         <p className="text-sm text-muted-foreground">
-          AI soạn câu, một model khác giải lại để kiểm tra đáp án, thầy cô duyệt rồi mới dùng.
+          AI soạn câu, bản AI khác giải lại đáp án, đọc lại lời giải và đối chiếu dạng với câu mẫu,
+          thầy cô duyệt rồi mới dùng.
         </p>
       </div>
       {error && (
@@ -250,7 +251,10 @@ function JobRoom({
             l.map((i) => {
               const n = next.get(i.spec.id);
               if (!n || i.made?.edited) return i;
-              return i.made && n.made && i.made.check.kind === n.made.check.kind
+              return i.made &&
+                n.made &&
+                i.made.check.kind === n.made.check.kind &&
+                !i.made.review === !n.made.review
                 ? { ...n, keep: i.keep }
                 : n;
             }),
@@ -290,9 +294,14 @@ function JobRoom({
   const items = job.items;
   const made = items.filter((i) => i.made);
   const kept = made.filter((i) => i.keep);
-  const unsure = made.filter((i) => i.made!.check.kind === "differs" && !i.made!.edited);
+  const unsure = made.filter(
+    (i) => !i.made!.edited && (i.made!.check.kind === "differs" || !!i.made!.review?.offType),
+  );
   const pending = items.filter(
-    (i) => !i.made || (i.made.check.kind === "unchecked" && !i.made.edited),
+    (i) =>
+      !i.made ||
+      (!i.made.edited &&
+        (i.made.check.kind === "unchecked" || (i.made.by !== null && !i.made.review))),
   );
   const need = requestsFor(items.filter((i) => !i.made).map((i) => i.spec));
   /** Written again from nothing: what is there now goes. */
@@ -409,8 +418,8 @@ function JobRoom({
         <div className="flex flex-wrap items-center gap-3 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
           <TriangleAlert className="h-5 w-5 shrink-0" />
           <span className="min-w-0 flex-1">
-            {unsure.length} câu giải lại ra đáp án khác. Thầy cô xem và sửa từng câu, hoặc để AI
-            soạn câu khác thay vào.
+            {unsure.length} câu giải lại ra đáp án khác hoặc chưa đúng dạng câu mẫu. Thầy cô xem và
+            sửa từng câu, hoặc để AI soạn câu khác thay vào.
           </span>
           <Button
             size="sm"
@@ -568,7 +577,7 @@ function JobRoom({
 function CheckLine({ item }: { item: Item }) {
   const m = item.made!;
   return (
-    <p className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+    <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
       {m.edited ? (
         <span className="text-emerald-700">Thầy cô đã sửa</span>
       ) : m.check.kind === "same" ? (
@@ -586,8 +595,30 @@ function CheckLine({ item }: { item: Item }) {
       {m.lite && !m.edited && (
         <span className="text-amber-800">Soạn bằng bản Flash-Lite, cần đọc kỹ hơn</span>
       )}
+      {!m.edited && m.review?.offType ? (
+        <span className="inline-flex items-center gap-1 text-red-700">
+          <TriangleAlert className="h-4 w-4 shrink-0" />
+          <ExamMath text={`Khác dạng câu mẫu: ${m.review.offType}`} />
+        </span>
+      ) : (
+        !m.edited &&
+        m.review &&
+        item.spec.sample && (
+          <span className="inline-flex items-center gap-1 text-emerald-700">
+            <CheckCircle2 className="h-4 w-4" /> Cùng dạng câu mẫu
+          </span>
+        )
+      )}
+      {!m.edited && m.review?.solution === "fixed" && (
+        <span className="text-amber-800">Lời giải có chỗ sai, AI đã viết lại, cần đọc kỹ</span>
+      )}
       {m.figure && <span className="text-muted-foreground">Dùng hình của câu mẫu</span>}
-    </p>
+      {m.type && (
+        <span className="w-full text-muted-foreground">
+          <ExamMath text={`Dạng: ${m.type}`} />
+        </span>
+      )}
+    </div>
   );
 }
 
@@ -718,7 +749,8 @@ function UseDialog({
             initial={{
               title: job.title,
               grade: job.grade,
-              minutes: 90,
+              // 90 minutes for the 22 questions of the national exam
+              minutes: Math.max(5, Math.round((kept.length * 90) / 22 / 5) * 5),
               show: "key",
               shuffle: true,
               published: true,

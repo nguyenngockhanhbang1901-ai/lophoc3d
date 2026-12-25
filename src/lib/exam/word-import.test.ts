@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { strToU8, zipSync } from "fflate";
 import { describe, expect, it } from "vitest";
 import { readDocx, isRedColor } from "./docx-reader";
 import { splitQuestions, normalizeLatexDelimiters } from "./word-import";
@@ -11,6 +12,33 @@ const file = new Uint8Array(
 describe("Word import", () => {
   const doc = readDocx(file);
   const qs = splitQuestions(doc.paragraphs);
+
+  it("Đúng / Sai typed after each statement is the key and does not stay in the question", () => {
+    const xml = [
+      ["Câu 1. Xét tính đúng sai:", ""],
+      ["a) 1 + 1 = 2 ", "Đúng"],
+      ["b) 1 + 1 = 3 ", "Sai"],
+      ["c) 2 > 1. ", "Đúng"],
+      ["d) 2 = 1 ", "Sai"],
+    ]
+      .map(
+        ([t, v]) =>
+          `<w:p><w:r><w:t xml:space="preserve">${t}</w:t></w:r>${v ? `<w:r><w:rPr><w:color w:val="FF0000"/></w:rPr><w:t>${v}</w:t></w:r>` : ""}</w:p>`,
+      )
+      .join("");
+    const bytes = zipSync({
+      "word/document.xml": strToU8(
+        `<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${xml}</w:body></w:document>`,
+      ),
+    });
+    const [q] = splitQuestions(readDocx(bytes).paragraphs);
+    expect(q!.body.data).toEqual({
+      kind: "tf",
+      statements: ["1 + 1 = 2", "1 + 1 = 3", "2 > 1", "2 = 1"],
+      correct: [true, false, true, false],
+    });
+    expect(q!.issues).toEqual([]);
+  });
 
   it("finds every question", () => {
     expect(qs.map((q) => q.number)).toEqual([1, 2, 3, 4, 5, 6, 7]);

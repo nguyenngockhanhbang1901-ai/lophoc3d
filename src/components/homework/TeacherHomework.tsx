@@ -1,7 +1,7 @@
 // Bài tập về nhà — the teacher's page: hand out questions (from Word, essays included) to a class
 // or chosen students with a closing time, then look at each student's answers and photos.
 import { PhrasePicker } from "@/components/site/PhrasePicker";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import {
   ArrowDown,
@@ -9,6 +9,7 @@ import {
   BarChart3,
   ChevronLeft,
   ChevronRight,
+  ClipboardCheck,
   FileUp,
   Lock,
   Pencil,
@@ -57,7 +58,12 @@ import { ExamMath, QuestionMediaView } from "@/components/exam/ExamMath";
 import { ImportWord } from "@/components/exam/ImportWord";
 import { QuestionEditor } from "@/components/exam/QuestionEditor";
 import { ReviewQuestionCard } from "@/components/exam/ExamReview";
+import { VERDICT_LABEL } from "@/lib/homework/ai-mark";
 import { fromLocalInput, toLocalInput } from "./local-time";
+
+const HomeworkReport = lazy(() =>
+  import("./HomeworkReport").then((m) => ({ default: m.HomeworkReport })),
+);
 
 function message(e: unknown): string {
   return e instanceof Error ? e.message : "Có lỗi, hãy thử lại";
@@ -124,6 +130,7 @@ export function TeacherHomework({ userId }: { userId: string }) {
   const [error, setError] = useState("");
   const [editing, setEditing] = useState<Draft | null>(null);
   const [results, setResults] = useState<HwSummary | null>(null);
+  const [report, setReport] = useState<string | null>(null);
   // /bai-tap-ve-nha?bai=… (Tổng quan) opens what students sent
   const [link, setLink] = useState(() =>
     typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("bai"),
@@ -189,10 +196,22 @@ export function TeacherHomework({ userId }: { userId: string }) {
                     Mở {fmtWhen(h.opensAt)} · Đóng {fmtWhen(h.closesAt)} · Đã làm {h.started}/
                     {h.assigned}
                   </p>
+                  {h.state === "closed" && (
+                    <p className="text-sm">
+                      <span className="text-emerald-700">Nộp đủ {h.finished}</span> ·{" "}
+                      <span className="text-amber-700">thiếu {h.started - h.finished}</span> ·{" "}
+                      <span className="text-red-700">
+                        chưa nộp {Math.max(0, h.assigned - h.started)}
+                      </span>
+                    </p>
+                  )}
                 </div>
                 <div className="flex flex-wrap gap-1">
                   <Button size="sm" onClick={() => setResults(h)}>
                     <BarChart3 /> Bài làm
+                  </Button>
+                  <Button size="sm" variant="outline" onClick={() => setReport(h.id)}>
+                    <ClipboardCheck /> Báo cáo
                   </Button>
                   <Button
                     size="sm"
@@ -266,6 +285,15 @@ export function TeacherHomework({ userId }: { userId: string }) {
         />
       )}
       {results && <HomeworkResults homework={results} onClose={() => setResults(null)} />}
+      {report && (
+        <Suspense fallback={null}>
+          <HomeworkReport
+            id={report}
+            onClose={() => setReport(null)}
+            onMarked={() => void refresh()}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }
@@ -733,6 +761,7 @@ export function HomeworkResults({
   const [rows, setRows] = useState<HwResultRow[] | null>(null);
   const [error, setError] = useState("");
   const [open, setOpen] = useState<number | null>(null);
+  const [report, setReport] = useState(false);
   const refresh = useCallback(async () => {
     try {
       setRows((await load({ data: { id: homework.id } })).rows);
@@ -758,6 +787,20 @@ export function HomeworkResults({
           {homework.correction &&
             " Mỗi em chỉ có những câu mình làm sai trong bài thi; điểm ở đây không đổi điểm bài thi."}
         </DialogDescription>
+        <div className="flex justify-end">
+          <Button size="sm" onClick={() => setReport(true)}>
+            <ClipboardCheck /> Báo cáo và chấm ảnh bằng AI
+          </Button>
+        </div>
+        {report && (
+          <Suspense fallback={null}>
+            <HomeworkReport
+              id={homework.id}
+              onClose={() => setReport(false)}
+              onMarked={() => void refresh()}
+            />
+          </Suspense>
+        )}
         {error && <p className="text-sm text-destructive">{error}</p>}
         {!rows ? (
           <p className="text-muted-foreground">Đang tải…</p>
@@ -973,6 +1016,14 @@ function StudentWork({
                         <span className="text-emerald-700"> · Đáp án: {it.key}</span>
                       ) : null}
                     </p>
+                  )}
+                  {it.ai && (
+                    <div className="mt-2 rounded bg-muted/40 p-2 text-sm">
+                      <b>AI: {VERDICT_LABEL[it.ai.verdict]}</b>
+                      {(it.ai.note || it.ai.unclear) && (
+                        <ExamMath text={[it.ai.note, it.ai.unclear].filter(Boolean).join("\n")} />
+                      )}
+                    </div>
                   )}
                 </li>
               );

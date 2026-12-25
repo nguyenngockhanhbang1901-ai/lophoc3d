@@ -1,7 +1,7 @@
 // "AI phân loại câu nháp" (pure): the teacher's own tree is numbered and the AI answers with
 // numbers, so it can never name a dạng toán that is not there. What it says is a suggestion: a
 // question enters the bank only when the teacher confirms it.
-import { texJson } from "@/lib/exam/similar";
+import { numberOf, rowsOf, texJson } from "@/lib/exam/similar";
 import { LEVEL_LABEL, OPTION_LETTERS, STATEMENT_LETTERS } from "@/lib/exam/questions";
 import { ancestors, type BankRef, type Topic } from "@/lib/exam/topics";
 import type { Draft, DraftLabel, Grade } from "./prep";
@@ -71,9 +71,7 @@ export function readSort(
   shelf: Shelf,
   list: readonly Draft[],
 ): (DraftLabel | null)[] {
-  const got = texJson(text) as { cau?: unknown } | null;
-  const rows = (Array.isArray(got?.cau) ? got.cau : []) as Record<string, unknown>[];
-  const by = new Map(rows.map((r) => [Number(r?.["so"]), r]));
+  const by = new Map(rowsOf(texJson(text)).map((r, i) => [numberOf(r["so"], i), r]));
   return list.map((q, i) => {
     const r = by.get(i + 1);
     if (!r) return null;

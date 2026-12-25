@@ -10,6 +10,7 @@ import {
   ChevronDown,
   Contact,
   LayoutDashboard,
+  Lightbulb,
   LineChart,
   ClipboardCheck,
   BookMarked,
@@ -66,6 +67,7 @@ export type TeacherNavKey =
   | "homework"
   | "prep"
   | "maker"
+  | "solve"
   | "offline"
   | "board"
   | "doctools"
@@ -106,6 +108,7 @@ const GROUPS: { title?: string; items: Item[] }[] = [
       { key: "board", label: "Bảng viết & sửa bài", icon: Presentation, href: "/sua-bai" },
       { key: "homework", label: "Bài tập về nhà", icon: BookMarked, href: "/bai-tap-ve-nha" },
       { key: "maker", label: "Sinh đề bằng AI", icon: Sparkles, href: "/sinh-de" },
+      { key: "solve", label: "Giải bài bằng AI", icon: Lightbulb, href: "/giai-bai" },
       { key: "prep", label: "Luyện thi", icon: Dumbbell, href: "/luyen-thi" },
       { key: "doctools", label: "Xử lý văn bản", icon: FileType2, href: "/xu-ly-van-ban" },
       { key: "marking", label: "Chấm bài viết tay", icon: PenTool, href: "/cham-viet-tay" },
@@ -220,6 +223,9 @@ function SideNav({
                   {...(it.href.includes("#") ? { hash: it.href.split("#")[1]! } : {})}
                   className={cls}
                   onClick={onPick}
+                  // two entries lead to /giao-bai: only `current` says which one is lit
+                  activeProps={{ className: "" }}
+                  activeOptions={{ exact: true, includeHash: true }}
                   aria-current={current === it.key ? "page" : undefined}
                 >
                   {body}

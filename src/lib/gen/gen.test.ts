@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { QuotaError, type FreeQuestion } from "@/lib/ai/gemini-free";
 import type { QuestionBody } from "@/lib/exam/questions";
 import {
+  GEN_SYSTEM,
   levelsOf,
   NATIONAL,
   newItem,
@@ -11,7 +12,8 @@ import {
   specsFromSamples,
   wantedOf,
   wantedTotal,
-  wholeRows,
+  readReview,
+  REVIEW_SYSTEM,
   writeBatches,
   writePrompt,
   type Item,
@@ -25,16 +27,23 @@ const sample: QuestionBody = {
   explanation: "",
   data: { kind: "mcq", options: ["2", "3", "4", "5"], correct: 0 },
 };
-const row = (so: number, over: object = {}) => ({
-  so,
-  de: `Câu mới ${so} ${JSON.stringify(over).length}`,
-  phuong_an: ["a", "b", "c", "d"],
-  menh_de: ["p", "q", "r", "s"],
-  dap_an: "B",
-  loi_giai: "",
-  hinh: false,
-  ...over,
-});
+interface Row {
+  de?: string;
+  options?: string[];
+  key?: string;
+  extra?: string;
+}
+/** A question as the AI writes it. */
+const row = (so: number, over: Row = {}, kind = "mcq") => {
+  const key = over.key ?? (kind === "tf" ? "ĐSĐS" : kind === "short" ? "2,5" : "B");
+  const o = over.options ?? (kind === "tf" ? ["p", "q", "r", "s"] : ["a", "b", "c", "d"]);
+  const right = (i: number) => (kind === "tf" ? key[i] === "Đ" : "ABCD"[i] === key);
+  const answer =
+    kind === "short"
+      ? `\\shortans{${key}}`
+      : `\\choice${kind === "tf" ? "TF" : ""}${o.map((x, i) => `{${right(i) ? "\\True " : ""}${x}}`).join("\n")}`;
+  return `\\begin{ex}\n\\muc{${so}}\n\\dang{tổng hai số}\n${over.de ?? `Câu mới ${so}`}${over.extra ?? ""}\n${answer}\n\\loigiai{Vì $\\frac{1}{2}$.}\n\\end{ex}`;
+};
 
 describe("Sinh đề bằng AI", () => {
   it("the national exam needs few requests and lessons take turns", () => {
@@ -45,7 +54,7 @@ describe("Sinh đề bằng AI", () => {
     const batches = writeBatches(specs);
     expect(batches.flat()).toEqual(specs);
     // far below the twenty requests a day of Flash
-    expect(requestsFor(specs)).toEqual({ write: 4, check: 3 });
+    expect(requestsFor(specs)).toEqual({ write: 4, check: 6 });
   });
   it("any number of questions can be asked for", () => {
     expect(wantedOf(22)).toEqual(NATIONAL);
@@ -69,19 +78,39 @@ describe("Sinh đề bằng AI", () => {
     expect(p).toContain("đừng ra câu giống");
   });
   it("keeps whole questions of a reply that was cut off", () => {
-    const text = JSON.stringify({ cau: [row(1), row(2, { de: 'Có "}" trong đề' }), row(3)] });
-    expect(wholeRows(text)).toHaveLength(3);
-    expect(wholeRows(text.slice(0, -40)).map((r) => r["so"])).toEqual([1, 2]);
-    expect(wholeRows("hỏng")).toEqual([]);
+    const specs = specsFromRequest({ ...NATIONAL }, []).slice(0, 3);
+    const text = [row(1), row(2, { de: "Có } trong đề" }), row(3)].join("\n");
+    expect(readMade("```latex\n" + text + "\n```", specs).map(Boolean)).toEqual([true, true, true]);
+    expect(readMade(text.slice(0, -20), specs).map(Boolean)).toEqual([true, true, false]);
+    expect(readMade("hỏng", specs)).toEqual([null, null, null]);
+    expect(readMade(text, specs)[0]).toMatchObject({
+      type: "tổng hai số",
+      body: { stem: "Câu mới 1", explanation: "Vì $\\frac{1}{2}$.", data: { correct: 1 } },
+    });
   });
-  it("refuses the wrong kind, the sample itself and repeats", () => {
+  it("refuses the wrong kind, the sample itself, repeats and a picture that is not there", () => {
     const [a, b] = specsFromSamples([{ body: sample, level: "th" }], 2) as [never, never];
-    const same = row(1, { de: "Tính $1+1$", phuong_an: ["2", "3", "4", "5"], dap_an: "A" });
-    expect(readMade(JSON.stringify({ cau: [same, row(2)] }), [a, b])[0]).toBeNull();
-    const twin = { ...row(1), de: "X" };
-    const got = readMade(JSON.stringify({ cau: [twin, { ...twin, so: 2 }] }), [a, b]);
+    const same = row(1, { de: "Tính $1+1$", options: ["2", "3", "4", "5"], key: "A" });
+    expect(readMade(same + row(2), [a, b])[0]).toBeNull();
+    const got = readMade(row(1, { de: "X" }) + row(2, { de: "X" }), [a, b]);
     expect([!!got[0], !!got[1]]).toEqual([true, false]);
-    expect(readMade(JSON.stringify({ cau: [row(1, { dap_an: "?" })] }), [a])).toEqual([null]);
+    expect(readMade(row(1, { key: "?" }), [a])).toEqual([null]);
+    expect(readMade(row(1, {}, "tf"), [a])).toEqual([null]);
+    const [bare] = specsFromRequest({ ...NATIONAL }, []);
+    expect(readMade(row(1, { extra: "\\hinhmau" }), [bare!])).toEqual([null]);
+  });
+  it("the second reading: type and solution", () => {
+    expect(
+      readReview(
+        "\\begin{duyet}\\muc{2}\\dang{khác: câu mẫu là $\\sin$, câu này là $\\cos$}\\loi{đúng}\\end{duyet}" +
+          "\\begin{duyet}\\muc{1}\\dang{cùng}\\loi{sai}\\loigiai{Viết lại $x_{1}$.}\\end{duyet}",
+        3,
+      ),
+    ).toEqual([
+      { solution: "fixed", offType: "", text: "Viết lại $x_{1}$." },
+      { solution: "ok", offType: "câu mẫu là $\\sin$, câu này là $\\cos$", text: "" },
+      null,
+    ]);
   });
 });
 
@@ -112,17 +141,18 @@ function setup(answer: (q: FreeQuestion, n: number) => string) {
     },
   };
 }
+const kindOf = (words: string) =>
+  words.startsWith("đúng") ? "tf" : words.startsWith("trả") ? "short" : "mcq";
 const written = (q: FreeQuestion, n: number, skip: number[] = []) =>
-  JSON.stringify({
-    cau: [...q.prompt.matchAll(/MỤC (\d+): ([^,]+)/g)]
-      .filter((m) => !skip.includes(Number(m[1])))
-      .map((m) =>
-        row(Number(m[1]), {
-          de: `Lần ${n} câu ${m[1]}`,
-          dap_an: m[2]!.startsWith("đúng") ? "ĐSĐS" : m[2]!.startsWith("trả") ? "2,5" : "B",
-        }),
-      ),
-  });
+  [...q.prompt.matchAll(/MỤC (\d+): ([^,]+)/g)]
+    .filter((m) => !skip.includes(Number(m[1])))
+    .map((m) => row(Number(m[1]), { de: `Lần ${n} câu ${m[1]}` }, kindOf(m[2]!)))
+    .join("\n");
+const reading = (q: FreeQuestion) => q.system === REVIEW_SYSTEM;
+const read = (q: FreeQuestion, off = "cùng") =>
+  [...q.prompt.matchAll(/^CÂU (\d+) \(/gm)]
+    .map((m) => `\\begin{duyet}\\muc{${m[1]}}\\dang{${off}}\\loi{đúng}\\end{duyet}`)
+    .join("\n");
 const solved = (q: FreeQuestion) =>
   JSON.stringify({
     cau: [...q.prompt.matchAll(/CÂU (\d+) \(([^)]+)/g)].map((m) => ({
@@ -133,7 +163,9 @@ const solved = (q: FreeQuestion) =>
 
 describe("working through a job", () => {
   it("writes everything, asks once more for what is missing, ticks only what agrees", async () => {
-    const s = setup((q, n) => (q.task === "check" ? solved(q) : written(q, n, n === 1 ? [3] : [])));
+    const s = setup((q, n) =>
+      reading(q) ? read(q) : q.task === "check" ? solved(q) : written(q, n, n === 1 ? [3] : []),
+    );
     const done = await runJob(job(specsFromRequest(NATIONAL, []).map(newItem)), s.options);
     expect(done.every((i) => i.made)).toBe(true);
     expect(s.asked.filter((q) => q.task === "write")).toHaveLength(5);
@@ -141,7 +173,13 @@ describe("working through a job", () => {
     expect(done.filter((i) => i.keep).map((i) => i.spec.kind)).not.toContain("mcq");
     expect(done.filter((i) => i.keep)).toHaveLength(10);
     expect(
-      s.asked.filter((q) => q.task === "check").every((q) => !q.prompt.includes("Đáp án")),
+      s.asked
+        .filter((q) => q.task === "check" && !reading(q))
+        .every((q) => !q.prompt.includes("Đáp án")),
+    ).toBe(true);
+    // whoever wrote a question does not check it
+    expect(
+      s.asked.filter((q) => q.task === "check").every((q) => q.avoid?.includes("gemini-3.8-flash")),
     ).toBe(true);
   });
   it("what is there when the day's requests end is saved, and only the rest is asked for later", async () => {
@@ -155,7 +193,9 @@ describe("working through a job", () => {
     const half = s.saved.at(-1)!;
     const there = half.filter((i) => i.made).length;
     expect(there).toBeGreaterThan(8);
-    const t = setup((q, n) => (q.task === "check" ? solved(q) : written(q, n + 100)));
+    const t = setup((q, n) =>
+      reading(q) ? read(q) : q.task === "check" ? solved(q) : written(q, n + 100),
+    );
     const done = await runJob(job(half), t.options);
     expect(done.every((i) => i.made && i.made.check.kind !== "unchecked")).toBe(true);
     expect(
@@ -164,14 +204,35 @@ describe("working through a job", () => {
   });
   it("sends a sample's picture, also to the second solving when the new question uses it", async () => {
     const s = setup((q) =>
-      q.task === "check" ? solved(q) : JSON.stringify({ cau: [row(1, { hinh: true })] }),
+      reading(q) ? read(q) : q.task === "check" ? solved(q) : row(1, { extra: " \\hinhmau" }),
     );
     const done = await runJob(
       job(specsFromSamples([{ body: sample, level: "th" }]).map(newItem)),
       s.options,
     );
     expect(done[0]!.made).toMatchObject({ figure: true, body: { media: sample.media } });
-    expect(s.asked.map((q) => q.images!.length)).toEqual([1, 1]);
+    expect(s.asked.map((q) => q.images!.length)).toEqual([1, 1, 1]);
     expect(s.asked[1]!.prompt).toContain("Câu 1 dùng hình 1.");
+  });
+  it("a question of another type than its sample is written once more, then left unticked", async () => {
+    let bad = 1;
+    const s = setup((q, n) =>
+      reading(q)
+        ? read(q, bad-- > 0 ? "khác: đổi sang cos" : "cùng")
+        : q.task === "check"
+          ? JSON.stringify({ cau: [{ so: 1, dap_an: "B" }] })
+          : row(1, { de: `Lần ${n}` }),
+    );
+    const like = () => job(specsFromSamples([{ body: sample, level: "th" }]).map(newItem));
+    const done = await runJob(like(), s.options);
+    expect(done[0]).toMatchObject({ keep: true, made: { body: { stem: "Lần 4" } } });
+    const writing = s.asked.filter((q) => q.task === "write");
+    expect(writing.every((q) => q.system.includes("CÙNG DẠNG"))).toBe(true);
+    expect(writing.at(-1)!.prompt).toContain("trả lại vì khác dạng: đổi sang cos");
+    bad = 9;
+    const [left] = await runJob(like(), s.options);
+    expect(left).toMatchObject({ keep: false, made: { review: { offType: "đổi sang cos" } } });
+    // by request there is no sample to keep to
+    expect(GEN_SYSTEM).not.toContain("CÙNG DẠNG");
   });
 });

@@ -34,6 +34,9 @@ import {
   wrongInFull,
 } from "./correction.server";
 
+import { asAiQuestion, asFixQuestion, dropRecord, readRecord, writeRecord } from "./ai-mark.server";
+import type { AiData, AiQuestion, AiStudent, Judged, Record_ } from "./ai-mark";
+
 const BUCKET = "homework-photos";
 const LINK_SECONDS = 3600;
 
@@ -172,9 +175,10 @@ export interface HwSummary {
   targetIds: string[];
   showKey: ShowKey;
   questions: GameQuestion[];
-  /** students it is for, and how many have sent anything */
+  /** students it is for, how many have sent anything, and how many everything */
   assigned: number;
   started: number;
+  finished: number;
 }
 
 export async function listHomework(ownerId: string): Promise<HwSummary[]> {
@@ -195,9 +199,13 @@ export async function listHomework(ownerId: string): Promise<HwSummary[]> {
     await Promise.all([
       db.from("exam_classes").select("id,name").in("id", classIds),
       db.from("hw_targets").select("assignment_id,student_id").in("assignment_id", ids),
-      db.from("hw_submissions").select("assignment_id,student_id").in("assignment_id", ids),
-      everyRow<{ assignment_id: string; student_id: string }>(
-        () => db.from("hw_photos").select("assignment_id,student_id").in("assignment_id", ids),
+      db.from("hw_submissions").select("assignment_id,student_id,answers").in("assignment_id", ids),
+      everyRow<{ assignment_id: string; student_id: string; question_id: string }>(
+        () =>
+          db
+            .from("hw_photos")
+            .select("assignment_id,student_id,question_id")
+            .in("assignment_id", ids),
         "id",
       ),
       db.from("exam_students").select("id,class_id").in("class_id", classIds),
@@ -216,6 +224,22 @@ export async function listHomework(ownerId: string): Promise<HwSummary[]> {
     const set = startedOf.get(s.assignment_id) ?? new Set<string>();
     set.add(s.student_id);
     startedOf.set(s.assignment_id, set);
+  }
+  const answersOf = new Map(
+    (
+      (subs ?? []) as {
+        assignment_id: string;
+        student_id: string;
+        answers: Record<string, string> | null;
+      }[]
+    ).map((s) => [`${s.assignment_id} ${s.student_id}`, s.answers ?? {}]),
+  );
+  const photosOf = new Map<string, Record<string, number>>();
+  for (const p of photos ?? []) {
+    const k = `${p.assignment_id} ${p.student_id}`;
+    const c = photosOf.get(k) ?? {};
+    c[p.question_id] = (c[p.question_id] ?? 0) + 1;
+    photosOf.set(k, c);
   }
   const classSize = new Map<string, number>();
   for (const s of (students ?? []) as { class_id: string }[])
@@ -237,6 +261,15 @@ export async function listHomework(ownerId: string): Promise<HwSummary[]> {
       questions: r.questions,
       assigned: r.target_all ? (classSize.get(r.class_id) ?? 0) : targetIds.length,
       started: startedOf.get(r.id)?.size ?? 0,
+      finished: [...(startedOf.get(r.id) ?? [])].filter((s) => {
+        const k = `${r.id} ${s}`;
+        const { done, total } = progress(
+          r.questions,
+          answersOf.get(k) ?? {},
+          photosOf.get(k) ?? {},
+        );
+        return done === total;
+      }).length,
     };
   });
 }
@@ -348,6 +381,7 @@ export async function deleteHomework(ownerId: string, id: string): Promise<void>
   }
   const { error } = await db.from("hw_assignments").delete().eq("id", id).eq("owner_id", ownerId);
   if (error) throw new Error("Không xóa được bài tập");
+  await dropRecord(ownerId, id).catch(() => undefined);
 }
 
 /** Close at once (a closing time in the past); open again by saving a later time. */
@@ -457,6 +491,7 @@ function correctionSummary(r: HwRow, cls: { id: string; name: string }): HwSumma
     questions: [],
     assigned: 0,
     started: 0,
+    finished: 0,
   };
 }
 
@@ -469,6 +504,95 @@ export interface HwQuestionWork {
   share: number | null;
   key: string;
   photos: { id: string; url: string; at: string }[];
+  /** what the AI made of the photos (a suggestion, for the teacher only) */
+  ai?: Judged;
+}
+
+/** Everything "Báo cáo bài tập" works with: who has what to do, texts, keys and photo links. */
+export async function homeworkForAi(ownerId: string, id: string): Promise<AiData> {
+  const hw = await ownedHomework(ownerId, id);
+  const { homework, rows } = await homeworkResults(ownerId, id);
+  const db = examDb();
+  const [{ data: subs }, photos, record] = await Promise.all([
+    db.from("hw_submissions").select("student_id,answers").eq("assignment_id", id),
+    everyRow<PhotoRow>(() => db.from("hw_photos").select("*").eq("assignment_id", id), "id"),
+    readRecord(ownerId, id),
+  ]);
+  if (!photos) throw new Error("Không đọc được ảnh bài làm");
+  const answers = new Map(
+    ((subs ?? []) as { student_id: string; answers: Record<string, string> | null }[]).map((s) => [
+      s.student_id,
+      s.answers ?? {},
+    ]),
+  );
+  const exam = isCorrection(hw) ? ((await correctionExams([id])).get(id) ?? null) : null;
+  const questions: Record<string, AiQuestion> = {};
+  if (!exam) hw.questions.forEach((q, i) => (questions[q.id] = asAiQuestion(q, `Câu ${i + 1}`)));
+  const has = new Set(photos.map((p) => `${p.student_id} ${p.question_id}`));
+  const students: AiStudent[] = [];
+  for (const r of rows) {
+    const base = {
+      id: r.studentId,
+      name: r.fullName,
+      teacherScore: r.teacherScore,
+      teacherNote: r.teacherNote,
+    };
+    const wrong = exam?.students.get(r.studentId);
+    if (exam) {
+      // the texts of a paper are read only when there is something to judge
+      const sent = !!wrong && r.photos > 0;
+      const full = sent ? await wrongInFull(exam, wrong) : null;
+      for (const [q, f] of full ?? [])
+        questions[`${r.studentId}:${q}`] = asFixQuestion(f.label, f.review);
+      students.push({
+        ...base,
+        items: (wrong ? wrongAsHomework(wrong) : []).map((q) => ({
+          questionId: q.id,
+          ref: `${r.studentId}:${q.id}`,
+          share: null,
+          answered: has.has(`${r.studentId} ${q.id}`),
+        })),
+      });
+      continue;
+    }
+    const mine = answers.get(r.studentId) ?? {};
+    students.push({
+      ...base,
+      items: hw.questions.map((q) => ({
+        questionId: q.id,
+        ref: q.id,
+        share: questionShare(q, mine[q.id]),
+        answered:
+          q.data.kind === "essay" ? has.has(`${r.studentId} ${q.id}`) : !!mine[q.id]?.trim(),
+      })),
+    });
+  }
+  const known = new Set(students.map((s) => s.id));
+  const list = photos.filter((p) => known.has(p.student_id));
+  const links = await photoLinks(list.map((p) => p.path));
+  return {
+    title: hw.title,
+    className: homework.className,
+    closesAt: hw.closes_at,
+    closed: homework.state === "closed",
+    questions,
+    students,
+    photos: list
+      .filter((p) => links.has(p.path))
+      .map((p) => ({
+        id: p.id,
+        studentId: p.student_id,
+        questionId: p.question_id,
+        url: links.get(p.path)!,
+        at: p.created_at,
+      }))
+      .sort((a, b) => a.at.localeCompare(b.at)),
+    record,
+  };
+}
+export async function saveAiRecord(ownerId: string, id: string, record: Record_): Promise<void> {
+  await ownedHomework(ownerId, id);
+  await writeRecord(ownerId, id, record);
 }
 
 /** One student's work, question by question, with photo links (teacher). */
@@ -508,6 +632,7 @@ export async function homeworkWork(
   const exam = isCorrection(hw) ? (await correctionExams([id], studentId)).get(id) : undefined;
   const wrong = exam?.students.get(studentId);
   const full = exam && wrong ? await wrongInFull(exam, wrong) : null;
+  const judged = (await readRecord(ownerId, id).catch(() => null))?.judged[studentId] ?? {};
   return {
     fullName: student.full_name,
     teacherScore: num(s?.teacher_score),
@@ -518,6 +643,7 @@ export async function homeworkWork(
       const fix = full?.get(q.id);
       return {
         ...(fix ? { fix } : {}),
+        ...(judged[q.id] ? { ai: judged[q.id]! } : {}),
         question: q,
         answer,
         share: questionShare(q, answer ?? undefined),

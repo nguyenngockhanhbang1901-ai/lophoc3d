@@ -173,6 +173,9 @@ function letterMarked(toks: Tok[], m: Marker): boolean {
   return m.star || (t?.k === "c" && t.marked);
 }
 
+/** Đúng or Sai at the very end of a statement. */
+const VERDICT = /(?:[\s.,;:–-]+|[\s]*[([])(Đúng|Sai|ĐÚNG|SAI)\s*[)\]]?\s*\.?\s*$/u;
+
 function parseTfHint(hint: string): (boolean | null)[] | null {
   const compact = hint.replace(/[^a-zđĐsStTfF]/gi, "");
   const letters = hint.match(/[ĐĐSsTtFf](?:úng|ai)?/g);
@@ -295,14 +298,20 @@ function blockQuestion(
       data: { kind: "mcq", options, correct: chosen[0] ?? null },
     };
   } else if (tf) {
-    const statements = tf.map((m, i) =>
-      render(toks.slice(m.end, tf[i + 1]?.start ?? toks.length)),
+    const written = tf.map((m, i) => render(toks.slice(m.end, tf[i + 1]?.start ?? toks.length)));
+    // "…= -2 Sai": the verdict typed (often in red) after every statement is the key, and must
+    // neither stay where students read it nor count as a red mark for "đúng"
+    const verdicts = written.map((s) => VERDICT.exec(s));
+    const told = verdicts.every(Boolean);
+    const statements = (
+      told ? written.map((s, i) => s.slice(0, verdicts[i]!.index).trim()) : written
     ) as [string, string, string, string];
     const marks = tf.map(
       (m, i) => letterMarked(toks, m) || rangeMarked(toks, m.end, tf[i + 1]?.start ?? toks.length),
     );
     let correct: (boolean | null)[] = marks.some(Boolean) ? marks : [null, null, null, null];
-    if (!marks.some(Boolean) && hint) correct = parseTfHint(hint) ?? correct;
+    if (told) correct = verdicts.map((v) => /^đ/i.test(v![1]!));
+    else if (!marks.some(Boolean) && hint) correct = parseTfHint(hint) ?? correct;
     if (correct.some((c) => c === null))
       issues.push(
         "Không nhận ra ý nào Đúng/Sai (gạch chân hoặc tô đỏ các ý đúng, hoặc ghi “Đáp án: ĐSĐS”)",

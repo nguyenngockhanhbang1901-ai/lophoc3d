@@ -97,7 +97,7 @@ export function TodayPanel() {
   const classes = stats?.classes.filter((c) => c.papers > 0) ?? [];
   return (
     <>
-      <div className="grid items-start gap-5 lg:grid-cols-2">
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-5 lg:grid-cols-[repeat(2,minmax(0,1fr))]">
         <section className="site-card p-4">
           <h2 className={title}>
             <ClipboardCheck size={18} className="text-primary" />
@@ -108,7 +108,7 @@ export function TodayPanel() {
               7 ngày qua không có bài thi nào.
             </p>
           ) : (
-            <ul className="grid gap-2">
+            <ul className="grid grid-cols-[minmax(0,1fr)] gap-2">
               {[...open, ...next].slice(0, 6).map((e) => (
                 <ExamItem key={e.id} e={e} />
               ))}
@@ -121,7 +121,7 @@ export function TodayPanel() {
             </ul>
           )}
         </section>
-        <div className="grid gap-5">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
           {appeals.length > 0 && (
             <section className="site-card p-4">
               <h2 className={title}>

@@ -194,8 +194,21 @@ function BatchCard({
           prompt: sortPrompt(shelf, part, batch.grade),
           onStatus: (t) => setBusy(`${what}. ${t}`),
         });
-        const labels = readSort(reply.text, shelf, part);
-        const got = labels.filter((l): l is DraftLabel => l !== null);
+        const got = readSort(reply.text, shelf, part).filter((l): l is DraftLabel => l !== null);
+        // a reply that cannot be read, or left some out: those once more, from another model
+        const rest = part.filter((p) => !got.some((l) => l.id === p.id));
+        if (rest.length) {
+          const second = await gemini.ask({
+            task: "sort",
+            system: SORT_SYSTEM,
+            prompt: sortPrompt(shelf, rest, batch.grade),
+            avoid: [reply.model],
+            onStatus: (t) => setBusy(`${what}. ${t}`),
+          });
+          got.push(
+            ...readSort(second.text, shelf, rest).filter((l): l is DraftLabel => l !== null),
+          );
+        }
         missed += part.length - got.length;
         await apply(got);
       }

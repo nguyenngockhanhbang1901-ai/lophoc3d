@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { QuestionBody } from "./questions";
-import { checkPrompt, readCheck, readSimilar, similarPrompt, texJson } from "./similar";
+import {
+  checkPrompt,
+  readCheck,
+  readSimilar,
+  SIMILAR_SYSTEM,
+  similarPrompt,
+  texJson,
+} from "./similar";
 
 const mcq: QuestionBody = {
   stem: "Tính $\\lim\\dfrac{2n+1}{n-3}$.",
@@ -35,23 +42,22 @@ describe("AI tạo câu tương tự", () => {
       want,
     );
     expect(texJson("không có gì")).toBeNull();
+    expect(readCheck('[{"dap_an":"A"},{"so":"Câu 2","dap_an":"B"}]', [mcq, mcq])).toMatchObject([
+      { kind: "same" },
+      { kind: "differs" },
+    ]);
   });
 
   it("keeps only whole questions of the same kind", () => {
-    const good = {
-      de: "Tìm $a$ để $\\lim\\dfrac{an+1}{n-3}=2$.",
-      phuong_an: ["A. $2$", "$1$", "$3$", "$-2$"],
-      dap_an: "A",
-      loi_giai: "…",
-      hinh: true,
-    };
+    const ex = (body: string) => `\\begin{ex}\n${body}\n\\end{ex}\n`;
+    const good =
+      "Tìm $a$ để $\\lim\\dfrac{an+1}{n-3}=2$. \\hinhmau\n\\choice{\\True A. $2$}{$1$}{$3$}{$-2$}\\loigiai{…}";
     const got = readSimilar(
-      reply([
-        good,
-        { ...good, dap_an: "E" },
-        { ...good, phuong_an: ["$2$", "$2$", "$3$", "$4$"] },
-        { ...good, de: "" },
-      ]),
+      ex(good) +
+        ex(good.replace("\\True ", "")) +
+        ex(good.replace("{$1$}", "{$3$}")) +
+        ex("\\choice{\\True a}{b}{c}{d}") +
+        ex("x \\shortans{2}"),
       mcq,
     );
     expect(got).toHaveLength(1);
@@ -62,14 +68,19 @@ describe("AI tạo câu tương tự", () => {
     });
     // no picture to borrow
     expect(got[0]).toMatchObject({ figure: false, body: { media: null } });
+    // the verdict must not stay in the statement
     expect(
-      readSimilar(reply([{ de: "x", menh_de: ["a", "b", "c", "d"], dap_an: "Đ S S Đ" }]), tf)[0]!
-        .body.data,
-    ).toMatchObject({ correct: [true, false, false, true] });
-    expect(readSimilar(reply([{ de: "x", dap_an: "−2.5" }]), short)[0]!.body.data).toMatchObject({
+      readSimilar(ex("x \\choiceTF{\\True $a=0$ Đúng}{b (Sai)}{c}{\\True d}"), tf)[0]!.body.data,
+    ).toEqual({
+      kind: "tf",
+      statements: ["$a=0$", "b", "c", "d"],
+      correct: [true, false, false, true],
+    });
+    expect(readSimilar(ex("x \\shortans[oly]{$−2{,}5$}"), short)[0]!.body.data).toMatchObject({
       answers: ["-2,5"],
     });
-    expect(readSimilar(reply([{ de: "x", dap_an: "khoảng 3" }]), short)).toEqual([]);
+    expect(readSimilar(ex("x \\shortans{khoảng 3}"), short)).toEqual([]);
+    expect(SIMILAR_SYSTEM).toContain("sin u = sin v");
   });
 
   it("tells where the second solving disagrees", () => {

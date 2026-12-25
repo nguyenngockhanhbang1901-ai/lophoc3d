@@ -211,7 +211,7 @@ function StudentHomeworkView({
                 {view.objectiveScore !== null && (
                   <span className="mr-3">Phần trắc nghiệm: {fmtMark(view.objectiveScore)}/10</span>
                 )}
-                {view.teacherNote && <span>Nhận xét: {view.teacherNote}</span>}
+                {view.teacherNote && <ExamMath text={`Nhận xét: ${view.teacherNote}`} />}
               </div>
             )}
           </div>

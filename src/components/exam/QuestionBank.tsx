@@ -20,6 +20,7 @@ import {
   FileUp,
   Filter,
   FolderOpen,
+  Lightbulb,
   Pencil,
   Plus,
   Search,
@@ -60,6 +61,8 @@ import { QuestionView } from "./ExamMath";
 import { QuestionEditor, type Editing } from "./QuestionEditor";
 import { ImportWord } from "./ImportWord";
 import { SimilarQuestions } from "./SimilarQuestions";
+import { questionText } from "@/lib/exam/similar";
+import { carryQuestion } from "@/lib/solve/paste";
 
 function message(e: unknown): string {
   return e instanceof Error ? e.message : "Có lỗi, hãy thử lại";
@@ -543,6 +546,15 @@ export function QuestionBank({ userId }: { userId: string }) {
                                         disabled={busy}
                                         onClick={() => setSimilar(q)}
                                         icon={<Sparkles />}
+                                      />
+                                      <IconButton
+                                        title="AI giải câu này"
+                                        disabled={busy}
+                                        onClick={() => {
+                                          carryQuestion(questionText(q.body));
+                                          window.open("/giai-bai", "_blank");
+                                        }}
+                                        icon={<Lightbulb />}
                                       />
                                       <IconButton
                                         title="Nhân bản / chép sang dạng toán khác"

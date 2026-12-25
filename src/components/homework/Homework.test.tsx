@@ -17,6 +17,8 @@ const fns = vi.hoisted(() => ({
   homeworkResults: vi.fn(),
   homeworkWork: vi.fn(),
   markHomework: vi.fn(),
+  homeworkForAi: vi.fn(),
+  saveHomeworkAi: vi.fn(),
 }));
 vi.mock("@/lib/homework/homework.functions", () => fns);
 vi.mock("@/lib/exam/devices.functions", () => ({

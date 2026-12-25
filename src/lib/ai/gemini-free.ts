@@ -24,6 +24,10 @@ export const FREE_MODELS = Object.keys(FREE) as FreeModel[];
 export const CHAIN = {
   write: ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"],
   check: ["gemini-3.6-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3.8-flash"],
+  /** worked solutions a teacher or student reads */
+  solve: ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"],
+  /** photos of handwriting: many requests, 3.8 is left for writing as long as others can */
+  photo: ["gemini-3.6-flash", "gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"],
   sort: ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3.6-flash", "gemini-3.8-flash"],
 } as const satisfies Record<string, readonly FreeModel[]>;
 export type FreeTask = keyof typeof CHAIN;
@@ -157,6 +161,10 @@ export interface FreeQuestion {
   model?: FreeModel | null;
   /** with a chosen model: stop when it is used up instead of going on with another */
   only?: boolean;
+  /** asked only when no other can: the second look at a text should not be its writer's */
+  avoid?: readonly FreeModel[];
+  /** the answer is LaTeX or plain words, not JSON */
+  plain?: boolean;
   onStatus?: (text: string) => void;
   stopped?: () => boolean;
 }
@@ -165,7 +173,9 @@ export interface FreeAnswer {
   model: FreeModel;
 }
 
-const TIMEOUT_MS = 280_000;
+/** A model that says nothing for this long will not answer; another one takes over. */
+const TIMEOUT_MS = 150_000;
+const SLOW_MS = 10 * 60_000;
 /** A 429 that does not say why, or an overloaded model: leave that model alone this long. */
 const COOL_MS = 60_000;
 const MAX_ROUNDS = 24;
@@ -228,7 +238,7 @@ export function freeGemini(apiKey: string, tools: Tools = BROWSER) {
                 ],
               },
             ],
-            generationConfig: { responseMimeType: "application/json" },
+            ...(q.plain ? {} : { generationConfig: { responseMimeType: "application/json" } }),
           }),
         },
       );
@@ -239,8 +249,10 @@ export function freeGemini(apiKey: string, tools: Tools = BROWSER) {
 
   async function ask(q: FreeQuestion): Promise<FreeAnswer> {
     if (!key) throw new Error("Hãy nhập API key Gemini trước.");
+    const usual: FreeModel[] = [...CHAIN[q.task]];
+    const later = (m: FreeModel) => (q.avoid?.includes(m) ? 1 : 0);
     const chain: readonly FreeModel[] = !q.model
-      ? CHAIN[q.task]
+      ? usual.sort((a, b) => later(a) - later(b))
       : q.only
         ? [q.model]
         : [q.model, ...CHAIN[q.task].filter((m) => m !== q.model)];
@@ -281,8 +293,14 @@ export function freeGemini(apiKey: string, tools: Tools = BROWSER) {
       try {
         response = await send(model, q);
         payload = await response.json().catch(() => null);
-      } catch {
-        // no answer: the network, or a reply that took too long
+      } catch (e) {
+        if ((e as Error | null)?.name === "AbortError") {
+          last = "Gemini trả lời quá lâu, hãy thử lại sau ít phút.";
+          unusable.add(model);
+          change(model, (u) => ({ ...u, coolUntil: tools.now() + SLOW_MS }));
+          continue;
+        }
+        // no answer: the network
         if (++lost >= 3)
           throw new Error("Không nối được tới Gemini, hãy kiểm tra mạng rồi thử lại.");
         await pause(4000 * lost, q, "Mạng chập chờn, đang thử lại");

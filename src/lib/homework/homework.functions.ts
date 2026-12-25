@@ -3,6 +3,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireOwner } from "@/lib/owner-middleware";
 import { gameQuestionSchema } from "@/lib/slides/game";
+import { recordSchema, type AiData } from "./ai-mark";
 import { MAX_HW_QUESTIONS, MAX_PHOTO_BYTES, SHOW_KEY } from "./homework";
 import type {
   HwResultRow,
@@ -113,6 +114,24 @@ export const markHomework = createServerFn({ method: "POST" })
   .handler(async ({ data, context }): Promise<{ ok: true }> => {
     const m = await import("./homework.server");
     await m.markHomework(context.userId, data);
+    return { ok: true };
+  });
+
+/** "Báo cáo bài tập": texts, keys and photos for the teacher's browser, and what came of it. */
+export const homeworkForAi = createServerFn({ method: "POST" })
+  .middleware([requireOwner])
+  .inputValidator(z.object({ id: uuid }))
+  .handler(async ({ data, context }): Promise<AiData> => {
+    const m = await import("./homework.server");
+    return m.homeworkForAi(context.userId, data.id);
+  });
+
+export const saveHomeworkAi = createServerFn({ method: "POST" })
+  .middleware([requireOwner])
+  .inputValidator(z.object({ id: uuid, record: recordSchema }))
+  .handler(async ({ data, context }): Promise<{ ok: true }> => {
+    const m = await import("./homework.server");
+    await m.saveAiRecord(context.userId, data.id, data.record);
     return { ok: true };
   });
 

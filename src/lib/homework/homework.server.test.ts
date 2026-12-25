@@ -27,6 +27,13 @@ vi.mock("@/integrations/supabase/client.server", () => ({
   },
 }));
 
+const kept = new Map<string, unknown>();
+vi.mock("@/lib/kept/kept.server", () => ({
+  readKept: async (p: string) => kept.get(p) ?? null,
+  writeKept: async (p: string, v: unknown) => void kept.set(p, v),
+  dropKept: async (l: string[]) => l.forEach((p) => kept.delete(p)),
+}));
+
 const m = await import("./homework.server");
 
 const OWNER = "aaaaaaaa-0000-4000-8000-000000000000";
@@ -177,5 +184,41 @@ describe("homework", () => {
     await m.deleteHomework(OWNER, id);
     expect(stored.size).toBe(0);
     expect(db.rows("hw_assignments")).toHaveLength(0);
+  });
+
+  it("gives the report what each student did, and keeps the AI's record from students", async () => {
+    const id = await m.saveHomework(OWNER, input());
+    await m.saveMyAnswer(S1, { id, questionId: "q1", answer: "B" });
+    const p = await m.addMyPhoto(S1, { id, questionId: "q3", dataUrl: PHOTO });
+    const d = await m.homeworkForAi(OWNER, id);
+    expect(d.questions["q1"]).toMatchObject({ label: "Câu 1", key: "B" });
+    expect(d.questions["q3"]).toMatchObject({ key: "", text: "Chứng minh rằng …" });
+    expect(d.students[0]!.items).toEqual([
+      { questionId: "q1", ref: "q1", share: 1, answered: true },
+      { questionId: "q2", ref: "q2", share: 0, answered: false },
+      { questionId: "q3", ref: "q3", share: null, answered: true },
+    ]);
+    expect(d.photos).toMatchObject([{ id: p.id, studentId: S1.id, questionId: "q3" }]);
+    const judged = {
+      verdict: "wrong" as const,
+      share: 0,
+      read: "x",
+      result: "",
+      note: "BÍ MẬT CỦA AI",
+      unclear: "",
+      from: "1",
+      by: "gemini-3.6-flash" as const,
+    };
+    await m.saveAiRecord(OWNER, id, { ...d.record, judged: { [S1.id]: { q3: judged } } });
+    expect((await m.homeworkWork(OWNER, id, S1.id)).items[2]!.ai).toEqual(judged);
+    expect(JSON.stringify(await m.openMyHomework(S1, id))).not.toContain("BÍ MẬT");
+    await expect(m.homeworkForAi(OTHER, id)).rejects.toThrow();
+    await expect(m.saveAiRecord(OTHER, id, d.record)).rejects.toThrow();
+    // whole = everything answered
+    expect((await m.listHomework(OWNER))[0]).toMatchObject({ started: 1, finished: 0 });
+    await m.saveMyAnswer(S1, { id, questionId: "q2", answer: "DDSS" });
+    expect((await m.listHomework(OWNER))[0]).toMatchObject({ started: 1, finished: 1 });
+    await m.deleteHomework(OWNER, id);
+    expect(kept.size).toBe(0);
   });
 });
