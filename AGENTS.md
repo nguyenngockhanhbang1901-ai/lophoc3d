@@ -187,3 +187,9 @@ use the editor.
 - "Dùng bài này" tạo bản riêng (id mới) trong `lessons`; bài mẫu chỉ sửa trong mã nguồn. Không đổi số bài `=== n`.
 - Mỗi ví dụ phải có bài luyện tập `@bai` ngay sau. Dòng `%` là phép tính kiểm lại đáp án, web bỏ qua; đổi số trong câu thì đổi cả dòng `%`.
 - Dòng lời giải có dấu `=` không tự xuống dòng: ở slide có hình, viết tiếp bằng dòng bắt đầu bằng `=`.
+
+## PDF sang Word, đọc trên máy (26/12/2026)
+
+- `components/doctools/pdf-marks.ts` lấy chữ (khung mực thật), nét kẻ, hình từ danh sách lệnh vẽ của pdf.js; `lib/pdfword/rebuild.ts` (thuần) dựng lại LaTeX từ vị trí, từ trong ra ngoài; `signs.ts` là bảng mã phông Symbol, MT Extra, TCVN3. Không gọi AI, không gửi file đi.
+- Mỗi chữ phải về đúng một chỗ: `lost` đếm chữ còn sót, `unknown` đếm kí hiệu PDF không ghi tên. Sửa rebuild.ts thì chạy rebuild.test.ts.
+- MathType: file Equation đi qua `docconv/convert.ts`.
