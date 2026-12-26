@@ -13,6 +13,8 @@ import {
   Lightbulb,
   LineChart,
   ClipboardCheck,
+  ClipboardList,
+  Wallet,
   BookMarked,
   Database,
   FileBarChart,
@@ -82,6 +84,8 @@ export type TeacherNavKey =
   | "gradebook"
   | "hr-overview"
   | "hr-profiles"
+  | "hr-info"
+  | "hr-fees"
   | "hr-attendance"
   | "hr-seats"
   | "hr-stats"
@@ -132,6 +136,13 @@ const GROUPS: { title?: string; items: Item[] }[] = [
     items: [
       { key: "hr-overview", label: "Lớp chủ nhiệm", icon: LayoutDashboard, href: "/chu-nhiem" },
       { key: "hr-profiles", label: "Hồ sơ học sinh", icon: Contact, href: "/chu-nhiem/ho-so" },
+      {
+        key: "hr-info",
+        label: "Thu thập thông tin",
+        icon: ClipboardList,
+        href: "/chu-nhiem/thong-tin",
+      },
+      { key: "hr-fees", label: "Thu chi", icon: Wallet, href: "/chu-nhiem/thu-chi" },
       {
         key: "hr-attendance",
         label: "Điểm danh",

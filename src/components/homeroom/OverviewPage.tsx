@@ -12,6 +12,8 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { attendanceData, type AttendanceData } from "@/lib/homeroom/homeroom.functions";
+import { careSummary } from "@/lib/homeroom/care.functions";
+import { vnd } from "@/lib/homeroom/fees";
 import {
   classBooks,
   listIncidents,
@@ -38,6 +40,19 @@ import { errorText, type HomeroomContext } from "./HomeroomFrame";
 export function OverviewPage({ cls }: HomeroomContext) {
   const load = useServerFn(attendanceData);
   const today = vnToday();
+  const summary = useServerFn(careSummary);
+  const [care, setCare] = useState<Awaited<ReturnType<typeof careSummary>> | null>(null);
+  useEffect(() => {
+    let stop = false;
+    setCare(null);
+    summary({ data: { classId: cls.id } }).then(
+      (r) => !stop && setCare(r),
+      () => undefined,
+    );
+    return () => {
+      stop = true;
+    };
+  }, [summary, cls.id]);
   const contacts = useServerFn(listParentContacts);
   const books = useServerFn(classBooks);
   const incidentsFn = useServerFn(listIncidents);
@@ -201,6 +216,23 @@ export function OverviewPage({ cls }: HomeroomContext) {
                     : `có ${a.count} buổi nghỉ không phép trong tháng này.`}
                 </Todo>
               ))}
+              {care?.owing ? (
+                <Todo tone={care.late ? "alert" : "warn"}>
+                  <b>{care.owing} em</b> còn thiếu khoản đóng, tổng {vnd(care.left)}
+                  {care.late ? `, ${care.late} em đã quá hạn` : ""}.{" "}
+                  <Link to="/chu-nhiem/thu-chi" className="text-primary underline">
+                    Xem danh sách
+                  </Link>
+                </Todo>
+              ) : null}
+              {care?.info ? (
+                <Todo tone="warn">
+                  <b>{care.info} em</b> chưa nhập đủ thông tin cá nhân.{" "}
+                  <Link to="/chu-nhiem/thong-tin" className="text-primary underline">
+                    Xem và nhắc
+                  </Link>
+                </Todo>
+              ) : null}
               {!lastWeekLocked ? (
                 <Todo tone="info">
                   Chưa chốt xếp loại thi đua tuần trước.{" "}
@@ -266,6 +298,8 @@ export function OverviewPage({ cls }: HomeroomContext) {
               ) : null}
               {(isSchoolDay(today) ? view.takenToday : true) &&
               !view.alerts.length &&
+              !care?.owing &&
+              !care?.info &&
               !view.noGender ? (
                 <li className="flex items-center gap-2 text-emerald-700">
                   <CheckCircle2 className="h-4 w-4" /> Không có việc nào cần xử lý.

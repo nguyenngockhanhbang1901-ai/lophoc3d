@@ -14,6 +14,7 @@ import {
   ListTodo,
   LogOut,
   Settings,
+  IdCard,
   SquareCheck,
   NotebookPen,
 } from "lucide-react";
@@ -39,6 +40,8 @@ import {
 } from "@/lib/exam/attempt.functions";
 import type { HistoryEntry } from "@/lib/exam/review.server";
 import { formatPoints } from "@/lib/exam/matrix";
+import { myInfo } from "@/lib/homeroom/care.functions";
+import type { MyInfoData } from "@/components/homeroom/MyInfo";
 import { readStudentToken, writeStudentToken } from "@/lib/exam/student-token";
 import { getDeviceId } from "@/lib/exam/device-id";
 import { LoginScreen } from "@/components/site/LoginScreen";
@@ -86,6 +89,10 @@ const StudentHomeworkList = lazyPart(
   () => import("@/components/homework/StudentHomework"),
   (m) => m.StudentHomeworkList,
 );
+const MyInfo = lazyPart(
+  () => import("@/components/homeroom/MyInfo"),
+  (m) => m.MyInfo,
+);
 const StudyHome = lazyPart(
   () => import("../study/StudyHome"),
   (m) => m.StudyHome,
@@ -108,6 +115,7 @@ const TABS = [
   "cards",
   "history",
   "notices",
+  "info",
   "me",
 ];
 function firstTab(): string {
@@ -154,6 +162,7 @@ function Portal() {
   const [profile, setProfile] = useState<StudentProfile | null>(null);
   const [openAssignment, setOpenAssignment] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
+  const [info, setInfo] = useState<MyInfoData | null | undefined>(undefined);
   const loadNotices = useServerFn(myNotices);
   const markRead = useServerFn(readNotices);
   const [notices, setNotices] = useState<Notice[] | null>(null);
@@ -169,6 +178,7 @@ function Portal() {
     writeToken("");
     setToken("");
     setProfile(null);
+    setInfo(undefined);
     setNotice(why);
   }, []);
 
@@ -241,6 +251,20 @@ function Portal() {
       window.clearInterval(t);
     };
   }, [signedIn, token, loadNotices]);
+  // what the homeroom teacher asks for; no form, no tab
+  const loadInfo = useServerFn(myInfo);
+  useEffect(() => {
+    if (!signedIn || !token) return;
+    let stop = false;
+    loadInfo({ data: { token } }).then(
+      (r) => !stop && setInfo(r),
+      () => !stop && setInfo((x) => x ?? null),
+    );
+    return () => {
+      stop = true;
+    };
+  }, [signedIn, token, loadInfo]);
+  const lacks = info?.open ? info.missing.length : 0;
   // opening the tab marks the stored notices as read (reminders stay until acted on)
   useEffect(() => {
     if (!noticesSeen || !token) return;
@@ -316,6 +340,7 @@ function Portal() {
     { key: "cards", label: "Thẻ công thức", icon: Layers, badge: 0 },
     { key: "history", label: "Kết quả học tập", icon: BarChart3, badge: 0 },
     { key: "notices", label: "Thông báo", icon: Bell, badge: unread },
+    ...(info ? [{ key: "info", label: "Thông tin cá nhân", icon: IdCard, badge: lacks }] : []),
     { key: "me", label: "Cài đặt", icon: Settings, badge: 0 },
   ];
   const current = nav.find((n) => n.key === tab) ?? nav[0]!;
@@ -416,7 +441,30 @@ function Portal() {
               Còn {leftovers} bài đang gửi về máy chủ. Em giữ trang này mở khi có mạng để gửi xong.
             </p>
           )}
+          {lacks > 0 && tab === "home" && (
+            <button
+              type="button"
+              className="mb-4 flex w-full items-center gap-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-left text-sm text-amber-900"
+              onClick={() => pick("info")}
+            >
+              <IdCard className="h-5 w-5 shrink-0" />
+              <span className="flex-1">
+                Thầy cô chủ nhiệm cần em bổ sung {lacks} thông tin cá nhân.
+              </span>
+              <b className="whitespace-nowrap">Nhập ngay</b>
+            </button>
+          )}
           <Suspense fallback={LOADING}>
+            {tab === "info" &&
+              (info ? (
+                <MyInfo token={token} info={info} onSaved={setInfo} />
+              ) : (
+                <p className="text-muted-foreground">
+                  {info === undefined
+                    ? "Đang tải…"
+                    : "Thầy cô chủ nhiệm chưa yêu cầu nhập thông tin."}
+                </p>
+              ))}
             {tab === "home" && (
               <Overview
                 token={token}

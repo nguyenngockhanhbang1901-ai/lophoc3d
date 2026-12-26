@@ -46,6 +46,8 @@ import { Route as ChuNhiemHoSoRouteImport } from './routes/chu-nhiem.ho-so'
 import { Route as ChuNhiemPhuHuynhRouteImport } from './routes/chu-nhiem.phu-huynh'
 import { Route as ChuNhiemSoDoChoNgoiRouteImport } from './routes/chu-nhiem.so-do-cho-ngoi'
 import { Route as ChuNhiemThiDuaRouteImport } from './routes/chu-nhiem.thi-dua'
+import { Route as ChuNhiemThongTinRouteImport } from './routes/chu-nhiem.thong-tin'
+import { Route as ChuNhiemThuChiRouteImport } from './routes/chu-nhiem.thu-chi'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -232,6 +234,16 @@ const ChuNhiemThiDuaRoute = ChuNhiemThiDuaRouteImport.update({
   path: '/chu-nhiem/thi-dua',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ChuNhiemThongTinRoute = ChuNhiemThongTinRouteImport.update({
+  id: '/chu-nhiem/thong-tin',
+  path: '/chu-nhiem/thong-tin',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ChuNhiemThuChiRoute = ChuNhiemThuChiRouteImport.update({
+  id: '/chu-nhiem/thu-chi',
+  path: '/chu-nhiem/thu-chi',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -270,6 +282,8 @@ export interface FileRoutesByFullPath {
   '/chu-nhiem/phu-huynh': typeof ChuNhiemPhuHuynhRoute
   '/chu-nhiem/so-do-cho-ngoi': typeof ChuNhiemSoDoChoNgoiRoute
   '/chu-nhiem/thi-dua': typeof ChuNhiemThiDuaRoute
+  '/chu-nhiem/thong-tin': typeof ChuNhiemThongTinRoute
+  '/chu-nhiem/thu-chi': typeof ChuNhiemThuChiRoute
   '/chu-nhiem/': typeof ChuNhiemIndexRoute
 }
 export interface FileRoutesByTo {
@@ -309,6 +323,8 @@ export interface FileRoutesByTo {
   '/chu-nhiem/phu-huynh': typeof ChuNhiemPhuHuynhRoute
   '/chu-nhiem/so-do-cho-ngoi': typeof ChuNhiemSoDoChoNgoiRoute
   '/chu-nhiem/thi-dua': typeof ChuNhiemThiDuaRoute
+  '/chu-nhiem/thong-tin': typeof ChuNhiemThongTinRoute
+  '/chu-nhiem/thu-chi': typeof ChuNhiemThuChiRoute
   '/chu-nhiem': typeof ChuNhiemIndexRoute
 }
 export interface FileRoutesById {
@@ -349,6 +365,8 @@ export interface FileRoutesById {
   '/chu-nhiem/phu-huynh': typeof ChuNhiemPhuHuynhRoute
   '/chu-nhiem/so-do-cho-ngoi': typeof ChuNhiemSoDoChoNgoiRoute
   '/chu-nhiem/thi-dua': typeof ChuNhiemThiDuaRoute
+  '/chu-nhiem/thong-tin': typeof ChuNhiemThongTinRoute
+  '/chu-nhiem/thu-chi': typeof ChuNhiemThuChiRoute
   '/chu-nhiem/': typeof ChuNhiemIndexRoute
 }
 export interface FileRouteTypes {
@@ -390,6 +408,8 @@ export interface FileRouteTypes {
     | '/chu-nhiem/phu-huynh'
     | '/chu-nhiem/so-do-cho-ngoi'
     | '/chu-nhiem/thi-dua'
+    | '/chu-nhiem/thong-tin'
+    | '/chu-nhiem/thu-chi'
     | '/chu-nhiem/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -429,6 +449,8 @@ export interface FileRouteTypes {
     | '/chu-nhiem/phu-huynh'
     | '/chu-nhiem/so-do-cho-ngoi'
     | '/chu-nhiem/thi-dua'
+    | '/chu-nhiem/thong-tin'
+    | '/chu-nhiem/thu-chi'
     | '/chu-nhiem'
   id:
     | '__root__'
@@ -468,6 +490,8 @@ export interface FileRouteTypes {
     | '/chu-nhiem/phu-huynh'
     | '/chu-nhiem/so-do-cho-ngoi'
     | '/chu-nhiem/thi-dua'
+    | '/chu-nhiem/thong-tin'
+    | '/chu-nhiem/thu-chi'
     | '/chu-nhiem/'
   fileRoutesById: FileRoutesById
 }
@@ -508,6 +532,8 @@ export interface RootRouteChildren {
   ChuNhiemPhuHuynhRoute: typeof ChuNhiemPhuHuynhRoute
   ChuNhiemSoDoChoNgoiRoute: typeof ChuNhiemSoDoChoNgoiRoute
   ChuNhiemThiDuaRoute: typeof ChuNhiemThiDuaRoute
+  ChuNhiemThongTinRoute: typeof ChuNhiemThongTinRoute
+  ChuNhiemThuChiRoute: typeof ChuNhiemThuChiRoute
   ChuNhiemIndexRoute: typeof ChuNhiemIndexRoute
 }
 
@@ -772,6 +798,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ChuNhiemThiDuaRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/chu-nhiem/thong-tin': {
+      id: '/chu-nhiem/thong-tin'
+      path: '/chu-nhiem/thong-tin'
+      fullPath: '/chu-nhiem/thong-tin'
+      preLoaderRoute: typeof ChuNhiemThongTinRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/chu-nhiem/thu-chi': {
+      id: '/chu-nhiem/thu-chi'
+      path: '/chu-nhiem/thu-chi'
+      fullPath: '/chu-nhiem/thu-chi'
+      preLoaderRoute: typeof ChuNhiemThuChiRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -812,6 +852,8 @@ const rootRouteChildren: RootRouteChildren = {
   ChuNhiemPhuHuynhRoute: ChuNhiemPhuHuynhRoute,
   ChuNhiemSoDoChoNgoiRoute: ChuNhiemSoDoChoNgoiRoute,
   ChuNhiemThiDuaRoute: ChuNhiemThiDuaRoute,
+  ChuNhiemThongTinRoute: ChuNhiemThongTinRoute,
+  ChuNhiemThuChiRoute: ChuNhiemThuChiRoute,
   ChuNhiemIndexRoute: ChuNhiemIndexRoute,
 }
 export const routeTree = rootRouteImport

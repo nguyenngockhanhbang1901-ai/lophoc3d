@@ -1,6 +1,6 @@
 // "Sơ đồ chỗ ngồi": the class as it sits. A tap on a seat takes the roll or records a plus or a
 // minus; "Đổi chỗ" moves students; "Chia chỗ" shares the class out again.
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import {
@@ -17,6 +17,7 @@ import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { TeacherShell } from "@/components/site/TeacherShell";
 import { useTeacher } from "@/components/slides/use-teacher";
+import { useBehind } from "@/components/gradebook/use-behind";
 import { recordBehavior, undoBehavior } from "@/lib/gradebook/gradebook.functions";
 import { formatNumber, labelOf, type BehaviorKind } from "@/lib/gradebook/scores";
 import {
@@ -145,6 +146,9 @@ export function Seating({ classId, name }: { classId: string; name: string }) {
   const mark = useServerFn(markSeat);
   const record = useServerFn(recordBehavior);
   const undo = useServerFn(undoBehavior);
+  const { later } = useBehind();
+  /** ids given here, and the ones the server gave for them ("" = it never got there) */
+  const real = useRef(new Map<string, string>());
   const day = vnToday();
   const [data, setData] = useState<SeatingData | null>(null);
   const [plan, setPlan] = useState<SeatPlan | null>(null);
@@ -240,23 +244,37 @@ export function Seating({ classId, name }: { classId: string; name: string }) {
           }
         : d,
     );
-  async function add(studentId: string, kind: BehaviorKind) {
+  // shown at once, sent behind it
+  function add(studentId: string, kind: BehaviorKind) {
+    const id = `cho-${crypto.randomUUID()}`;
     setError("");
-    try {
-      const e = await record({ data: { classId, studentId, kind, subject, day, note: "" } });
-      setEvents((l) => [...l, { id: e.id, studentId, kind }]);
-    } catch (e) {
-      setError(errorText(e));
-    }
+    setEvents((l) => [...l, { id, studentId, kind }]);
+    later(studentId, async () => {
+      try {
+        const e = await record({ data: { classId, studentId, kind, subject, day, note: "" } });
+        real.current.set(id, e.id);
+        setEvents((l) => l.map((x) => (x.id === id ? { ...x, id: e.id } : x)));
+      } catch (e) {
+        real.current.set(id, "");
+        setEvents((l) => l.filter((x) => x.id !== id));
+        setError(`Chưa ghi được cho ${byId.get(studentId)?.fullName ?? "em này"}. ${errorText(e)}`);
+      }
+    });
   }
-  async function takeBack(id: string) {
+  function takeBack(ev: SeatingData["subjects"][number]["events"][number]) {
     setError("");
-    try {
-      await undo({ data: { id } });
-      setEvents((l) => l.filter((e) => e.id !== id));
-    } catch (e) {
-      setError(errorText(e));
-    }
+    setEvents((l) => l.filter((x) => x.id !== ev.id));
+    later(ev.studentId, async () => {
+      const id = real.current.get(ev.id) ?? ev.id;
+      if (!id) return;
+      setEvents((l) => l.filter((x) => x.id !== id));
+      try {
+        await undo({ data: { id } });
+      } catch (e) {
+        setEvents((l) => [...l, { ...ev, id }]);
+        setError(errorText(e));
+      }
+    });
   }
 
   if (!data || !plan || !session)
@@ -555,7 +573,7 @@ export function Seating({ classId, name }: { classId: string; name: string }) {
                                 ? "border-emerald-300 text-emerald-800"
                                 : "border-red-300 text-red-800"
                             }
-                            onClick={() => void add(student.id, i.kind)}
+                            onClick={() => add(student.id, i.kind)}
                           >
                             {i.label} {i.points > 0 ? "+" : "−"}
                             {formatNumber(Math.abs(i.points))}
@@ -573,7 +591,7 @@ export function Seating({ classId, name }: { classId: string; name: string }) {
                         .map((e) => (
                           <li key={e.id} className="flex items-center gap-2">
                             <span className="flex-1">{labelOf(e.kind, book.items)}</span>
-                            <Button size="sm" variant="ghost" onClick={() => void takeBack(e.id)}>
+                            <Button size="sm" variant="ghost" onClick={() => takeBack(e)}>
                               <Undo2 /> Bỏ
                             </Button>
                           </li>

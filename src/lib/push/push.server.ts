@@ -62,7 +62,7 @@ export interface PushMessage {
   /** a newer notice with the same tag takes the place of the older one */
   tag: string;
   /** what opens on a tap: a tab of the student page */
-  tab?: "assigned" | "homework" | "history" | "notices" | "home";
+  tab?: "assigned" | "info" | "homework" | "history" | "notices" | "home";
 }
 
 async function send(

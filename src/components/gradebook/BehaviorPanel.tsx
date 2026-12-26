@@ -1,6 +1,6 @@
 // "Ghi nhận trong tiết": one tap per event (phát biểu, lên bảng, không làm bài…), with today's
 // counts per student and an undo for the last tap. Records feed the bonus suggestion.
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -25,6 +25,7 @@ import { displayDay, vnToday, weekdayName } from "@/lib/homeroom/periods";
 import { byGivenName, isActive, type StudentStatus } from "@/lib/homeroom/profiles";
 import { errorText } from "./files";
 import { matchesName } from "./ScoreGrid";
+import { useBehind } from "./use-behind";
 
 const SHORT: Record<BuiltInKind, string> = {
   phat_bieu: "Phát biểu",
@@ -73,9 +74,21 @@ export function BehaviorPanel({
     [roster, query],
   );
 
+  const { waiting, later } = useBehind(() => onRecorded?.());
+  const shown = useRef("");
+  shown.current = `${classId}|${subject}|${day}`;
+  /** a load that ran while taps were on their way may lack them */
+  const stale = useRef(false);
+  /** ids given here, and the ones the server gave for them ("" = it never got there) */
+  const real = useRef(new Map<string, string>());
+  const pending = useRef(0);
+  pending.current = waiting;
   const fetchDay = useCallback(async () => {
+    stale.current = pending.current > 0;
     try {
-      setEvents(await load({ data: { classId, subject, day } }));
+      const rows = await load({ data: { classId, subject, day } });
+      if (shown.current !== `${classId}|${subject}|${day}`) return;
+      setEvents(rows);
       setError("");
     } catch (e) {
       setError(errorText(e));
@@ -84,6 +97,11 @@ export function BehaviorPanel({
   useEffect(() => {
     void fetchDay();
   }, [fetchDay]);
+  useEffect(() => {
+    if (waiting || !stale.current) return;
+    stale.current = false;
+    void fetchDay();
+  }, [waiting, fetchDay]);
 
   const counts = useMemo(() => {
     const m = new Map<string, Partial<Record<BehaviorKind, number>>>();
@@ -95,30 +113,76 @@ export function BehaviorPanel({
     return m;
   }, [events]);
 
-  async function tap(studentId: string, name: string, kind: BehaviorKind) {
-    try {
-      const ev = await record({ data: { classId, studentId, kind, subject, day } });
-      setEvents((x) => [...x, ev]);
-      setLast({ ...ev, name });
-      onRecorded?.();
-    } catch (e) {
-      setError(errorText(e));
-    }
+  const draft = (studentId: string, kind: BehaviorKind): BehaviorEvent => ({
+    id: `cho-${crypto.randomUUID()}`,
+    studentId,
+    kind,
+    createdAt: new Date().toISOString(),
+  });
+  const failed = (name: string, e: unknown) => {
+    setError(`Chưa ghi được cho ${name}, hãy bấm lại. ${errorText(e)}`);
+    stale.current = true;
+  };
+
+  // the mark shows at once; the server is told behind it, one student's taps in their order
+  function tap(studentId: string, name: string, kind: BehaviorKind) {
+    const ev = draft(studentId, kind);
+    setEvents((x) => [...x, ev]);
+    setLast({ ...ev, name });
+    setError("");
+    later(studentId, async () => {
+      try {
+        const got = await record({ data: { classId, studentId, kind, subject, day } });
+        real.current.set(ev.id, got.id);
+        setEvents((x) => x.map((e) => (e.id === ev.id ? got : e)));
+        setLast((l) => (l?.id === ev.id ? { ...got, name } : l));
+      } catch (e) {
+        real.current.set(ev.id, "");
+        setEvents((x) => x.filter((y) => y.id !== ev.id));
+        setLast((l) => (l?.id === ev.id ? null : l));
+        failed(name, e);
+      }
+    });
   }
 
-  async function typeCount(studentId: string, kind: BehaviorKind, count: number) {
-    try {
-      const rows = await setCount({ data: { classId, studentId, kind, subject, day, count } });
-      setEvents((x) => [
-        ...x.filter((e) => !(e.studentId === studentId && e.kind === kind)),
-        ...rows,
-      ]);
-      setLast((l) => (l && rows.some((r) => r.id === l.id) ? l : null));
-      onRecorded?.();
-    } catch (e) {
-      setError(errorText(e));
-      void fetchDay();
-    }
+  function takeBack(ev: BehaviorEvent & { name: string }) {
+    setLast(null);
+    setEvents((x) => x.filter((e) => e.id !== ev.id));
+    later(ev.studentId, async () => {
+      const id = real.current.get(ev.id) ?? ev.id;
+      if (!id) return;
+      // it may have come back under its real id meanwhile
+      setEvents((x) => x.filter((e) => e.id !== id));
+      try {
+        await undo({ data: { id } });
+      } catch (e) {
+        failed(ev.name, e);
+      }
+    });
+  }
+
+  function typeCount(studentId: string, name: string, kind: BehaviorKind, count: number) {
+    const mine = (e: BehaviorEvent) => e.studentId === studentId && e.kind === kind;
+    const drafts = Array.from({ length: count }, () => draft(studentId, kind));
+    const own = new Set(drafts.map((d) => d.id));
+    const here = shown.current;
+    setEvents((x) => [...x.filter((e) => !mine(e)), ...drafts]);
+    setLast(null);
+    setError("");
+    later(studentId, async () => {
+      try {
+        const rows = await setCount({ data: { classId, studentId, kind, subject, day, count } });
+        if (shown.current !== here) return;
+        // taps made after the number was typed are still on their way
+        setEvents((x) => [
+          ...x.filter((e) => !mine(e) || (e.id.startsWith("cho-") && !own.has(e.id))),
+          ...rows,
+        ]);
+      } catch (e) {
+        setEvents((x) => x.filter((y) => !own.has(y.id)));
+        failed(name, e);
+      }
+    });
   }
 
   return (
@@ -133,6 +197,7 @@ export function BehaviorPanel({
         />
         <span className="text-sm text-muted-foreground">
           {weekdayName(day)}, {displayDay(day)} · môn {subject} · {events.length} lượt ghi nhận
+          {waiting ? " · đang lưu" : ""}
         </span>
       </div>
       <p className="text-xs text-muted-foreground">
@@ -162,7 +227,7 @@ export function BehaviorPanel({
                         type="button"
                         aria-label={`${i.label} – ${s.fullName}`}
                         className={`px-2 py-1 ${isGood(k) ? "hover:bg-emerald-50" : "hover:bg-red-50"}`}
-                        onClick={() => void tap(s.id, s.fullName, k)}
+                        onClick={() => tap(s.id, s.fullName, k)}
                       >
                         {buttonText({ kind: k, ...i })}
                       </button>
@@ -170,7 +235,7 @@ export function BehaviorPanel({
                         value={c[k] ?? 0}
                         label={`Số lần ${i.label} – ${s.fullName}`}
                         positive={isGood(k)}
-                        onSet={(n) => void typeCount(s.id, k, n)}
+                        onSet={(n) => typeCount(s.id, s.fullName, k, n)}
                       />
                     </div>
                   ))}
@@ -185,20 +250,7 @@ export function BehaviorPanel({
             <span className="flex-1">
               Đã ghi: <b>{last.name}</b> – {labelOf(last.kind, items)}
             </span>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => {
-                const id = last.id;
-                setLast(null);
-                void undo({ data: { id } })
-                  .then(() => {
-                    setEvents((x) => x.filter((e) => e.id !== id));
-                    onRecorded?.();
-                  })
-                  .catch((e) => setError(errorText(e)));
-              }}
-            >
+            <Button size="sm" variant="outline" onClick={() => takeBack(last)}>
               <Undo2 /> Hoàn tác
             </Button>
           </div>

@@ -51,6 +51,7 @@ export function NameCaller({
     setWho([]);
     setGroups(null);
     setSaved({});
+    turn.current++;
   }, [classId]);
   const setPlan = useRef(n.setPlan);
   setPlan.current = n.setPlan;
@@ -79,11 +80,14 @@ export function NameCaller({
       end();
     }, 70);
   };
+  /** counts the calls: a tick belongs to the call it was made in */
+  const turn = useRef(0);
   const call = () => {
     if (!present?.length || rolling) return;
     const r = pickNames(present, plan, n.called, n.hints);
     setGroups(null);
     setSaved({});
+    turn.current++;
     setError("");
     roll(r.who.length, () => {
       setWho(r.who);
@@ -107,31 +111,39 @@ export function NameCaller({
     setGroups(splitGroups(present, size, plan.kind === "mix" ? n.hints.means : null));
   };
   const subject = subjects.find((b) => b.classId === classId)?.subject;
+  // the button turns at once; what the book has follows, one step at a time for each student
+  const booked = useRef(new Map<string, string>());
+  const wanted = useRef(new Map<string, boolean>());
+  const working = useRef(new Set<string>());
   const speak = async (p: Person) => {
     if (!subject) return;
-    const had = saved[p.id];
-    if (had === "…") return;
-    setSaved((s) => ({ ...s, [p.id]: "…" }));
+    const round = turn.current;
+    const key = `${round}|${p.id}`;
+    const on = !wanted.current.get(key);
+    wanted.current.set(key, on);
+    setSaved((s) => ({ ...s, [p.id]: on ? "1" : "" }));
+    if (working.current.has(key)) return;
+    working.current.add(key);
     try {
-      if (had) await undo({ data: { id: had } });
-      const id = had
-        ? ""
-        : (
-            await record({
-              data: {
-                classId,
-                studentId: p.id,
-                kind: "phat_bieu",
-                subject,
-                day: today(),
-                note: "",
-              },
-            })
-          ).id;
-      setSaved((s) => ({ ...s, [p.id]: id }));
+      while (!!booked.current.get(key) !== !!wanted.current.get(key)) {
+        const had = booked.current.get(key);
+        if (had) {
+          await undo({ data: { id: had } });
+          booked.current.delete(key);
+        } else {
+          const ev = await record({
+            data: { classId, studentId: p.id, kind: "phat_bieu", subject, day: today(), note: "" },
+          });
+          booked.current.set(key, ev.id);
+        }
+      }
     } catch (e) {
-      setSaved((s) => ({ ...s, [p.id]: had ?? "" }));
+      const has = !!booked.current.get(key);
+      wanted.current.set(key, has);
+      if (turn.current === round) setSaved((s) => ({ ...s, [p.id]: has ? "1" : "" }));
       fail(e);
+    } finally {
+      working.current.delete(key);
     }
   };
   const shown = rolling ?? who.map((p) => p.name);
@@ -229,7 +241,6 @@ export function NameCaller({
                   <button
                     type="button"
                     aria-pressed={!!saved[p.id]}
-                    disabled={saved[p.id] === "…"}
                     title={saved[p.id] ? "Bỏ ghi phát biểu" : "Ghi phát biểu vào sổ"}
                     onClick={() => void speak(p)}
                   >
