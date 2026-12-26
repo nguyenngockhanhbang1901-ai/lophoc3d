@@ -1,6 +1,8 @@
-// "PDF sang Word": Gemini copies each page as LaTeX, a second one looks for mistakes, the words are
-// compared with those inside the PDF, figures are cut out of the page, and the result is a Word
-// file with real Equations. Pages go only to Google, with the teacher's own key.
+// "PDF sang Word", in two ways. On this computer: letters and strokes are taken out of the PDF and
+// the formulas put together from where they stand (rebuild.ts), nothing leaves the browser. With
+// Gemini, for scans and photos: it copies each page as LaTeX, a second one looks for mistakes.
+// Either way the words are compared with those inside the PDF, figures are cut out of the page, and
+// the result is a Word file with Equations or MathType formulas.
 import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -48,6 +50,10 @@ import { openPdf, openPhotos, type Source, type SourcePage } from "./pdf-source"
 
 const DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 const MAX_PAGES = 40;
+const MAX_LOCAL = 200;
+/** Fewer letters than this on a page: it is a picture. */
+const FEW = 25;
+type Way = "local" | "ai";
 const message = (e: unknown) => (e instanceof Error ? e.message : "Có lỗi, hãy thử lại");
 
 interface Page {
@@ -61,6 +67,10 @@ interface Page {
   shots: Map<string, string>;
   /** a figure the reader passed over, put at the end of the page */
   added: number;
+  /** read on this computer: signs the PDF does not name, letters without a place */
+  unknown: number;
+  lost: number;
+  local: boolean;
   by?: FreeModel;
   proofBy?: FreeModel;
   fixes: Fix[];
@@ -72,6 +82,9 @@ const newPage = (n: number): Page => ({
   boxes: new Map(),
   shots: new Map(),
   added: 0,
+  unknown: 0,
+  lost: 0,
+  local: false,
   fixes: [],
 });
 
@@ -86,7 +99,8 @@ function lookAt(p: Page): Look {
   const blocks = blocksOf(p.tex);
   return {
     blocks,
-    doubts: p.source?.text ? compareWords(p.source.text, blockText(blocks)) : null,
+    // read on this computer every letter is followed to its place, so there is nothing to compare
+    doubts: p.source?.text && !p.local ? compareWords(p.source.text, blockText(blocks)) : null,
     broken: brokenFormulas(blocks),
     empty: emptyOptions(blocks),
   };
@@ -99,6 +113,8 @@ export function PdfToWord() {
   const [source, setSource] = useState<Source | null>(null);
   const [range, setRange] = useState("");
   const [model, setModel] = useState<FreeModel | null>(null);
+  const [way, setWay] = useState<Way>("local");
+  const [to, setTo] = useState<"equation" | "mathtype">("equation");
   const [proof, setProof] = useState(true);
   const [pages, setPages] = useState<Page[]>([]);
   const [status, setStatus] = useState<Record<"read" | "proof", string>>({ read: "", proof: "" });
@@ -136,7 +152,9 @@ export function PdfToWord() {
       source?.close();
       release(pages);
       setPages([]);
-      setRange(next.pages > MAX_PAGES ? `1-${MAX_PAGES}` : "");
+      setRange("");
+      // photos have no letters to take out
+      if (!pdf) setWay("ai");
       setSource(next);
     } catch (e) {
       setError(message(e));
@@ -161,6 +179,32 @@ export function PdfToWord() {
     change(n, (p) => ({ ...p, state: "read" }));
     const page = await src.read(n);
     change(n, (p) => ({ ...p, source: page }));
+    if (way === "local") {
+      const { marks } = page;
+      if (!marks || marks.glyphs.length < FEW)
+        throw new Error(
+          "Trang này là ảnh chụp hoặc scan, trong file không có chữ để lấy ra. Hãy chọn “Đọc bằng AI” rồi đọc lại trang.",
+        );
+      if (marks.glyphs.filter((g) => /VNI-/i.test(g.font)).length > marks.glyphs.length * 0.3)
+        throw new Error(
+          "Trang này dùng phông VNI cũ, đọc trên máy sẽ sai dấu. Hãy chọn “Đọc bằng AI” rồi đọc lại trang.",
+        );
+      const { rebuildPage } = await import("@/lib/pdfword/rebuild");
+      const r = rebuildPage(marks, n);
+      const done: Page = {
+        ...newPage(n),
+        state: "done",
+        local: true,
+        source: page,
+        tex: r.tex,
+        boxes: r.boxes,
+        shots: await shotsOf(src, n, r.boxes),
+        unknown: r.unknown,
+        lost: r.lost,
+      };
+      change(n, () => done);
+      return done;
+    }
     const reply = await gemini.ask({
       task: "read",
       plain: true,
@@ -217,9 +261,11 @@ export function PdfToWord() {
 
   async function run(list: number[]) {
     if (!source) return;
-    if (!ai.apiKey.trim()) return setError("Hãy nhập API key Gemini trước.");
+    if (way === "ai" && !ai.apiKey.trim()) return setError("Hãy nhập API key Gemini trước.");
     if (!list.length) return setError("Không có trang nào như vậy.");
-    if (list.length > MAX_PAGES) return setError(`Mỗi lần chuyển tối đa ${MAX_PAGES} trang.`);
+    const most = way === "ai" ? MAX_PAGES : MAX_LOCAL;
+    if (list.length > most)
+      return setError(`Mỗi lần chuyển tối đa ${most} trang. Hãy ghi các trang cần chuyển.`);
     stop.current = false;
     setError("");
     setNote("");
@@ -235,7 +281,7 @@ export function PdfToWord() {
       for (const n of list) {
         try {
           const p = await readOne(source, n);
-          if (proof)
+          if (proof && way === "ai")
             proofs = proofs.then(() =>
               proofOne(p).catch((e) =>
                 change(n, (x) => ({
@@ -261,7 +307,7 @@ export function PdfToWord() {
     setBusy(false);
   }
 
-  async function write() {
+  async function write(kind: "equation" | "mathtype") {
     if (!source) return null;
     setWriting(true);
     setError("");
@@ -280,7 +326,26 @@ export function PdfToWord() {
       }
       const { writeDocx } = await import("@/lib/latex/docx");
       const name = source.name.replace(/\.[a-z]+$/i, "");
-      return { name, ...writeDocx(blocks, { pictures, marks: true, title: name }) };
+      const made = writeDocx(blocks, { pictures, marks: true, title: name });
+      if (kind === "equation" || !made.formulas) return { name, ...made, mathtype: 0 };
+      const { convertDocx } = await import("@/lib/docconv/convert");
+      const { drawFormulas } = await import("./draw-formulas");
+      const r = await convertDocx(made.file, "mathtype", {
+        latex: false,
+        // MathType sets fractions and sums in full size, on a line of text too
+        draw: (list) =>
+          drawFormulas(
+            list.map((a) => ({ ...a, display: true })),
+            setNote,
+          ),
+        onProgress: setNote,
+      });
+      return {
+        name,
+        ...made,
+        file: r.file,
+        mathtype: made.formulas - r.failed,
+      };
     } catch (e) {
       setError(message(e));
       return null;
@@ -289,7 +354,7 @@ export function PdfToWord() {
     }
   }
   async function download() {
-    const r = await write();
+    const r = await write(to);
     if (!r) return;
     const url = URL.createObjectURL(new Blob([r.file as BlobPart], { type: DOCX }));
     const a = document.createElement("a");
@@ -298,12 +363,15 @@ export function PdfToWord() {
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 60_000);
     setNote(
-      `Đã tạo file Word: ${r.formulas} công thức Equation, ${r.pictures} hình, ${r.tables} bảng.` +
+      `Đã tạo file Word: ${r.mathtype ? `${r.mathtype} công thức MathType` : `${r.formulas} công thức Equation`}, ${r.pictures} hình, ${r.tables} bảng.` +
+        (r.mathtype && r.mathtype < r.formulas
+          ? ` ${r.formulas - r.mathtype} công thức vẫn để Equation.`
+          : "") +
         (r.failed.length ? ` Còn ${r.failed.length} công thức chưa chuyển được, để chữ đỏ.` : ""),
     );
   }
   async function mix() {
-    const r = await write();
+    const r = await write("equation");
     if (!r) return;
     carryPaper(`${r.name}.docx`, r.file);
     void go({ to: "/tron-de" });
@@ -317,10 +385,44 @@ export function PdfToWord() {
         <div>
           <h2 className="text-lg font-semibold">PDF sang Word</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Công thức thành Equation sửa được, bảng thành bảng Word, hình cắt từ trang gốc. Dùng
-            được cả PDF chụp hoặc scan. Các trang được gửi cho Google Gemini để đọc.
+            Công thức thành Equation hoặc MathType sửa được, bảng thành bảng Word, hình cắt từ trang
+            gốc.
           </p>
         </div>
+        <fieldset className="grid gap-2 sm:grid-cols-2" disabled={busy}>
+          <legend className="mb-1 text-sm font-medium">Cách đọc</legend>
+          {(
+            [
+              [
+                "local",
+                "Đọc trên máy, không cần AI",
+                "Cho PDF xuất từ Word, MathType, LaTeX. Nhanh, không cần API key, file không gửi đi đâu.",
+              ],
+              [
+                "ai",
+                "Đọc bằng AI (Gemini)",
+                "Cho PDF scan, ảnh chụp. Cần API key, các trang được gửi cho Google.",
+              ],
+            ] as const
+          ).map(([k, name, about]) => (
+            <label
+              key={k}
+              className={`flex cursor-pointer items-start gap-2 rounded-lg border p-3 text-sm ${way === k ? "border-primary bg-primary/5" : ""}`}
+            >
+              <input
+                type="radio"
+                name="pdf-way"
+                className="mt-1"
+                checked={way === k}
+                onChange={() => setWay(k)}
+              />
+              <span>
+                <b className="block">{name}</b>
+                <span className="text-muted-foreground">{about}</span>
+              </span>
+            </label>
+          ))}
+        </fieldset>
         <label
           className="grid cursor-pointer justify-items-center gap-2 rounded-lg border-2 border-dashed p-6 text-center hover:bg-muted"
           onDragOver={(e) => e.preventDefault()}
@@ -359,21 +461,32 @@ export function PdfToWord() {
                 onChange={(e) => setRange(e.target.value)}
               />
             </label>
-            <ModelPick label="Bản AI đọc trang" value={model} disabled={busy} onChange={setModel} />
+            {way === "ai" && (
+              <ModelPick
+                label="Bản AI đọc trang"
+                value={model}
+                disabled={busy}
+                onChange={setModel}
+              />
+            )}
           </div>
         )}
-        <label className="flex items-start gap-2 text-sm">
-          <input
-            type="checkbox"
-            className="mt-1"
-            checked={proof}
-            disabled={busy}
-            onChange={(e) => setProof(e.target.checked)}
-          />
-          Cho bản AI khác so lại từng trang với bản gốc và sửa chỗ sai (nên bật; mỗi trang tốn thêm
-          1 lượt)
-        </label>
-        <AiKeyField ai={ai} />
+        {way === "ai" && (
+          <>
+            <label className="flex items-start gap-2 text-sm">
+              <input
+                type="checkbox"
+                className="mt-1"
+                checked={proof}
+                disabled={busy}
+                onChange={(e) => setProof(e.target.checked)}
+              />
+              Cho bản AI khác so lại từng trang với bản gốc và sửa chỗ sai (nên bật; mỗi trang tốn
+              thêm 1 lượt)
+            </label>
+            <AiKeyField ai={ai} />
+          </>
+        )}
         {error && (
           <p className="error-note" role="alert">
             {error}
@@ -416,6 +529,18 @@ export function PdfToWord() {
             {note ||
               `Xong ${finished}/${pages.length} trang. Xem lại các chỗ tô vàng rồi tải file.`}
           </p>
+          <label className="flex items-center gap-2 text-sm">
+            Công thức
+            <select
+              className="h-9 rounded-md border bg-background px-2"
+              value={to}
+              disabled={writing}
+              onChange={(e) => setTo(e.target.value as typeof to)}
+            >
+              <option value="equation">Equation</option>
+              <option value="mathtype">MathType</option>
+            </select>
+          </label>
           <Button variant="outline" disabled={busy || writing} onClick={() => void mix()}>
             <Shuffle />
             Đem đi trộn đề
@@ -499,6 +624,7 @@ function PageCard({
     !look.empty &&
     !waiting.length &&
     !unread &&
+    !p.lost &&
     !p.added &&
     !p.error;
   return (
@@ -507,6 +633,7 @@ function PageCard({
         <h3 className="font-semibold">Trang {p.n}</h3>
         <span className="text-sm text-muted-foreground">
           {STATE[p.state]}
+          {p.local && ", đọc trên máy"}
           {p.by && `, ${FREE[p.by].name} đọc`}
           {p.proofBy && `, ${FREE[p.proofBy].name} soát`}
         </span>
@@ -547,7 +674,16 @@ function PageCard({
               lại.
             </p>
           )}
-          {unread && <p>Có chỗ AI không đọc được, ghi là [?].</p>}
+          {unread && (
+            <p>
+              {p.local
+                ? "File PDF không cho biết vài kí hiệu là gì, chỗ đó ghi là [?]."
+                : "Có chỗ AI không đọc được, ghi là [?]."}
+            </p>
+          )}
+          {p.lost > 0 && (
+            <p>Còn {p.lost} chữ hoặc số chưa xếp được vào đâu, hãy so lại với trang gốc.</p>
+          )}
           {p.added > 0 && (
             <p>
               Có {p.added} hình AI bỏ sót, đã thêm vào cuối trang. Hãy đưa về đúng chỗ trong Word

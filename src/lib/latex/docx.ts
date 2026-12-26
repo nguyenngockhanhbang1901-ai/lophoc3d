@@ -68,7 +68,7 @@ export function inlineLength(l: readonly Inline[]): number {
       )
       .replace(/\\[A-Za-z]+/g, "x")
       .replace(/[{}^_\\\s]/g, "");
-    return n + tex.length + 1;
+    return n + tex.length * 1.25 + 1;
   }, 0);
 }
 const blockLength = (l: readonly Block[]): number =>

@@ -131,6 +131,6 @@ describe("tick phát biểu", () => {
     await act(async () => {});
     tap("Nguyễn Văn An");
     expect(await screen.findByText(/Chưa ghi được cho Nguyễn Văn An/)).toBeTruthy();
-    expect(count("Nguyễn Văn An")).toBe("");
+    await waitFor(() => expect(count("Nguyễn Văn An")).toBe(""));
   });
 });

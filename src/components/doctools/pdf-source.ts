@@ -1,8 +1,10 @@
 // Browser only: the pages of a PDF (or photos of pages) for "PDF sang Word": a sharp picture for
 // the AI, the text the PDF carries, where its own pictures are, and figures cut out at print size.
 import type { Drawn } from "@/lib/latex/docx";
+import type { Marks } from "@/lib/pdfword/marks";
 import { pictureBoxes, type Box, type Ink } from "@/lib/pdfword/pdfword";
 import { pdfjs } from "@/lib/offline/pdf-pages";
+import { marksOf, type PdfPageLike } from "./pdf-marks";
 
 const LONG = 2200;
 const INK = 1200;
@@ -18,6 +20,8 @@ export interface SourcePage {
   text: string;
   pictures: Box[];
   ink: Ink;
+  /** every letter and stroke, to read the page without an AI; null for photos */
+  marks: Marks | null;
 }
 export interface Source {
   name: string;
@@ -95,7 +99,7 @@ const times = (a: Matrix, b: Matrix): Matrix => [
 
 export async function openPdf(name: string, bytes: Uint8Array): Promise<Source> {
   const lib = await pdfjs();
-  const task = lib.getDocument({ data: bytes.slice() });
+  const task = lib.getDocument({ data: bytes.slice(), fontExtraProperties: true });
   const doc = await task.promise.catch((e: Error) => {
     throw new Error(
       e?.name === "PasswordException"
@@ -162,8 +166,15 @@ export async function openPdf(name: string, bytes: Uint8Array): Promise<Source> 
       }
       scans.set(n, whole && text.length < 200);
       const blob = await blobOf(c, "image/jpeg", 0.88);
+      // the page has been drawn, so its fonts are there to be measured
+      const marks = await marksOf(
+        page as unknown as PdfPageLike,
+        lib.OPS as unknown as Record<string, number>,
+        { width: base.width, height: base.height, transform: base.transform as number[] },
+      ).catch(() => null);
       page.cleanup();
       return {
+        marks,
         picture: await base64(blob),
         url: URL.createObjectURL(blob),
         w: base.width,
@@ -208,6 +219,7 @@ export function openPhotos(name: string, files: File[]): Source {
       const { c, w, h } = await draw(n, LONG);
       const blob = await blobOf(c, "image/jpeg", 0.88);
       return {
+        marks: null,
         picture: await base64(blob),
         url: URL.createObjectURL(blob),
         w,

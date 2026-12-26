@@ -242,7 +242,11 @@ function textRun(rawIn: string, plain: boolean): string {
   tokens.forEach((t, i) => {
     if (/^\s+$/.test(t)) {
       const next = tokens[i + 1];
-      if (words.length && next && isTextWord(next)) words.push(" ");
+      // a space of a set width was put there on purpose
+      if (t.includes("\u2005")) {
+        flush();
+        out += "\\ ";
+      } else if (words.length && next && isTextWord(next)) words.push(" ");
       else {
         const near = words.length > 0 || (next !== undefined && isTextWord(next));
         flush();

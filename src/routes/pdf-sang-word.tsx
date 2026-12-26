@@ -12,12 +12,14 @@ export const Route = createFileRoute("/pdf-sang-word")({
       { title: "PDF sang Word · Lớp Học Số" },
       {
         name: "description",
-        content: "Chuyển đề PDF sang Word, công thức thành Equation, giữ hình và bảng.",
+        content:
+          "Chuyển đề PDF sang Word ngay trên máy, công thức thành Equation hoặc MathType, giữ hình và bảng.",
       },
       { property: "og:title", content: "PDF sang Word · Lớp Học Số" },
       {
         property: "og:description",
-        content: "Chuyển đề PDF sang Word, công thức thành Equation, giữ hình và bảng.",
+        content:
+          "Chuyển đề PDF sang Word ngay trên máy, công thức thành Equation hoặc MathType, giữ hình và bảng.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
