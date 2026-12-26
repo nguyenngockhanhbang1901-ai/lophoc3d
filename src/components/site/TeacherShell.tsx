@@ -86,6 +86,7 @@ export type TeacherNavKey =
   | "hr-profiles"
   | "hr-info"
   | "hr-fees"
+  | "hr-book"
   | "hr-attendance"
   | "hr-seats"
   | "hr-stats"
@@ -143,6 +144,7 @@ const GROUPS: { title?: string; items: Item[] }[] = [
         href: "/chu-nhiem/thong-tin",
       },
       { key: "hr-fees", label: "Thu chi", icon: Wallet, href: "/chu-nhiem/thu-chi" },
+      { key: "hr-book", label: "Sổ chủ nhiệm", icon: NotebookPen, href: "/chu-nhiem/so" },
       {
         key: "hr-attendance",
         label: "Điểm danh",
