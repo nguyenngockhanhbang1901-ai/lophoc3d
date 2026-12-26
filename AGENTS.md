@@ -188,6 +188,9 @@ use the editor.
 - "Dùng bài này" tạo bản riêng (id mới) trong `lessons`; bài mẫu chỉ sửa trong mã nguồn. Không đổi số bài `=== n`.
 - Mỗi ví dụ phải có bài luyện tập `@bai` ngay sau. Dòng `%` là phép tính kiểm lại đáp án, web bỏ qua; đổi số trong câu thì đổi cả dòng `%`.
 - Dòng lời giải có dấu `=` không tự xuống dòng: ở slide có hình, viết tiếp bằng dòng bắt đầu bằng `=`.
+- Trang trí theo Bài 12 của giáo viên: `design.ts` (6 kiểu, chương nào kiểu nào, màu theo loại slide), `art.ts` (hình vẽ svg riêng của web, mỗi hình là một ảnh trên slide; không vẽ lại nhân vật hay mẫu có bản quyền), `pages.ts` (chào mừng, tên bài, nội dung, mở mục, về nhà, cảm ơn). `build.ts` chọn bố cục theo nội dung; cỡ chữ không dưới 20.
+- `@cot mô hình | lời ; …` đặt nhiều mô hình cạnh nhau. Dòng "Về nhà: a; b." tự thành slide Hướng dẫn về nhà.
+- Đo chữ trong kho mẫu bằng `wholeMeasure` (công thức thò ra ngoài thì giảm cỡ chữ). Phần tử `slot: "giay"` là tờ giấy nền, Bộ màu của bài tự đổi màu nó.
 
 ## PDF sang Word, đọc trên máy (26/12/2026)
 

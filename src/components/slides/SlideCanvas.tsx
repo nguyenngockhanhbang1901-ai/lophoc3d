@@ -68,6 +68,7 @@ function boxFill(el: SlideElement): CSSProperties {
   const out: CSSProperties = {};
   if (el.gradient) out.backgroundImage = cssGradient(el.gradient);
   else if (el.fill) out.backgroundColor = el.fill;
+  if (el.radius && el.type !== "shape") out.borderRadius = cqw(el.radius);
   if (el.stroke && (el.strokeW ?? 1) > 0)
     out.border = `${cqw(el.strokeW ?? 1)} ${el.dash && el.dash !== "solid" ? (el.dash === "dot" ? "dotted" : "dashed") : "solid"} ${el.stroke}`;
   return out;

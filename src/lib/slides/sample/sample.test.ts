@@ -8,8 +8,11 @@ import { gameIssues, stripGames } from "../game";
 import { parseFormula } from "../graph";
 import { isKnownModel, SOLID_PREFIX } from "../model-library";
 import { slideContentSchema } from "../types";
-import { SAMPLE_CHAPTERS, loadSamples } from ".";
+import { SAMPLE_CHAPTERS, loadSamples, sampleAbout } from ".";
+import { applyTheme, THEMES } from "../theme";
+import { ART_NAMES, art } from "./art";
 import { sampleContent, sampleStats } from "./build";
+import { LOOKS, lookOf, topicOf } from "./design";
 import { drawFigure, readFigure } from "./figure";
 import { readSamples } from "./read";
 
@@ -31,7 +34,8 @@ const check = (text: string) => {
   });
 };
 
-describe.each(SAMPLE_CHAPTERS)("Toán $grade $title", ({ id, grade, from, to }) => {
+describe.each(SAMPLE_CHAPTERS)("Toán $grade $title", (chapter) => {
+  const { id, grade, from, to } = chapter;
   it("every lesson is complete and every formula can be set", async () => {
     const lessons = await loadSamples(id);
     expect(lessons.map((l) => l.number)).toEqual(
@@ -45,7 +49,7 @@ describe.each(SAMPLE_CHAPTERS)("Toán $grade $title", ({ id, grade, from, to }) 
       const stats = sampleStats(l);
       expect(stats.games, where).toBeGreaterThanOrEqual(3);
       expect(stats.questions, where).toBeGreaterThanOrEqual(8);
-      const content = sampleContent(l, where, `Toán ${grade}`, measure);
+      const content = sampleContent(l, sampleAbout(chapter, l.number), measure);
       expect(slideContentSchema.safeParse(content).success, where).toBe(true);
       expect(JSON.stringify(stripGames(content))).not.toContain('"correct"');
       for (const s of content.activities.flatMap((a) => a.slides)) {
@@ -84,6 +88,51 @@ describe.each(SAMPLE_CHAPTERS)("Toán $grade $title", ({ id, grade, from, to }) 
       }
     }
   });
+});
+
+it("gives every chapter a design of its own, neighbours never the same one", () => {
+  SAMPLE_CHAPTERS.forEach((c, i) => {
+    const next = SAMPLE_CHAPTERS[i + 1];
+    if (next?.grade === c.grade) expect(lookOf(next.id).id, c.id).not.toBe(lookOf(c.id).id);
+    expect(topicOf(c.id)).toHaveLength(2);
+  });
+  for (const src of [...ART_NAMES.map(art), ...LOOKS.map((l) => l.bg.image!)]) {
+    expect(src).toMatch(/^data:image\/svg\+xml,[^"\\<>#]+$/);
+    const svg = decodeURIComponent(src.slice(src.indexOf(",") + 1));
+    const doc = new DOMParser().parseFromString(svg, "image/svg+xml");
+    expect(doc.querySelector("parsererror"), svg.slice(0, 200)).toBeNull();
+  }
+});
+
+it("wraps a lesson as the teacher does: greeting, name, contents, sections, homework, thanks", async () => {
+  const chapter = SAMPLE_CHAPTERS.find((c) => c.id === "11-4")!;
+  const lesson = (await loadSamples("11-4"))[2]!;
+  const content = sampleContent(lesson, sampleAbout(chapter, 12), measure);
+  const slides = content.activities.flatMap((a) => a.slides);
+  const said = (i: number) =>
+    slides
+      .at(i)!
+      .elements.map((e) => e.text)
+      .join(" ");
+  expect(sampleStats(lesson).slides).toBe(slides.length);
+  expect(said(0)).toContain("CHÀO MỪNG");
+  expect(said(1)).toContain("ĐƯỜNG THẲNG VÀ MẶT PHẲNG SONG SONG");
+  expect(said(3)).toContain("Nội dung bài học");
+  expect(said(-2)).toContain("Đọc trước Bài 13: Hai mặt phẳng song song");
+  expect(said(-1)).toContain("CẢM ƠN");
+  expect(slides.some((s) => s.elements.filter((e) => e.type === "model3d").length === 3)).toBe(
+    true,
+  );
+  // a dark "Bộ màu" of the editor darkens the sheets too, so light words stay readable
+  const dark = applyTheme(
+    content,
+    THEMES.find((t) => t.id === "bang-den")!,
+  );
+  const papers = dark.activities
+    .flatMap((a) => a.slides.flatMap((s) => s.elements))
+    .filter((e) => e.slot === "giay");
+  expect(papers.length).toBeGreaterThan(10);
+  expect(new Set(papers.map((e) => e.fill))).toEqual(new Set(["#0f2720"]));
 });
 
 it("draws a plane figure as ordinary elements inside its box, one unit as long both ways", () => {

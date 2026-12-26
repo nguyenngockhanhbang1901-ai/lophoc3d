@@ -188,6 +188,15 @@ export const SAMPLE_CHAPTERS: SampleChapter[] = SAMPLE_GRADES.flatMap((grade) =>
 /** "Bài 12: …" */
 export const sampleTitle = (c: SampleChapter, n: number) => `Bài ${n}: ${c.lessons[n - c.from]}`;
 
+/** What the slides around a lesson say about it. */
+export const sampleAbout = (c: SampleChapter, n: number) => ({
+  title: sampleTitle(c, n),
+  chapterId: c.id,
+  chapter: c.title,
+  about: `Toán ${c.grade} · Kết nối tri thức`,
+  next: n < c.to ? sampleTitle(c, n + 1) : undefined,
+});
+
 const texts = import.meta.glob<string>("./book/*.txt", { query: "?raw", import: "default" });
 const read = new Map<string, Promise<SampleLesson[]>>();
 export function loadSamples(chapter: string): Promise<SampleLesson[]> {

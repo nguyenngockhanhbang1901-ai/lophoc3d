@@ -3,6 +3,7 @@
 //   # Khởi động         an activity          ## Ví dụ 1   a slide
 //   [text] [hoi] [nho] [giai]   words, a question to the class, what to remember, a worked solution
 //   @3d <model> {extras}  @do {graph}  @tron {unit circle}  @video id  @ggb id  @bang a | b ; c | d
+//   @cot model | words ; model | words   models side by side
 //   @hinh a plane figure, see figure.ts
 //   @bbt -oo | 1 | +oo ; y' : - 0 + ; y : +oo | -1 | +oo   bảng biến thiên (no last row: xét dấu;
 //        at "||" the two limits are written "+oo / -oo", an "x" is an interval without values)
@@ -32,7 +33,9 @@ export type SampleMedia =
   | { kind: "trig"; trig: Trig }
   | { kind: "hinh"; figure: PlaneFigure }
   | { kind: "video"; id: string }
-  | { kind: "ggb"; id: string };
+  | { kind: "ggb"; id: string }
+  /** models side by side, each with its own words */
+  | { kind: "cot"; cols: { id: string; text: string }[] };
 export interface SampleGame {
   kind: "answer" | "race";
   grouping: "team" | "individual";
@@ -235,6 +238,14 @@ export function readSamples(text: string): SampleLesson[] {
             trig: trigSchema.parse({ rad: true, snap: true, ...JSON.parse(rest) }),
           };
         else if (what === "hinh") s.media = { kind: "hinh", figure: readFigure(rest) };
+        else if (what === "cot")
+          s.media = {
+            kind: "cot",
+            cols: rest.split(" ; ").map((c) => {
+              const [id = "", words = ""] = c.split(" | ");
+              return { id: /^(line-|pair-|goal$)/.test(id) ? id : `solid:${id}`, text: words };
+            }),
+          };
         else if (what === "bbt") {
           s.blocks.push({ kind: "bbt", lines: [], vartable: readVarTable(rest) });
           block = null;

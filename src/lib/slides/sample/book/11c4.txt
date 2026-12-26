@@ -178,6 +178,9 @@ Cầu vượt và con đường chạy bên dưới không bao giờ cắt nhau.
 Hai trường hợp đó có giống nhau không? Khác ở chỗ nào?
 > Đường ray cùng nằm trên một mặt phẳng; cầu vượt và đường dưới thì không có mặt phẳng nào chứa cả hai.
 # 1. Vị trí tương đối
+## Hai đường thẳng trong không gian
+@cot pair-intersecting | Cắt nhau: có đúng một điểm chung ; pair-parallel | Song song: cùng một mặt phẳng, không có điểm chung ; pair-skew | Chéo nhau: không có mặt phẳng nào chứa cả hai
+> Còn trường hợp trùng nhau: có vô số điểm chung. Xoay mô hình thứ ba để thấy hai đường tách rời.
 ## Song song hay chéo nhau?
 @3d pair-skew
 [nho]
@@ -320,12 +323,16 @@ Kéo dài xà ngang mãi, nó có chạm mặt sân không?
 Trên mặt sân có đường nào song song với xà ngang?
 > Vạch vôi giữa hai cột dọc song song với xà ngang: đây chính là dấu hiệu nhận biết sắp học.
 # 1. Vị trí tương đối
+## Đếm số điểm chung
+@3d goal
+[hoi]
+Xà ngang và mặt sân có mấy điểm chung?
+Cột dọc và mặt sân có mấy điểm chung?
+Thanh đáy nằm sát mặt sân thì có mấy điểm chung?
+> Chờ học sinh trả lời từng câu rồi mới sang slide sau. Đáp án: không có; một; vô số.
 ## Ba vị trí của đường thẳng và mặt phẳng
-@3d line-plane-parallel
-[nho]
-$d$ và $(P)$ có vô số điểm chung: $d\subset(P)$
-$d$ và $(P)$ có đúng một điểm chung: $d$ cắt $(P)$
-$d$ và $(P)$ không có điểm chung: $d\ss(P)$
+@cot line-plane-parallel | $d$ và $(P)$ không có điểm chung: $d\ss(P)$ ; line-plane-cut | Có đúng một điểm chung $M$: $d\cap(P)=M$ ; line-plane-contained | Có nhiều hơn một điểm chung: $d\subset(P)$
+> Cho học sinh xoay từng mô hình và tự nói số điểm chung trước, bấm Enter để hiện từng kết luận.
 ## Luyện tập 1
 @3d lap-phuong
 @bai nhom 60 Đường thẳng và mặt phẳng
@@ -339,12 +346,26 @@ D. không xác định được
 = 4
 ! Bốn cạnh của đáy $A'B'C'D'$.
 # 2. Dấu hiệu nhận biết
+## Quan sát hình hộp chữ nhật
+@3d hop-chu-nhat
+[hoi]
+Những cạnh nào song song với $AB$?
+Trong các cạnh đó, cạnh nào song song với mặt phẳng $(ABCD)$?
+$AB$ nằm ở đâu so với mặt phẳng $(ABCD)$?
+> Đáp án: $A'B'$, $C'D'$, $CD$; hai cạnh $A'B'$, $C'D'$; $AB$ nằm trong $(ABCD)$. Từ đó học sinh tự phát biểu dấu hiệu nhận biết.
 ## Làm sao biết song song?
 Không thể kéo dài mãi để kiểm tra. Ta tìm một đường thẳng “làm chứng” nằm trong mặt phẳng.
 [nho]
 Nếu $a\not\subset(P)$, $a\ss b$ và $b\subset(P)$ thì $a\ss(P)$.
 [text]
 Ba điều phải viết đủ khi chứng minh: $a$ không nằm trong $(P)$; $a\ss b$; $b$ nằm trong $(P)$.
+## Bỏ bớt một điều kiện được không?
+@3d hop-chu-nhat
+$CD\ss AB$ và $AB$ nằm trong $(ABCD)$. Vậy $CD$ có song song với $(ABCD)$ không?
+[giai]
+Lời giải
+Không, vì $CD$ cũng nằm trong $(ABCD)$.
+Thiếu điều kiện $a\not\subset(P)$ thì kết luận không còn đúng.
 ## Ví dụ 1. Trọng tâm
 @3d trong-tam-song-song
 Tứ diện $ABCD$, $G_1,G_2$ là trọng tâm của hai tam giác $ABC$ và $ACD$. Chứng minh $G_1G_2\ss(BCD)$.

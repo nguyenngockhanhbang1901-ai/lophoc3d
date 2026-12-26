@@ -7,6 +7,7 @@ import {
   SAMPLE_CHAPTERS,
   SAMPLE_GRADES,
   loadSamples,
+  sampleAbout,
   sampleTitle,
   type SampleGrade,
 } from "@/lib/slides/sample";
@@ -19,13 +20,13 @@ import {
 import type { SampleLesson } from "@/lib/slides/sample/read";
 import { asExamBody } from "@/lib/slides/game";
 import { freshSlide } from "@/lib/slides/group";
-import { THEMES, applyTheme } from "@/lib/slides/theme";
+import { LOOKS } from "@/lib/slides/sample/design";
 import type { Slide, SlideContent } from "@/lib/slides/types";
 import { QuestionView } from "../exam/ExamMath";
 import { Button } from "../ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../ui/dialog";
 import { Input } from "../ui/input";
-import { domMeasure, fontsForMeasure } from "./measure";
+import { wholeMeasure, fontsForMeasure } from "./measure";
 import { SlideCanvas } from "./SlideCanvas";
 
 const Thumb = memo(function Thumb({ slide }: { slide: Slide }) {
@@ -58,7 +59,7 @@ export function SampleDialog({
   const [lesson, setLesson] = useState<SampleLesson | null>(null);
   const [error, setError] = useState("");
   const [options, setOptions] = useState<SampleOptions>(SAMPLE_DEFAULTS);
-  const [theme, setTheme] = useState("xanh-duong");
+  const [look, setLook] = useState("");
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [big, setBig] = useState<Slide | null>(null);
   const chapters = SAMPLE_CHAPTERS.filter((c) => c.grade === grade);
@@ -79,17 +80,14 @@ export function SampleDialog({
     if (!lesson || lesson.number !== n) return null;
     // ids stay the same when only the look or the way of working changes
     let k = 0;
-    const made = sampleContent(
+    return sampleContent(
       lesson,
-      name,
-      `Toán ${grade} · Kết nối tri thức`,
-      domMeasure,
+      { ...sampleAbout(chapter, n), look: LOOKS.find((l) => l.id === look) },
+      wholeMeasure,
       options,
       () => `mau-${grade}-${n}-${++k}`,
     );
-    const look = THEMES.find((t) => t.id === theme) ?? THEMES[0]!;
-    return applyTheme(made, look);
-  }, [lesson, n, name, grade, options, theme]);
+  }, [lesson, n, chapter, grade, options, look]);
   const stats = lesson && sampleStats(lesson);
   const open = (next: number) => {
     setN(next);
@@ -266,15 +264,16 @@ export function SampleDialog({
                 </select>
               </label>
               <label className="flex items-center gap-2">
-                Bộ màu
+                Kiểu trang trí
                 <select
                   className="entry-select !w-auto !py-1"
-                  value={theme}
-                  onChange={(e) => setTheme(e.target.value)}
+                  value={look}
+                  onChange={(e) => setLook(e.target.value)}
                 >
-                  {THEMES.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.name}
+                  <option value="">Mỗi chương một kiểu</option>
+                  {LOOKS.map((l) => (
+                    <option key={l.id} value={l.id}>
+                      {l.name}
                     </option>
                   ))}
                 </select>

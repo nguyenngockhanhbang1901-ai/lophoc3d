@@ -55,6 +55,7 @@ export const THEMES: (SlideTheme & { name: string })[] = [
 ];
 export const FONTS = [
   "Be Vietnam Pro",
+  "Baloo 2",
   "Times New Roman",
   "Arial",
   "Cambria",
@@ -69,6 +70,19 @@ const plain = (e: SlideElement) =>
 const lettered = (e: SlideElement) =>
   e.type === "title" || e.type === "text" || e.type === "shape" || e.type === "table";
 
+/** The sheet under the words (slot "giay", see sample/design.ts) follows the ground of the theme. */
+const paperOf = (theme: SlideTheme) => {
+  const ground = theme.bg?.color ?? "#ffffff";
+  const [r = 255, g = 255, b = 255] = [1, 3, 5].map((i) => parseInt(ground.slice(i, i + 2), 16));
+  if (r * 0.3 + g * 0.59 + b * 0.11 > 110) return "#ffffff";
+  return `#${[r, g, b]
+    .map((v) =>
+      Math.round(v * 0.75)
+        .toString(16)
+        .padStart(2, "0"),
+    )
+    .join("")}`;
+};
 export function themeSlide(slide: Slide, theme: SlideTheme, before?: SlideTheme): Slide {
   const elements = slide.elements.map((e) => {
     const next = { ...e };
@@ -76,6 +90,7 @@ export function themeSlide(slide: Slide, theme: SlideTheme, before?: SlideTheme)
       const was = before && (e.type === "title" ? before.title : before.text);
       if (!e.color || e.color === was) next.color = e.type === "title" ? theme.title : theme.text;
     }
+    if (e.slot === "giay") next.fill = paperOf(theme);
     if (lettered(e) && (!e.font || e.font === before?.font)) {
       if (theme.font) next.font = theme.font;
       else delete next.font;
