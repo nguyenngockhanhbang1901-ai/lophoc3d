@@ -6,6 +6,15 @@
 Bấm máy $\sin120^\circ$ và $\cos120^\circ$. Kết quả là bao nhiêu? Vì sao có một số âm?
 > $\sin120^\circ\approx0{,}866$, $\cos120^\circ=-0{,}5$. Cần một định nghĩa mới, không dùng tam giác vuông.
 # 1. Định nghĩa trên nửa đường tròn đơn vị
+## HĐ1. Từ tam giác vuông đến nửa đường tròn
+@hinh -1.4 1.4 -0.6 1.5 ; O 0 0 bl ; ham sqrt(1-x^2) -1 1 xanh ; M 0.6 0.8 tr ; H 0.6 0 b ; A 1 0 br ; doan O M do ; doan M H dut ; doan O A
+$M$ nằm trên nửa đường tròn tâm $O$ bán kính 1, $\widehat{xOM}=\alpha$ nhọn.
+[hoi]
+Trong tam giác vuông $OHM$ có $OM=1$. Tính $\sin\alpha$, $\cos\alpha$ theo $MH$, $OH$. Chúng liên hệ thế nào với tọa độ của $M$?
+[traloi]
+$\sin\alpha=\dfrac{MH}{OM}=MH=y_M$
+$\cos\alpha=\dfrac{OH}{OM}=OH=x_M$
+Dùng tọa độ của $M$ thì góc tù cũng có sin, cos.
 ## Nửa đường tròn đơn vị
 @hinh -1.4 1.4 -0.6 1.5 ; O 0 0 bl ; A 1 0 b ; B -1 0 b ; M -0.6 0.8 tl ; H -0.6 0 b ; K 0 0.8 r ; X -1.4 0 - ; Y 1.4 0 - ; Z 0 -0.4 - ; T 0 1.4 - ; vt X Y den ; vt Z T den ; ham sqrt(1-x^2) -1 1 xanh ; doan O M tim ; doan O H do ; doan O K la ; doan M H dut ; doan M K dut ; chu 0.25 0.22 $\alpha$ tim
 [nho]
@@ -43,6 +52,14 @@ D. $\cot\alpha>0$
 ! $M\left(-\dfrac12;\dfrac{\sqrt3}2\right)$.
 % abs(cos(radians(120))+.5)<1e-9
 # 2. Hai góc bù nhau, phụ nhau
+## HĐ2. Lấy điểm đối xứng
+$M(0{,}6;0{,}8)$ trên nửa đường tròn đơn vị ứng với góc $\alpha$; $N$ đối xứng với $M$ qua trục tung.
+[hoi]
+a) Tìm tọa độ $N$. Góc $\widehat{xON}$ bằng bao nhiêu theo $\alpha$?
+b) So sánh sin và cos của hai góc.
+[traloi]
+a) $N(-0{,}6;0{,}8)$, $\widehat{xON}=180^\circ-\alpha$.
+b) Sin bằng nhau (cùng tung độ); cos đối nhau.
 ## Hai điểm đối xứng
 @hinh -1.4 1.4 -0.6 1.5 ; O 0 0 b ; M 0.8 0.6 tr ; N -0.8 0.6 tl ; H 0.8 0 b ; K -0.8 0 b ; X -1.4 0 - ; Y 1.4 0 - ; Z 0 -0.4 - ; T 0 1.4 - ; vt X Y den ; vt Z T den ; ham sqrt(1-x^2) -1 1 xanh ; doan O M do ; doan O N tim ; doan M N dut ; doan M H dut ; doan N K dut
 $M$ và $N$ ứng với góc $\alpha$ và $180^\circ-\alpha$, đối xứng qua $Oy$.
@@ -73,6 +90,13 @@ C. $-\sin\alpha$
 ! $\sin50^\circ=\cos40^\circ$ nên $B=\sin^240^\circ+\cos^240^\circ=1$.
 % abs(sin(radians(40))**2+sin(radians(50))**2-1)<1e-9
 # 3. Hệ thức cơ bản
+## HĐ3. Pythagore trên nửa đường tròn
+Điểm $M(x_0;y_0)$ trên nửa đường tròn đơn vị có $OM=1$.
+[hoi]
+Viết $OM^2$ theo $x_0$, $y_0$. Từ đó suy ra hệ thức giữa $\sin\alpha$ và $\cos\alpha$.
+[traloi]
+$OM^2=x_0^2+y_0^2=1$
+Mà $x_0=\cos\alpha$, $y_0=\sin\alpha$ nên $\sin^2\alpha+\cos^2\alpha=1$.
 ## Biết một, tính ba
 [nho]
 $\sin^2\alpha+\cos^2\alpha=1$
@@ -147,6 +171,26 @@ Hai điểm $B$, $C$ ở hai bờ đầm nên không đo trực tiếp được.
 [hoi]
 Tam giác $ABC$ không vuông. Định lí Pythagore còn dùng được không? Cần thêm gì để tính $BC$?
 # 1. Định lí côsin
+## HĐ1. Đo trên bản đồ
+Tàu đi từ cảng $A$ về hướng đông 20 km đến $B$, rồi rẽ trái đi tiếp 30 km đến $C$. Biết $\widehat{ABC}=120^\circ$.
+[hoi]
+a) Vẽ tam giác $ABC$ với tỉ lệ 1 cm ứng với 10 km. Đo $AC$.
+b) Tam giác này có dùng được định lí Pythagore không?
+[traloi]
+a) Trên hình $AC\approx4{,}4$ cm, tức khoảng 44 km.
+b) Không, vì tam giác không vuông. Cần một công thức mới.
+> Kiểm tra lại bằng định lí côsin: $AC^2=400+900+600=1900$, $AC\approx43{,}6$ km.
+% abs((400+900-2*20*30*cos(radians(120)))**.5-43.6)<0.05
+## HĐ2. Hạ đường cao để tính cạnh
+@hinh -1 7 -1 5 ; A 0 0 bl ; B 6 0 br ; C 2 4 t ; H 2 0 b ; da A B C ; doan C H dut ; vuong H C B
+Góc $A$ nhọn, $CH$ là đường cao, $AB=c$, $AC=b$.
+[hoi]
+Tính $CH$, $AH$, $HB$ theo $b$, $c$ và góc $A$. Từ đó tính $BC^2$.
+[traloi]
+$CH=b\sin A$; $AH=b\cos A$; $HB=c-b\cos A$.
+$BC^2=CH^2+HB^2$
+$=b^2\sin^2A+c^2-2bc\cos A+b^2\cos^2A$
+$=b^2+c^2-2bc\cos A$
 ## Pythagore mở rộng
 @hinh -1 7 -1 6 ; A 0 0 bl ; B 6 0 br ; C 2 4.5 t ; doan A B ; doan A C ; doan B C ; chu 3 -0.6 $c$ do ; chu 0.6 2.5 $b$ do ; chu 4.5 2.6 $a$ do
 Kí hiệu $a=BC$, $b=CA$, $c=AB$.
@@ -178,6 +222,15 @@ Bề rộng đầm khoảng 51,7 m.
 ! $\cos=\dfrac{9+25-49}{30}=-\dfrac12$.
 % (9+25-49)/30==-.5
 # 2. Định lí sin
+## HĐ3. Trong tam giác vuông
+Tam giác $ABC$ vuông tại $C$ nội tiếp đường tròn bán kính $R$.
+[hoi]
+a) Cạnh huyền $c=AB$ bằng bao nhiêu lần $R$?
+b) Tính $\dfrac{a}{\sin A}$, $\dfrac{b}{\sin B}$, $\dfrac{c}{\sin C}$. So sánh.
+[traloi]
+a) $c=2R$ vì $AB$ là đường kính.
+b) $\sin A=\dfrac ac$ nên $\dfrac{a}{\sin A}=c=2R$; tương tự với $b$.
+$\sin C=1$ nên $\dfrac{c}{\sin C}=2R$. Ba tỉ số bằng nhau.
 ## Cạnh chia sin góc đối
 @hinh -3.6 3.6 -3.4 3.6 ; O 0 0 b ; A -1.5 2.598 tl ; B -2.6 -1.5 bl ; C 2.6 -1.5 br ; tron O 3 xam ; doan A B ; doan B C ; doan C A ; doan O C dut do ; chu 1.5 -0.4 $R$ do
 [nho]
@@ -206,6 +259,13 @@ C. $8$
 ! $a=\dfrac{4\sin45^\circ}{\sin30^\circ}=4\sqrt2$.
 % abs(4*sin(radians(45))/.5-4*sqrt(2))<1e-9
 # 3. Diện tích và giải tam giác
+## HĐ4. Diện tích từ hai cạnh và góc xen giữa
+Tam giác $ABC$ có đường cao $CH$, $AC=b$, $AB=c$.
+[hoi]
+Viết diện tích theo $CH$ và $c$, rồi thay $CH=b\sin A$.
+[traloi]
+$S=\dfrac12\,c\cdot CH$
+$=\dfrac12\,bc\sin A$
 ## Nhiều cách tính một diện tích
 [nho]
 $S=\dfrac12ah_a=\dfrac12bc\sin A$

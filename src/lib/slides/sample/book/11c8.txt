@@ -6,6 +6,13 @@ Câu lạc bộ nhận bạn nào “chơi được đàn hoặc biết hát”.
 Ai được nhận? Chữ “hoặc” ở đây có bao gồm trường hợp cả hai không?
 > An và Bình. “Hoặc” trong toán gồm cả trường hợp xảy ra đồng thời.
 # 1. Biến cố hợp
+## HĐ1. Đủ một trong hai điều kiện
+Chọn ngẫu nhiên một số từ 1 đến 12. $A$: “Số chia hết cho 3”; $B$: “Số chia hết cho 4”; $C$: “Số chia hết cho 3 hoặc cho 4”.
+[hoi]
+Viết $A$, $B$, $C$ dưới dạng tập hợp. $C$ liên hệ thế nào với $A$ và $B$?
+[traloi]
+$A=\{3;6;9;12\}$; $B=\{4;8;12\}$; $C=\{3;4;6;8;9;12\}$.
+$C=A\cup B$: biến cố hợp.
 ## Biến cố hợp
 [nho]
 Biến cố hợp của $A$ và $B$ là biến cố “$A$ hoặc $B$ xảy ra”, kí hiệu $A\cup B$.
@@ -30,6 +37,12 @@ B. cả $A$ và $B$ cùng xảy ra
 D. không biến cố nào xảy ra
 ! “Hoặc” gồm cả trường hợp cả hai xảy ra.
 # 2. Biến cố giao
+## HĐ2. Phải đủ cả hai điều kiện
+Vẫn chọn một số từ 1 đến 12. $D$: “Số chia hết cho cả 3 và 4”.
+[hoi]
+Viết tập hợp $D$. $D$ liên hệ thế nào với $A$ và $B$?
+[traloi]
+$D=\{12\}=A\cap B$: biến cố giao, viết là $AB$.
 ## Biến cố giao
 [nho]
 Biến cố giao của $A$ và $B$ là biến cố “Cả $A$ và $B$ cùng xảy ra”, kí hiệu $AB$ (hoặc $A\cap B$).
@@ -51,6 +64,14 @@ D. $\{8;9;10\}$
 ! $\{2;3;5;7;8;9;10\}$.
 % len({2,3,5,7}|{7,8,9,10})==7
 # 3. Biến cố độc lập
+## HĐ3. Hai hộp bi
+Hộp I có 6 viên trắng, 4 viên đen. Hộp II có 1 viên trắng, 7 viên đen. Lấy ở mỗi hộp một viên.
+[hoi]
+a) Biết viên từ hộp I màu trắng thì khả năng viên từ hộp II màu trắng là bao nhiêu? Nếu viên từ hộp I màu đen thì sao?
+b) Kết quả ở hộp I có ảnh hưởng đến hộp II không?
+[traloi]
+a) Đều bằng $\dfrac18$.
+b) Không ảnh hưởng: hai biến cố độc lập.
 ## Có ảnh hưởng đến nhau không?
 Hộp có 3 bi đỏ, 2 bi xanh. Lấy lần lượt hai viên.
 [hoi]
@@ -129,6 +150,14 @@ Lớp có 40 học sinh: 20 bạn chơi bóng đá, 15 bạn chơi cầu lông, 
 Có phải $20+15=35$ bạn chơi ít nhất một môn không? Vì sao?
 > 8 bạn bị đếm hai lần. Số đúng: 27.
 # 1. Biến cố xung khắc
+## HĐ1. Không bao giờ xảy ra cùng lúc
+Gieo một con xúc xắc. $A$: “Số chấm chia hết cho 3”; $B$: “Số chấm bằng 4”.
+[hoi]
+a) $A$ và $B$ có thể cùng xảy ra không?
+b) Tính $P(A)$, $P(B)$, $P(A\cup B)$. So sánh.
+[traloi]
+a) Không: $A=\{3;6\}$, $B=\{4\}$, $A\cap B=\varnothing$.
+b) $\dfrac26$; $\dfrac16$; $\dfrac36$. Vậy $P(A\cup B)=P(A)+P(B)$.
 ## Không thể cùng xảy ra
 [nho]
 $A$ và $B$ xung khắc nếu $A$ và $B$ không đồng thời xảy ra: $A\cap B=\varnothing$.
@@ -161,6 +190,14 @@ D. “Nhỏ hơn 4” và “số nguyên tố”
 ! $\dfrac{15+6}{45}=\dfrac{7}{15}\approx0{,}47$.
 % abs((comb(6,2)+comb(4,2))/comb(10,2)-.47)<.005
 # 2. Công thức cộng xác suất
+## HĐ2. Khi có phần chung
+Gieo một con xúc xắc. $A$: “Số chấm chẵn”; $B$: “Số chấm lớn hơn 3”.
+[hoi]
+Tính $P(A)+P(B)$ và $P(A\cup B)$. Vì sao không bằng nhau? Phải bớt đi bao nhiêu?
+[traloi]
+$P(A)+P(B)=\dfrac36+\dfrac36=1$.
+$A\cup B=\{2;4;5;6\}$ nên $P(A\cup B)=\dfrac46$.
+Mặt 4 và 6 bị tính hai lần, phải bớt $P(AB)=\dfrac26$.
 ## Công thức cộng xác suất
 [hoi]
 Trở lại lớp 40 học sinh: vì sao phải trừ đi 8?
@@ -237,6 +274,14 @@ Một thí sinh có xác suất đỗ mỗi lần thi bằng lái là 0,7. Các 
 Khả năng trượt cả hai lần là bao nhiêu? Hãy đoán: 0,6; 0,3 hay nhỏ hơn?
 > Hình dung 100 người như vậy: 30 người trượt lần 1; trong 30 người đó khoảng 9 người trượt tiếp. Vậy 0,09.
 # 1. Công thức nhân xác suất
+## HĐ1. Hai hộp bóng
+Hộp I có 3 bóng xanh, 2 bóng đỏ. Hộp II có 1 bóng xanh, 3 bóng đỏ. Lấy ở mỗi hộp một bóng. $A$: “Bóng từ hộp I xanh”; $B$: “Bóng từ hộp II xanh”.
+[hoi]
+a) Tính $P(A)$, $P(B)$.
+b) Có bao nhiêu cách lấy hai bóng? Bao nhiêu cách được hai bóng xanh? Tính $P(AB)$ rồi so sánh với $P(A)\cdot P(B)$.
+[traloi]
+a) $P(A)=\dfrac35$; $P(B)=\dfrac14$.
+b) $5\cdot4=20$ cách, trong đó $3\cdot1=3$ cách. $P(AB)=\dfrac3{20}=\dfrac35\cdot\dfrac14$.
 ## Công thức nhân
 [nho]
 $A$, $B$ độc lập thì $P(AB)=P(A)\cdot P(B)$.
@@ -273,6 +318,15 @@ C. $0{,}98$
 ! $0{,}1\cdot0{,}8+0{,}9\cdot0{,}2=0{,}26$.
 % abs(.1*.8+.9*.2-.26)<1e-9
 # 2. Kiểm tra tính độc lập
+## HĐ2. So P(AB) với tích P(A) · P(B)
+Gieo một con xúc xắc. $A$: “Số chấm chẵn”; $B$: “Số chấm chia hết cho 3”; $C$: “Số chấm lớn hơn 3”.
+[hoi]
+a) Tính $P(AB)$ và $P(A)\cdot P(B)$. $A$, $B$ có độc lập không?
+b) Làm tương tự với $A$ và $C$.
+[traloi]
+a) $AB=\{6\}$: $P(AB)=\dfrac16=\dfrac12\cdot\dfrac13$, độc lập.
+b) $AC=\{4;6\}$: $P(AC)=\dfrac13$, còn $P(A)\cdot P(C)=\dfrac14$, không độc lập.
+% F(1,2)*F(1,3)==F(1,6) and F(1,2)*F(1,2)==F(1,4)
 ## Ví dụ 2. Hai biến cố có độc lập không?
 Khảo sát 100 người: 40 người tập thể dục thường xuyên, 60 người ngủ ngon, 30 người vừa tập thể dục vừa ngủ ngon. Việc tập thể dục và ngủ ngon có độc lập không?
 [giai]

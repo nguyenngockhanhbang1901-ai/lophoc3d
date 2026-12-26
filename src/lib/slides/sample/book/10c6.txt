@@ -7,6 +7,14 @@ Quãng đường không quá 2 km trả 12 nghìn đồng; mỗi km tiếp theo 
 Điền hai ô còn thiếu. Với mỗi quãng đường, có mấy số tiền phải trả?
 > 4 km: 22; 7 km: 37. Mỗi quãng đường chỉ có một số tiền.
 # 1. Khái niệm hàm số
+## HĐ1. Đọc bảng nhiệt độ
+@bang Giờ | 6 | 9 | 12 | 15 | 18 ; Nhiệt độ (°C) | 24 | 28 | 32 | 31 | 27
+[hoi]
+a) Lúc 12 giờ nhiệt độ bao nhiêu? Ứng với mỗi giờ trong bảng có mấy giá trị nhiệt độ?
+b) Nếu đổi vai: từ nhiệt độ suy ra giờ thì có chắc chỉ một giờ không?
+[traloi]
+a) 32°C. Mỗi giờ có đúng một giá trị: nhiệt độ là hàm số của giờ.
+b) Không chắc: trong ngày có thể có hai thời điểm cùng nhiệt độ.
 ## Mỗi x đúng một y
 [nho]
 Nếu mỗi giá trị $x\in D$ có đúng một giá trị $y$ tương ứng thì $y$ là hàm số của $x$, viết $y=f(x)$
@@ -38,6 +46,13 @@ D. $\mathbb R\setminus\{4\}$
 ! $2\cdot9-1$.
 % 2*9-1==17
 # 2. Đồ thị của hàm số
+## HĐ2. Từ công thức đến các điểm
+Cho $y=x^2$ với $x\in\{-2;-1;0;1;2\}$.
+[hoi]
+Tính $y$ và viết tọa độ các điểm $(x;y)$. Nối chúng lại thành đường gì?
+@bang $x$ | $-2$ | $-1$ | $0$ | $1$ | $2$ ; $y=x^2$ | $4$ | $1$ | $0$ | $1$ | $4$
+[traloi]
+Các điểm $(-2;4)$, $(-1;1)$, $(0;0)$, $(1;1)$, $(2;4)$ nằm trên một đường cong: đồ thị của $y=x^2$.
 ## Hình ảnh của hàm số
 @do {"x":[-3,5],"y":[-5,5],"f":["x^2-2*x-3"],"legend":false}
 [nho]
@@ -60,6 +75,15 @@ C. $-1$ và $0$
 = -1
 ! Điểm thấp nhất là $(1;-1)$.
 # 3. Đồng biến, nghịch biến
+## HĐ3. Đồ thị đi lên hay đi xuống?
+@do {"x":[-4,4],"y":[-1,8],"f":["x^2/2"]}
+Đồ thị $y=\dfrac12x^2$.
+[hoi]
+a) Trên khoảng $(-\infty;0)$, $x$ tăng thì $y$ thế nào?
+b) Trên khoảng $(0;+\infty)$ thì sao?
+[traloi]
+a) $y$ giảm, đồ thị đi xuống.
+b) $y$ tăng, đồ thị đi lên.
 ## Đi lên, đi xuống
 @do {"x":[-4,4],"y":[-3,5],"f":["x^3/3-x+1"],"legend":false}
 [nho]
@@ -140,6 +164,13 @@ Bóng lên cao nhất bao nhiêu mét? Rơi xuống đất cách chỗ sút bao 
 Đường đi của bóng có trục đối xứng không?
 > Cao nhất 5 m khi $x=5$; rơi cách 10 m.
 # 1. Hàm số bậc hai và parabol
+## HĐ1. Rào vườn bằng 20 m lưới
+Bác Ba dùng 20 m lưới rào ba mặt mảnh vườn hình chữ nhật, mặt còn lại là bờ tường. Cạnh vuông góc với tường dài $x$ (m).
+[hoi]
+Tính cạnh song song với tường rồi viết diện tích $S(x)$. Bậc cao nhất của $x$ là mấy?
+[traloi]
+Cạnh song song với tường: $20-2x$.
+$S(x)=x(20-2x)=-2x^2+20x$, bậc hai.
 ## Kéo để hiểu hệ số
 @do {"x":[-6,6],"y":[-6,6],"f":["a*x^2+b*x+c"],"p":[{"name":"a","min":-2,"max":2,"value":1},{"name":"b","min":-4,"max":4,"value":-2},{"name":"c","min":-4,"max":4,"value":-3}],"legend":false}
 [nho]
@@ -147,6 +178,16 @@ $y=ax^2+bx+c$ $(a\ne0)$, đồ thị là parabol
 Đỉnh $I\left(-\dfrac{b}{2a};-\dfrac{\Delta}{4a}\right)$, trục đối xứng $x=-\dfrac{b}{2a}$
 $a>0$: bề lõm quay lên. $a<0$: bề lõm quay xuống
 Cắt $Oy$ tại $(0;c)$
+## HĐ2. So sánh với parabol đã biết
+@do {"x":[-2,6],"y":[-3,7],"f":["x^2","(x-2)^2-1"]}
+Đồ thị $y=x^2$ và $y=x^2-4x+3$.
+[hoi]
+a) Viết $x^2-4x+3$ dạng $(x-h)^2+k$.
+b) Tìm điểm thấp nhất và trục đối xứng của đồ thị thứ hai.
+[traloi]
+a) $x^2-4x+3=(x-2)^2-1$
+b) Điểm thấp nhất $(2;-1)$, trục đối xứng $x=2$.
+Hai parabol giống hệt nhau, chỉ khác vị trí.
 ## Ví dụ 1. Vẽ parabol
 @do {"x":[-3,5],"y":[-5,5],"f":["x^2-2*x-3"],"legend":false}
 Vẽ đồ thị $y=x^2-2x-3$.
@@ -177,6 +218,15 @@ B. $a>0,c<0$
 D. $a<0,c<0$
 ! Bề lõm cho dấu của $a$, giao với $Oy$ cho $c$.
 # 2. Sự biến thiên, giá trị lớn nhất, nhỏ nhất
+## HĐ3. Diện tích vườn lớn nhất
+@do {"x":[0,11],"y":[-5,60],"f":[{"expr":"-2*x^2+20*x","from":0,"to":10}]}
+Trở lại $S(x)=-2x^2+20x$ với $0<x<10$.
+[hoi]
+Nhìn đồ thị: $S$ tăng trên khoảng nào, giảm trên khoảng nào? Diện tích lớn nhất là bao nhiêu?
+[traloi]
+Tăng trên $(0;5)$, giảm trên $(5;10)$.
+Lớn nhất tại $x=5$: $S=50$ (m²).
+% -2*25+20*5==50
 ## Từ đỉnh nhìn sang hai bên
 @bang  | $a>0$ | $a<0$ ; Bên trái đỉnh | nghịch biến | đồng biến ; Bên phải đỉnh | đồng biến | nghịch biến ; Tại đỉnh | giá trị nhỏ nhất | giá trị lớn nhất
 [nho]
@@ -252,6 +302,23 @@ Giá vé $x$ (nghìn đồng) thì lợi nhuận một buổi diễn là $f(x)=-
 Nhìn đồ thị: với giá vé nào thì có lãi, giá nào thì lỗ?
 > Lãi khi $10<x<50$. Phải biết khi nào $f(x)$ dương.
 # 1. Dấu của tam thức bậc hai
+## HĐ1. Nhận ra tam thức bậc hai
+Cho các biểu thức: $-3x^2+x+2$; $\ 5x-1$; $\ x^2-4$; $\ \dfrac{1}{x^2}+x$.
+[hoi]
+Biểu thức nào có dạng $ax^2+bx+c$ với $a\ne0$? Nêu $a$, $b$, $c$.
+[traloi]
+$-3x^2+x+2$: $a=-3$, $b=1$, $c=2$.
+$x^2-4$: $a=1$, $b=0$, $c=-4$.
+Hai biểu thức còn lại không phải tam thức bậc hai.
+## HĐ2. Tính giá trị và so dấu với a
+@do {"x":[-2,6],"y":[-3,7],"f":["x^2-4*x+3"]}
+$f(x)=x^2-4x+3$ có đồ thị như hình.
+[hoi]
+a) Tính $f(0)$, $f(2)$, $f(4)$. Dấu của chúng so với $a=1$?
+b) Trên khoảng nào đồ thị nằm dưới trục hoành?
+[traloi]
+a) $f(0)=3$; $f(4)=3$ cùng dấu với $a$; $f(2)=-1$ trái dấu với $a$.
+b) $(1;3)$, tức là giữa hai nghiệm.
 ## Đồ thị nằm trên hay dưới trục hoành?
 @do {"x":[-6,6],"y":[-6,6],"f":["a*x^2+b*x+c"],"p":[{"name":"a","min":-2,"max":2,"value":1},{"name":"b","min":-4,"max":4,"value":-1},{"name":"c","min":-4,"max":4,"value":-2}],"legend":false}
 [nho]
@@ -286,6 +353,14 @@ D. $x^2-3$
 ! $\Delta=1-4=-3<0$, $a>0$. Câu A bằng 0 tại $x=2$.
 % 1-4<0
 # 2. Bất phương trình bậc hai
+## HĐ3. Vườn rộng ít nhất 48 m²
+Mảnh vườn rào bằng 20 m lưới có diện tích $-2x^2+20x$ (m²).
+[hoi]
+Viết điều kiện để diện tích ít nhất 48 m² rồi đưa về dạng một vế bằng 0. Em gọi đó là loại bất phương trình gì?
+[traloi]
+$-2x^2+20x\ge48\Leftrightarrow-2x^2+20x-48\ge0$
+Đây là bất phương trình bậc hai một ẩn. Vế trái có nghiệm 4 và 6 nên $4\le x\le6$.
+% -2*16+80-48==0 and -2*36+120-48==0
 ## Ba bước
 [nho]
 Bước 1: Đưa về dạng $f(x)>0$ (hoặc $\ge$, $<$, $\le$) với $f(x)$ là tam thức
@@ -382,6 +457,16 @@ Bạn An giải $\sqrt{x+2}=x$: bình phương hai vế được $x+2=x^2$, suy 
 Thử lại hai giá trị vào phương trình ban đầu. Có gì sai? Sai ở bước nào?
 > $x=-1$: $\sqrt1=1\ne-1$. Bình phương có thể sinh thêm nghiệm.
 # 1. Dạng căn bằng căn
+## HĐ1. Bình phương hai vế
+Cho $\sqrt{x^2-3x+2}=\sqrt{-x^2-2x+2}$.
+[hoi]
+a) Bình phương hai vế rồi giải phương trình thu được.
+b) Thay từng giá trị vào phương trình ban đầu. Giá trị nào là nghiệm?
+[traloi]
+a) $x^2-3x+2=-x^2-2x+2\Leftrightarrow2x^2-x=0$, nên $x=0$ hoặc $x=\dfrac12$.
+b) $x=0$: $\sqrt2=\sqrt2$, đúng.
+$x=\dfrac12$: hai vế cùng bằng $\dfrac{\sqrt3}2$, đúng.
+% F(1,4)-F(3,2)+2==F(3,4) and -F(1,4)-1+2==F(3,4)
 ## Bình phương rồi thử lại
 [nho]
 Dạng $\sqrt{ax^2+bx+c}=\sqrt{dx^2+ex+f}$
@@ -411,6 +496,16 @@ D. Vô nghiệm
 ! $x^2-3x=0$ có nghiệm 0 và 3, đều thỏa mãn.
 % 9+6+3==18-3+3
 # 2. Dạng căn bằng nhị thức
+## HĐ2. Khi vế phải không có căn
+Cho $\sqrt{26x^2-63x+38}=5x-6$.
+[hoi]
+a) Bình phương hai vế và thu gọn.
+b) Thử lại các giá trị tìm được.
+[traloi]
+a) $26x^2-63x+38=25x^2-60x+36$ $\Leftrightarrow x^2-3x+2=0$, nên $x=1$ hoặc $x=2$.
+b) $x=1$: vế trái 1, vế phải $-1$, loại.
+$x=2$: vế trái 4, vế phải 4, đúng. Vậy $x=2$.
+% 26-63+38==1 and 26*4-126+38==16
 ## Vế phải không được âm
 [nho]
 Dạng $\sqrt{ax^2+bx+c}=dx+e$

@@ -6,12 +6,27 @@ Hai đội chơi: đội A thắng nếu tổng số chấm bằng 7, đội B t
 Trò chơi có công bằng không? Em chọn đội nào? Vì sao?
 > Cho lớp gieo thật 20 lần rồi thống kê. Tổng 7 có 6 khả năng, tổng 11 chỉ có 2.
 # 1. Phép thử, không gian mẫu, biến cố
+## HĐ1. Rút một thẻ
+Hộp có 12 thẻ ghi số 1 đến 12. Rút một thẻ.
+[hoi]
+a) Liệt kê các kết quả có thể xảy ra.
+b) Xét biến cố $E$: “Số trên thẻ là số nguyên tố”. Những kết quả nào làm cho $E$ xảy ra?
+[traloi]
+a) $\Omega=\{1;2;3;\ldots;12\}$, có 12 kết quả.
+b) $E=\{2;3;5;7;11\}$, một tập con của $\Omega$.
 ## Liệt kê mọi khả năng
 [nho]
 Phép thử ngẫu nhiên: không đoán trước được kết quả nhưng biết tập các kết quả có thể xảy ra
 Không gian mẫu $\Omega$: tập tất cả các kết quả có thể xảy ra
 Biến cố: một tập con của $\Omega$; mỗi phần tử là một kết quả thuận lợi
 Biến cố đối của $E$: $\overline E=\Omega\setminus E$
+## HĐ2. Không xảy ra E
+Vẫn rút một trong 12 thẻ.
+[hoi]
+Viết tập hợp các kết quả để $E$ không xảy ra. Nó liên hệ với $E$ thế nào?
+[traloi]
+$\overline E=\{1;4;6;8;9;10;12\}$
+Đó là phần bù của $E$ trong $\Omega$, gọi là biến cố đối của $E$.
 ## Ví dụ 1. Tung đồng xu ba lần
 Tung một đồng xu ba lần (S: sấp, N: ngửa). a) Mô tả $\Omega$. b) Viết tập hợp mô tả $E$: “Có đúng hai lần sấp” và $\overline F$ với $F$: “Có ít nhất một lần sấp”.
 [giai]
@@ -31,6 +46,12 @@ B. “Số chấm bằng 4”
 D. “Số chấm lớn hơn 3”
 ! $\overline E=\{1;2;3;4\}$.
 # 2. Định nghĩa cổ điển của xác suất
+## HĐ3. Khả năng nào lớn hơn?
+Gieo một con xúc xắc cân đối.
+[hoi]
+Có 6 kết quả đồng khả năng. Tính khả năng xảy ra: a) mặt 5 chấm; b) số chấm chẵn; c) số chấm nhỏ hơn 7.
+[traloi]
+a) $\dfrac16$. b) $\dfrac36=\dfrac12$. c) $\dfrac66=1$: chắc chắn xảy ra.
 ## Tỉ số các khả năng
 [nho]
 Các kết quả đồng khả năng: $P(E)=\dfrac{n(E)}{n(\Omega)}$
@@ -111,6 +132,16 @@ Tổ 1 có 5 bạn, tổ 2 có 4 bạn. Bốc thăm 3 bạn đi thi.
 Có thể liệt kê hết các khả năng không? Đếm bằng cách nào nhanh hơn?
 > $C_9^3=84$ khả năng, dùng tổ hợp.
 # 1. Dùng phương pháp tổ hợp
+## HĐ1. Đếm bằng tổ hợp
+Tổ có 12 bạn, trong đó có An và Bình. Chọn ngẫu nhiên 3 bạn.
+[hoi]
+a) Có bao nhiêu kết quả? Có nên liệt kê không?
+b) Có bao nhiêu kết quả mà An và Bình cùng được chọn?
+[traloi]
+a) $C_{12}^3=220$, quá nhiều để liệt kê.
+b) Chọn thêm 1 bạn trong 10 bạn còn lại: 10 kết quả.
+Xác suất bằng $\dfrac{10}{220}=\dfrac1{22}$.
+% comb(12,3)==220
 ## Đếm bằng công thức
 [nho]
 Lấy đồng thời, không kể thứ tự: đếm bằng $C_n^k$
@@ -137,6 +168,14 @@ D. $\dfrac2{15}$
 ! $\dfrac{3!}{4!}$.
 % factorial(3)/factorial(4)==0.25
 # 2. Dùng sơ đồ hình cây
+## HĐ2. Hai túi thẻ
+Túi I có thẻ 1; 2. Túi II có thẻ 1; 2; 3. Rút từ mỗi túi một thẻ.
+@hinh 0 8 0 6 ; O 0.6 3 l ; A 3 4.8 t ; B 3 1.2 b ; doan O A ; doan O B ; C 6.5 5.6 r ; D 6.5 4.6 r ; E 6.5 3.6 r ; F 6.5 2.4 r ; G 6.5 1.4 r ; H 6.5 0.4 r ; doan A C xanh ; doan A D xanh ; doan A E xanh ; doan B F do ; doan B G do ; doan B H do
+[hoi]
+Có bao nhiêu nhánh ở lần rút thứ hai? Tính xác suất hai thẻ có cùng số.
+[traloi]
+Có $2\cdot3=6$ đường đi.
+Cùng số: $(1;1)$ và $(2;2)$, xác suất $\dfrac26=\dfrac13$.
 ## Mỗi đường đi là một kết quả
 @hinh 0 8 0 7 ; O 0.5 3.5 - ; A 3 5.4 - ; B 3 1.6 - ; C 5.6 6.4 - ; D 5.6 4.4 - ; E 5.6 2.6 - ; F 5.6 0.6 - ; doan O A ; doan O B ; doan A C xanh ; doan A D xanh ; doan B E do ; doan B F do ; chu 3 5.9 $\text{Trai}$ xanh ; chu 3 1.1 $\text{Gái}$ do ; chu 6.4 6.4 $\text{Trai}$ ; chu 6.4 4.4 $\text{Gái}$ ; chu 6.4 2.6 $\text{Trai}$ ; chu 6.4 0.6 $\text{Gái}$
 [nho]
@@ -163,6 +202,13 @@ C. $\dfrac1{12}$
 ! 3 kết quả trong 12.
 % F(3,12)==F(1,4)
 # 3. Xác suất của biến cố đối
+## HĐ3. Đếm phần còn lại
+Biến cố $E$ có $n(E)$ kết quả trong $n(\Omega)$ kết quả.
+[hoi]
+Biến cố đối $\overline E$ có bao nhiêu kết quả? Suy ra $P(\overline E)$ theo $P(E)$.
+[traloi]
+$n(\overline E)=n(\Omega)-n(E)$
+$P(\overline E)=\dfrac{n(\Omega)-n(E)}{n(\Omega)}=1-P(E)$
 ## Đi đường vòng cho nhanh
 [nho]
 $P(\overline E)=1-P(E)$

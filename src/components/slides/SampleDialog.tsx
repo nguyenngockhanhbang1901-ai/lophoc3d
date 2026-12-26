@@ -270,7 +270,7 @@ export function SampleDialog({
                   value={look}
                   onChange={(e) => setLook(e.target.value)}
                 >
-                  <option value="">Mỗi chương một kiểu</option>
+                  <option value="">Mỗi bài một mẫu</option>
                   {LOOKS.map((l) => (
                     <option key={l.id} value={l.id}>
                       {l.name}

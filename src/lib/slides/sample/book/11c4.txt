@@ -6,6 +6,27 @@ Bàn bốn chân hay bị cập kênh, còn kiềng ba chân hoặc giá đỡ m
 Điều gì về ba điểm và bốn điểm trong không gian giải thích chuyện này?
 > Cho học sinh thử đặt quyển vở lên ba đầu bút rồi bốn đầu bút. Chốt: qua ba điểm không thẳng hàng có đúng một mặt phẳng.
 # 1. Các tính chất thừa nhận
+## HĐ1. Mặt bàn, mặt bảng, mặt hồ
+Chấm phấn trên bảng cho hình ảnh một điểm thuộc một mặt phẳng.
+[hoi]
+Tìm trong lớp học các ví dụ khác về một điểm thuộc mặt phẳng, một điểm không thuộc mặt phẳng.
+[traloi]
+Thuộc: cây đinh trên tường, viên phấn trên mặt bàn.
+Không thuộc: bóng đèn treo so với mặt sàn. Viết $A\in(P)$, $B\notin(P)$.
+## HĐ2. Dây phơi, ba chân máy ảnh
+[hoi]
+a) Buộc dây phơi căng thẳng thì cần mấy cây cột? Có thể có hai dây thẳng khác nhau qua hai cột đó không?
+b) Ghế 4 chân hay bị cập kênh, giá ba chân thì không. Vì sao?
+[traloi]
+a) Hai cột; chỉ một đường thẳng đi qua hai điểm.
+b) Ba đầu chân không thẳng hàng luôn nằm trên một mặt phẳng; bốn đầu chân có thể không cùng mặt phẳng.
+## HĐ3. Căng dây trên mặt bàn
+Căng một sợi dây, hai đầu dây ép sát mặt bàn.
+[hoi]
+Các điểm khác của dây có nằm trên mặt bàn không? Rút ra điều gì?
+[traloi]
+Có. Đường thẳng có hai điểm phân biệt thuộc mặt phẳng thì nằm trọn trong mặt phẳng đó.
+> Cho học sinh làm thử bằng thước thẳng: hai đầu thước chạm mặt bàn thì cả cạnh thước sát bàn.
 ## Điểm, đường thẳng, mặt phẳng
 @3d line-plane-contained
 [nho]
@@ -35,6 +56,13 @@ D. Chỉ khi $D$ nằm trên hình vẽ tam giác $ABC$
 = 4
 ! $(ABC)$, $(ABD)$, $(ACD)$, $(BCD)$.
 # 2. Giao tuyến của hai mặt phẳng
+## HĐ4. Mặt nước và thành bể
+Đổ nước vào bể kính hình hộp.
+[hoi]
+Mặt nước và một mặt kính gặp nhau theo hình gì? Hai mặt phẳng phân biệt có thể chỉ có đúng một điểm chung không?
+[traloi]
+Theo một đoạn thẳng, là một phần của đường thẳng.
+Không. Đã có một điểm chung thì có cả một đường thẳng chung: giao tuyến.
 ## Tìm giao tuyến thế nào?
 @3d giao-tuyen-sac-sbd
 Hai mặt phẳng $(SAC)$ và $(SBD)$ đều chứa $S$. Muốn có giao tuyến, cần thêm một điểm chung nữa.
@@ -69,6 +97,13 @@ C. $CD$
 D. $SB$
 ! Hai điểm chung là $A$ và $B$.
 # 3. Giao điểm của đường thẳng và mặt phẳng
+## HĐ5. Một điểm và một đường, hai đường cắt nhau
+[hoi]
+a) Đường thẳng $d$ và điểm $A\notin d$. Lấy $B$, $C$ trên $d$. Có mấy mặt phẳng chứa $A$, $B$, $C$? Mặt phẳng đó có chứa $d$ không?
+b) Hai đường thẳng cắt nhau có xác định một mặt phẳng không?
+[traloi]
+a) Đúng một mặt phẳng, và chứa $d$ vì chứa $B$, $C$.
+b) Có, đó là mặt phẳng chứa giao điểm và hai điểm khác trên hai đường.
 ## Đường thẳng xuyên qua mặt phẳng
 @3d giao-diem-mn-day
 Đường thẳng $MN$ cắt mặt phẳng $(ABCD)$ ở đâu?
@@ -100,6 +135,14 @@ C. $SAB$
 D. $ABC$
 ! $CM$, $SO$ là hai trung tuyến của tam giác $SAC$.
 # 4. Hình chóp và hình tứ diện
+## HĐ6. Kim tự tháp, lều trại, hộp quà
+Kim tự tháp, lều trại và hộp quà hình chóp đều có một đỉnh chung cho các mặt bên.
+[hoi]
+a) Mặt bên là hình gì? Mặt đáy có thể là những hình nào?
+b) Hình chóp ít mặt nhất có bao nhiêu mặt, bao nhiêu cạnh?
+[traloi]
+a) Mặt bên là tam giác; đáy là một đa giác.
+b) Đáy tam giác: 4 mặt, 6 cạnh. Đó là hình tứ diện.
 ## Hình chóp, hình tứ diện
 @3d chop-tu-giac
 [nho]
@@ -178,6 +221,14 @@ Cầu vượt và con đường chạy bên dưới không bao giờ cắt nhau.
 Hai trường hợp đó có giống nhau không? Khác ở chỗ nào?
 > Đường ray cùng nằm trên một mặt phẳng; cầu vượt và đường dưới thì không có mặt phẳng nào chứa cả hai.
 # 1. Vị trí tương đối
+## HĐ1. Đường ray, cầu vượt, ngã tư
+Ba hình ảnh: hai thanh ray tàu hỏa; hai con đường ở ngã tư; cầu vượt và con đường bên dưới.
+[hoi]
+Cặp đường nào có điểm chung? Cặp nào cùng nằm trên một mặt phẳng?
+[traloi]
+Ngã tư: có một điểm chung, cùng một mặt phẳng.
+Đường ray: không có điểm chung, cùng một mặt phẳng.
+Cầu vượt: không có điểm chung, không cùng mặt phẳng nào.
 ## Hai đường thẳng trong không gian
 @cot pair-intersecting | Cắt nhau: có đúng một điểm chung ; pair-parallel | Song song: cùng một mặt phẳng, không có điểm chung ; pair-skew | Chéo nhau: không có mặt phẳng nào chứa cả hai
 > Còn trường hợp trùng nhau: có vô số điểm chung. Xoay mô hình thứ ba để thấy hai đường tách rời.
@@ -214,6 +265,15 @@ D. trùng nhau
 ! $CC'$, $DD'$, $A'D'$, $B'C'$.
 % 12-1-3-4==4
 # 2. Tính chất của hai đường thẳng song song
+## HĐ2. Qua một điểm kẻ đường song song
+Trong không gian cho đường thẳng $d$ và điểm $M\notin d$.
+[hoi]
+a) Có mấy mặt phẳng chứa $M$ và $d$?
+b) Trong mặt phẳng đó, qua $M$ có mấy đường song song với $d$?
+[traloi]
+a) Đúng một.
+b) Đúng một (tiên đề Euclid).
+Vậy trong không gian, qua $M$ có đúng một đường thẳng song song với $d$.
 ## Tính chất
 [nho]
 Qua một điểm nằm ngoài đường thẳng có đúng một đường thẳng song song với đường thẳng đó.
@@ -243,6 +303,14 @@ C. $BD$
 ! $MN=\dfrac12AB$.
 % 12/2==6
 # 3. Ba mặt phẳng đôi một cắt nhau
+## HĐ3. Ba bức tường gặp nhau
+Quan sát góc phòng: hai bức tường và trần nhà là ba mặt phẳng đôi một cắt nhau.
+[hoi]
+a) Có mấy giao tuyến? Chúng gặp nhau ở đâu?
+b) Nhìn ba mặt bên của một hộp bút hình lăng trụ tam giác. Ba giao tuyến thế nào với nhau?
+[traloi]
+a) Ba giao tuyến, đồng quy tại góc phòng.
+b) Ba giao tuyến song song với nhau.
 ## Ba giao tuyến
 @3d giao-tuyen-song-song
 [nho]
@@ -323,13 +391,14 @@ Kéo dài xà ngang mãi, nó có chạm mặt sân không?
 Trên mặt sân có đường nào song song với xà ngang?
 > Vạch vôi giữa hai cột dọc song song với xà ngang: đây chính là dấu hiệu nhận biết sắp học.
 # 1. Vị trí tương đối
-## Đếm số điểm chung
+## HĐ1. Đếm số điểm chung
 @3d goal
 [hoi]
 Xà ngang và mặt sân có mấy điểm chung?
 Cột dọc và mặt sân có mấy điểm chung?
 Thanh đáy nằm sát mặt sân thì có mấy điểm chung?
-> Chờ học sinh trả lời từng câu rồi mới sang slide sau. Đáp án: không có; một; vô số.
+[traloi]
+Xà ngang: không có. Cột dọc: một. Thanh đáy: vô số.
 ## Ba vị trí của đường thẳng và mặt phẳng
 @cot line-plane-parallel | $d$ và $(P)$ không có điểm chung: $d\ss(P)$ ; line-plane-cut | Có đúng một điểm chung $M$: $d\cap(P)=M$ ; line-plane-contained | Có nhiều hơn một điểm chung: $d\subset(P)$
 > Cho học sinh xoay từng mô hình và tự nói số điểm chung trước, bấm Enter để hiện từng kết luận.
@@ -346,13 +415,14 @@ D. không xác định được
 = 4
 ! Bốn cạnh của đáy $A'B'C'D'$.
 # 2. Dấu hiệu nhận biết
-## Quan sát hình hộp chữ nhật
+## HĐ2. Quan sát hình hộp chữ nhật
 @3d hop-chu-nhat
 [hoi]
 Những cạnh nào song song với $AB$?
 Trong các cạnh đó, cạnh nào song song với mặt phẳng $(ABCD)$?
 $AB$ nằm ở đâu so với mặt phẳng $(ABCD)$?
-> Đáp án: $A'B'$, $C'D'$, $CD$; hai cạnh $A'B'$, $C'D'$; $AB$ nằm trong $(ABCD)$. Từ đó học sinh tự phát biểu dấu hiệu nhận biết.
+[traloi]
+$A'B'$, $C'D'$, $CD$. Trong đó $A'B'$, $C'D'$ song song với $(ABCD)$; còn $AB\subset(ABCD)$.
 ## Làm sao biết song song?
 Không thể kéo dài mãi để kiểm tra. Ta tìm một đường thẳng “làm chứng” nằm trong mặt phẳng.
 [nho]
@@ -392,6 +462,15 @@ C. $(SCD)$
 D. $(SAC)$
 ! $OI$ là đường trung bình của tam giác $SAC$ nên $OI\ss SA$, $SA\subset(SAB)$.
 # 3. Tính chất
+## HĐ3. Chứa đường song song, cắt mặt phẳng
+@3d hop-chu-nhat
+Hình hộp $ABCD.A'B'C'D'$: $A'B'\ss(ABCD)$. Mặt phẳng $(ABB'A')$ chứa $A'B'$.
+[hoi]
+a) $(ABB'A')$ cắt $(ABCD)$ theo đường nào?
+b) Giao tuyến đó và $A'B'$ có thể cắt nhau không? Vì sao?
+[traloi]
+a) Theo $AB$.
+b) Không: nếu cắt nhau thì $A'B'$ có điểm chung với $(ABCD)$. Cùng nằm trong $(ABB'A')$ mà không cắt nhau nên $AB\ss A'B'$.
 ## Từ song song với mặt đến song song với đường
 @3d om-song-song-scd
 [nho]
@@ -471,6 +550,21 @@ Kéo dài hai mặt sàn mãi, chúng có gặp nhau không?
 Thợ xây kiểm tra hai mặt sàn song song bằng cách nào, khi không thể kéo dài chúng?
 > Thợ chỉ cần đặt thước thủy theo hai hướng cắt nhau: đó là ý của dấu hiệu nhận biết.
 # 1. Hai mặt phẳng song song
+## HĐ1. Các mặt bậc thang
+Quan sát mặt các bậc cầu thang, các ngăn của kệ sách.
+[hoi]
+Hai mặt bậc có điểm chung không, nếu kéo dài mãi? Kể thêm hai ví dụ trong lớp học.
+[traloi]
+Không có điểm chung.
+Trần và sàn; mặt trước và mặt sau của tủ. Đó là hình ảnh hai mặt phẳng song song.
+## HĐ2. Thợ xây kiểm tra mặt sàn
+Thợ đặt thước thủy theo hai hướng cắt nhau $a$, $b$ trên mặt sàn $(P)$. Cả hai đều song song với mặt đất $(Q)$.
+[hoi]
+a) Giả sử $(P)$ và $(Q)$ cắt nhau theo $c$. Khi đó $a$ và $c$, $b$ và $c$ thế nào?
+b) Điều đó có xảy ra được không?
+[traloi]
+a) $a\ss c$ và $b\ss c$ (tính chất đường thẳng song song với mặt phẳng).
+b) Không, vì $a$ và $b$ cắt nhau. Vậy $(P)\ss(Q)$.
 ## Định nghĩa và dấu hiệu nhận biết
 @3d mat-phang-song-song-chop
 [nho]
@@ -501,6 +595,19 @@ C. $(ACC'A')$
 = 3
 ! Hình hộp có 6 mặt, chia thành 3 cặp.
 # 2. Tính chất
+## HĐ3. Qua một điểm có mấy mặt phẳng?
+Đặt một quyển vở nằm trên cao, song song với mặt bàn, đi qua đầu bút.
+[hoi]
+Có thể đặt quyển vở thứ hai cũng qua đầu bút, song song với mặt bàn, mà nằm theo mặt phẳng khác không?
+[traloi]
+Không. Qua một điểm nằm ngoài mặt phẳng có một và chỉ một mặt phẳng song song với mặt phẳng đó.
+## HĐ4. Cắt bánh nhiều lớp
+Hai mặt trên và dưới của chiếc bánh nằm trên $(P)\ss(Q)$. Lưỡi dao $(R)$ cắt $(P)$ theo $a$, cắt $(Q)$ theo $b$.
+[hoi]
+$a$ và $b$ có điểm chung không? Chúng cùng nằm trong mặt phẳng nào? Kết luận?
+[traloi]
+Không có điểm chung vì $(P)$, $(Q)$ không có điểm chung.
+Cùng nằm trong $(R)$ nên $a\ss b$.
 ## Tính chất của hai mặt phẳng song song
 @3d hinh-hop
 [nho]
@@ -510,6 +617,13 @@ Mọi đường thẳng nằm trong $(P)$ đều song song với $(Q)$ khi $(P)\
 [hoi]
 Tìm trong mô hình: mặt phẳng $(AA'C'C)$ cắt hai đáy theo hai đường nào?
 # 3. Định lí Thalès trong không gian
+## HĐ5. Ba tầng nhà và hai thanh chống
+Ba sàn nhà song song $(P)$, $(Q)$, $(R)$ cắt cột $d$ tại $A$, $B$, $C$ và cắt thanh chống $d'$ tại $A'$, $B'$, $C'$.
+[hoi]
+Tầng dưới cao gấp đôi tầng trên: $AB=2BC$. Đo trên thanh chống thì $A'B'$ gấp mấy lần $B'C'$? Dự đoán hệ thức tổng quát.
+[traloi]
+Cũng gấp đôi: $A'B'=2B'C'$.
+$\dfrac{AB}{A'B'}=\dfrac{BC}{B'C'}=\dfrac{AC}{A'C'}$
 ## Định lí Thalès
 [nho]
 Ba mặt phẳng đôi một song song chắn trên hai cát tuyến bất kì các đoạn thẳng tương ứng tỉ lệ:
@@ -537,6 +651,14 @@ C. phải vuông góc với các mặt phẳng
 *D. có thể có vị trí bất kì, kể cả chéo nhau
 ! Định lí đúng với hai cát tuyến bất kì.
 # 4. Hình lăng trụ và hình hộp
+## HĐ6. Hộp bút, lều chữ A, viên gạch
+Hộp bút hình tam giác, lều chữ A, viên gạch đều có hai mặt “giống nhau” nằm trên hai mặt phẳng song song.
+[hoi]
+a) Các mặt còn lại là hình gì? Các cạnh nối hai mặt đó thế nào với nhau?
+b) Vật nào có hai đáy là hình bình hành?
+[traloi]
+a) Hình bình hành; các cạnh bên song song và bằng nhau. Đó là hình lăng trụ.
+b) Viên gạch: hình hộp.
 ## Hình lăng trụ, hình hộp
 @3d lang-tru-tam-giac
 [nho]
@@ -609,6 +731,14 @@ Nắng chiếu qua khung cửa sổ hình chữ nhật, in bóng xuống sàn nh
 Bóng của khung cửa có còn là hình chữ nhật không? Hai cạnh đối diện của bóng có song song không?
 > Có thể dùng đèn pin đặt xa và một khung bìa để làm thử tại lớp.
 # 1. Phép chiếu song song
+## HĐ1. Bóng nắng của khung cửa
+Nắng chiếu qua khung cửa sổ có chấn song tạo bóng trên sàn. Các tia nắng coi như song song.
+[hoi]
+a) Bóng của một điểm trên khung là gì? Tìm bóng đó bằng cách nào?
+b) Bóng của chấn song thẳng có hình dạng gì?
+[traloi]
+a) Là giao điểm của mặt sàn với tia nắng đi qua điểm đó.
+b) Vẫn là đoạn thẳng. Phép “lấy bóng” này là phép chiếu song song.
 ## Phép chiếu song song
 @3d hinh-bieu-dien-tu-dien
 Cho mặt phẳng $(P)$ và đường thẳng $l$ cắt $(P)$.
@@ -642,6 +772,14 @@ C. tam giác $A'B'C'$
 *D. tam giác $ABC$
 ! Mỗi đỉnh $A',B',C'$ có hình chiếu là $A,B,C$.
 # 2. Tính chất
+## HĐ2. Bóng của hai chấn song song song
+Hai chấn song song song, trên một chấn có ba điểm $A$, $B$, $C$ với $B$ là trung điểm của $AC$.
+[hoi]
+a) Bóng của $A$, $B$, $C$ có thẳng hàng không? Bóng của $B$ có còn là trung điểm không?
+b) Bóng của hai chấn song thế nào với nhau?
+[traloi]
+a) Thẳng hàng, và bóng của $B$ vẫn là trung điểm.
+b) Song song (hoặc trùng nhau). Nhưng độ dài và góc có thể thay đổi.
 ## Cái gì giữ nguyên, cái gì thay đổi?
 [nho]
 Ba điểm thẳng hàng thành ba điểm thẳng hàng, giữ thứ tự
@@ -670,6 +808,13 @@ D. tứ giác bất kì
 ! Trung điểm được giữ nguyên.
 % 4*2==8
 # 3. Hình biểu diễn
+## HĐ3. Hình nào giống hình lập phương nhất?
+Ba bạn vẽ hình lập phương: bạn thứ nhất vẽ một hình vuông; bạn thứ hai vẽ hai hình vuông lệch nhau nối các đỉnh, cạnh khuất nét đứt; bạn thứ ba vẽ các cạnh bên không song song.
+[hoi]
+Hình nào nên dùng? Vì sao?
+[traloi]
+Hình của bạn thứ hai: giữ được các cạnh song song, thấy được cả ba chiều.
+Hình của bạn thứ ba sai vì các cạnh song song phải vẽ song song.
 ## Vẽ hình không gian lên giấy
 [nho]
 Hình biểu diễn của một hình là hình chiếu song song của nó hoặc hình đồng dạng với hình chiếu đó.

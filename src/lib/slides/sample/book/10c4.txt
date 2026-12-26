@@ -7,6 +7,14 @@ Hai bạn có đến cùng một chỗ không? Cần biết thêm điều gì?
 Kể tên các đại lượng có cả độ lớn và hướng.
 > Cần biết hướng đi. Lực, vận tốc, độ dịch chuyển.
 # 1. Khái niệm vectơ
+## HĐ1. Nói thế nào để tìm được tàu?
+Một tàu cá báo tin: “Chúng tôi đã đi 20 hải lí từ cảng”.
+[hoi]
+a) Đội cứu hộ có tìm được tàu không? Tàu có thể ở những vị trí nào?
+b) Cần báo thêm điều gì?
+[traloi]
+a) Chưa. Tàu có thể ở bất kì điểm nào trên đường tròn tâm là cảng, bán kính 20 hải lí.
+b) Cần thêm hướng đi. Đại lượng có cả độ lớn và hướng được biểu diễn bằng vectơ.
 ## Đoạn thẳng có hướng
 @hinh 0 7 0 5 ; A 1 1 b ; B 5 3 r ; C 1.5 3 l ; D 3.5 4 r ; vt A B xanh ; vt C D do ; chu 2.2 4 $\vec{a}$ do
 [nho]
@@ -33,6 +41,13 @@ C. $\overrightarrow{AB}=AB$
 D. Vectơ-không có độ dài bằng 1
 ! Hai vectơ cùng độ dài nhưng ngược hướng.
 # 2. Cùng phương, cùng hướng, bằng nhau
+## HĐ2. Quan sát làn đường
+Trên đường thẳng Bắc – Nam có ba xe: xe $a$ và xe $b$ chạy về hướng bắc, xe $c$ chạy về hướng nam.
+[hoi]
+Vẽ vectơ vận tốc của ba xe. Cặp vectơ nào nằm trên hai đường thẳng song song? Cặp nào cùng hướng, cặp nào ngược hướng?
+[traloi]
+Cả ba vectơ nằm trên các đường thẳng song song: cùng phương.
+$\vec a$ và $\vec b$ cùng hướng; $\vec a$ và $\vec c$ ngược hướng.
 ## So sánh hai vectơ
 @hinh 0 8 0 6 ; A 1 1 b ; B 4 1 b ; C 2 2.5 t ; D 5 2.5 t ; E 6.5 4 t ; F 2.5 4 t ; G 6 0.6 b ; H 7 2.6 r ; vt A B xanh ; vt C D xanh ; vt E F do ; vt G H tim
 [nho]
@@ -120,6 +135,19 @@ Hai người đứng trên hai bờ kênh cùng kéo một chiếc thuyền.
 Thuyền chuyển động theo hướng nào? Có thể thay hai lực bằng một lực không?
 > Thuyền đi giữa kênh, theo đường chéo hình bình hành dựng trên hai lực.
 # 1. Tổng của hai vectơ
+## HĐ1. Đi từ nhà đến trường qua hiệu sách
+@hinh -1 7 -1 5 ; A 0 0 b ; B 4 0 b ; C 6 3.5 t ; vt A B xanh ; vt B C la ; vt A C do
+Lan đi từ nhà $A$ đến hiệu sách $B$, rồi đến trường $C$.
+[hoi]
+Nếu chỉ quan tâm điểm xuất phát và điểm đến thì hai lần đi trên thay được bằng vectơ nào?
+[traloi]
+$\overrightarrow{AC}$. Ta nói $\overrightarrow{AC}$ là tổng của $\overrightarrow{AB}$ và $\overrightarrow{BC}$.
+## HĐ2. Hình bình hành
+Hình bình hành $ABCD$.
+[hoi]
+Vectơ nào bằng $\overrightarrow{AD}$? Từ đó tính $\overrightarrow{AB}+\overrightarrow{AD}$.
+[traloi]
+$\overrightarrow{AD}=\overrightarrow{BC}$ nên $\overrightarrow{AB}+\overrightarrow{AD}=\overrightarrow{AB}+\overrightarrow{BC}=\overrightarrow{AC}$.
 ## Hai quy tắc
 @hinh -1 7 -1 5 ; A 0 0 b ; B 4 0 b ; C 6 3.5 t ; D 2 3.5 t ; vt A B xanh ; vt A D do ; doan B C dut ; doan D C dut ; vt A C tim
 [nho]
@@ -128,6 +156,14 @@ Quy tắc hình bình hành: $\overrightarrow{AB}+\overrightarrow{AD}=\overright
 Tính chất: giao hoán, kết hợp, $\vec a+\vec0=\vec a$
 [hoi]
 Đi từ $A$ đến $B$ rồi từ $B$ đến $C$. Kết quả giống như đi thẳng từ đâu đến đâu?
+## HĐ3. Đổi chỗ, nhóm lại
+@hinh -1 8 -1 5 ; A 0 0 b ; B 3 0 b ; C 4.5 3 r ; D 1.5 3 t ; vt A B xanh ; vt B C la ; vt A D la dut ; vt D C xanh dut ; vt A C do
+$\vec a=\overrightarrow{AB}$, $\vec b=\overrightarrow{BC}$, $ABCD$ là hình bình hành.
+[hoi]
+Đi $\vec a$ trước rồi $\vec b$, hay đi $\vec b$ trước rồi $\vec a$, có đến cùng một điểm không?
+[traloi]
+$\vec a+\vec b=\overrightarrow{AC}$ và $\vec b+\vec a=\overrightarrow{AD}+\overrightarrow{DC}=\overrightarrow{AC}$.
+Vậy $\vec a+\vec b=\vec b+\vec a$.
 ## Ví dụ 1. Rút gọn tổng
 a) Rút gọn $\overrightarrow{MN}+\overrightarrow{PQ}+\overrightarrow{NP}$. b) Hình vuông $ABCD$ cạnh $a$. Tính $|\overrightarrow{AB}+\overrightarrow{AD}|$.
 [giai]
@@ -148,6 +184,13 @@ D. $\vec0$
 ! $AC=\sqrt{36+64}=10$.
 % sqrt(36+64)==10
 # 2. Hiệu của hai vectơ
+## HĐ4. Kéo co hòa nhau
+Hai đội kéo dây về hai phía, dây đứng yên.
+[hoi]
+Hai lực kéo có phương, hướng và độ lớn thế nào? Tổng của chúng bằng gì?
+[traloi]
+Cùng phương, ngược hướng, cùng độ lớn; tổng bằng $\vec0$.
+Hai vectơ như thế gọi là hai vectơ đối nhau.
 ## Vectơ đối và quy tắc hiệu
 @hinh -1 7 -1 5 ; O 0 0.5 l ; A 5 0 r ; B 3 4 t ; vt O A xanh ; vt O B do ; vt A B tim
 [nho]
@@ -232,12 +275,28 @@ $\vec a+\vec a$ có hướng và độ dài thế nào? Trên hình, vectơ nào
 $\overrightarrow{EF}$ dài 3, ngược hướng với $\vec a$. Có thể viết $\overrightarrow{EF}$ theo $\vec a$ không?
 > $\overrightarrow{CD}=2\vec a$; $\overrightarrow{EF}=-1{,}5\vec a$.
 # 1. Tích của một vectơ với một số
+## HĐ1. Cộng ba lần, đổi ngược hướng
+Cho $\vec a\ne\vec0$, $\overrightarrow{AB}=\vec a$.
+[hoi]
+a) Dựng $\overrightarrow{AC}=\vec a+\vec a+\vec a$. So sánh hướng và độ dài của $\overrightarrow{AC}$ với $\vec a$.
+b) $(-\vec a)+(-\vec a)$ có hướng và độ dài thế nào?
+[traloi]
+a) Cùng hướng với $\vec a$, dài gấp 3 lần. Ta viết $3\vec a$.
+b) Ngược hướng với $\vec a$, dài gấp 2 lần. Ta viết $-2\vec a$.
 ## Định nghĩa và tính chất
 [nho]
 $k\vec a$ $(k\ne0,\vec a\ne\vec0)$ có độ dài $|k|\cdot|\vec a|$
 $k>0$: cùng hướng với $\vec a$. $k<0$: ngược hướng với $\vec a$
 Quy ước $0\vec a=\vec0$, $k\vec0=\vec0$
 $k(t\vec a)=(kt)\vec a$; $\ (k+t)\vec a=k\vec a+t\vec a$; $\ k(\vec a\pm\vec b)=k\vec a\pm k\vec b$
+## HĐ2. Nhân phân phối
+Cho $\vec a=\overrightarrow{OA}$, $\vec b=\overrightarrow{AB}$. Lấy $A'$, $B'$ sao cho $\overrightarrow{OA'}=2\overrightarrow{OA}$, $\overrightarrow{OB'}=2\overrightarrow{OB}$.
+@hinh -1 9 -1 6 ; O 0 0 b ; A 3 0.5 b ; B 4 2.5 l ; A' 6 1 b ; B' 8 5 t ; vt O A xanh ; vt A B la ; vt O A' xanh ; vt A' B' la ; vt O B' do
+[hoi]
+So sánh $\overrightarrow{A'B'}$ với $2\vec b$. Từ đó so sánh $2(\vec a+\vec b)$ và $2\vec a+2\vec b$.
+[traloi]
+$\overrightarrow{A'B'}=2\overrightarrow{AB}=2\vec b$ (định lí Thalès).
+$2(\vec a+\vec b)=\overrightarrow{OB'}=\overrightarrow{OA'}+\overrightarrow{A'B'}=2\vec a+2\vec b$
 ## Ví dụ 1. Viết theo một vectơ
 Điểm $M$ nằm trên đoạn $AB$ sao cho $AM=\dfrac25AB$. Tìm $k$ trong mỗi đẳng thức: a) $\overrightarrow{AM}=k\overrightarrow{AB}$; b) $\overrightarrow{MA}=k\overrightarrow{MB}$.
 @hinh -0.5 5.5 -1.5 1.5 ; A 0 0 b ; M 2 0 b ; B 5 0 b ; doan A B xanh
@@ -258,6 +317,13 @@ C. $\overrightarrow{AI}=2\overrightarrow{AB}$
 D. $\overrightarrow{IB}=-\dfrac12\overrightarrow{AB}$
 ! $\overrightarrow{IA}$ ngược hướng với $\overrightarrow{AB}$, độ dài bằng một nửa.
 # 2. Điều kiện cùng phương
+## HĐ3. Viết một vectơ theo hai vectơ
+@hinh -1 7 -1 5 ; O 0 0 b ; A 2 0 b ; B 1 2 l ; M 5 2 r ; H 4 0 b ; K 1 2 - ; vt O A xanh ; vt O B la ; vt O M do ; doan M H dut ; doan M K dut
+$\overrightarrow{OA}=\vec a$, $\overrightarrow{OB}=\vec b$ không cùng phương; $OHMB$ là hình bình hành.
+[hoi]
+Viết $\overrightarrow{OH}$ theo $\vec a$, rồi viết $\overrightarrow{OM}$ theo $\vec a$ và $\vec b$.
+[traloi]
+$\overrightarrow{OH}=2\vec a$ và $\overrightarrow{OM}=\overrightarrow{OH}+\overrightarrow{OB}=2\vec a+\vec b$.
 ## Khi nào ba điểm thẳng hàng?
 [nho]
 $\vec a$ cùng phương $\vec b$ $(\vec b\ne\vec0)$ khi và chỉ khi có số $k$ để $\vec a=k\vec b$
@@ -338,6 +404,19 @@ Lúc 6 giờ tâm bão ở $A(7;1)$, lúc 9 giờ ở $B(5;2{,}5)$ (đơn vị: 
 Nếu bão giữ nguyên hướng và tốc độ thì lúc 12 giờ, tâm bão ở đâu?
 > Mỗi 3 giờ hoành độ giảm 2, tung độ tăng 1,5: $C(3;4)$.
 # 1. Tọa độ của vectơ và của điểm
+## HĐ1. Đọc điểm trên trục số
+Trên trục $Ox$ có $O$ là gốc, $\vec i$ là vectơ dài 1 đơn vị. $A$ biểu diễn số 3, $B$ biểu diễn số $-2$.
+[hoi]
+Viết $\overrightarrow{OA}$, $\overrightarrow{OB}$ theo $\vec i$.
+[traloi]
+$\overrightarrow{OA}=3\vec i$, $\overrightarrow{OB}=-2\vec i$.
+## HĐ2. Sang mặt phẳng
+@hinh -1 6 -1 5 truc ; O 0 0 bl ; M 4 3 tr ; H 4 0 b ; K 0 3 l ; vt O M do ; vt O H xanh ; vt O K la ; doan M H dut ; doan M K dut
+[hoi]
+Viết $\overrightarrow{OH}$, $\overrightarrow{OK}$, $\overrightarrow{OM}$ theo $\vec i$ và $\vec j$.
+[traloi]
+$\overrightarrow{OH}=4\vec i$, $\overrightarrow{OK}=3\vec j$.
+$\overrightarrow{OM}=4\vec i+3\vec j$. Cặp số $(4;3)$ là tọa độ của $\overrightarrow{OM}$.
 ## Vectơ thành cặp số
 @hinh -1 5 -1 5 truc ; O 0 0 - ; I 1 0 - ; J 0 1 - ; M 3 2 tr ; H 3 0 - ; K 0 2 - ; vt O M do ; vt O I xanh ; vt O J xanh ; doan M H dut ; doan M K dut ; chu 0.6 -0.9 $\vec{i}$ xanh ; chu -0.8 0.5 $\vec{j}$ xanh
 [nho]
@@ -366,6 +445,22 @@ D. $(-2;5)$
 ! $B(3;1)$.
 % (-1+4)+(3-2)==4
 # 2. Các phép toán
+## HĐ3. Cộng tọa độ
+Cho $\vec u=(2;-3)$, $\vec v=(4;1)$.
+[hoi]
+a) Viết $\vec u$, $\vec v$ theo $\vec i$, $\vec j$.
+b) Tính $\vec u+\vec v$, $3\vec u$ theo $\vec i$, $\vec j$ rồi viết tọa độ.
+[traloi]
+a) $\vec u=2\vec i-3\vec j$; $\vec v=4\vec i+\vec j$.
+b) $\vec u+\vec v=6\vec i-2\vec j=(6;-2)$; $3\vec u=6\vec i-9\vec j=(6;-9)$.
+## HĐ4. Từ tọa độ hai điểm đến tọa độ vectơ
+Cho $M(1;2)$, $N(5;5)$.
+[hoi]
+a) Viết $\overrightarrow{MN}$ theo $\overrightarrow{OM}$, $\overrightarrow{ON}$ rồi tìm tọa độ $\overrightarrow{MN}$.
+b) Tính độ dài $MN$.
+[traloi]
+a) $\overrightarrow{MN}=\overrightarrow{ON}-\overrightarrow{OM}=(5-1;5-2)=(4;3)$.
+b) $MN=\sqrt{4^2+3^2}=5$.
 ## Cộng, trừ, nhân với một số
 [nho]
 Với $\vec u=(x;y)$, $\vec v=(x';y')$: $\ \vec u\pm\vec v=(x\pm x';y\pm y')$, $\ k\vec u=(kx;ky)$
@@ -449,6 +544,23 @@ Kéo va li bằng lực $\vec F$ chếch lên góc $\alpha$, va li dịch chuy�
 Cùng một lực, kéo xiên nhiều hay kéo xiên ít thì có lợi hơn? Công của lực tính thế nào?
 > $A=|\vec F|\cdot|\vec s|\cdot\cos\alpha$.
 # 1. Góc và tích vô hướng
+## HĐ1. Đo góc giữa hai vectơ
+@hinh -2 6 -1 5 ; A 0 0 b ; B 4 0 b ; C 2 3.46 t ; vt A B xanh ; vt A C do ; vt B C la
+Tam giác $ABC$ đều.
+[hoi]
+a) Góc giữa $\overrightarrow{AB}$ và $\overrightarrow{AC}$ bằng bao nhiêu?
+b) Góc giữa $\overrightarrow{AB}$ và $\overrightarrow{BC}$ có phải $60^\circ$ không? (Đưa hai vectơ về cùng điểm đầu.)
+[traloi]
+a) $60^\circ$.
+b) Không. Vẽ $\overrightarrow{BD}=\overrightarrow{AB}$, góc giữa $\overrightarrow{BD}$ và $\overrightarrow{BC}$ bằng $120^\circ$.
+## HĐ2. Lực kéo có ích
+Kéo xe bằng lực 100 N đi 10 m. Trường hợp 1: kéo theo phương ngang. Trường hợp 2: dây kéo nghiêng $60^\circ$ so với phương ngang.
+[hoi]
+Công của lực trong mỗi trường hợp? (Công bằng lực nhân quãng đường nhân côsin góc giữa chúng.)
+[traloi]
+Trường hợp 1: $100\cdot10\cdot\cos0^\circ=1000$ (J).
+Trường hợp 2: $100\cdot10\cdot\cos60^\circ=500$ (J).
+Phép tính này gọi là tích vô hướng của hai vectơ.
 ## Định nghĩa
 [nho]
 Vẽ $\overrightarrow{OA}=\vec u$, $\overrightarrow{OB}=\vec v$: $(\vec u,\vec v)=\widehat{AOB}$, từ $0^\circ$ đến $180^\circ$
@@ -483,12 +595,28 @@ C. $0^\circ$
 *D. góc tù hoặc $180^\circ$
 ! Khi đó côsin âm.
 # 2. Biểu thức tọa độ
+## HĐ3. Tính tích vô hướng bằng tọa độ
+Cho $\vec u=(x;y)$, $\vec v=(x';y')$. Biết $\vec i^{\,2}=\vec j^{\,2}=1$, $\vec i\cdot\vec j=0$.
+[hoi]
+Khai triển $(x\vec i+y\vec j)\cdot(x'\vec i+y'\vec j)$.
+[traloi]
+$\vec u\cdot\vec v=xx'\,\vec i^{\,2}+(xy'+x'y)\,\vec i\cdot\vec j+yy'\,\vec j^{\,2}$
+$=xx'+yy'$
 ## Tính bằng tọa độ
 [nho]
 $\vec u=(x;y)$, $\vec v=(x';y')$: $\ \vec u\cdot\vec v=xx'+yy'$
 $\vec u\perp\vec v\Leftrightarrow xx'+yy'=0$
 $\cos(\vec u,\vec v)=\dfrac{xx'+yy'}{\sqrt{x^2+y^2}\cdot\sqrt{x'^2+y'^2}}$
 Tính chất: giao hoán, phân phối, $(k\vec u)\cdot\vec v=k(\vec u\cdot\vec v)$
+## HĐ4. Ba đường cao của tam giác
+Cho $A(-1;2)$, $B(5;2)$, $C(2;6)$. $H(x;y)$ là trực tâm tam giác $ABC$.
+[hoi]
+$AH\perp BC$ và $CH\perp AB$ cho hai phương trình nào? Tìm $H$.
+[traloi]
+$\overrightarrow{AB}=(6;0)$, $\overrightarrow{CH}=(x-2;y-6)$: $6(x-2)=0$ nên $x=2$.
+$\overrightarrow{BC}=(-3;4)$, $\overrightarrow{AH}=(3;y-2)$: $-9+4(y-2)=0$ nên $y=\dfrac{17}4$.
+Vậy $H\left(2;\dfrac{17}4\right)$.
+% -9+4*(17/4-2)==0
 ## Ví dụ 2. Tam giác vuông trên hệ trục
 @hinh -1 7 -1 6 truc ; A 1 1 bl ; B 5 3 r ; C -0.5 4 t ; doan A B ; doan A C ; doan B C ; vuong A B C
 Cho $A(1;1)$, $B(5;3)$, $C(-0{,}5;4)$. Chứng minh tam giác $ABC$ vuông tại $A$ và tính diện tích.

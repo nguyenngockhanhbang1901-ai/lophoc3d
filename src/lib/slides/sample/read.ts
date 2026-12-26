@@ -1,7 +1,8 @@
 // "Kho bài giảng mẫu": how a sample lesson is written down (book/<grade>c<chapter>.txt), read into plain data.
 //   === 16              lesson 16 of the book
 //   # Khởi động         an activity          ## Ví dụ 1   a slide
-//   [text] [hoi] [nho] [giai]   words, a question to the class, what to remember, a worked solution
+//   [text] [hoi] [nho] [giai] [traloi]   words, a question to the class, what to remember, a worked
+//        solution, the answer to an activity (a slide "## HĐ1. …")
 //   @3d <model> {extras}  @do {graph}  @tron {unit circle}  @video id  @ggb id  @bang a | b ; c | d
 //   @cot model | words ; model | words   models side by side
 //   @hinh a plane figure, see figure.ts
@@ -217,8 +218,11 @@ export function readSamples(text: string): SampleLesson[] {
         s.notes = [s.notes, line.slice(2)].filter(Boolean).join("\n");
         return;
       }
-      if ((m = /^\[(text|hoi|nho|giai)\]$/.exec(line))) {
-        block = { kind: m[1] as BlockKind, lines: [] };
+      if ((m = /^\[(text|hoi|nho|giai|traloi)\]$/.exec(line))) {
+        block =
+          m[1] === "traloi"
+            ? { kind: "giai", lines: ["Trả lời"] }
+            : { kind: m[1] as BlockKind, lines: [] };
         s.blocks.push(block);
         return;
       }

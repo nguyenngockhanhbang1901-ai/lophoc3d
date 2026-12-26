@@ -192,6 +192,11 @@ export const sampleTitle = (c: SampleChapter, n: number) => `Bài ${n}: ${c.less
 export const sampleAbout = (c: SampleChapter, n: number) => ({
   title: sampleTitle(c, n),
   chapterId: c.id,
+  nth: n - c.from,
+  place:
+    SAMPLE_CHAPTERS.slice(0, SAMPLE_CHAPTERS.indexOf(c)).reduce((k, x) => k + x.lessons.length, 0) +
+    n -
+    c.from,
   chapter: c.title,
   about: `Toán ${c.grade} · Kết nối tri thức`,
   next: n < c.to ? sampleTitle(c, n + 1) : undefined,

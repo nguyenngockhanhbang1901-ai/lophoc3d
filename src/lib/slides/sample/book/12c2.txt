@@ -8,6 +8,22 @@ Ba lực căng dây có cùng nằm trong một mặt phẳng không? Tổng c�
 Quy tắc cộng vectơ đã học ở lớp 10 có dùng được không?
 > Ba lực căng cân bằng với trọng lực. Các quy tắc cộng vẫn đúng trong không gian.
 # 1. Vectơ trong không gian
+## HĐ1. Ba sợi dây treo đèn
+Đèn chùm được giữ bởi ba sợi dây không cùng nằm trên một mặt phẳng.
+[hoi]
+a) Vẽ mũi tên biểu diễn lực căng của mỗi dây. Các mũi tên có cùng nằm trên một mặt phẳng không?
+b) Có thể dùng vectơ như ở lớp 10 không?
+[traloi]
+a) Không cùng một mặt phẳng.
+b) Có. Vectơ trong không gian vẫn là đoạn thẳng có hướng.
+## HĐ2. So sánh vectơ trong hình hộp
+@3d hinh-hop
+Hình hộp $ABCD.A'B'C'D'$.
+[hoi]
+So sánh hướng và độ dài của $\overrightarrow{AB}$ và $\overrightarrow{D'C'}$; của $\overrightarrow{AA'}$ và $\overrightarrow{C'C}$.
+[traloi]
+$\overrightarrow{AB}$ và $\overrightarrow{D'C'}$: cùng hướng, cùng độ dài, bằng nhau.
+$\overrightarrow{AA'}$ và $\overrightarrow{C'C}$: cùng độ dài, ngược hướng, đối nhau.
 ## Vẫn là đoạn thẳng có hướng
 @3d hinh-hop
 [nho]
@@ -40,6 +56,22 @@ D. $\overrightarrow{BB'}$
 ! Đường chéo hình lập phương cạnh 2.
 % sqrt(12)==2*sqrt(3)
 # 2. Tổng, hiệu, tích với một số
+## HĐ3. Cộng hai vectơ trong không gian
+Cho $\vec a$, $\vec b$ không cùng phương. Lấy $A$ rồi vẽ $\overrightarrow{AB}=\vec a$, $\overrightarrow{BC}=\vec b$. Lấy $A'$ khác và vẽ $\overrightarrow{A'B'}=\vec a$, $\overrightarrow{B'C'}=\vec b$.
+[hoi]
+$\overrightarrow{AC}$ và $\overrightarrow{A'C'}$ có bằng nhau không?
+[traloi]
+$\overrightarrow{AA'}=\overrightarrow{BB'}=\overrightarrow{CC'}$ nên $\overrightarrow{AC}=\overrightarrow{A'C'}$.
+Tổng không phụ thuộc điểm đầu: $\vec a+\vec b=\overrightarrow{AC}$.
+## HĐ4. Cộng ba cạnh của hình hộp
+@3d hinh-hop
+Hình hộp $ABCD.A'B'C'D'$.
+[hoi]
+a) $\overrightarrow{AB}+\overrightarrow{AD}$ bằng vectơ nào?
+b) Cộng thêm $\overrightarrow{AA'}$ thì được vectơ nào?
+[traloi]
+a) $\overrightarrow{AC}$.
+b) $\overrightarrow{AC}+\overrightarrow{AA'}=\overrightarrow{AC}+\overrightarrow{CC'}=\overrightarrow{AC'}$: quy tắc hình hộp.
 ## Quy tắc hình hộp
 @3d hinh-hop {"segments":[{"from":"A","to":"C'","tone":"accent"},{"from":"A","to":"C","tone":"second"}]}
 [nho]
@@ -48,6 +80,14 @@ Quy tắc hiệu: $\overrightarrow{OB}-\overrightarrow{OA}=\overrightarrow{AB}$
 Quy tắc hình hộp: $\overrightarrow{AB}+\overrightarrow{AD}+\overrightarrow{AA'}=\overrightarrow{AC'}$
 $k\vec a$: độ dài $|k||\vec a|$, cùng hướng khi $k>0$, ngược hướng khi $k<0$
 $G$ là trọng tâm tứ diện $ABCD$: $\overrightarrow{GA}+\overrightarrow{GB}+\overrightarrow{GC}+\overrightarrow{GD}=\vec0$
+## HĐ5. Trung điểm trong lăng trụ
+@3d lang-tru-tam-giac
+Lăng trụ $ABC.A'B'C'$; $M$, $N$ là trung điểm của $AB$, $A'C'$.
+[hoi]
+So sánh $\overrightarrow{BC}$ với $\overrightarrow{B'C'}$. Viết $\overrightarrow{MN}$ theo $\overrightarrow{AA'}$, $\overrightarrow{AB}$, $\overrightarrow{AC}$.
+[traloi]
+$\overrightarrow{BC}=\overrightarrow{B'C'}$.
+$\overrightarrow{MN}=\overrightarrow{MA}+\overrightarrow{AA'}+\overrightarrow{A'N}=-\dfrac12\overrightarrow{AB}+\overrightarrow{AA'}+\dfrac12\overrightarrow{AC}$.
 ## Ví dụ 2. Chứng minh và rút gọn
 Tứ diện $ABCD$, $G$ là trọng tâm tam giác $BCD$. Chứng minh $\overrightarrow{AB}+\overrightarrow{AC}+\overrightarrow{AD}=3\overrightarrow{AG}$.
 @3d tu-dien {"points":[{"kind":"centroid","name":"G","of":["B","C","D"]}],"segments":[{"from":"A","to":"G","tone":"accent"}]}
@@ -73,6 +113,15 @@ C. $\overrightarrow{AD'}$
 D. $\overrightarrow{BD'}$
 ! $\overrightarrow{B'C'}=\overrightarrow{AD}$, $\overrightarrow{DD'}=\overrightarrow{AA'}$.
 # 3. Tích vô hướng
+## HĐ6. Góc giữa hai vectơ chéo nhau
+@3d lap-phuong
+Hình lập phương $ABCD.A'B'C'D'$ cạnh 1.
+[hoi]
+a) Tìm góc giữa $\overrightarrow{AB}$ và $\overrightarrow{B'C'}$, giữa $\overrightarrow{AC}$ và $\overrightarrow{A'B'}$.
+b) Tính tích vô hướng của từng cặp.
+[traloi]
+a) $\overrightarrow{B'C'}=\overrightarrow{BC}=\overrightarrow{AD}$: góc $90^\circ$. $\overrightarrow{A'B'}=\overrightarrow{AB}$: góc $45^\circ$.
+b) $0$ và $\sqrt2\cdot1\cdot\cos45^\circ=1$.
 ## Góc và tích vô hướng
 [nho]
 $\vec a\cdot\vec b=|\vec a|\cdot|\vec b|\cdot\cos(\vec a,\vec b)$
@@ -144,6 +193,12 @@ Một flycam cách điểm xuất phát 30 m về phía đông, 40 m về phía 
 Cần mấy số để biết chính xác vị trí flycam? Hai số như trên bản đồ có đủ không?
 > Cần ba số: $(30;40;20)$.
 # 1. Hệ trục tọa độ Oxyz
+## HĐ1. Góc phòng là một hệ trục
+Nhìn góc phòng học: hai mép tường sát sàn và cạnh tường thẳng đứng cùng đi qua một điểm.
+[hoi]
+Ba đường đó đôi một thế nào với nhau? Có thể dùng chúng để nói vị trí mọi vật trong phòng không?
+[traloi]
+Đôi một vuông góc. Có: coi góc phòng là gốc $O$, ba đường là các trục $Ox$, $Oy$, $Oz$.
 ## Ba trục đôi một vuông góc
 @3d tam-dien-vuong
 [nho]
@@ -155,6 +210,14 @@ Trên hình: coi $OB$, $OC$, $OA$ nằm trên ba tia $Ox$, $Oy$, $Oz$.
 [hoi]
 Chỉ ra ba trục và ba mặt phẳng tọa độ ở góc phòng học.
 # 2. Tọa độ của điểm, của vectơ
+## HĐ2. Ba số xác định một điểm
+@3d hop-chu-nhat
+Đặt $A$ làm gốc $O$; $AB$, $AD$, $AA'$ nằm trên $Ox$, $Oy$, $Oz$. Biết $AB=4$, $AD=3$, $AA'=2$.
+[hoi]
+Viết $\overrightarrow{AC'}$ theo $\vec i$, $\vec j$, $\vec k$. Ba hệ số cho biết điều gì?
+[traloi]
+$\overrightarrow{AC'}=\overrightarrow{AB}+\overrightarrow{AD}+\overrightarrow{AA'}=4\vec i+3\vec j+2\vec k$.
+Bộ ba số $(4;3;2)$ là tọa độ của $C'$.
 ## Ba số cho một điểm
 @3d hop-chu-nhat
 [nho]
@@ -163,6 +226,19 @@ $\vec a=(x;y;z)\Leftrightarrow\vec a=x\vec i+y\vec j+z\vec k$
 $\overrightarrow{AB}=(x_B-x_A;y_B-y_A;z_B-z_A)$
 [text]
 Gắn trục vào hình hộp: gốc $A$, tia $Ox$ chứa $B$, $Oy$ chứa $D$, $Oz$ chứa $A'$.
+## HĐ3. Dời vectơ về gốc
+Cho vectơ $\vec a$ tùy ý. Lấy điểm $M$ sao cho $\overrightarrow{OM}=\vec a$, $M(x;y;z)$.
+[hoi]
+Viết $\vec a$ theo $\vec i$, $\vec j$, $\vec k$. Có mấy bộ ba số như vậy?
+[traloi]
+$\vec a=x\vec i+y\vec j+z\vec k$, chỉ có một bộ ba số.
+Tọa độ của $\vec a$ chính là tọa độ của $M$.
+## HĐ4. Lấy tọa độ cuối trừ tọa độ đầu
+Cho $M(1;2;3)$, $N(4;6;5)$.
+[hoi]
+Viết $\overrightarrow{MN}$ theo $\overrightarrow{OM}$, $\overrightarrow{ON}$ rồi tìm tọa độ.
+[traloi]
+$\overrightarrow{MN}=\overrightarrow{ON}-\overrightarrow{OM}=(3;4;2)$.
 ## Ví dụ 1. Gắn trục vào hình hộp chữ nhật
 @3d hop-chu-nhat {"segments":[{"from":"A","to":"C'","tone":"accent"}]}
 Hình hộp chữ nhật $ABCD.A'B'C'D'$ có $AB=4$, $AD=3$, $AA'=2$. Gốc $A$, các tia $AB,AD,AA'$ là $Ox,Oy,Oz$. Tìm tọa độ các đỉnh và $\overrightarrow{BD'}$.
@@ -256,6 +332,21 @@ Hai flycam ở $A(30;40;20)$ và $B(36;48;20)$ (mét), quy định phải cách 
 Khoảng cách giữa chúng là bao nhiêu? Công thức khoảng cách ở lớp 10 cần sửa thế nào?
 > $\sqrt{36+64+0}=10$ m, an toàn.
 # 1. Tổng, hiệu, tích với một số
+## HĐ1. Cộng từng thành phần
+Cho $\vec a=(1;0;5)$, $\vec b=(1;3;9)$.
+[hoi]
+a) Viết $\vec a$, $\vec b$ theo $\vec i$, $\vec j$, $\vec k$.
+b) Tính $\vec a+\vec b$ và $2\vec a$ rồi viết tọa độ.
+[traloi]
+a) $\vec a=\vec i+5\vec k$; $\vec b=\vec i+3\vec j+9\vec k$.
+b) $\vec a+\vec b=2\vec i+3\vec j+14\vec k=(2;3;14)$; $2\vec a=(2;0;10)$.
+## HĐ2. Trung điểm và trọng tâm
+Cho $A(x_A;y_A;z_A)$, $B(x_B;y_B;z_B)$; $M$ là trung điểm của $AB$.
+[hoi]
+Viết $\overrightarrow{OM}$ theo $\overrightarrow{OA}$, $\overrightarrow{OB}$, suy ra tọa độ $M$. Đoán công thức trọng tâm tam giác.
+[traloi]
+$\overrightarrow{OM}=\dfrac12(\overrightarrow{OA}+\overrightarrow{OB})$: mỗi tọa độ của $M$ là trung bình cộng.
+Trọng tâm: trung bình cộng của ba đỉnh.
 ## Thêm một thành phần
 [nho]
 $\vec a=(x;y;z)$, $\vec b=(x';y';z')$: $\ \vec a\pm\vec b=(x\pm x';y\pm y';z\pm z')$, $\ k\vec a=(kx;ky;kz)$
@@ -287,6 +378,14 @@ D. $(1;-10;5)$
 ! $\dfrac{2+1+6}3$.
 % (2+1+6)/3==3
 # 2. Tích vô hướng
+## HĐ3. Nhân hai vectơ theo thành phần
+$\vec i$, $\vec j$, $\vec k$ dài 1, đôi một vuông góc.
+[hoi]
+a) Tính $\vec i\cdot\vec i$, $\vec i\cdot\vec j$, $\vec j\cdot\vec k$.
+b) Khai triển $(x\vec i+y\vec j+z\vec k)\cdot(x'\vec i+y'\vec j+z'\vec k)$.
+[traloi]
+a) 1; 0; 0.
+b) $xx'+yy'+zz'$: giống lớp 10, thêm một thành phần.
 ## Độ dài, khoảng cách, góc
 [nho]
 $\vec a\cdot\vec b=xx'+yy'+zz'$; $\ \vec a\perp\vec b\Leftrightarrow xx'+yy'+zz'=0$

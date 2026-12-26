@@ -12,7 +12,7 @@ import { SAMPLE_CHAPTERS, loadSamples, sampleAbout } from ".";
 import { applyTheme, THEMES } from "../theme";
 import { ART_NAMES, art } from "./art";
 import { sampleContent, sampleStats } from "./build";
-import { LOOKS, lookOf, topicOf } from "./design";
+import { LOOKS, lookAt, topicOf } from "./design";
 import { drawFigure, readFigure } from "./figure";
 import { readSamples } from "./read";
 
@@ -44,6 +44,10 @@ describe.each(SAMPLE_CHAPTERS)("Toán $grade $title", (chapter) => {
     for (const l of lessons) {
       const where = `Toán ${grade} Bài ${l.number}`;
       const names = l.parts.map((p) => p.title);
+      expect(
+        l.parts.flatMap((p) => p.slides).filter((s) => s.title.startsWith("HĐ")).length,
+        where,
+      ).toBeGreaterThanOrEqual(2);
       for (const n of ["Khởi động", "Bài tập trọng tâm", "Vận dụng", "Tổng kết"])
         expect(names, where).toContain(n);
       const stats = sampleStats(l);
@@ -90,12 +94,14 @@ describe.each(SAMPLE_CHAPTERS)("Toán $grade $title", (chapter) => {
   });
 });
 
-it("gives every chapter a design of its own, neighbours never the same one", () => {
-  SAMPLE_CHAPTERS.forEach((c, i) => {
-    const next = SAMPLE_CHAPTERS[i + 1];
-    if (next?.grade === c.grade) expect(lookOf(next.id).id, c.id).not.toBe(lookOf(c.id).id);
-    expect(topicOf(c.id)).toHaveLength(2);
-  });
+it("gives every lesson a design of its own, neighbours never the same ground", () => {
+  const looks = SAMPLE_CHAPTERS.flatMap((c) =>
+    c.lessons.map((_, i) => lookAt(sampleAbout(c, c.from + i).place)),
+  );
+  expect(new Set(looks.map((l) => l.id)).size).toBe(79);
+  looks.forEach((l, i) => expect(looks[i + 1]?.name, l.id).not.toBe(l.name));
+  for (const c of SAMPLE_CHAPTERS)
+    c.lessons.forEach((_, i) => expect(topicOf(c.id, i)).toHaveLength(2));
   for (const src of [...ART_NAMES.map(art), ...LOOKS.map((l) => l.bg.image!)]) {
     expect(src).toMatch(/^data:image\/svg\+xml,[^"\\<>#]+$/);
     const svg = decodeURIComponent(src.slice(src.indexOf(",") + 1));
@@ -108,6 +114,7 @@ it("wraps a lesson as the teacher does: greeting, name, contents, sections, home
   const chapter = SAMPLE_CHAPTERS.find((c) => c.id === "11-4")!;
   const lesson = (await loadSamples("11-4"))[2]!;
   const content = sampleContent(lesson, sampleAbout(chapter, 12), measure);
+  expect(content.theme?.id).toBe("mau-goc-hoc-tap-bien");
   const slides = content.activities.flatMap((a) => a.slides);
   const said = (i: number) =>
     slides

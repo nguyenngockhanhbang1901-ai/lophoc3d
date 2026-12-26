@@ -7,6 +7,15 @@ Muốn đi hết quãng đường 1 km phải đi hết một nửa, rồi một
 Số chặng là vô hạn. Vậy có bao giờ tới nơi không?
 > Video của TED-Ed (tiếng Anh, có thể bật phụ đề). Không có mạng thì vẽ đoạn thẳng rồi chia đôi liên tiếp. Trả lời ở mục 3.
 # 1. Giới hạn hữu hạn của dãy số
+## HĐ1. Tiến gần 0 đến mức nào?
+Cho $u_n=\dfrac{(-1)^n}n$.
+@bang $n$ | $1$ | $2$ | $3$ | $10$ | $100$ ; $u_n$ | $-1$ | $0{,}5$ | $-0{,}333$ | $0{,}1$ | $0{,}01$
+[hoi]
+a) Biểu diễn vài số hạng trên trục số. Khoảng cách từ $u_n$ đến 0 thay đổi thế nào?
+b) Từ số hạng thứ mấy trở đi, khoảng cách đó nhỏ hơn $0{,}01$?
+[traloi]
+a) $|u_n|=\dfrac1n$ nhỏ dần về 0.
+b) $\dfrac1n<0{,}01\Leftrightarrow n>100$: từ số hạng thứ 101.
 ## Càng ngày càng gần 0
 @do {"x":[0,20],"y":[-0.3,1.4],"f":["1/x"],"legend":false}
 @bang $n$ | 1 | 10 | 100 | 1000 ; $\dfrac1n$ | 1 | 0,1 | 0,01 | 0,001
@@ -15,6 +24,14 @@ Từ số hạng thứ mấy trở đi thì $u_n<0{,}001$?
 [nho]
 $\lim u_n=0$ nếu $|u_n|$ nhỏ hơn một số dương bé tùy ý, kể từ một số hạng nào đó trở đi.
 $\lim u_n=a$ nếu $\lim(u_n-a)=0$.
+## HĐ2. Tiến gần một số khác 0
+Cho $u_n=\dfrac{2n+1}n$.
+[hoi]
+a) Tính $u_{10}$, $u_{100}$, $u_{1000}$. Các số này gần số nào?
+b) Tính $\lim(u_n-2)$.
+[traloi]
+a) 2,1; 2,01; 2,001: gần 2.
+b) $u_n-2=\dfrac1n$ nên $\lim(u_n-2)=0$. Ta nói $\lim u_n=2$.
 ## Các giới hạn cơ bản
 [nho]
 $\lim\dfrac1n=0$
@@ -35,6 +52,14 @@ D. $u_n=(-1)^n$
 = 5
 ! $\lim\dfrac3n=0$.
 # 2. Tính giới hạn
+## HĐ3. Giới hạn của tổng, của tích
+Cho $u_n=2+\dfrac1n$, $v_n=3-\dfrac2n$.
+[hoi]
+Tìm $\lim u_n$, $\lim v_n$. Tính $u_n+v_n$ rồi tìm giới hạn. So sánh với tổng hai giới hạn.
+[traloi]
+$\lim u_n=2$, $\lim v_n=3$.
+$u_n+v_n=5-\dfrac1n$ nên $\lim(u_n+v_n)=5=2+3$.
+Với tích, hiệu, thương (mẫu khác 0) cũng vậy.
 ## Ví dụ 1. Chia cho lũy thừa cao nhất
 Tính: a) $\lim\dfrac{2n^2+3n-1}{n^2+4}$;
 b) $\lim\dfrac{3^n+2\cdot5^n}{5^n-1}$.
@@ -61,6 +86,15 @@ D. $0$
 ! $\dfrac{\sqrt{4+\frac1n}}{1+\frac1n}\to2$.
 % abs(sqrt(4e16+1e8)/(1e8+1)-2)<1e-6
 # 3. Tổng của cấp số nhân lùi vô hạn
+## HĐ4. Tô dần một hình vuông
+Hình vuông cạnh 1. Lần thứ nhất tô một nửa, lần thứ hai tô một nửa phần còn lại, cứ thế mãi.
+[hoi]
+a) Diện tích tô ở các lần 1, 2, 3, $n$ là bao nhiêu?
+b) Tổng diện tích đã tô sau $n$ lần tiến đến số nào?
+[traloi]
+a) $\dfrac12$; $\dfrac14$; $\dfrac18$; $\dfrac1{2^n}$.
+b) $S_n=1-\dfrac1{2^n}$, tiến đến 1: tô gần kín cả hình vuông.
+Cộng vô hạn số mà tổng vẫn hữu hạn.
 ## Trả lời Zénon
 Các chặng đường: $\dfrac12;\dfrac14;\dfrac18;\ldots$ là cấp số nhân có $q=\dfrac12$.
 [hoi]
@@ -90,6 +124,15 @@ D. $\dfrac{2}{5}$
 ! $\dfrac{0{,}4}{1-0{,}1}=\dfrac49$.
 % F(4,10)/(1-F(1,10))==F(4,9)
 # 4. Giới hạn vô cực
+## HĐ5. Vi khuẩn nhân đôi
+Một vi khuẩn cứ 20 phút nhân đôi một lần. Sau $n$ lần có $u_n=2^n$ con.
+[hoi]
+a) Sau bao nhiêu lần thì số vi khuẩn vượt 1000? Vượt 1 triệu?
+b) Có số nào mà $u_n$ không vượt qua được không?
+[traloi]
+a) $2^{10}=1024$; $2^{20}=1048576$.
+b) Không. $u_n$ lớn hơn mọi số tùy ý khi $n$ đủ lớn: $\lim u_n=+\infty$.
+% 2**10==1024 and 2**20==1048576
 ## Giới hạn vô cực
 [nho]
 $\lim n^k=+\infty$ ($k$ nguyên dương); $\ \lim q^n=+\infty$ $(q>1)$
@@ -182,6 +225,14 @@ Xét $f(x)=\dfrac{x^2-1}{x-1}$. Tại $x=1$ hàm số không xác định.
 Khi $x$ rất gần 1 thì $f(x)$ gần số nào?
 > Nhấn mạnh: giới hạn nói về các giá trị gần x = 1, không cần f(1).
 # 1. Giới hạn hữu hạn tại một điểm
+## HĐ1. Không có f(2) vẫn đi đến một số
+Cho $f(x)=\dfrac{x^2-4}{x-2}$ và dãy $x_n=2+\dfrac1n$.
+[hoi]
+a) Tìm tập xác định. Rút gọn $f(x_n)$ rồi tìm $\lim f(x_n)$.
+b) Lấy dãy $(x_n)$ bất kì, $x_n\ne2$ và $x_n\to2$. $f(x_n)$ tiến đến đâu?
+[traloi]
+a) $D=\mathbb R\setminus\{2\}$. $f(x_n)=x_n+2=4+\dfrac1n$, giới hạn bằng 4.
+b) $f(x_n)=x_n+2\to4$. Ta nói $\lim\limits_{x\to2}f(x)=4$.
 ## Định nghĩa
 @do {"x":[-3,5],"y":[-2,6],"f":["(x^2-1)/(x-1)"]}
 [nho]
@@ -217,6 +268,15 @@ D. $-2$
 ! $\dfrac{1}{\sqrt{x+3}+2}\to\dfrac14$.
 % abs((sqrt(4.000001)-2)/0.000001-.25)<1e-4
 # 2. Giới hạn một bên
+## HĐ2. Hai phía cho hai kết quả
+@do {"x":[-3,5],"y":[-3,3],"f":[{"expr":"-1","to":1,"openTo":true},{"expr":"1","from":1,"openFrom":true}],"legend":false}
+Cho $f(x)=\dfrac{|x-1|}{x-1}$.
+[hoi]
+a) Tính $f(x)$ khi $x<1$ và khi $x>1$.
+b) $x$ tiến đến 1 từ bên trái, từ bên phải thì $f(x)$ tiến đến đâu?
+[traloi]
+a) $x<1$: $f(x)=-1$; $x>1$: $f(x)=1$.
+b) Bên trái: $-1$; bên phải: $1$. Hai giới hạn một bên khác nhau.
 ## Đi từ bên trái, đi từ bên phải
 @do {"x":[-4,6],"y":[-2,6],"f":[{"expr":"x+1","to":1,"openTo":true},{"expr":"4-x","from":1}]}
 Hàm số bằng $x+1$ khi $x<1$ và bằng $4-x$ khi $x\ge1$.
@@ -244,6 +304,14 @@ Cho $f(x)=2x+1$ khi $x\le1$ và $f(x)=x^2-3$ khi $x>1$.
 ! $1-3=-2$, khác giới hạn trái nên không tồn tại $\lim\limits_{x\to1}f(x)$.
 % 1-3==-2
 # 3. Giới hạn tại vô cực
+## HĐ3. Đồ thị sát dần một đường ngang
+@do {"x":[-4,10],"y":[-4,6],"f":[{"expr":"1+2/(x-1)","from":1.05},{"expr":"1+2/(x-1)","to":0.95},"1"],"legend":false}
+Cho $f(x)=1+\dfrac2{x-1}$.
+[hoi]
+Tính $f(11)$, $f(101)$, $f(1001)$. Khi $x$ rất lớn, $f(x)$ gần số nào? Nhìn đồ thị để kiểm tra.
+[traloi]
+1,2; 1,02; 1,002: gần 1.
+Đồ thị sát dần đường thẳng $y=1$: $\lim\limits_{x\to+\infty}f(x)=1$.
 ## Đi mãi về bên phải
 @do {"x":[-10,14],"y":[-6,10],"f":["(2x+1)/(x-1)","2"]}
 [nho]
@@ -276,6 +344,14 @@ D. $-\infty$
 = -1
 ! Khi $x<0$: $\dfrac{-x}{x}=-1$.
 # 4. Giới hạn vô cực
+## HĐ4. Càng gần 0 càng lớn
+@do {"x":[-4,4],"y":[-1,9],"f":[{"expr":"1/x^2","from":0.05},{"expr":"1/x^2","to":-0.05}],"legend":false}
+Cho $f(x)=\dfrac1{x^2}$.
+[hoi]
+Tính $f(0{,}1)$, $f(0{,}01)$, $f(-0{,}01)$. Khi $x\to0$ thì $f(x)$ thế nào?
+[traloi]
+100; 10 000; 10 000.
+$f(x)$ lớn tùy ý: $\lim\limits_{x\to0}\dfrac1{x^2}=+\infty$.
 ## Giới hạn vô cực
 @do {"x":[-4,6],"y":[-8,8],"f":["1/(x-1)"]}
 [nho]
@@ -284,6 +360,13 @@ $\lim\limits_{x\to a^-}\dfrac{1}{x-a}=-\infty$
 $\lim\limits_{x\to+\infty}x^k=+\infty$
 $\lim\limits_{x\to-\infty}x^k=+\infty$ ($k$ chẵn), $=-\infty$ ($k$ lẻ)
 Thương có mẫu dần tới 0, tử dần tới $L\ne0$: ra $\pm\infty$, xét dấu của tử và mẫu
+## HĐ5. Dấu của mẫu quyết định
+Cho $f(x)=\dfrac1{x-1}$.
+[hoi]
+Tính $f(1{,}01)$, $f(0{,}99)$. Khi $x\to1^+$, $x\to1^-$ thì $f(x)$ tiến đến đâu?
+[traloi]
+$f(1{,}01)=100$; $f(0{,}99)=-100$.
+$\lim\limits_{x\to1^+}f(x)=+\infty$; $\lim\limits_{x\to1^-}f(x)=-\infty$.
 ## Ví dụ 4. Xét dấu để kết luận
 Tính $\lim\limits_{x\to2^+}\dfrac{x-5}{x-2}$ và $\lim\limits_{x\to2^-}\dfrac{x-5}{x-2}$.
 [giai]
@@ -372,6 +455,13 @@ Dùng bút vẽ đồ thị này, có chỗ nào phải nhấc bút không?
 Nhiệt độ trong ngày và giá vé giữ xe theo giờ: đồ thị nào liền, đồ thị nào đứt đoạn?
 > Nhiệt độ thay đổi liên tục; giá vé nhảy bậc.
 # 1. Hàm số liên tục tại một điểm
+## HĐ1. So sánh giới hạn với giá trị
+Cho $f(x)=\dfrac{x^2-1}{x-1}$ khi $x\ne1$ và $f(1)=2$.
+[hoi]
+Tính $\lim\limits_{x\to1}f(x)$ rồi so sánh với $f(1)$. Nếu đổi thành $f(1)=5$ thì sao?
+[traloi]
+$\lim\limits_{x\to1}f(x)=\lim\limits_{x\to1}(x+1)=2=f(1)$: đồ thị liền tại $x=1$.
+Nếu $f(1)=5$ thì hai số khác nhau, đồ thị bị đứt tại $x=1$.
 ## Định nghĩa
 [nho]
 $f(x)$ xác định trên khoảng $(a;b)$ chứa $x_0$. $f$ liên tục tại $x_0$ nếu $\lim\limits_{x\to x_0}f(x)=f(x_0)$.
@@ -401,6 +491,14 @@ D. $y=\sqrt{x+3}$
 ! $6+a=9$.
 % 2*3+3==9
 # 2. Hàm số liên tục trên một khoảng
+## HĐ2. Hai đồ thị trên đoạn [0; 1]
+@do {"x":[-0.3,1.4],"y":[-0.3,1.6],"f":[{"expr":"2*x","from":0,"to":0.5},{"expr":"1","from":0.5,"to":1},{"expr":"x","from":0,"to":0.5,"openTo":true}],"legend":false}
+$f(x)=2x$ khi $0\le x\le\dfrac12$, $f(x)=1$ khi $\dfrac12<x\le1$. Còn $g(x)=x$ khi $0\le x<\dfrac12$, $g(x)=1$ khi $\dfrac12\le x\le1$.
+[hoi]
+Hàm số nào liên tục tại $x=\dfrac12$? Đồ thị nào vẽ được bằng một nét liền?
+[traloi]
+$f$: giới hạn hai bên đều bằng 1 nên liên tục, vẽ được một nét liền.
+$g$: bên trái $\dfrac12$, bên phải 1 nên gián đoạn tại $x=\dfrac12$.
 ## Liên tục trên khoảng, trên đoạn
 @do {"x":[-5,5],"y":[-4,4],"f":["x^3-3x"]}
 [nho]
@@ -409,6 +507,14 @@ Trên đoạn $[a;b]$: liên tục trên $(a;b)$, $\lim\limits_{x\to a^+}f(x)=f(
 Đồ thị của hàm số liên tục trên một khoảng là đường liền
 Đa thức, $\sin x$, $\cos x$ liên tục trên $\mathbb R$; phân thức, $\tan x$, $\cot x$, $\sqrt x$ liên tục trên từng khoảng xác định
 # 3. Tính chất và ứng dụng
+## HĐ3. Cộng hai hàm liên tục
+Cho $f(x)=x^2$, $g(x)=-x+1$.
+[hoi]
+a) $f$ và $g$ có liên tục tại $x=1$ không?
+b) Tính $L=\lim\limits_{x\to1}[f(x)+g(x)]$ và so sánh với $f(1)+g(1)$.
+[traloi]
+a) Có, đều là đa thức.
+b) $L=1+0=1=f(1)+g(1)$. Vậy tổng hai hàm liên tục cũng liên tục.
 ## Đi từ âm sang dương
 @do {"x":[-3,4],"y":[-5,6],"f":["x^3-2x-2"]}
 Đồ thị là đường liền, đi từ dưới trục hoành lên trên trục hoành.

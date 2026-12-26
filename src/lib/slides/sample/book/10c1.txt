@@ -9,6 +9,18 @@
 Câu nào khẳng định được là đúng, câu nào khẳng định được là sai, câu nào không xác định được?
 > (1) đúng, (2) sai, (3) và (4) không có tính đúng sai.
 # 1. Mệnh đề, mệnh đề chứa biến
+## HĐ1. Đúng, sai hay chưa kết luận được?
+Xếp mỗi câu vào một nhóm:
+(1) Sông Hậu chảy qua đồng bằng sông Cửu Long.
+(2) $3+4=8$.
+(3) Bạn làm bài xong chưa?
+(4) $x>5$.
+[hoi]
+Câu nào khẳng định đúng? Câu nào khẳng định sai? Câu nào chưa thể kết luận?
+[traloi]
+(1) đúng, (2) sai.
+(3) là câu hỏi, không khẳng định điều gì.
+(4) chưa kết luận được vì chưa biết $x$.
 ## Mệnh đề là gì?
 [nho]
 Mệnh đề là một khẳng định hoặc đúng hoặc sai, không thể vừa đúng vừa sai.
@@ -37,6 +49,13 @@ D. $x>4$.
 ! $n\in\{0;1;2;3;4\}$.
 % len([n for n in range(50) if n*n<20])==5
 # 2. Mệnh đề phủ định
+## HĐ2. Hai bạn tranh luận
+Trước biển báo đường, An nói: “Đường này dành cho người đi bộ”. Khoa nói: “Đường này không dành cho người đi bộ”.
+[hoi]
+Hai câu có thể cùng đúng không? Cùng sai không?
+[traloi]
+Không thể cùng đúng, cũng không thể cùng sai.
+Câu của Khoa phủ định câu của An: câu này đúng thì câu kia sai.
 ## Nói ngược lại
 [nho]
 Mệnh đề phủ định của $P$ kí hiệu là $\overline P$.
@@ -60,6 +79,14 @@ C. 15 là số lẻ.
 D. $15>\sqrt{15}$.
 ! 15 chia hết cho 3 nên mệnh đề đã cho sai, phủ định của nó đúng.
 # 3. Kéo theo, đảo, tương đương
+## HĐ3. Ghép hai mệnh đề bằng “nếu … thì …”
+$P$: “Tam giác $ABC$ có hai góc bằng $60^\circ$”; $Q$: “Tam giác $ABC$ đều”.
+[hoi]
+a) Phát biểu câu “Nếu $P$ thì $Q$”. Câu đó đúng hay sai?
+b) Đổi chỗ $P$ và $Q$, phát biểu câu mới. Câu mới đúng hay sai?
+[traloi]
+a) “Nếu tam giác $ABC$ có hai góc bằng $60^\circ$ thì tam giác đó đều”: đúng.
+b) “Nếu tam giác $ABC$ đều thì tam giác đó có hai góc bằng $60^\circ$”: đúng.
 ## Nếu trời mưa thì đường ướt
 [nho]
 Mệnh đề kéo theo “Nếu $P$ thì $Q$”, kí hiệu $P\Rightarrow Q$. Chỉ sai khi $P$ đúng và $Q$ sai.
@@ -68,6 +95,14 @@ Mệnh đề đảo của $P\Rightarrow Q$ là $Q\Rightarrow P$.
 $P\Leftrightarrow Q$ đúng khi cả hai chiều đều đúng: “$P$ khi và chỉ khi $Q$”.
 [hoi]
 Đường ướt thì có chắc là trời mưa không?
+## HĐ4. Đổi chiều có còn đúng?
+Xét câu: “Nếu một số có chữ số tận cùng là 0 thì số đó chia hết cho 5”.
+[hoi]
+a) Câu này đúng hay sai?
+b) Đổi chiều câu này. Tìm một số cho thấy câu mới sai.
+[traloi]
+a) Đúng.
+b) “Nếu một số chia hết cho 5 thì số đó có chữ số tận cùng là 0”: sai, chẳng hạn số 15.
 ## Ví dụ 2. Mệnh đề đảo có đúng không?
 Xét hai mệnh đề: a) “Nếu $n$ chia hết cho 6 thì $n$ chia hết cho 3”. b) “Nếu tam giác có hai góc $60^\circ$ thì tam giác đó đều”. Phát biểu mệnh đề đảo và xét tính đúng sai.
 [giai]
@@ -91,6 +126,14 @@ D. Không cần, không đủ
 ! $a=1$, $b=-1$ bác bỏ mệnh đề thứ hai; $x=-3$ bác bỏ mệnh đề thứ tư.
 % (-3)**2>4 and not -3>2
 # 4. Kí hiệu với mọi, tồn tại
+## HĐ5. “Mọi” và “có ít nhất một”
+(1) “Mọi số thực đều có bình phương không âm”.
+(2) “Có số tự nhiên bằng bình phương của nó”.
+[hoi]
+Câu nào nói về tất cả các số? Câu nào chỉ cần tìm được một số?
+[traloi]
+(1) nói về tất cả các số thực: $x^2\ge0$ với mọi $x$.
+(2) chỉ cần một số: $0^2=0$, vậy câu (2) đúng.
 ## Chỉ cần một ví dụ
 [nho]
 $\forall$: với mọi. $\exists$: tồn tại, có ít nhất một.
@@ -164,6 +207,14 @@ Lớp 10A có 40 học sinh: 18 bạn vào câu lạc bộ bóng đá, 15 bạn 
 Có bao nhiêu bạn vào ít nhất một câu lạc bộ? Bao nhiêu bạn không vào câu lạc bộ nào?
 > $18+15-6=27$ bạn; $40-27=13$ bạn. Để học sinh thử cộng $18+15$ rồi phát hiện đếm lặp.
 # 1. Tập hợp, tập con
+## HĐ1. Hai danh sách của lớp
+Tổ 1 có các bạn: An, Bình, Chi, Dũng, Giang. Đăng kí câu lạc bộ Toán: An, Chi, Giang. Đăng kí câu lạc bộ Văn: Bình, Chi.
+[hoi]
+a) Viết tập hợp $A$ các bạn vào câu lạc bộ Toán. Bạn Bình có thuộc $A$ không?
+b) Mọi bạn trong $A$ có thuộc tổ 1 không?
+[traloi]
+a) $A=\{\text{An; Chi; Giang}\}$; Bình không thuộc $A$.
+b) Có. Ta nói $A$ là tập con của tập hợp các bạn tổ 1.
 ## Cách cho tập hợp
 [nho]
 Liệt kê phần tử: $A=\{1;2;3;4\}$
@@ -171,6 +222,13 @@ Chỉ ra tính chất đặc trưng: $A=\{x\in\mathbb N\mid1\le x\le4\}$
 Tập rỗng $\varnothing$ không có phần tử nào. Số phần tử của $A$ kí hiệu là $n(A)$.
 $A\subset B$: mọi phần tử của $A$ đều thuộc $B$. $A=B$ khi $A\subset B$ và $B\subset A$.
 $\varnothing\subset A$ và $A\subset A$ với mọi tập $A$.
+## HĐ2. Hai cách viết, một tập hợp
+$C=\{n\in\mathbb N\mid n\text{ là bội chung của 2 và 3},\ n<20\}$ và $D=\{n\in\mathbb N\mid n\text{ chia hết cho 6},\ n<20\}$.
+[hoi]
+Liệt kê phần tử của $C$ và $D$. Em nhận xét gì?
+[traloi]
+$C=\{0;6;12;18\}$ và $D=\{0;6;12;18\}$.
+Hai tập có các phần tử như nhau nên $C=D$.
 ## Ví dụ 1. Viết tập hợp
 a) Liệt kê $A=\{x\in\mathbb Z\mid x^2-x-6=0\}$. b) Viết các tập con của $B=\{a;b\}$.
 [giai]
@@ -192,6 +250,16 @@ C. 7
 ! $2^3=8$, kể cả $\varnothing$ và $C$.
 % 2**3==8
 # 2. Các tập hợp số
+## HĐ3. Các tập hợp số đã học
+[hoi]
+Các khẳng định sau đúng hay sai?
+a) Mọi số nguyên đều là số hữu tỉ.
+b) Mọi số hữu tỉ đều là số nguyên.
+c) $\sqrt2$ là số thực nhưng không là số hữu tỉ.
+[traloi]
+a) Đúng, vì $n=\dfrac n1$.
+b) Sai, chẳng hạn $\dfrac12$.
+c) Đúng. Vậy $\mathbb N\subset\mathbb Z\subset\mathbb Q\subset\mathbb R$.
 ## Khoảng, đoạn, nửa khoảng
 [nho]
 $\mathbb N\subset\mathbb Z\subset\mathbb Q\subset\mathbb R$
@@ -213,6 +281,16 @@ D. $(-1;4)$
 ! $-2;-1;0;1;2;3$.
 % len(range(-2,4))==6
 # 3. Các phép toán trên tập hợp
+## HĐ4. Vào cả hai, vào ít nhất một
+Toán: $A=\{\text{An; Chi; Giang}\}$. Văn: $B=\{\text{Bình; Chi}\}$.
+[hoi]
+a) Bạn nào vào cả hai câu lạc bộ?
+b) Viết tập hợp các bạn vào ít nhất một câu lạc bộ.
+c) Bạn nào chỉ vào câu lạc bộ Toán?
+[traloi]
+a) Chỉ có Chi: giao của $A$ và $B$.
+b) $\{\text{An; Bình; Chi; Giang}\}$: hợp của $A$ và $B$.
+c) An và Giang: hiệu của $A$ và $B$.
 ## Giao, hợp, hiệu, phần bù
 @hinh -4 4 -3 3 ; A -1.2 0 - ; B 1.2 0 - ; I -1.2 0 - ; tron A 2 xanh ; tron B 2 do ; chu -2.2 0 $A\setminus{B}$ xanh ; chu 0 0 $A\cap{B}$ tim ; chu 2.2 0 $B\setminus{A}$ do ; chu -2.6 2.2 $A$ xanh ; chu 2.6 2.2 $B$ do
 [nho]

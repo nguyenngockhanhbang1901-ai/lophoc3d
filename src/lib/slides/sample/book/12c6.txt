@@ -7,6 +7,14 @@ Bạn được cho biết: “Số chấm là số chẵn”. Bây giờ xác su
 Còn nếu được cho biết: “Số chấm là số lẻ”?
 > $\dfrac16$; $\dfrac13$; 0.
 # 1. Xác suất có điều kiện
+## HĐ1. Biết trước một phần kết quả
+Hộp có 5 viên bi xanh và 4 viên bi đỏ. Lấy lần lượt hai viên, không trả lại. $B$: “Viên thứ nhất xanh”; $A$: “Viên thứ hai đỏ”.
+[hoi]
+a) Khi $B$ đã xảy ra, trong hộp còn những viên nào? Xác suất viên thứ hai đỏ là bao nhiêu?
+b) Nếu viên thứ nhất đỏ thì xác suất viên thứ hai đỏ có thay đổi không?
+[traloi]
+a) Còn 4 xanh, 4 đỏ: $\dfrac48=\dfrac12$.
+b) Còn 5 xanh, 3 đỏ: $\dfrac38$. Thông tin biết trước làm xác suất thay đổi.
 ## Thu hẹp không gian mẫu
 [nho]
 $P(A\mid B)$: xác suất của $A$ với điều kiện $B$ đã xảy ra, $P(B)>0$
@@ -40,6 +48,15 @@ C. $\dfrac15$
 = 0,35
 ! $1-0{,}65$.
 # 2. Công thức nhân xác suất
+## HĐ2. Từ công thức chia đến công thức nhân
+$P(A\mid B)=\dfrac{P(AB)}{P(B)}$.
+[hoi]
+a) Tính $P(AB)$ theo $P(B)$ và $P(A\mid B)$.
+b) Áp dụng cho hộp bi ở HĐ1: xác suất viên đầu xanh, viên sau đỏ.
+[traloi]
+a) $P(AB)=P(B)\cdot P(A\mid B)$.
+b) $\dfrac59\cdot\dfrac12=\dfrac5{18}$.
+% F(5,9)*F(1,2)==F(5,18)
 ## Nhân dọc theo nhánh
 @hinh 0 9 0 7 ; O 0.5 3.5 - ; A 3.4 5.4 - ; B 3.4 1.6 - ; C 6.4 6.4 - ; D 6.4 4.4 - ; E 6.4 2.6 - ; F 6.4 0.6 - ; doan O A xanh ; doan O B do ; doan A C xanh ; doan A D xanh ; doan B E do ; doan B F do ; chu 3.4 6 $B$ xanh ; chu 3.4 1 $\overline{B}$ do ; chu 7 6.4 $A$ ; chu 7 4.4 $\overline{A}$ ; chu 7 2.6 $A$ ; chu 7 0.6 $\overline{A}$ ; chu 1.4 5 $P(B)$ xanh ; chu 4.4 6.5 $P(A\mid{B})$ xanh
 [nho]
@@ -114,6 +131,15 @@ Một bệnh có 1% dân số mắc. Xét nghiệm cho kết quả dương tính
 Một người có kết quả dương tính. Đoán xem khả năng người đó mắc bệnh thật là bao nhiêu: 95%, 50% hay khoảng 30%?
 > Để cả lớp giơ tay đoán. Đáp số khoảng 32%, tính ở mục 2.
 # 1. Công thức xác suất toàn phần
+## HĐ1. Hai trường hợp trước khi đi học
+Xác suất trời mưa là 0,3. Trời mưa thì An đi trễ với xác suất 0,4; không mưa thì 0,1.
+[hoi]
+a) An đi trễ có thể xảy ra theo mấy con đường?
+b) Tính xác suất mỗi con đường rồi cộng lại.
+[traloi]
+a) Hai: mưa và trễ; không mưa và trễ.
+b) $0{,}3\cdot0{,}4+0{,}7\cdot0{,}1=0{,}12+0{,}07=0{,}19$.
+% abs(0.3*0.4+0.7*0.1-0.19)<1e-9
 ## Đi đến A bằng hai con đường
 @hinh 0 9 0 7 ; O 0.5 3.5 - ; A 3.4 5.4 - ; B 3.4 1.6 - ; C 6.4 6.4 - ; D 6.4 4.4 - ; E 6.4 2.6 - ; F 6.4 0.6 - ; doan O A xanh ; doan O B do ; doan A C xanh ; doan A D xam ; doan B E do ; doan B F xam ; chu 3.4 6 $B$ xanh ; chu 3.4 1 $\overline{B}$ do ; chu 7 6.4 $A$ xanh ; chu 7 4.4 $\overline{A}$ xam ; chu 7 2.6 $A$ do ; chu 7 0.6 $\overline{A}$ xam
 [nho]
@@ -143,6 +169,15 @@ D. $0{,}35$
 ! $0{,}15+0{,}14$.
 % abs(.3*.5+.7*.2-.29)<1e-9
 # 2. Công thức Bayes
+## HĐ2. Hôm nay An đi trễ, trời có mưa không?
+Vẫn tình huống HĐ1. Hôm nay An đi trễ.
+[hoi]
+a) Phần “mưa và trễ” chiếm bao nhiêu trong 0,19?
+b) So với 0,3 ban đầu, khả năng trời mưa tăng hay giảm? Vì sao?
+[traloi]
+a) $\dfrac{0{,}12}{0{,}19}\approx0{,}63$.
+b) Tăng, vì đi trễ thường xảy ra khi trời mưa. Tính ngược từ kết quả về nguyên nhân: công thức Bayes.
+% abs(0.12/0.19-0.63)<0.005
 ## Biết kết quả, tìm nguyên nhân
 [nho]
 $P(B\mid A)=\dfrac{P(B)\cdot P(A\mid B)}{P(A)}$ $(P(A)>0)$

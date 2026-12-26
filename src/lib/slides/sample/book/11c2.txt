@@ -8,6 +8,14 @@ Một dãy hình vuông liền nhau xếp bằng que diêm: 1 hình vuông cần
 Có cách tính ngay mà không phải đếm lần lượt không?
 > 13, 16; với n hình cần 3n + 1 que, 100 hình cần 301 que.
 # 1. Định nghĩa dãy số
+## HĐ1. Viết các số chính phương
+Các số chính phương xếp từ nhỏ đến lớn: 0; 1; 4; 9; 16; …
+[hoi]
+a) Số thứ nhất, thứ hai, thứ ba, thứ sáu là số nào?
+b) Viết số đứng ở vị trí thứ $n$ theo $n$.
+[traloi]
+a) 0; 1; 4; và số thứ sáu là 25.
+b) $u_n=(n-1)^2$. Mỗi vị trí $n$ cho đúng một số: đó là một dãy số.
 ## Dãy số là gì?
 [nho]
 Mỗi hàm số $u$ xác định trên $\mathbb N^*$ là một dãy số vô hạn, kí hiệu $(u_n)$.
@@ -15,6 +23,14 @@ $u_1$: số hạng đầu; $u_n$: số hạng thứ $n$ (số hạng tổng quá
 Hàm số xác định trên $\{1;2;\ldots;m\}$ là dãy số hữu hạn.
 [text]
 Dãy que diêm: $u_1=4$, $u_2=7$, $u_3=10$, …, $u_n=3n+1$.
+## HĐ2. Cho dãy bằng nhiều cách
+Dãy các số tự nhiên chia hết cho 5: 5; 10; 15; 20; …
+[hoi]
+a) Viết công thức của số hạng thứ $n$.
+b) Muốn tính số hạng sau từ số hạng trước thì làm thế nào?
+[traloi]
+a) $u_n=5n$.
+b) $u_1=5$ và $u_n=u_{n-1}+5$ với $n\ge2$: đây là hệ thức truy hồi.
 ## Các cách cho dãy số
 [nho]
 Liệt kê: $1;3;5;7;9$ (dãy hữu hạn)
@@ -49,6 +65,13 @@ D. $5$
 ! $3n+1=25\Leftrightarrow n=8$.
 % 3*8+1==25
 # 2. Dãy số tăng, dãy số giảm
+## HĐ3. So sánh hai số liền nhau
+Cho $u_n=3n-1$ và $v_n=\dfrac1n$.
+[hoi]
+So sánh $u_{n+1}$ với $u_n$, $v_{n+1}$ với $v_n$.
+[traloi]
+$u_{n+1}-u_n=3>0$ nên $u_{n+1}>u_n$: dãy tăng.
+$\dfrac1{n+1}<\dfrac1n$ nên $v_{n+1}<v_n$: dãy giảm.
 ## Dãy đi lên hay đi xuống?
 Tiền gửi tiết kiệm sau mỗi năm lớn dần; nhiệt độ cốc nước nóng sau mỗi phút nhỏ dần.
 [nho]
@@ -78,6 +101,14 @@ C. $u_n=(-3)^n$
 *D. $u_n=n^2+n$
 ! $u_{n+1}-u_n=2n+2>0$.
 # 3. Dãy số bị chặn
+## HĐ4. Có vượt qua 2 không?
+Cho $u_n=\dfrac{n+1}n$.
+[hoi]
+a) Tính $u_1$, $u_2$, $u_{10}$. So sánh $u_n$ với 1 và với 2.
+b) Có số hạng nào lớn hơn 2 hoặc nhỏ hơn 1 không?
+[traloi]
+a) 2; 1,5; 1,1. Vì $u_n=1+\dfrac1n$ nên $1<u_n\le2$.
+b) Không. Ta nói dãy số bị chặn.
 ## Không vượt qua giới hạn
 @do {"x":[0,10],"y":[-0.3,1.6],"f":["x/(x+1)","1"],"legend":true}
 Các số hạng của $u_n=\dfrac{n}{n+1}$ tăng dần nhưng luôn nằm dưới đường $y=1$.
@@ -170,6 +201,13 @@ Hàng thứ 2, thứ 3, thứ 4 có bao nhiêu ghế?
 Hàng thứ 15 có bao nhiêu ghế? Cả 15 hàng có bao nhiêu ghế?
 > Để học sinh thử cộng từng hàng rồi thấy lâu, từ đó cần công thức. Đáp số: hàng 15 có 48 ghế, tất cả 510 ghế.
 # 1. Định nghĩa
+## HĐ1. Số ghế các hàng
+Các số lẻ: 1; 3; 5; 7; 9; … Hàng ghế rạp hát: 17; 20; 23; 26; …
+[hoi]
+Trong mỗi dãy, số sau bằng số trước cộng thêm bao nhiêu? Số cộng thêm đó có thay đổi không?
+[traloi]
+Dãy thứ nhất: cộng 2. Dãy thứ hai: cộng 3.
+Số cộng thêm không đổi, gọi là công sai $d$.
 ## Cấp số cộng
 [nho]
 Cấp số cộng là dãy số mà kể từ số hạng thứ hai, mỗi số hạng bằng số hạng đứng trước cộng với một số không đổi $d$.
@@ -197,6 +235,13 @@ D. $1;-1;1;-1$
 ! $x=\dfrac{3+11}{2}=7$.
 % (3+11)/2==7
 # 2. Số hạng tổng quát
+## HĐ2. Tìm quy luật theo u₁ và d
+Cấp số cộng có số hạng đầu $u_1$, công sai $d$.
+[hoi]
+Viết $u_2$, $u_3$, $u_4$, $u_5$ theo $u_1$ và $d$. Dự đoán $u_n$.
+[traloi]
+$u_2=u_1+d$; $u_3=u_1+2d$; $u_4=u_1+3d$; $u_5=u_1+4d$.
+Dự đoán: $u_n=u_1+(n-1)d$.
 ## Tính ngay hàng thứ 15
 [hoi]
 Từ $u_1$ đến $u_2$ cộng mấy lần $d$? Đến $u_3$? Đến $u_{15}$?
@@ -226,6 +271,14 @@ D. $u_n=4n+1$
 ! $5+3(n-1)=152\Leftrightarrow n=50$.
 % 5+3*49==152
 # 3. Tổng n số hạng đầu
+## HĐ3. Viết xuôi rồi viết ngược
+$S_n=u_1+u_2+\ldots+u_n$. Viết ngược: $S_n=u_n+u_{n-1}+\ldots+u_1$.
+[hoi]
+a) So sánh $u_1+u_n$, $u_2+u_{n-1}$, $u_3+u_{n-2}$.
+b) Cộng hai dòng theo từng cột. Suy ra $S_n$.
+[traloi]
+a) Bằng nhau, vì số này tăng $d$ thì số kia giảm $d$.
+b) $2S_n=n(u_1+u_n)$ nên $S_n=\dfrac{n(u_1+u_n)}2$.
 ## Cách tính của cậu bé Gauss
 Tính nhanh $1+2+3+\ldots+100$.
 [hoi]
@@ -332,6 +385,13 @@ Truyện kể: người phát minh cờ vua xin vua thưởng thóc, ô thứ nh
 Đoán xem số thóc đó nhiều cỡ nào: một bao, một xe tải hay hơn nữa?
 > Ô 64 có 2^63 hạt. Tổng khoảng 1,8.10^19 hạt, hàng trăm tỉ tấn, nhiều hơn sản lượng lúa thế giới trong nhiều năm.
 # 1. Định nghĩa
+## HĐ1. Gấp đôi mỗi ô
+Trên bàn cờ, ô thứ nhất đặt 1 hạt thóc, mỗi ô sau gấp đôi ô trước.
+[hoi]
+Viết số hạt ở 6 ô đầu. Số sau bằng số trước nhân với bao nhiêu?
+[traloi]
+1; 2; 4; 8; 16; 32.
+Luôn nhân với 2. Số nhân không đổi này gọi là công bội $q$.
 ## Cấp số nhân
 [nho]
 Cấp số nhân là dãy số mà kể từ số hạng thứ hai, mỗi số hạng bằng số hạng đứng trước nhân với một số không đổi $q$.
@@ -359,6 +419,14 @@ C. $1;2;6;24$
 ! $x^2=36$.
 % 4*9==36
 # 2. Số hạng tổng quát
+## HĐ2. Tìm quy luật theo u₁ và q
+Cấp số nhân có số hạng đầu $u_1$, công bội $q$.
+[hoi]
+Viết $u_2$, $u_3$, $u_4$ theo $u_1$ và $q$. Dự đoán $u_n$. Ô thứ 64 của bàn cờ có bao nhiêu hạt?
+[traloi]
+$u_2=u_1q$; $u_3=u_1q^2$; $u_4=u_1q^3$. Dự đoán $u_n=u_1q^{n-1}$.
+Ô thứ 64: $2^{63}$ hạt, hơn 9 tỉ tỉ hạt.
+% 2**63>9*10**18
 ## Số hạng tổng quát
 [hoi]
 Từ $u_1$ đến $u_4$ nhân với $q$ mấy lần?
@@ -387,6 +455,15 @@ D. $-1$
 ! $3\cdot2^{n-1}=768\Leftrightarrow2^{n-1}=256\Leftrightarrow n=9$.
 % 3*2**8==768
 # 3. Tổng n số hạng đầu
+## HĐ3. Nhân với q rồi trừ
+$S_n=u_1+u_1q+\ldots+u_1q^{n-1}$ với $q\ne1$.
+[hoi]
+a) Viết $q\cdot S_n$.
+b) Tính $S_n-qS_n$. Những số hạng nào triệt tiêu?
+[traloi]
+a) $qS_n=u_1q+u_1q^2+\ldots+u_1q^n$.
+b) Chỉ còn $u_1-u_1q^n$, nên $S_n(1-q)=u_1(1-q^n)$.
+$S_n=\dfrac{u_1(1-q^n)}{1-q}$
 ## Tổng của cấp số nhân
 [nho]
 $q\ne1$: $\ S_n=\dfrac{u_1(1-q^n)}{1-q}$

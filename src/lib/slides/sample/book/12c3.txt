@@ -7,6 +7,13 @@ Hai lớp đều có 40 học sinh và điểm trung bình đều khoảng 6,5. 
 Nhìn vào bảng, lớp nào có điểm đồng đều hơn?
 > Lớp A tập trung quanh 6,5; lớp B trải đều. Cần số đo độ phân tán.
 # 1. Khoảng biến thiên
+## HĐ1. Đọc hai đầu của bảng
+@bang Thời gian chờ xe (phút) | $[0;5)$ | $[5;10)$ | $[10;15)$ | $[15;20)$ ; Số lần | 4 | 9 | 5 | 2
+[hoi]
+Không biết từng số liệu. Người chờ lâu nhất và ít nhất chênh nhau nhiều nhất bao nhiêu phút?
+[traloi]
+Nằm trong khoảng từ 0 đến 20 phút nên chênh nhau không quá 20 phút.
+Số 20 gọi là khoảng biến thiên của mẫu số liệu ghép nhóm.
 ## Rộng bao nhiêu?
 [nho]
 Mẫu số liệu ghép nhóm có các nhóm $[a_1;a_2),\ldots,[a_k;a_{k+1})$, nhóm đầu và nhóm cuối có tần số khác 0
@@ -33,6 +40,16 @@ B. luôn nhỏ hơn
 D. không liên quan
 ! Các giá trị gốc đều nằm trong $[a_1;a_{k+1})$.
 # 2. Khoảng tứ phân vị
+## HĐ2. Nửa giữa của bảng
+Vẫn bảng 20 lần chờ xe: 4; 9; 5; 2.
+[hoi]
+a) $Q_1$, $Q_3$ thuộc nhóm nào?
+b) Tính $Q_1$, $Q_3$ và $Q_3-Q_1$ (công thức lớp 11).
+[traloi]
+a) $\dfrac{20}4=5$: nhóm $[5;10)$. $\dfrac{3\cdot20}4=15$: nhóm $[10;15)$.
+b) $Q_1=5+\dfrac{5-4}9\cdot5\approx5{,}56$; $Q_3=10+\dfrac{15-13}5\cdot5=12$.
+$Q_3-Q_1\approx6{,}44$ (phút).
+% abs(5+5/9-5.56)<0.01 and abs(12-5-5/9-6.44)<0.01
 ## Độ rộng của nửa giữa
 [nho]
 $\Delta_Q=Q_3-Q_1$
@@ -114,6 +131,17 @@ Lợi nhuận hằng tháng (%) của hai cổ phiếu trong 5 tháng. Cổ phi�
 Trung bình mỗi cổ phiếu là bao nhiêu? Mua cổ phiếu nào thì “dễ ngủ” hơn? Vì sao?
 > Cùng trung bình 5%. Y dao động mạnh, rủi ro cao hơn.
 # 1. Phương sai và độ lệch chuẩn
+## HĐ1. Dùng giá trị đại diện
+Nhiệt kế A đo cùng một nguồn nhiệt 20 lần.
+@bang Nhiệt độ (°C) | $[36{,}0;36{,}4)$ | $[36{,}4;36{,}8)$ | $[36{,}8;37{,}2)$ ; Số lần | 5 | 10 | 5
+[hoi]
+a) Thay mỗi nhóm bằng giá trị đại diện rồi tính số trung bình.
+b) Tính trung bình của bình phương độ lệch.
+[traloi]
+a) $\bar x=\dfrac{5\cdot36{,}2+10\cdot36{,}6+5\cdot37{,}0}{20}=36{,}6$.
+b) $s^2=\dfrac{5\cdot0{,}4^2+10\cdot0+5\cdot0{,}4^2}{20}=0{,}08$.
+Đó là phương sai của mẫu số liệu ghép nhóm.
+% abs((5*36.2+10*36.6+5*37)/20-36.6)<1e-9 and abs(10*0.16/20-0.08)<1e-9
 ## Trung bình của bình phương độ lệch
 [nho]
 $x_i$: giá trị đại diện (trung điểm) của nhóm thứ $i$; $\ \bar x=\dfrac{m_1x_1+\ldots+m_kx_k}{n}$
@@ -146,6 +174,13 @@ B. 4
 D. 1,73
 ! $\sqrt2$.
 # 2. Ý nghĩa và so sánh
+## HĐ2. Nhiệt kế nào đáng tin hơn?
+Nhiệt kế B cũng đo 20 lần, trung bình $36{,}6$°C, độ lệch chuẩn $0{,}5$. Nhiệt kế A có độ lệch chuẩn $\sqrt{0{,}08}\approx0{,}28$.
+[hoi]
+Hai nhiệt kế cùng trung bình. Nên chọn nhiệt kế nào? Vì sao?
+[traloi]
+Chọn A: độ lệch chuẩn nhỏ hơn, các lần đo ít dao động hơn.
+% abs(0.08**.5-0.28)<0.01
 ## Con số nhỏ, dữ liệu đều
 [nho]
 Phương sai, độ lệch chuẩn càng lớn thì số liệu càng phân tán quanh số trung bình

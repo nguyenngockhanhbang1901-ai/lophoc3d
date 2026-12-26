@@ -6,6 +6,14 @@ Xe chạy với vận tốc $v(t)=2t+3$ (m/s). Ta biết $v(t)=s'(t)$.
 Hàm số $s(t)$ nào có đạo hàm bằng $2t+3$? Có duy nhất không?
 > $t^2+3t$, $t^2+3t+1$, $\ldots$, $t^2+3t+C$.
 # 1. Nguyên hàm
+## HĐ1. Đi tìm hàm số ban đầu
+Cho $F(x)=x^2+2x$ và $f(x)=2x+2$.
+[hoi]
+a) Tính $F'(x)$. So sánh với $f(x)$.
+b) Tìm thêm hai hàm số khác cũng có đạo hàm bằng $f(x)$.
+[traloi]
+a) $F'(x)=2x+2=f(x)$: $F$ là một nguyên hàm của $f$.
+b) $x^2+2x+1$; $x^2+2x-5$. Có vô số, chỉ khác nhau một hằng số.
 ## Đi ngược với đạo hàm
 @do {"x":[-4,4],"y":[-5,7],"f":["x^2-2*x+c","2*x-2"],"p":[{"name":"c","min":-3,"max":4,"value":0}],"legend":false}
 [nho]
@@ -33,6 +41,22 @@ D. $x^2+1$
 ! $F(x)=x^2+3$.
 % 1+3==4 and 9+3==12
 # 2. Tính chất và nguyên hàm cơ bản
+## HĐ2. Đưa hằng số ra ngoài
+Biết $F'(x)=f(x)$, $k\ne0$.
+[hoi]
+a) Tính $(kF(x))'$. Suy ra một nguyên hàm của $kf(x)$.
+b) Tính $(F(x)+G(x))'$ với $G'(x)=g(x)$.
+[traloi]
+a) $kF'(x)=kf(x)$ nên $\displaystyle\int kf(x)\,dx=k\int f(x)\,dx$.
+b) $f(x)+g(x)$: nguyên hàm của tổng bằng tổng các nguyên hàm.
+## HĐ3. Đọc ngược bảng đạo hàm
+[hoi]
+a) Tính đạo hàm của $\dfrac{x^{n+1}}{n+1}$ $(n\ne-1)$. Suy ra $\displaystyle\int x^n\,dx$.
+b) Tính đạo hàm của $\ln|x|$, $-\cos x$, $\tan x$. Mỗi kết quả cho nguyên hàm nào?
+[traloi]
+a) $x^n$, nên $\displaystyle\int x^n\,dx=\dfrac{x^{n+1}}{n+1}+C$.
+b) $\dfrac1x$; $\sin x$; $\dfrac1{\cos^2x}$.
+Đọc ngược từng dòng là được bảng nguyên hàm.
 ## Bảng cần thuộc
 @bang $f(x)$ | Nguyên hàm | $f(x)$ | Nguyên hàm ; $x^\alpha$ $(\alpha\ne-1)$ | $\frac{x^{\alpha+1}}{\alpha+1}+C$ | $\frac1x$ | $\ln|x|+C$ ; $\cos x$ | $\sin x+C$ | $\sin x$ | $-\cos x+C$ ; $\frac{1}{\cos^2x}$ | $\tan x+C$ | $\frac1{\sin^2x}$ | $-\cot x+C$ ; $e^x$ | $e^x+C$ | $a^x$ | $\frac{a^x}{\ln a}+C$
 [nho]
@@ -114,6 +138,25 @@ Hình phẳng nằm dưới đồ thị $y=\dfrac{x^2}2+1$, trên trục $Ox$, t
 Ước lượng diện tích bằng cách đếm ô. Có cách nào tính đúng không?
 > Diện tích đúng: $\dfrac{8}{6}+2=\dfrac{10}3\approx3{,}33$.
 # 1. Khái niệm tích phân
+## HĐ1. Diện tích hình thang quen thuộc
+@hinh -1 5 -1 6 truc ; A 1 0 b ; B 4 0 b ; C 4 5 r ; D 1 2 l ; da A B C D xanh ; thang D C do
+Hình giới hạn bởi $y=x+1$, $Ox$, $x=1$, $x=t$ $(1\le t\le4)$.
+[hoi]
+a) Tính diện tích $S(t)$ bằng công thức hình thang.
+b) Tính $S'(t)$. Có gì đặc biệt?
+[traloi]
+a) $S(t)=\dfrac{(2+t+1)(t-1)}2=\dfrac{t^2+2t-3}2$.
+b) $S'(t)=t+1$, đúng bằng $f(t)$: diện tích là một nguyên hàm của $f$.
+## HĐ2. Hình thang cong
+Hình giới hạn bởi $y=x^2$, $Ox$, $x=1$, $x=2$.
+[hoi]
+a) Đoán xem diện tích $S(t)$ từ $x=1$ đến $x=t$ có $S'(t)$ bằng gì?
+b) Biết $S(1)=0$, tìm $S(t)$ rồi tính $S(2)$.
+[traloi]
+a) $S'(t)=t^2$.
+b) $S(t)=\dfrac{t^3}3-\dfrac13$; $S(2)=\dfrac73$.
+Chỉ cần lấy nguyên hàm tại hai đầu rồi trừ.
+% F(8,3)-F(1,3)==F(7,3)
 ## Từ diện tích đến nguyên hàm
 @hinh -1 4 -1 5 truc ; A 0 0 - ; B 2 0 - ; C 2 3 - ; D 0 1 - ; P 0.5 1.125 - ; Q 1 1.5 - ; R 1.5 2.125 - ; da A B C R Q P D la ; ham x^2/2+1 -1 2.8 xanh ; doan B C do ; chu 1 0.6 $S$ ; chu 2.3 -0.7 $b$ ; chu 0.4 -0.7 $a$
 [nho]
@@ -142,6 +185,13 @@ b) $\ln|x|\,\Big|_1^e=\ln e-\ln1=1$
 = 7
 ! $9-2$.
 # 2. Tính chất của tích phân
+## HĐ3. Kiểm tra tính chất bằng số
+[hoi]
+Tính rồi so sánh: a) $\displaystyle\int_0^12x\,dx$ và $2\displaystyle\int_0^1x\,dx$;
+b) $\displaystyle\int_0^3x\,dx$ và $\displaystyle\int_0^1x\,dx+\int_1^3x\,dx$.
+[traloi]
+a) Đều bằng 1.
+b) $\dfrac92$ và $\dfrac12+4=\dfrac92$. Bằng nhau.
 ## Tách, ghép, đưa hệ số ra ngoài
 [nho]
 $\displaystyle\int_a^bkf(x)\,dx=k\int_a^bf(x)\,dx$
@@ -221,6 +271,25 @@ Chiếc lá nằm giữa hai đường cong $y=\sqrt x$ và $y=x^2$ (đơn vị 
 Có thể lấy diện tích dưới đường nào trừ diện tích dưới đường nào?
 > $\int_0^1\sqrt x\,dx-\int_0^1x^2dx=\dfrac23-\dfrac13=\dfrac13$ dm².
 # 1. Diện tích hình phẳng
+## HĐ1. Phần nằm dưới trục hoành
+@do {"x":[-1,4],"y":[-3,3],"f":[{"expr":"x-2","from":0,"to":3}]}
+Đường thẳng $y=x-2$ trên đoạn $[0;3]$.
+[hoi]
+a) Tính diện tích hai tam giác tạo với trục hoành.
+b) Tính $\displaystyle\int_0^3(x-2)\,dx$. Vì sao khác tổng diện tích?
+[traloi]
+a) $2$ và $\dfrac12$, tổng $\dfrac52$.
+b) $\dfrac92-6=-\dfrac32$: phần dưới trục hoành bị tính âm.
+Muốn có diện tích phải lấy $|x-2|$.
+## HĐ2. Phần kẹp giữa hai đồ thị
+@do {"x":[-2,3],"y":[-1,6],"f":["5-x^2","x^2+1"]}
+Hai parabol $y=5-x^2$ và $y=x^2+1$, xét từ $x=-1$ đến $x=1$.
+[hoi]
+Tính diện tích dưới mỗi parabol rồi trừ. Có thể tính bằng một tích phân không?
+[traloi]
+$S_1=\displaystyle\int_{-1}^1(5-x^2)dx=\dfrac{28}3$; $S_2=\displaystyle\int_{-1}^1(x^2+1)dx=\dfrac83$; $S_1-S_2=\dfrac{20}3$.
+Bằng một tích phân: $\displaystyle\int_{-1}^1(4-2x^2)dx=\dfrac{20}3$.
+% 10-F(2,3)==F(28,3) and F(2,3)+2==F(8,3) and 8-F(4,3)==F(20,3)
 ## Với trục hoành và giữa hai đồ thị
 [nho]
 Giới hạn bởi $y=f(x)$, $Ox$, $x=a$, $x=b$: $\ S=\displaystyle\int_a^b|f(x)|\,dx$
@@ -261,6 +330,20 @@ D. $\displaystyle\pi\int_0^1(x-x^2)\,dx$
 ! $\displaystyle\int_{-2}^2(4-x^2)\,dx=16-\dfrac{16}3$.
 % abs(16-16/3-32/3)<1e-9
 # 2. Thể tích
+## HĐ3. Cắt ổ bánh thành lát mỏng
+Ổ bánh dài $h$. Lát cắt ở vị trí $x$ có diện tích $S(x)$, dày $\Delta x$ rất nhỏ.
+[hoi]
+Thể tích một lát xấp xỉ bao nhiêu? Cả ổ bánh thì tính thế nào?
+[traloi]
+Một lát: $S(x)\cdot\Delta x$.
+Cộng tất cả các lát, lát càng mỏng càng đúng: $V=\displaystyle\int_0^hS(x)\,dx$.
+## HĐ4. Quay hình thang cong
+Quay hình giới hạn bởi $y=f(x)$, $Ox$, $x=a$, $x=b$ quanh trục $Ox$ (như nặn gốm).
+[hoi]
+Cắt khối nhận được tại vị trí $x$ thì mặt cắt là hình gì, diện tích bao nhiêu? Suy ra thể tích.
+[traloi]
+Hình tròn bán kính $|f(x)|$, diện tích $S(x)=\pi f^2(x)$.
+$V=\pi\displaystyle\int_a^bf^2(x)\,dx$
 ## Cắt lát rồi cộng lại
 [nho]
 Mặt cắt vuông góc với $Ox$ tại $x$ có diện tích $S(x)$: $\ V=\displaystyle\int_a^bS(x)\,dx$

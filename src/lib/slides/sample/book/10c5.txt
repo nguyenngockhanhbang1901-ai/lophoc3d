@@ -7,6 +7,21 @@ Vì sao hai kết quả khác nhau? Có biết được chiều dài đúng khô
 Sai 1 cm khi đo cái bàn và sai 1 cm khi đo con kiến, trường hợp nào nghiêm trọng hơn?
 > Chuẩn bị thước dây cho hai nhóm đo thật.
 # 1. Sai số tuyệt đối
+## HĐ1. Tính chu vi hình tròn
+Hình tròn đường kính 10 cm. An lấy $\pi\approx3{,}1$, Bình lấy $\pi\approx3{,}14$.
+[hoi]
+a) Mỗi bạn được chu vi bao nhiêu? Kết quả đó có đúng hoàn toàn không?
+b) Kết quả của ai gần đúng hơn?
+[traloi]
+a) An: 31 cm; Bình: 31,4 cm. Cả hai đều là số gần đúng của $10\pi$.
+b) $10\pi=31{,}4159\ldots$ nên kết quả của Bình gần hơn.
+## HĐ2. Đong nước
+Cốc A chia vạch 10 ml, cốc B chia vạch 1 ml. Đong cùng một lượng nước: cốc A cho 40 ml, cốc B cho 42 ml.
+[hoi]
+Số đọc ở cốc nào đáng tin hơn? Có biết chính xác lượng nước không?
+[traloi]
+Cốc B đáng tin hơn vì vạch chia nhỏ hơn.
+Không biết số đúng, chỉ biết sai lệch không quá một mức nào đó: độ chính xác $d$.
 ## Số gần đúng và sai số tuyệt đối
 [nho]
 $a$ là số gần đúng của số đúng $\bar a$
@@ -33,6 +48,13 @@ D. $\Delta>0{,}01$
 ! $152+0{,}2$.
 % 152+.2==152.2
 # 2. Sai số tương đối
+## HĐ3. Sai 1 mét, chỗ nào nặng hơn?
+Đo chiều dài cây cầu 100 m sai 1 m; đo quãng đường 10 km sai 1 m.
+[hoi]
+Phép đo nào tốt hơn? Tính tỉ số sai số và số đo.
+[traloi]
+Cầu: $\dfrac{1}{100}=1\%$. Quãng đường: $\dfrac{1}{10000}=0{,}01\%$.
+Đo quãng đường tốt hơn nhiều dù cùng sai 1 m.
 ## Phép đo nào chính xác hơn?
 [nho]
 $\delta_a=\dfrac{\Delta_a}{|a|}$, thường viết dạng phần trăm
@@ -59,6 +81,14 @@ D. $5\pm0{,}1$
 ! Lần lượt $2{,}5\%$; $2\%$; $0{,}8\%$; $2\%$.
 % min([(.5/20,"A"),(2/100,"B"),(4/500,"C"),(.1/5,"D")])[1]=="C"
 # 3. Quy tròn số gần đúng
+## HĐ4. Viết gọn dân số
+Dân số một huyện là 187 264 người.
+[hoi]
+Quy tròn số này đến hàng nghìn, hàng trăm. Sai số tuyệt đối của mỗi số quy tròn?
+[traloi]
+Hàng nghìn: 187 000, sai số 264.
+Hàng trăm: 187 300, sai số 36.
+Sai số luôn nhỏ hơn nửa đơn vị của hàng quy tròn.
 ## Quy tròn đến hàng nào?
 [nho]
 Chữ số ngay sau hàng quy tròn nhỏ hơn 5: giữ nguyên; từ 5 trở lên: cộng 1 vào hàng quy tròn
@@ -128,6 +158,22 @@ Một cơ sở có 5 người, lương tháng (triệu đồng): 7; 7; 8; 8; 45.
 Quảng cáo có nói sai không? Con số nào phản ánh đúng hơn mức lương của phần lớn nhân viên?
 > $(7+7+8+8+45):5=15$. Trung vị là 8.
 # 1. Số trung bình và trung vị
+## HĐ1. Lớp nào học tiến bộ hơn?
+Điểm kiểm tra của 5 bạn tổ 1: 6; 7; 7; 8; 7. Tổ 2: 5; 6; 8; 6; 5.
+[hoi]
+Tính điểm trung bình mỗi tổ. Tổ nào cao hơn?
+[traloi]
+Tổ 1: $\dfrac{35}5=7$.
+Tổ 2: $\dfrac{30}5=6$. Tổ 1 cao hơn.
+% (6+7+7+8+7)/5==7 and (5+6+8+6+5)/5==6
+## HĐ2. Khi có một số quá lớn
+Lương tháng (triệu đồng) của 5 người: 6; 7; 8; 9; 50.
+[hoi]
+a) Tính lương trung bình. Con số đó có nói đúng mức lương chung không?
+b) Người đứng giữa khi xếp theo thứ tự lương được bao nhiêu?
+[traloi]
+a) $\dfrac{80}5=16$ triệu đồng, cao hơn lương của 4 trong 5 người.
+b) 8 triệu đồng. Số đứng giữa là trung vị, ít bị ảnh hưởng bởi số 50.
 ## Hai cách tìm “giữa”
 [nho]
 Số trung bình: $\bar x=\dfrac{x_1+x_2+\ldots+x_n}{n}$
@@ -162,6 +208,13 @@ C. Cả hai
 D. Không số nào
 ! Vị trí chính giữa vẫn là 7.
 # 2. Tứ phân vị
+## HĐ3. Chia lớp thành bốn nhóm bằng nhau
+Điểm của 12 bạn đã xếp tăng dần: 3; 4; 5; 5; 6; 6; 7; 7; 8; 8; 9; 10. Thầy muốn chia thành 4 nhóm, mỗi nhóm 3 bạn, để phụ đạo và bồi dưỡng.
+[hoi]
+Ngưỡng điểm nào ngăn cách bốn nhóm?
+[traloi]
+Giữa số thứ 3 và 4: 5. Giữa số thứ 6 và 7: 6,5. Giữa số thứ 9 và 10: 8.
+Ba ngưỡng 5; 6,5; 8 gọi là tứ phân vị.
 ## Chia bốn
 [nho]
 Sắp xếp số liệu không giảm. $Q_2=M_e$
@@ -194,6 +247,13 @@ Mẫu số liệu: 2; 3; 5; 6; 8; 9; 11; 14.
 ! Nửa phải 8; 9; 11; 14 có trung vị $\dfrac{9+11}2$.
 % (9+11)/2==10
 # 3. Mốt và lựa chọn số đại diện
+## HĐ4. Nhập giày cỡ nào?
+@bang Cỡ giày | 37 | 38 | 39 | 40 | 41 ; Số đôi bán được | 5 | 12 | 21 | 9 | 3
+[hoi]
+Cửa hàng nên nhập cỡ nào nhiều nhất? Số trung bình có giúp trả lời câu này không?
+[traloi]
+Cỡ 39 vì bán nhiều nhất: đó là mốt.
+Số trung bình không giúp được, có khi còn không phải một cỡ giày.
 ## Bán giày cỡ nào nhiều nhất?
 @bang Cỡ giày | 37 | 38 | 39 | 40 | 41 ; Số đôi bán | 8 | 15 | 32 | 21 | 9
 [nho]
@@ -263,6 +323,21 @@ Hai bạn bắn cung, mỗi bạn bắn 5 lần. An: 8; 8; 9; 7; 8. Bình: 10; 5
 Tính điểm trung bình của mỗi bạn. Bằng nhau thì chọn ai? Dựa vào điều gì?
 > Trung bình đều bằng 8. An ổn định hơn.
 # 1. Khoảng biến thiên và khoảng tứ phân vị
+## HĐ1. Cùng trung bình, khác nhau ở đâu?
+Nhiệt độ (°C) một ngày ở hai nơi. Nơi A: 24; 25; 26; 27; 28. Nơi B: 16; 21; 26; 31; 36.
+[hoi]
+Tính nhiệt độ trung bình của mỗi nơi. Nơi nào dễ chịu hơn? Con số nào cho thấy điều đó?
+[traloi]
+Cả hai trung bình $26$°C.
+Nơi A dễ chịu hơn: chênh lệch lớn nhất chỉ 4°C, nơi B là 20°C.
+## HĐ2. Bỏ hai đầu
+Số tin nhắn mỗi ngày của Lan trong 9 ngày: 5; 6; 7; 8; 8; 9; 10; 11; 60.
+[hoi]
+a) Khoảng biến thiên bằng bao nhiêu? Ngày nào làm nó lớn vậy?
+b) Tính $Q_1$, $Q_3$ và $Q_3-Q_1$.
+[traloi]
+a) $60-5=55$, do ngày có 60 tin nhắn.
+b) $Q_1=6{,}5$; $Q_3=10{,}5$; $Q_3-Q_1=4$. Số này không bị ngày bất thường kéo lên.
 ## Số liệu trải rộng đến đâu?
 [nho]
 Khoảng biến thiên: $R$ bằng giá trị lớn nhất trừ giá trị nhỏ nhất
@@ -295,6 +370,14 @@ C. 14
 *D. 20
 ! 20 lớn hơn giá trị lớn nhất hiện có.
 # 2. Phương sai và độ lệch chuẩn
+## HĐ3. Đo độ lệch của từng số
+Số liệu: 4; 6; 8 có trung bình 6.
+[hoi]
+a) Tính độ lệch của từng số so với trung bình rồi cộng lại. Có gì đặc biệt?
+b) Bình phương các độ lệch rồi lấy trung bình.
+[traloi]
+a) $-2$; 0; 2, tổng bằng 0 nên không dùng được.
+b) $\dfrac{4+0+4}3=\dfrac83\approx2{,}67$: đó là phương sai.
 ## Lệch khỏi trung bình bao nhiêu?
 [nho]
 Phương sai: $s^2=\dfrac{(x_1-\bar x)^2+\ldots+(x_n-\bar x)^2}{n}$

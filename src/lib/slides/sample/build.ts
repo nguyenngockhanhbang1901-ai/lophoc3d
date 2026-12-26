@@ -12,7 +12,7 @@ import {
 import type { ArtName } from "./art";
 import {
   TITLE_FONT,
-  lookOf,
+  lookAt,
   panel,
   picture,
   sheet,
@@ -38,6 +38,9 @@ export interface SampleAbout {
   title: string;
   /** "11-4" */
   chapterId: string;
+  /** its place in the chapter, and among all the lessons of the three books */
+  nth: number;
+  place: number;
   chapter: string;
   about: string;
   /** the lesson after this one in the same chapter */
@@ -157,6 +160,7 @@ const chip = (text: string, x: number, y: number, w: number, fill: string, size:
 function kindOf(s: SampleSlide, part: string): [Kind, string] {
   if (s.game?.kind === "race") return ["race", "Trò chơi"];
   if (s.game) return ["work", "Luyện tập"];
+  if (s.title.startsWith("HĐ")) return ["act", "Hoạt động"];
   if (part === "Vận dụng") return ["apply", "Vận dụng"];
   if (s.title.startsWith("Ví dụ") || s.blocks.some((b) => b.kind === "giai"))
     return ["example", "Ví dụ"];
@@ -167,7 +171,8 @@ function kindOf(s: SampleSlide, part: string): [Kind, string] {
 /** the small picture of the heading, then the larger ones beside words */
 const ARTS: Record<Kind, [ArtName, ...ArtName[]]> = {
   start: ["bulb", "boy", "girl", "ask"],
-  know: ["book", "teacher", "lens", "compasses"],
+  act: ["lens", "team", "ask", "girl", "bulb", "boy"],
+  know: ["book", "teacher", "compasses", "star"],
   example: ["pencil", "girl", "calc", "teacher", "boy"],
   work: ["phone", "team", "clock"],
   race: ["trophy", "rocket"],
@@ -175,56 +180,98 @@ const ARTS: Record<Kind, [ArtName, ...ArtName[]]> = {
   end: ["star", "bag", "flag"],
 };
 
-/** The heading: a coloured top on the sheet, or large words on the ground. */
+/** The heading, set in the way of the design. */
 function heading(look: Look, kind: Kind, word: string, title: string, measure: Measure): Part[] {
   const tone = look.tones[kind];
   const wide = 5 + word.length * 0.95;
-  const { x, y } = look.head;
+  const { frame, body } = look;
+  // words with a ground of their own keep their colour when a "Bộ màu" is put on
+  const onTone = frame === "sheet" || frame === "tab" || frame === "band";
+  const x = body.x + (frame === "clip" ? 4 : 0);
+  const y = { sheet: 4.6, open: 5.2, card: 5, tab: 5.4, band: 3, clip: 6.4 }[frame];
   const box = { x, y, w: 88.5 - wide - x, h: 9.4 };
-  const paper = look.frame === "sheet";
+  const size = sizeFor(title, { ...box, h: 9 }, [42, 40, 38, 36, 34, 32, 30, 28, 26], measure);
   const name: Part = {
     type: "title",
     ...box,
+    // a tab is only as wide as its words
+    ...(frame === "tab" ? { w: Math.min(box.w, title.length * size * 0.047 + 3) } : {}),
     text: title,
-    fontSize: sizeFor(title, { ...box, h: 9 }, [42, 40, 38, 36, 34, 32, 30, 28, 26], measure),
+    fontSize: size,
     bold: true,
     font: TITLE_FONT,
     valign: "middle",
     anim: "immediate",
-    // words with a ground of their own keep their colour when a "Bộ màu" is put on
-    ...(paper ? { color: "#ffffff", fill: tone } : { color: look.title }),
+    ...(onTone ? { color: "#ffffff", fill: tone } : { color: look.title }),
   };
-  const icon = picture(ARTS[kind][0], 90, paper ? 1.4 : 3.2, 8);
-  if (paper)
-    return [
-      panel({ x: 2.2, y: 3.4, w: 95.6, h: 40 }, { fill: tone, radius: 9 }),
-      sheet(look, { x: 2.2, y: 15.6, w: 95.6, h: 81 }, { stroke: tone, strokeW: 4, radius: 3 }),
-      name,
-      {
-        ...chip(word, 89 - wide, 6.7, wide, "#ffffff", 21),
-        color: tone,
-      },
-      icon,
-    ];
-  return [
-    ...(look.card ? [sheet(look, look.card, { stroke: tone, strokeW: 3, radius: 5 })] : []),
-    // a mark under the words, as made with a wide pen
-    {
-      type: "shape",
-      shape: "path",
-      d: "M8 420C220 180 640 300 992 120L996 620C640 760 300 640 12 900Z",
-      x: x + 0.4,
-      y: y + 8.6,
-      w: Math.min(box.w, 8 + title.length * 1.15),
-      h: 1.8,
-      text: "",
-      fill: tone,
-      anim: "immediate",
-    },
-    name,
-    chip(word, 89 - wide, y + 1.4, wide, tone, 21),
-    icon,
-  ];
+  const icon = picture(ARTS[kind][0], 90, frame === "band" ? 0.6 : frame === "sheet" ? 1.4 : 3, 8);
+  const light = frame === "sheet" || frame === "band";
+  const label: Part = {
+    ...chip(word, 89 - wide, y + 2, wide, light ? "#ffffff" : tone, 21),
+    ...(light ? { color: tone } : {}),
+  };
+  const under = { x: 3.2, y: 17.6, w: 93.6, h: 79.2 };
+  const pen: Part = {
+    type: "shape",
+    shape: "path",
+    d: "M8 420C220 180 640 300 992 120L996 620C640 760 300 640 12 900Z",
+    x: x + 0.4,
+    y: y + 8.6,
+    w: Math.min(box.w, 8 + title.length * 1.15),
+    h: 1.8,
+    text: "",
+    fill: tone,
+    anim: "immediate",
+  };
+  switch (frame) {
+    case "sheet":
+      return [
+        panel({ x: 2.2, y: 3.4, w: 95.6, h: 40 }, { fill: tone, radius: 9 }),
+        sheet(look, { x: 2.2, y: 15.6, w: 95.6, h: 81 }, { stroke: tone, strokeW: 4, radius: 3 }),
+        name,
+        label,
+        icon,
+      ];
+    case "tab":
+      return [
+        panel({ x: x - 2.3, y: 4, w: name.w + 4, h: 24 }, { fill: tone, radius: 14 }),
+        sheet(look, under, { stroke: tone, strokeW: 5, radius: 3 }),
+        name,
+        label,
+        icon,
+      ];
+    case "band":
+      return [
+        {
+          ...pen,
+          d: "M0 0H1000V820C860 1040 740 700 600 860C420 1060 300 720 160 880C100 940 40 940 0 880Z",
+          x: 0,
+          y: 0,
+          w: 100,
+          h: 16.4,
+        },
+        sheet(look, under, { stroke: tone, strokeW: 3, radius: 5 }),
+        name,
+        label,
+        icon,
+      ];
+    case "clip":
+      return [
+        sheet(look, { x: 3, y: 3.6, w: 94, h: 93 }, { strokeW: 4, radius: 3 }),
+        panel({ x: body.x - 0.4, y: y + 0.7, w: 3.4, h: 8 }, { fill: tone, radius: 20 }),
+        panel(
+          { x: body.x - 0.4, y: y + 10.4, w: body.w + 0.8, h: 0.6 },
+          { fill: tone, radius: 50 },
+        ),
+        name,
+        label,
+        icon,
+      ];
+    case "card":
+      return [sheet(look, under, { stroke: tone, strokeW: 3, radius: 5 }), pen, name, label, icon];
+    default:
+      return [pen, name, label, icon];
+  }
 }
 
 /** What to remember, as numbered cards side by side. */
@@ -287,10 +334,11 @@ function stack(blocks: SampleBlock[], way: Way, look: Look, measure: Measure): S
       y += row.h + gap;
       return row.parts;
     }
-    if (b.kind === "giai" && b.lines[0] === "Lời giải") {
+    const label = b.kind === "giai" && ["Lời giải", "Trả lời"].find((l) => l === b.lines[0]);
+    if (label) {
       b = { ...b, lines: b.lines.slice(1) };
       const wide = Math.max(10, size * 0.42);
-      const top = chip("Lời giải", x, y, wide, look.tones.example, size * 0.8);
+      const top = chip(label, x, y, wide, look.tones.example, size * 0.8);
       out.push({ ...top, anim: "enter" });
       y += top.h + 1;
     }
@@ -550,7 +598,7 @@ export function sampleSlide(
   measure: Measure,
   o: SampleOptions,
   id: IdFactory = randomId,
-  scene: Scene = { look: lookOf(""), topic: topicOf(""), at: 0 },
+  scene: Scene = { look: lookAt(0), topic: topicOf(""), at: 0 },
 ): { slide: Slide; fits: boolean; size: number } {
   const { look, topic, at } = scene;
   const { body } = look;
@@ -728,7 +776,7 @@ function slideOf(parts: Part[], id: IdFactory, more: Partial<Slide> = {}): Slide
 }
 
 /** colours of the sections, one after another */
-const TURNS: Kind[] = ["know", "example", "work", "apply"];
+const TURNS: Kind[] = ["know", "example", "work", "apply", "act"];
 const HOME = /^Về nhà:?\s*/;
 /** "Về nhà: a; b." → the tasks, one a card */
 function tasksOf(lesson: SampleLesson, next: string | undefined): string[] {
@@ -742,7 +790,9 @@ function tasksOf(lesson: SampleLesson, next: string | undefined): string[] {
     .map((t) => t.charAt(0).toLocaleUpperCase("vi") + t.slice(1));
   return [
     ...own,
-    ...(own.length < 3 ? [next ? `Đọc trước ${next}` : "Ôn lại cả chương"] : []),
+    ...(own.length < 3 && !own.some((t) => t.startsWith("Đọc trước"))
+      ? [next ? `Đọc trước ${next}` : "Ôn lại cả chương"]
+      : []),
   ].slice(0, 3);
 }
 
@@ -753,8 +803,8 @@ export function sampleContent(
   o: SampleOptions = SAMPLE_DEFAULTS,
   id: IdFactory = randomId,
 ): SlideContent {
-  const look = about.look ?? lookOf(about.chapterId);
-  const topic = topicOf(about.chapterId);
+  const look = about.look ?? lookAt(about.place);
+  const topic = topicOf(about.chapterId, about.nth);
   const page = (parts: Part[], notes?: string) => slideOf(parts, id, notes ? { notes } : {});
   const sections = lesson.parts.flatMap((p) => p.title.match(/^\d+\. (.*)$/)?.[1] ?? []);
   let at = 0;
@@ -763,7 +813,7 @@ export function sampleContent(
     if (p === lesson.parts[0])
       slides.push(
         page(welcome(look)),
-        page(cover(look, topic[0]!, about.title, about.chapter, about.about, measure)),
+        page(cover(look, topic, about.title, about.chapter, about.about, measure)),
       );
     const [, n, title] = p.title.match(/^(\d+)\. (.*)$/) ?? [];
     if (n && title)
@@ -774,7 +824,7 @@ export function sampleContent(
             n,
             title,
             topic[Number(n) % 2 ? 0 : 1] ?? topic[0]!,
-            TURNS[(Number(n) - 1) % 4]!,
+            TURNS[(Number(n) - 1) % 5]!,
             measure,
           ),
         ),

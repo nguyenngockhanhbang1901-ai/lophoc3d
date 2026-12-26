@@ -7,6 +7,13 @@ Gấp 10 lần thì dày bao nhiêu? Nếu gấp được 42 lần thì dày c�
 Độ dày sau $n$ lần gấp viết bằng công thức nào?
 > 10 lần: khoảng 10 cm. 42 lần: 0,1 mm · 2^42 ≈ 440 000 km, hơn khoảng cách tới Mặt Trăng (384 000 km).
 # 1. Lũy thừa với số mũ nguyên
+## HĐ1. Kéo dài quy luật
+@bang $n$ | $3$ | $2$ | $1$ | $0$ | $-1$ | $-2$ ; $2^n$ | $8$ | $4$ | $2$ | ? | ? | ?
+[hoi]
+Mỗi bước sang phải, số mũ giảm 1 thì giá trị thay đổi thế nào? Điền ba ô còn thiếu.
+[traloi]
+Chia cho 2 mỗi bước.
+$2^0=1$; $2^{-1}=\dfrac12$; $2^{-2}=\dfrac14$. Vậy $a^{-n}=\dfrac1{a^n}$ $(a\ne0)$.
 ## Nhắc lại và mở rộng
 [nho]
 $a^n=a\cdot a\cdots a$ ($n$ thừa số, $n$ nguyên dương)
@@ -34,12 +41,41 @@ C. $3{,}2\cdot10^{4}$
 ! Dời dấu phẩy 4 hàng.
 % abs(3.2e-4-0.00032)<1e-12
 # 2. Căn bậc n và số mũ hữu tỉ
+## HĐ2. Tìm x biết lũy thừa của nó
+[hoi]
+Tìm mọi số thực $x$: a) $x^2=4$; b) $x^3=-8$; c) $x^4=-1$.
+[traloi]
+a) $x=2$ hoặc $x=-2$.
+b) $x=-2$.
+c) Không có.
+Căn bậc lẻ luôn có đúng một; căn bậc chẵn chỉ có khi số không âm.
+## HĐ3. Căn của tích
+[hoi]
+Tính $\sqrt[3]{-8}\cdot\sqrt[3]{27}$ và $\sqrt[3]{(-8)\cdot27}$. So sánh.
+[traloi]
+$-2\cdot3=-6$ và $\sqrt[3]{-216}=-6$. Bằng nhau.
+$\sqrt[n]a\cdot\sqrt[n]b=\sqrt[n]{ab}$ khi các căn có nghĩa.
 ## Căn bậc n
 [nho]
 $b$ là căn bậc $n$ của $a$ khi $b^n=a$ ($n\ge2$)
 $n$ lẻ: mỗi số thực $a$ có đúng một căn bậc $n$, kí hiệu $\sqrt[n]{a}$
 $n$ chẵn: $a>0$ có hai căn bậc $n$ là $\sqrt[n]a$ và $-\sqrt[n]a$; $a<0$ không có
 $\sqrt[n]{a^n}=a$ khi $n$ lẻ, $=|a|$ khi $n$ chẵn
+## HĐ4. Viết căn thành lũy thừa
+Muốn $\left(a^{\frac mn}\right)^n=a^m$ vẫn đúng với $a>0$.
+[hoi]
+$a^{\frac12}$ phải là số nào? $2^{\frac64}$ và $2^{\frac32}$ có bằng nhau không?
+[traloi]
+$\left(a^{\frac12}\right)^2=a$ nên $a^{\frac12}=\sqrt a$. Tổng quát $a^{\frac mn}=\sqrt[n]{a^m}$.
+$2^{\frac64}=\sqrt[4]{64}=\sqrt8=2^{\frac32}$. Bằng nhau.
+## HĐ5. Số mũ vô tỉ
+$\sqrt2=1{,}41421\ldots$
+@bang $r$ | $1{,}4$ | $1{,}41$ | $1{,}414$ | $1{,}4142$ ; $3^r$ | $4{,}6555$ | $4{,}7070$ | $4{,}7277$ | $4{,}7287$
+[hoi]
+Khi $r$ càng gần $\sqrt2$ thì $3^r$ gần số nào? Bấm máy $3^{\sqrt2}$ để kiểm tra.
+[traloi]
+Gần $4{,}7288$. Ta định nghĩa $3^{\sqrt2}$ là giới hạn đó.
+% abs(3**1.4-4.6555)<1e-4 and abs(3**1.41-4.7070)<1e-4 and abs(3**1.414-4.7277)<1e-4 and abs(3**1.4142-4.7287)<1e-4 and abs(3**2**.5-4.7288)<1e-4
 ## Số mũ hữu tỉ, số mũ thực
 [hoi]
 Muốn $\left(a^{\frac12}\right)^2=a$ thì $a^{\frac12}$ phải là số nào?
@@ -156,6 +192,12 @@ Muốn gấp đôi thì $1{,}07^n=2$. Làm sao tìm $n$?
 Thử $n=10$, $n=11$. Có phép tính nào cho ngay số mũ không?
 > 1,07^10 ≈ 1,967; 1,07^11 ≈ 2,105. Phép tìm số mũ chính là lôgarit.
 # 1. Khái niệm lôgarit
+## HĐ1. Tìm số mũ
+[hoi]
+Tìm $x$: a) $2^x=8$; b) $2^x=\dfrac14$; c) $2^x=\sqrt2$. Với $2^x=5$ thì $x$ có tồn tại không, viết thế nào?
+[traloi]
+a) $x=3$. b) $x=-2$. c) $x=\dfrac12$.
+$2^x=5$ có đúng một nghiệm, nằm giữa 2 và 3, kí hiệu $x=\log_25$.
 ## Lôgarit là số mũ
 [nho]
 $a>0$, $a\ne1$, $M>0$. Số $\alpha$ để $a^\alpha=M$ gọi là lôgarit cơ số $a$ của $M$: $\ \alpha=\log_aM\Leftrightarrow a^\alpha=M$
@@ -179,6 +221,13 @@ D. $-\dfrac13$
 = 7
 ! $a^{\log_aM}=M$.
 # 2. Tính chất
+## HĐ2. Nhân số thì cộng số mũ
+Cho $M=2^5$, $N=2^3$.
+[hoi]
+Tính $\log_2M$, $\log_2N$, $\log_2(MN)$, $\log_2\dfrac MN$. Tìm mối liên hệ.
+[traloi]
+5; 3; $\log_22^8=8=5+3$; $\log_22^2=2=5-3$.
+Lôgarit của tích bằng tổng, của thương bằng hiệu các lôgarit.
 ## Biến nhân thành cộng
 @bang $x$ | 1 | 2 | 3 | 4 | 5 | 6 | 7 ; $2^x$ | 2 | 4 | 8 | 16 | 32 | 64 | 128
 Muốn tính $4\cdot32$: cộng hai số ở hàng trên $2+5=7$, nhìn xuống hàng dưới được 128.
@@ -196,6 +245,13 @@ Tính $A=\log_612+\log_63$ và $B=\log_354-\log_32$.
 Lời giải
 A = \log_6(12\cdot3)=\log_636=2
 B = \log_3\dfrac{54}{2}=\log_327=3
+## HĐ3. Bấm máy với cơ số khác
+Máy tính cũ chỉ có phím $\log$ (cơ số 10). Cần tính $\log_25$.
+[hoi]
+Đặt $x=\log_25$, tức $2^x=5$. Lấy $\log$ hai vế rồi tìm $x$.
+[traloi]
+$x\log2=\log5$ nên $\log_25=\dfrac{\log5}{\log2}\approx2{,}3219$.
+% abs(log(5)/log(2)-2.3219)<1e-4
 ## Đổi cơ số
 [nho]
 $\log_aM=\dfrac{\log_bM}{\log_ba}$ $(b>0,\ b\ne1)$
@@ -221,6 +277,15 @@ D. $3+2a$
 ! $\dfrac13\log_2(2\cdot3^2)=\dfrac{1+2a}{3}$.
 % abs(log(18,8)-(1+2*log2(3))/3)<1e-9
 # 3. Lôgarit thập phân, lôgarit tự nhiên
+## HĐ4. Gửi tiền nhập lãi liên tục
+Gửi 1 đồng, lãi suất 100%/năm, chia thành $m$ kì. Sau 1 năm có $\left(1+\dfrac1m\right)^m$ đồng.
+@bang $m$ | $1$ | $12$ | $365$ | $10000$ ; Số tiền | $2$ | $2{,}6130$ | $2{,}7146$ | $2{,}7181$
+[hoi]
+Khi $m$ rất lớn, số tiền có tăng mãi không? Gần số nào?
+[traloi]
+Không tăng mãi, tiến đến $e\approx2{,}71828$.
+Lôgarit cơ số $e$ gọi là lôgarit tự nhiên, viết $\ln$.
+% abs((1+1/12)**12-2.6130)<1e-4 and abs((1+1/365)**365-2.7146)<1e-4 and abs((1+1/10000)**10000-2.7181)<1e-4
 ## Lôgarit thập phân và lôgarit tự nhiên
 [nho]
 $\log M$ (hoặc $\lg M$): lôgarit cơ số 10
@@ -318,6 +383,14 @@ Về nhà: làm bài tập SGK.
 Hai đường cong có quan hệ gì với đường thẳng $y=x$?
 Điểm $(3;8)$ thuộc $y=2^x$ thì điểm nào thuộc $y=\log_2x$?
 # 1. Hàm số mũ
+## HĐ1. Tính vài giá trị của 2 mũ x
+@bang $x$ | $-2$ | $-1$ | $0$ | $1$ | $2$ | $3$ ; $y=2^x$ | $\dfrac14$ | $\dfrac12$ | $1$ | $2$ | $4$ | $8$
+[hoi]
+a) Với mọi số thực $x$, $2^x$ có xác định không? Có khi nào $2^x\le0$ không?
+b) $x$ tăng thì $y$ thế nào? Làm tương tự với $y=\left(\dfrac12\right)^x$.
+[traloi]
+a) Luôn xác định và luôn dương.
+b) $y=2^x$ tăng. $y=\left(\dfrac12\right)^x$ giảm.
 ## Hàm số mũ
 @do {"x":[-5,5],"y":[-1,8],"f":["a^x"],"p":[{"name":"a","min":0.2,"max":4,"value":2}]}
 Kéo $a$ qua các giá trị lớn hơn 1 và nhỏ hơn 1.
@@ -338,6 +411,14 @@ D. $y=\left(\sqrt2\right)^x$
 ! $a^2=9$, $a>0$.
 % 3**2==9
 # 2. Hàm số lôgarit
+## HĐ2. Tính vài giá trị của lôgarit cơ số 2
+@bang $x$ | $\dfrac14$ | $\dfrac12$ | $1$ | $2$ | $4$ | $8$ ; $y=\log_2x$ | $-2$ | $-1$ | $0$ | $1$ | $2$ | $3$
+[hoi]
+a) So với bảng của $y=2^x$, hai hàng đổi chỗ thế nào?
+b) $\log_2x$ xác định khi nào? $x$ tăng thì $y$ thế nào?
+[traloi]
+a) Hai hàng đổi chỗ cho nhau: điểm $(a;b)$ thành $(b;a)$.
+b) Xác định khi $x>0$; $y$ tăng.
 ## Hàm số lôgarit
 @do {"x":[-1,9],"y":[-4,4],"f":["ln(x)/ln(2)","ln(x)/ln(0.5)"]}
 [nho]
@@ -444,6 +525,14 @@ Sau ít nhất bao nhiêu năm anh đủ tiền? Viết điều kiện của $n$
 Ẩn số nằm ở đâu trong điều kiện này?
 > 300·1,065^n ≥ 400. Ẩn nằm ở số mũ. Giải ở phần Vận dụng.
 # 1. Phương trình mũ
+## HĐ1. Đưa về cùng cơ số
+Cho phương trình $2^{x+1}=\dfrac14$.
+[hoi]
+a) Viết $\dfrac14$ thành lũy thừa của 2.
+b) So sánh hai số mũ rồi tìm $x$.
+[traloi]
+a) $\dfrac14=2^{-2}$.
+b) $x+1=-2\Leftrightarrow x=-3$.
 ## Phương trình mũ
 @do {"x":[-4,5],"y":[-3,8],"f":["2^x","m"],"p":[{"name":"m","min":-2,"max":7,"value":4}]}
 Kéo $m$: khi nào đường thẳng $y=m$ cắt đồ thị $y=2^x$?
@@ -476,6 +565,14 @@ C. $x=7$
 ! $3^x=1$ hoặc $3^x=3$: $x=0$, $x=1$.
 % 1-4+3==0 and 9-12+3==0
 # 2. Phương trình lôgarit
+## HĐ2. Dùng định nghĩa lôgarit
+Cho phương trình $2\log_2x=-3$.
+[hoi]
+a) Tính $\log_2x$.
+b) Dùng định nghĩa để tìm $x$. $x$ cần điều kiện gì?
+[traloi]
+a) $\log_2x=-\dfrac32$.
+b) $x=2^{-\frac32}=\dfrac1{2\sqrt2}$, thỏa mãn điều kiện $x>0$.
 ## Phương trình lôgarit
 [nho]
 $\log_ax=b\Leftrightarrow x=a^b$
@@ -507,6 +604,14 @@ D. $3$
 ! $x+3=2x$.
 % log2(6)==1+log2(3)
 # 3. Bất phương trình mũ
+## HĐ3. Đọc nghiệm trên đồ thị
+@do {"x":[-3,4],"y":[-1,8],"f":["2^x","4"]}
+Đồ thị $y=2^x$ và đường thẳng $y=4$.
+[hoi]
+Với những $x$ nào đồ thị $y=2^x$ nằm phía trên đường $y=4$? Suy ra nghiệm của $2^x>4$.
+[traloi]
+Hai đường cắt nhau tại $x=2$.
+Đồ thị nằm phía trên khi $x>2$, nên nghiệm là $x>2$.
 ## Nhìn đồ thị để nhớ chiều
 @do {"x":[-4,5],"y":[-1,8],"f":["2^x","0.5^x","4"]}
 [nho]
@@ -514,6 +619,14 @@ $a^x>b$ với $b\le0$: tập nghiệm $\mathbb R$
 $b>0$, $a>1$: $\ a^x>b\Leftrightarrow x>\log_ab$ (giữ chiều)
 $b>0$, $0<a<1$: $\ a^x>b\Leftrightarrow x<\log_ab$ (đổi chiều)
 # 4. Bất phương trình lôgarit
+## HĐ4. Đọc nghiệm bất phương trình lôgarit
+@do {"x":[-1,8],"y":[-3,4],"f":[{"expr":"ln(x)/ln(2)","from":0.05},"2"]}
+Đồ thị $y=\log_2x$ và đường thẳng $y=2$.
+[hoi]
+Với những $x$ nào đồ thị nằm phía trên đường $y=2$? Với những $x$ nào thì nằm phía dưới?
+[traloi]
+Phía trên: $x>4$, là nghiệm của $\log_2x>2$.
+Phía dưới: $0<x<4$ (không quên $x>0$).
 ## Bất phương trình lôgarit
 [nho]
 $a>1$: $\ \log_ax>b\Leftrightarrow x>a^b$

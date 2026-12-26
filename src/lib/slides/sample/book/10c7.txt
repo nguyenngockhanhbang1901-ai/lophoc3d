@@ -7,6 +7,15 @@ Trên màn hình ra đa, máy bay đi thẳng qua $A(1;1)$ rồi $B(5;3)$.
 Máy bay có đi qua điểm $C(9;5)$ không? Làm sao kiểm tra một điểm bất kì có nằm trên đường bay?
 > $\overrightarrow{AC}=(8;4)=2\overrightarrow{AB}$ nên có. Cần phương trình của đường thẳng.
 # 1. Phương trình tổng quát
+## HĐ1. Điểm nào thuộc đường thẳng?
+Đường thẳng $\Delta$ đi qua $A(1;2)$ và vuông góc với giá của $\vec n=(3;4)$. Xét điểm $M(x;y)$.
+[hoi]
+a) $M\in\Delta$ khi $\overrightarrow{AM}$ và $\vec n$ thế nào với nhau?
+b) Viết điều kiện đó bằng tọa độ. $M(5;-1)$ có thuộc $\Delta$ không?
+[traloi]
+a) $\overrightarrow{AM}\perp\vec n$, tức $\vec n\cdot\overrightarrow{AM}=0$.
+b) $3(x-1)+4(y-2)=0$.
+$M(5;-1)$: $12-12=0$, thuộc $\Delta$.
 ## Vectơ pháp tuyến
 @hinh -2 6 -2 6 truc ; A 1 3 bl ; B 5 1 t ; N 2 5 r ; thang A B xanh ; vt A N do ; vuong A N B ; chu 0.8 4.6 $\vec{n}$ do ; chu 4.6 2.2 $\Delta$ xanh
 [nho]
@@ -37,6 +46,15 @@ C. $x+2y-4=0$
 ! $(x-2)-2(y-1)=0\Leftrightarrow x-2y=0$.
 % 2-2*1==0
 # 2. Phương trình tham số
+## HĐ2. Con tàu đi thẳng đều
+Tàu ở $A(2;1)$, mỗi giờ di chuyển theo vectơ $\vec v=(3;4)$ (đơn vị: 10 km).
+[hoi]
+a) Sau 1 giờ, 2 giờ tàu ở đâu?
+b) Sau $t$ giờ, tọa độ của tàu là gì?
+[traloi]
+a) Sau 1 giờ: $(5;5)$; sau 2 giờ: $(8;9)$.
+b) $x=2+3t$, $\ y=1+4t$.
+Mỗi giá trị $t$ cho một vị trí trên đường đi.
 ## Vectơ chỉ phương
 [nho]
 $\vec u\ne\vec0$ là vectơ chỉ phương của $\Delta$ khi giá của $\vec u$ song song hoặc trùng với $\Delta$
@@ -122,6 +140,14 @@ Hai con đường có phương trình $x-y+1=0$ và $x+y-5=0$.
 Hai đường có cắt nhau không? Ở đâu? Có vuông góc không? Làm sao biết mà không cần vẽ?
 > Cắt tại $(2;3)$, vuông góc.
 # 1. Vị trí tương đối
+## HĐ1. Giao điểm là nghiệm của hệ
+Cho $\Delta_1:\ x-2y+3=0$ và $\Delta_2:\ 3x-y-1=0$.
+[hoi]
+a) Điểm $M(1;2)$ có thuộc cả hai đường không?
+b) Giải hệ gồm hai phương trình. Nghiệm của hệ có ý nghĩa gì?
+[traloi]
+a) $1-4+3=0$ và $3-2-1=0$: có.
+b) Hệ có nghiệm duy nhất $(1;2)$, chính là giao điểm.
 ## Đếm nghiệm của hệ
 [nho]
 Xét hệ gồm phương trình của $\Delta_1$ và $\Delta_2$
@@ -153,6 +179,21 @@ D. $3x+y+2=0$
 ! $4-6+c=0$.
 % 4-6+2==0
 # 2. Góc giữa hai đường thẳng
+## HĐ2. Góc giữa hai con đường
+Hai đường thẳng cắt nhau tạo thành bốn góc, trong đó có một góc $60^\circ$.
+[hoi]
+a) Ba góc còn lại bằng bao nhiêu?
+b) Nên lấy góc nào làm góc giữa hai đường thẳng?
+[traloi]
+a) $120^\circ$, $60^\circ$, $120^\circ$.
+b) Lấy góc không tù: $60^\circ$.
+## HĐ3. Dùng vectơ pháp tuyến
+Hai đường thẳng có vectơ pháp tuyến $\vec n_1$, $\vec n_2$, góc giữa hai đường là $\varphi$.
+[hoi]
+Góc $(\vec n_1,\vec n_2)$ bằng $\varphi$ hay bằng $180^\circ-\varphi$? So sánh $\cos\varphi$ với $|\cos(\vec n_1,\vec n_2)|$.
+[traloi]
+Có thể bằng $\varphi$ hoặc $180^\circ-\varphi$, tùy hướng của hai vectơ.
+Hai góc bù nhau có côsin đối nhau nên $\cos\varphi=|\cos(\vec n_1,\vec n_2)|$.
 ## Góc nhọn trong bốn góc
 @hinh -3 3 -3 3 ; O 0 0 b ; A 2.6 0.6 - ; B 1.4 2.4 - ; thang O A xanh ; thang O B do ; chu 0.95 0.75 $\varphi$
 [nho]
@@ -179,6 +220,17 @@ D. $45^\circ$
 ! $\cos\varphi=\dfrac{2\sqrt3}{4}=\dfrac{\sqrt3}2$.
 % abs(2*sqrt(3)/4-cos(radians(30)))<1e-9
 # 3. Khoảng cách từ một điểm đến đường thẳng
+## HĐ4. Tìm chân đường vuông góc
+Cho $M(5;5)$ và $\Delta:\ 3x+4y-10=0$. $H$ là hình chiếu của $M$ trên $\Delta$.
+[hoi]
+a) Viết phương trình tham số của đường thẳng $MH$.
+b) Tìm $H$ và tính $MH$.
+[traloi]
+a) $x=5+3t$, $\ y=5+4t$.
+b) $3(5+3t)+4(5+4t)-10=0\Leftrightarrow25t+25=0\Leftrightarrow t=-1$.
+$H(2;1)$, $MH=\sqrt{3^2+4^2}=5$.
+Tính như thế khá dài, ta cần một công thức gọn hơn.
+% 3*2+4-10==0 and abs(3*5+4*5-10)/5==5
 ## Đoạn vuông góc ngắn nhất
 @hinh -2 6 -2 6 truc ; M 4 5 r ; H 1.6 3.2 l ; A -0.8 6.4 - ; B 4 0 - ; thang A B xanh ; doan M H do ; vuong H M B
 [nho]
@@ -254,6 +306,14 @@ Trạm phát sóng ở $I(2;2)$, phủ sóng trong bán kính 4 km.
 Nhà ở $A(5;4)$ và $B(6;5)$ có sóng không? Điểm $M(x;y)$ nằm đúng trên ranh giới thì $x$, $y$ thỏa mãn điều gì?
 > $IA=\sqrt{13}<4$ có sóng; $IB=5>4$ không có. $(x-2)^2+(y-2)^2=16$.
 # 1. Phương trình đường tròn
+## HĐ1. Điều kiện để một điểm nằm trên đường tròn
+Đường tròn $(C)$ có tâm $I(2;3)$, bán kính 5.
+[hoi]
+a) $A(5;7)$ và $B(6;5)$ có thuộc $(C)$ không?
+b) Viết điều kiện của $x$, $y$ để $M(x;y)\in(C)$.
+[traloi]
+a) $IA=\sqrt{9+16}=5$: thuộc. $IB=\sqrt{16+4}=\sqrt{20}$: không thuộc.
+b) $IM=5\Leftrightarrow(x-2)^2+(y-3)^2=25$.
 ## Tâm và bán kính
 [nho]
 Đường tròn tâm $I(a;b)$, bán kính $R$: $(x-a)^2+(y-b)^2=R^2$
@@ -282,6 +342,13 @@ D. $(-1;-3)$
 ! $\sqrt{1+4+4}$.
 % sqrt(1+4+4)==3
 # 2. Viết phương trình đường tròn
+## HĐ2. Đường tròn qua ba điểm
+Cần đặt một trạm cấp cứu cách đều ba xã $A(0;0)$, $B(6;0)$, $C(0;8)$ (đơn vị km).
+[hoi]
+Trạm đặt ở đâu? Viết phương trình đường tròn đi qua ba điểm.
+[traloi]
+Tam giác $ABC$ vuông tại $A$ nên tâm là trung điểm của $BC$: $I(3;4)$.
+$R=\dfrac{BC}2=5$. Phương trình: $(x-3)^2+(y-4)^2=25$.
 ## Ví dụ 2. Đường kính và tiếp xúc
 Viết phương trình đường tròn: a) đường kính $AB$ với $A(1;2)$, $B(7;-6)$; b) tâm $I(1;1)$, tiếp xúc với $\Delta:\ 3x+4y+8=0$.
 [giai]
@@ -304,6 +371,15 @@ D. $(x-3)^2+(y+4)^2=25$
 ! Tam giác vuông tại $O$ nên tâm là trung điểm $AB$: $(2;3)$.
 % 2+3==5
 # 3. Tiếp tuyến của đường tròn
+## HĐ3. Đường thẳng chạm đường tròn
+Đường tròn $(C):\ (x-1)^2+(y-2)^2=25$ và điểm $M(4;-2)$.
+[hoi]
+a) $M$ có thuộc $(C)$ không? Tìm $\overrightarrow{MI}$.
+b) Tiếp tuyến tại $M$ vuông góc với đường nào? Viết phương trình.
+[traloi]
+a) $9+16=25$: có. $\overrightarrow{MI}=(-3;4)$.
+b) Vuông góc với bán kính $IM$: $-3(x-4)+4(y+2)=0$, tức $3x-4y-20=0$.
+% 3*4-4*-2-20==0
 ## Vuông góc với bán kính
 @hinh -3 6 -2 6 truc ; I 1 1 bl ; M 3 4 tr ; tron I 3.606 xanh ; A 6 2 - ; B 0 6 - ; thang A B do ; doan I M ; vuong M I A
 [nho]
@@ -380,6 +456,14 @@ Chiếu đèn pin vuông góc lên tường được hình tròn. Nghiêng dần
 Gọi tên các đường em nhìn thấy. Trong đời sống, em còn gặp chúng ở đâu?
 > Thử thật bằng đèn pin điện thoại có chụp ống giấy. Đường tròn, elip, parabol, một nhánh hypebol.
 # 1. Elip
+## HĐ1. Vẽ elip bằng sợi dây
+Đóng hai đinh $F_1$, $F_2$ trên bảng, luồn một vòng dây kín không đàn hồi, căng dây bằng đầu bút rồi di chuyển bút.
+[hoi]
+Khi bút $M$ di chuyển, độ dài nào không đổi? Tổng $MF_1+MF_2$ có thay đổi không?
+[traloi]
+Vòng dây dài không đổi, $F_1F_2$ cố định.
+Vậy $MF_1+MF_2$ không đổi. Đường vẽ được là elip.
+> Có thể làm thật với hai nam châm trên bảng và một vòng dây.
 ## Tổng hai khoảng cách không đổi
 @hinh -6 6 -5 5 truc ; O 0 0 - ; E -4 0 b ; F 4 0 b ; M 3 2.4 tr ; elip 5 3 xanh ; doan M E do ; doan M F do
 [nho]
@@ -408,6 +492,14 @@ B. 9
 D. 49
 ! $2a=14$.
 # 2. Hypebol
+## HĐ2. Tàu nhận tín hiệu từ hai trạm
+Hai trạm $F_1$, $F_2$ cùng phát tín hiệu một lúc. Tàu $M$ nhận tín hiệu từ $F_1$ sớm hơn từ $F_2$ là 0,0005 giây. Tín hiệu đi 300 000 km mỗi giây.
+[hoi]
+$MF_2$ dài hơn $MF_1$ bao nhiêu? Những vị trí khác của tàu cùng nhận chênh lệch này có điểm gì chung?
+[traloi]
+$MF_2-MF_1=300000\cdot0{,}0005=150$ (km).
+Hiệu hai khoảng cách không đổi: các vị trí đó nằm trên một nhánh hypebol.
+% abs(300000*0.0005-150)<1e-9
 ## Hiệu hai khoảng cách không đổi
 @hinh -7 7 -6 6 truc ; E -5 0 b ; F 5 0 b ; hypebol 4 3 do ; M 5 2.25 r ; doan M E dut ; doan M F dut
 [nho]
@@ -435,6 +527,14 @@ D. $(0;\pm5)$
 = 6
 ! $2a=6$.
 # 3. Parabol
+## HĐ3. Cách đều một điểm và một đường
+Cho $F(0;1)$ và đường thẳng $\Delta:\ y=-1$. Xét điểm $M(x;y)$ thuộc parabol $y=\dfrac14x^2$.
+[hoi]
+Lấy $M(2;1)$ và $M(4;4)$. Tính $MF$ và khoảng cách từ $M$ đến $\Delta$. Nhận xét?
+[traloi]
+$M(2;1)$: $MF=2$; $d(M,\Delta)=2$.
+$M(4;4)$: $MF=\sqrt{16+9}=5$; $d(M,\Delta)=5$.
+Mọi điểm của parabol cách đều $F$ và $\Delta$.
 ## Cách đều một điểm và một đường
 @hinh -3 6 -5 5 truc ; parabol 2 la ; F 1 0 b ; A -1 -5 - ; B -1 5 - ; thang A B do ; M 4 4 r ; H -1 4 l ; doan M F ; doan M H dut ; chu -1.7 -3 $\Delta$ do
 [nho]

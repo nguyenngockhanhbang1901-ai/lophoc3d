@@ -7,6 +7,15 @@ Nhìn 40 số rời rạc, em có trả lời ngay được “phần lớn các
 Làm thế nào để bảng số liệu dễ đọc hơn?
 > Dẫn đến ý gom số liệu gần nhau vào một nhóm. Có thể khảo sát thật lớp mình bằng câu hỏi nhanh.
 # 1. Mẫu số liệu ghép nhóm
+## HĐ1. Đọc hai bảng
+Bảng thứ nhất ghi tuổi thật của 50 khách tham quan. Bảng thứ hai chỉ ghi số khách theo nhóm tuổi.
+@bang Nhóm tuổi | $[0;20)$ | $[20;40)$ | $[40;60)$ | $[60;80)$ ; Số khách | 9 | 21 | 15 | 5
+[hoi]
+a) Có bao nhiêu khách từ 20 đến dưới 60 tuổi?
+b) Từ bảng này có biết chính xác tuổi từng người không? Bảng này tiện ở điểm nào?
+[traloi]
+a) $21+15=36$ khách.
+b) Không biết tuổi từng người, nhưng gọn và thấy ngay nhóm đông nhất.
 ## Giới thiệu
 @bang Thời gian ngủ (giờ) | $[5;6)$ | $[6;7)$ | $[7;8)$ | $[8;9)$ ; Số học sinh | 4 | 14 | 17 | 5
 [nho]
@@ -40,6 +49,14 @@ D. Không thuộc nhóm nào
 ! $12+10+6=28$.
 % 12+10+6==28
 # 2. Ghép nhóm mẫu số liệu
+## HĐ2. Tự chia nhóm
+Điểm của 20 bạn: 3; 4; 5; 5; 6; 6; 6; 7; 7; 7; 7; 8; 8; 8; 8; 9; 9; 9; 10; 10.
+[hoi]
+Chia thành các nhóm $[3;5)$, $[5;7)$, $[7;9)$, $[9;11)$ và đếm số bạn mỗi nhóm. Vì sao dùng nửa khoảng?
+[traloi]
+Số bạn: 2; 5; 8; 5.
+Dùng nửa khoảng để mỗi điểm chỉ thuộc đúng một nhóm (điểm 5 vào $[5;7)$).
+% (lambda d:[sum(a<=x<a+2 for x in d) for a in (3,5,7,9)])([3,4,5,5,6,6,6,7,7,7,7,8,8,8,8,9,9,9,10,10])==[2,5,8,5]
 ## Ghép nhóm từ số liệu thô
 [nho]
 Bước 1: Chia miền giá trị của mẫu số liệu thành một số nhóm không giao nhau, thường có độ dài bằng nhau.
@@ -115,6 +132,15 @@ Về nhà: làm bài tập SGK; giữ lại bảng số liệu của lớp để
 Chỉ có bảng ghép nhóm, không còn số liệu gốc. Làm sao so sánh hai lớp?
 > Gợi ý: coi mỗi bạn trong nhóm ngủ đúng bằng giá trị đại diện của nhóm.
 # 1. Số trung bình
+## HĐ1. Lấy số nào đại diện cho nhóm?
+Cân nặng (kg) của 10 bạn: nhóm $[45;50)$ có 4 bạn, nhóm $[50;55)$ có 6 bạn.
+[hoi]
+a) Không biết cân nặng từng bạn. Nên lấy số nào đại diện cho nhóm $[45;50)$?
+b) Ước lượng cân nặng trung bình.
+[traloi]
+a) Lấy giữa nhóm: $47{,}5$. Nhóm kia: $52{,}5$.
+b) $\dfrac{4\cdot47{,}5+6\cdot52{,}5}{10}=50{,}5$ (kg).
+% (4*47.5+6*52.5)/10==50.5
 ## Số trung bình
 [nho]
 Mẫu có $k$ nhóm, nhóm thứ $i$ có giá trị đại diện $x_i$, tần số $m_i$; cỡ mẫu $n$
@@ -142,6 +168,13 @@ D. $15$
 ! $\dfrac{10\cdot1+15\cdot3+10\cdot5+5\cdot7}{40}=\dfrac{140}{40}=3{,}5$.
 % (10+45+50+35)/40==3.5
 # 2. Trung vị
+## HĐ2. Số đứng giữa nằm ở nhóm nào?
+@bang Thời gian (phút) | $[0;10)$ | $[10;20)$ | $[20;30)$ | $[30;40)$ ; Số học sinh | 5 | 9 | 12 | 4
+[hoi]
+Có bao nhiêu học sinh? Số đứng giữa ở vị trí nào, thuộc nhóm nào?
+[traloi]
+$5+9+12+4=30$ học sinh, trung vị nằm giữa vị trí 15 và 16.
+Hai nhóm đầu mới có 14 em nên trung vị thuộc nhóm $[20;30)$.
 ## Tìm trung vị trong nhóm nào?
 Trung vị chia mẫu làm đôi: mỗi nửa $\dfrac n2$ số liệu.
 [nho]
@@ -170,6 +203,13 @@ D. $[8;10)$
 ! $6+\dfrac{20-16}{16}\cdot2=6{,}5$.
 % 6+4/16*2==6.5
 # 3. Tứ phân vị
+## HĐ3. Chia tiếp thành bốn phần
+Vẫn bảng 30 học sinh: 5; 9; 12; 4.
+[hoi]
+Tứ phân vị thứ nhất và thứ ba thuộc nhóm nào?
+[traloi]
+$\dfrac{30}4=7{,}5$: vượt nhóm đầu (5), nên $Q_1$ thuộc $[10;20)$.
+$\dfrac{3\cdot30}4=22{,}5$: nằm giữa 14 và 26, nên $Q_3$ thuộc $[20;30)$.
 ## Tứ phân vị
 [nho]
 $Q_2=M_e$
@@ -195,6 +235,13 @@ D. $[6;8)$
 ! $\dfrac{3n}{4}=30$, nhóm $[4;6)$: $4+\dfrac{30-25}{10}\cdot2=5$.
 % 4+5/10*2==5
 # 4. Mốt
+## HĐ4. Nhóm đông nhất
+Vẫn bảng 30 học sinh: 5; 9; 12; 4.
+[hoi]
+Nhóm nào đông nhất? Theo em giá trị hay gặp nhất gần đầu nào của nhóm đó hơn, nếu nhóm bên trái có 9 em, nhóm bên phải có 4 em?
+[traloi]
+Nhóm $[20;30)$ đông nhất.
+Lệch về phía nhóm đông hơn, tức gần 20 hơn. Công thức mốt tính chỗ lệch này.
 ## Mốt của mẫu số liệu ghép nhóm
 [nho]
 Nhóm chứa mốt $[a_j;a_{j+1})$: nhóm có tần số lớn nhất (các nhóm dài bằng nhau, độ dài $h$)

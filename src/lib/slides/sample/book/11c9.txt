@@ -6,6 +6,22 @@ Xe chạy 120 km hết 2 giờ, vận tốc trung bình là 60 km/h. Nhưng đ�
 Con số trên đồng hồ tại một thời điểm là vận tốc gì? Tính nó thế nào khi thời gian là “một khoảnh khắc”?
 > Ý tưởng: lấy vận tốc trung bình trên khoảng thời gian ngày càng ngắn.
 # 1. Vận tốc tức thời và đạo hàm
+## HĐ1. Xe chạy nhanh bao nhiêu lúc này?
+Xe chạy được $s(t)=t^2$ (mét) sau $t$ giây.
+@bang Khoảng thời gian | $[2;3]$ | $[2;2{,}1]$ | $[2;2{,}01]$ ; Vận tốc trung bình (m/s) | $5$ | $4{,}1$ | $4{,}01$
+[hoi]
+a) Kiểm tra số trong ô thứ nhất.
+b) Khoảng thời gian càng ngắn, vận tốc trung bình gần số nào?
+[traloi]
+a) $\dfrac{9-4}{3-2}=5$.
+b) Gần 4 m/s: đó là vận tốc tức thời lúc $t=2$.
+## HĐ2. Cường độ dòng điện
+Điện lượng qua dây dẫn sau $t$ giây là $Q(t)$.
+[hoi]
+Cường độ trung bình từ $t_0$ đến $t$ là gì? Cường độ tại đúng thời điểm $t_0$ tính thế nào? Giống bài vận tốc ở chỗ nào?
+[traloi]
+Trung bình: $\dfrac{Q(t)-Q(t_0)}{t-t_0}$; tại $t_0$: lấy giới hạn khi $t\to t_0$.
+Cùng một dạng giới hạn, gọi chung là đạo hàm.
 ## Rút ngắn dần khoảng thời gian
 Vật rơi tự do: $s(t)=5t^2$ (m), $t$ tính bằng giây. Vận tốc trung bình từ $t=2$ đến $t=2+h$:
 @bang $h$ | 1 | 0,1 | 0,01 | 0,001 ; $\dfrac{s(2+h)-s(2)}{h}$ | 25 | 20,5 | 20,05 | 20,005
@@ -34,6 +50,14 @@ D. $-9$
 ! $\lim\limits_{x\to-3}(x-3)=-6$.
 % round(((-3+1e-6)**2-9)/1e-6)==-6
 # 2. Đạo hàm trên một khoảng
+## HĐ3. Tính tại một điểm bất kì
+Cho $y=-x^2+2x+1$.
+[hoi]
+Tính đạo hàm tại $x_0$ bất kì bằng định nghĩa.
+[traloi]
+$\dfrac{f(x)-f(x_0)}{x-x_0}=-(x+x_0)+2$
+$f'(x_0)=\lim\limits_{x\to x_0}[-(x+x_0)+2]=-2x_0+2$
+Mỗi $x_0$ cho một số: đạo hàm là một hàm số mới $y'=-2x+2$.
 ## Đạo hàm là một hàm số
 [nho]
 $f$ có đạo hàm tại mọi điểm $x\in(a;b)$ thì $f'(x)$ là một hàm số trên $(a;b)$, kí hiệu $f'(x)$ hoặc $y'$.
@@ -41,6 +65,15 @@ Bước 1: với $x_0$ bất kì, lập và rút gọn $\dfrac{f(x)-f(x_0)}{x-x_
 [text]
 Kết quả quen thuộc: $(c)'=0$; $\ (x)'=1$; $\ (x^2)'=2x$; $\ (x^3)'=3x^2$.
 # 3. Ý nghĩa hình học
+## HĐ4. Kéo cát tuyến thành tiếp tuyến
+@do {"x":[-2,5],"y":[-2,9],"f":["x^2","(1+b)*(x-1)+1"],"p":[{"name":"b","min":1.01,"max":3,"value":3}]}
+Đường thẳng qua $P(1;1)$ và $Q(b;b^2)$ trên parabol $y=x^2$. Kéo $b$ về gần 1.
+[hoi]
+a) Hệ số góc của $PQ$ bằng bao nhiêu theo $b$?
+b) Khi $Q$ tiến sát $P$, hệ số góc tiến đến đâu?
+[traloi]
+a) $\dfrac{b^2-1}{b-1}=b+1$.
+b) Tiến đến 2, đúng bằng $f'(1)$: hệ số góc của tiếp tuyến tại $P$.
 ## Từ cát tuyến đến tiếp tuyến
 @do {"x":[-3,5],"y":[-2,8],"f":["x^2","(2+h)(x-1)+1"],"p":[{"name":"h","min":-1,"max":2,"value":2}]}
 Đường đỏ đi qua hai điểm của parabol có hoành độ $1$ và $1+h$. Kéo $h$ dần về 0.
@@ -126,6 +159,20 @@ Tính đạo hàm của $y=x^5-3x^2+\sqrt x$ bằng định nghĩa mất rất n
 [hoi]
 Đoán $(x^4)'$ và $(x^n)'$ từ quy luật trong bảng.
 # 1. Đạo hàm của hàm lũy thừa, tổng, hiệu
+## HĐ1. Tìm quy luật
+Biết $(x)'=1$, $(x^2)'=2x$.
+[hoi]
+a) Tính đạo hàm của $y=x^3$ tại $x_0$ bằng định nghĩa.
+b) Dự đoán $(x^n)'$.
+[traloi]
+a) $\lim\limits_{x\to x_0}\dfrac{x^3-x_0^3}{x-x_0}=\lim\limits_{x\to x_0}(x^2+xx_0+x_0^2)=3x_0^2$.
+b) $(x^n)'=nx^{n-1}$.
+## HĐ2. Đạo hàm của tổng
+Cho $y=x^3+x^2$.
+[hoi]
+Tính đạo hàm tại $x$ bất kì rồi so sánh với $(x^3)'+(x^2)'$.
+[traloi]
+$y'=3x^2+2x=(x^3)'+(x^2)'$. Đạo hàm của tổng bằng tổng các đạo hàm.
 ## Hàm lũy thừa, tổng, hiệu
 [nho]
 $(x^n)'=nx^{n-1}$ ($n$ nguyên dương)
@@ -155,6 +202,13 @@ D. $x^2-4$
 ! $f'(x)=\dfrac{3}{\sqrt x}$.
 % 3/sqrt(9)==1
 # 2. Đạo hàm của tích, thương
+## HĐ3. Đạo hàm của tích có bằng tích các đạo hàm?
+Xét $x^5=x^3\cdot x^2$.
+[hoi]
+So sánh $(x^5)'$ với $(x^3)'\cdot(x^2)'$. Thử lại với $(x^3)'\cdot x^2+x^3\cdot(x^2)'$.
+[traloi]
+$(x^5)'=5x^4$; $(x^3)'(x^2)'=3x^2\cdot2x=6x^3$: không bằng.
+$3x^2\cdot x^2+x^3\cdot2x=5x^4$: bằng. Vậy $(uv)'=u'v+uv'$.
 ## Tích và thương
 [hoi]
 Thử với $u=x$, $v=x^2$: $(uv)'=(x^3)'=3x^2$ nhưng $u'v'=1\cdot2x=2x$. Vậy có $(uv)'=u'v'$ không?
@@ -184,6 +238,14 @@ D. $3x^2+1$
 ! $f'(x)=\dfrac{2}{(x+2)^2}$.
 % 2/4==.5
 # 3. Đạo hàm của hàm hợp
+## HĐ4. Hàm nằm trong hàm
+Cho $y=(x^2+1)^2$. Đặt $u=x^2+1$ thì $y=u^2$.
+[hoi]
+a) Khai triển rồi tính $y'$.
+b) Tính $y'_u\cdot u'_x$. So sánh.
+[traloi]
+a) $y=x^4+2x^2+1$, $y'=4x^3+4x$.
+b) $2u\cdot2x=4x(x^2+1)=4x^3+4x$. Bằng nhau.
 ## Hàm nằm trong hàm
 $y=(2x+1)^{10}$: đặt $u=2x+1$ thì $y=u^{10}$.
 [nho]
@@ -211,6 +273,13 @@ D. $1$
 ! $\dfrac{x}{\sqrt{x^2+5}}=\dfrac23$.
 % abs(2/sqrt(9)-.67)<.005
 # 4. Đạo hàm của hàm lượng giác
+## HĐ5. Đoán đạo hàm của sin từ đồ thị
+@do {"x":[-7,7],"y":[-2,2],"f":["sin(x)","cos(x)"]}
+[hoi]
+Tại những điểm nào tiếp tuyến của $y=\sin x$ nằm ngang? Tại $x=0$ hệ số góc khoảng bao nhiêu? So với đồ thị $y=\cos x$ (đỏ).
+[traloi]
+Nằm ngang tại $x=\dfrac\pi2+k\pi$, đúng chỗ $\cos x=0$.
+Tại $x=0$ hệ số góc bằng $1=\cos0$. Vậy $(\sin x)'=\cos x$.
 ## Hàm lượng giác
 @do {"x":[-6.5,6.5],"y":[-2.5,2.5],"f":["sin(x)","cos(x)"]}
 Đường xanh là $y=\sin x$, đường đỏ là $y=\cos x$. Tại $x=0$ đường xanh dốc lên với hệ số góc 1; tại đỉnh, hệ số góc bằng 0.
@@ -220,6 +289,13 @@ $(\tan x)'=\dfrac{1}{\cos^2x}$
 $(\cot x)'=-\dfrac{1}{\sin^2x}$
 Hàm hợp: nhân thêm $u'$, ví dụ $(\sin u)'=u'\cos u$
 # 5. Đạo hàm của hàm mũ, hàm lôgarit
+## HĐ6. Hàm số có đạo hàm bằng chính nó
+Biết $\lim\limits_{h\to0}\dfrac{e^h-1}h=1$.
+[hoi]
+Tính đạo hàm của $y=e^x$ bằng định nghĩa.
+[traloi]
+$\dfrac{e^{x+h}-e^x}h=e^x\cdot\dfrac{e^h-1}h$
+Cho $h\to0$: $(e^x)'=e^x$.
 ## Hàm mũ và hàm lôgarit
 [nho]
 $(e^x)'=e^x$; $\ (a^x)'=a^x\ln a$; $\ (e^u)'=u'e^u$
@@ -323,6 +399,13 @@ Xe đang chạy đều thì em ngồi yên; xe tăng tốc thì lưng ép vào g
 Đại lượng nào gây ra cảm giác đó: vận tốc hay sự thay đổi của vận tốc?
 Vận tốc là đạo hàm của quãng đường. Vậy gia tốc là đạo hàm của đại lượng nào?
 # 1. Khái niệm đạo hàm cấp hai
+## HĐ1. Đạo hàm thêm một lần
+Cho $y=x^3-2x^2+5$.
+[hoi]
+Tính $y'$, rồi tính đạo hàm của $y'$.
+[traloi]
+$y'=3x^2-4x$
+$(y')'=6x-4$, gọi là đạo hàm cấp hai, kí hiệu $y''$.
 ## Đạo hàm của đạo hàm
 [nho]
 $y=f(x)$ có đạo hàm $y'=f'(x)$. Đạo hàm của $f'(x)$ (nếu có) gọi là đạo hàm cấp hai của $f(x)$, kí hiệu $y''$ hoặc $f''(x)$.
@@ -351,6 +434,15 @@ D. $6x-2$
 ! $f''(x)=4e^{2x}$.
 % 2*2==4
 # 2. Ý nghĩa cơ học
+## HĐ2. Vận tốc thay đổi nhanh hay chậm?
+Vật chuyển động với $s(t)=2t^2+\dfrac12t^4$ (mét), $t$ tính bằng giây.
+[hoi]
+a) Tìm vận tốc $v(t)$.
+b) Tốc độ thay đổi của vận tốc tại $t=4$ là bao nhiêu? Đại lượng đó tên gì?
+[traloi]
+a) $v(t)=4t+2t^3$ (m/s).
+b) $v'(t)=4+6t^2$, tại $t=4$ bằng 100 (m/s²): gia tốc.
+% 4+6*16==100
 ## Gia tốc
 @do {"x":[-1,6],"y":[-14,16],"f":["x^3-6x^2+9x","3x^2-12x+9","6x-12"]}
 Chuyển động $s(t)=t^3-6t^2+9t$: xanh dương là $s$, đỏ là $v=s'$, xanh lá là $a=s''$.

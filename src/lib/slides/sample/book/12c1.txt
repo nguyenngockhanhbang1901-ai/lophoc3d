@@ -8,6 +8,23 @@ Khi nào khí cầu lên, khi nào xuống? Điểm nào cao hơn các điểm l
 Làm sao tìm chính xác các thời điểm đó khi không có đồ thị?
 > $h'(x)=x^2-6x+8=(x-2)(x-4)$. Lên đến giờ thứ 2, xuống đến giờ thứ 4, rồi lại lên.
 # 1. Tính đơn điệu của hàm số
+## HĐ1. Đọc đồ thị
+@do {"x":[-3,5],"y":[-4,4],"f":["x^3-3*x^2+2"]}
+Đồ thị $y=x^3-3x^2+2$.
+[hoi]
+Từ trái sang phải, đồ thị đi lên trên những khoảng nào, đi xuống trên khoảng nào?
+[traloi]
+Đi lên trên $(-\infty;0)$ và $(2;+\infty)$: đồng biến.
+Đi xuống trên $(0;2)$: nghịch biến.
+## HĐ2. Ghép dấu đạo hàm với chiều đồ thị
+Cho $y=-x$ khi $x<-1$; $y=1$ khi $-1\le x\le1$; $y=x$ khi $x>1$.
+@do {"x":[-4,4],"y":[-1,4],"f":[{"expr":"-x","to":-1},{"expr":"1","from":-1,"to":1},{"expr":"x","from":1}],"legend":false}
+[hoi]
+Tính $y'$ trên từng khoảng. Dấu của $y'$ ứng với chiều đi của đồ thị thế nào?
+[traloi]
+$x<-1$: $y'=-1<0$, đi xuống.
+$-1<x<1$: $y'=0$, nằm ngang.
+$x>1$: $y'=1>0$, đi lên.
 ## Dấu đạo hàm và chiều biến thiên
 @do {"x":[-4,4],"y":[-5,5],"f":["x^3/3-x","x^2-1"]}
 [nho]
@@ -16,6 +33,15 @@ $f'(x)<0$ với mọi $x\in K$ thì $f$ nghịch biến trên $K$
 Vẫn đúng khi $f'(x)=0$ tại một số hữu hạn điểm của $K$
 [hoi]
 Xanh là $f$, đỏ là $f'$. Khi đồ thị đỏ nằm dưới trục hoành, đồ thị xanh đi thế nào?
+## HĐ3. Các bước xét chiều biến thiên
+Cho $y=x^3-3x^2+2$.
+[hoi]
+a) Tính $y'$, tìm $x$ để $y'=0$.
+b) Lập bảng biến thiên rồi kết luận. So với HĐ1.
+@bbt -oo | 0 | 2 | +oo ; y' : + 0 - 0 + ; y : -oo | 2 | -2 | +oo
+[traloi]
+$y'=3x^2-6x=0\Leftrightarrow x=0$ hoặc $x=2$.
+Đồng biến trên $(-\infty;0)$, $(2;+\infty)$; nghịch biến trên $(0;2)$: khớp với đồ thị.
 ## Ví dụ 1. Xét tính đơn điệu
 Xét tính đơn điệu của $y=x^3-3x^2+2$.
 [giai]
@@ -40,6 +66,15 @@ D. nghịch biến trên $\mathbb R$
 ! $y'=\dfrac{3}{(x+2)^2}>0$ với mọi $x\ne-2$.
 % 1*2-(-1)*1==3
 # 2. Cực trị của hàm số
+## HĐ4. Đỉnh núi và đáy thung lũng
+@do {"x":[-4,3],"y":[-5,3],"f":["x^3+3*x^2-4"]}
+Đồ thị $y=x^3+3x^2-4$.
+[hoi]
+a) Quanh $x=-2$, điểm nào cao nhất? Quanh $x=0$, điểm nào thấp nhất?
+b) $y'$ đổi dấu thế nào khi qua $x=-2$ và $x=0$?
+[traloi]
+a) $(-2;0)$ cao nhất ở gần đó: cực đại. $(0;-4)$ thấp nhất ở gần đó: cực tiểu.
+b) $y'=3x^2+6x$ đổi từ dương sang âm qua $-2$; từ âm sang dương qua $0$.
 ## Đỉnh đồi và đáy thung lũng
 [nho]
 $f'$ đổi dấu từ $+$ sang $-$ khi qua $x_0$: $f$ đạt cực đại tại $x_0$
@@ -47,6 +82,15 @@ $f'$ đổi dấu từ $-$ sang $+$ khi qua $x_0$: $f$ đạt cực tiểu tại
 $f'(x_0)=0$ mà $f'$ không đổi dấu thì $x_0$ không là điểm cực trị
 [text]
 $x_0$: điểm cực trị của hàm số; $f(x_0)$: giá trị cực trị; $(x_0;f(x_0))$: điểm cực trị của đồ thị.
+## HĐ5. Lập bảng để tìm cực trị
+Cho $y=\dfrac13x^3-3x^2+8x+1$.
+@bbt -oo | 2 | 4 | +oo ; y' : + 0 - 0 + ; y : -oo | 23/3 | 19/3 | +oo
+[hoi]
+Tính $y'$ và giải thích bảng. Kết luận về cực trị.
+[traloi]
+$y'=x^2-6x+8=0\Leftrightarrow x=2$ hoặc $x=4$.
+Cực đại tại $x=2$, $y=\dfrac{23}3$; cực tiểu tại $x=4$, $y=\dfrac{19}3$.
+% F(8,3)-12+16+1==F(23,3) and F(64,3)-48+32+1==F(19,3)
 ## Ví dụ 2. Tìm cực trị
 Tìm cực trị của $y=x^4-8x^2+3$.
 [giai]
@@ -118,6 +162,14 @@ Từ tấm bìa vuông cạnh 12 cm, cắt bốn góc bốn hình vuông cạnh 
 Cho $x=1$, $x=2$, $x=3$: thể tích hộp bằng bao nhiêu? Có chắc $x=2$ cho hộp lớn nhất không?
 > $V=x(12-2x)^2$: 100; 128; 108. Cho học sinh gấp thật bằng giấy kẻ ô.
 # 1. Định nghĩa
+## HĐ1. Cao nhất, thấp nhất trên một đoạn
+@do {"x":[-1,4],"y":[-2,4],"f":[{"expr":"x^2-2*x","from":0,"to":3}]}
+Đồ thị $y=x^2-2x$ với $x\in[0;3]$.
+[hoi]
+Giá trị lớn nhất và nhỏ nhất của $y$ là bao nhiêu, đạt tại đâu? Điểm thấp nhất có phải là cực tiểu không?
+[traloi]
+Lớn nhất bằng 3 tại $x=3$ (đầu mút).
+Nhỏ nhất bằng $-1$ tại $x=1$ (điểm cực tiểu).
 ## Lớn nhất trên cả tập
 [nho]
 $M=\max\limits_{D}f(x)$: $f(x)\le M$ với mọi $x\in D$ và có $x_0\in D$ để $f(x_0)=M$
@@ -143,6 +195,17 @@ B. có giá trị nhỏ nhất bằng 1
 D. có giá trị lớn nhất bằng 2
 ! $1<y<3$ nhưng không đạt được 1 và 3.
 # 2. Trên một đoạn
+## HĐ2. Chỉ cần so vài giá trị
+@do {"x":[-2,3],"y":[-3,3],"f":[{"expr":"x^3-2*x^2+1","from":-1,"to":2}]}
+Đồ thị $y=x^3-2x^2+1$ trên đoạn $[-1;2]$.
+[hoi]
+a) Tìm các điểm trong khoảng $(-1;2)$ mà $y'=0$.
+b) Tính $y$ tại các điểm đó và tại hai đầu mút. So với đồ thị.
+[traloi]
+a) $y'=3x^2-4x=0$: $x=0$, $x=\dfrac43$.
+b) $y(-1)=-2$; $y(0)=1$; $y\left(\dfrac43\right)=-\dfrac5{27}$; $y(2)=1$.
+Lớn nhất 1, nhỏ nhất $-2$.
+% F(64,27)-2*F(16,9)+1==F(-5,27)
 ## Chỉ cần so sánh vài số
 [nho]
 Hàm số liên tục trên $[a;b]$ luôn có giá trị lớn nhất, nhỏ nhất trên đoạn đó
@@ -227,6 +290,13 @@ Xưởng tốn 20 triệu đồng mua khuôn, mỗi sản phẩm tốn thêm 5 n
 Làm thật nhiều thì chi phí trung bình tiến gần số nào? Có bằng số đó không?
 > Tiến gần 5 nhưng luôn lớn hơn 5.
 # 1. Tiệm cận ngang
+## HĐ1. Đi xa về bên phải
+Cho $f(x)=\dfrac{2x+1}x$ có đồ thị $(C)$, điểm $M(x;f(x))$ và đường thẳng $y=2$.
+[hoi]
+Tính khoảng cách từ $M$ đến đường thẳng $y=2$. Khi $x\to+\infty$, khoảng cách đó thế nào?
+[traloi]
+$|f(x)-2|=\dfrac1x$ với $x>0$.
+Khoảng cách tiến đến 0: đồ thị sát dần đường $y=2$, gọi là tiệm cận ngang.
 ## Đi mãi về hai phía
 [nho]
 $y=y_0$ là tiệm cận ngang của đồ thị $y=f(x)$ nếu $\lim\limits_{x\to+\infty}f(x)=y_0$ hoặc $\lim\limits_{x\to-\infty}f(x)=y_0$
@@ -252,6 +322,14 @@ D. $x=-3$
 = 0
 ! Bậc tử nhỏ hơn bậc mẫu.
 # 2. Tiệm cận đứng
+## HĐ2. Đồ thị dựng đứng
+@do {"x":[-3,6],"y":[-6,6],"f":[{"expr":"x/(x-1)","to":0.97},{"expr":"x/(x-1)","from":1.03}],"legend":false}
+Cho $f(x)=\dfrac x{x-1}$.
+[hoi]
+Tính $\lim\limits_{x\to1^+}f(x)$, $\lim\limits_{x\to1^-}f(x)$. Đồ thị thế nào khi $x$ gần 1?
+[traloi]
+$+\infty$ và $-\infty$.
+Đồ thị vọt lên hoặc lao xuống, sát dần đường $x=1$: tiệm cận đứng.
 ## Vọt lên hoặc lao xuống
 @do {"x":[-5,7],"y":[-6,8],"f":["(2*x+1)/(x-1)","2"],"legend":false}
 [nho]
@@ -277,6 +355,14 @@ Chỉ có một tiệm cận đứng $x=-1$.
 = 1
 ! $x=2$ bị rút gọn, chỉ còn $x=-2$.
 # 3. Tiệm cận xiên
+## HĐ3. Sát dần một đường nghiêng
+@do {"x":[-6,7],"y":[-7,8],"f":[{"expr":"x-1+2/(x+1)","from":-0.93},{"expr":"x-1+2/(x+1)","to":-1.07},"x-1"],"legend":false}
+Cho $f(x)=x-1+\dfrac2{x+1}$ và đường thẳng $y=x-1$.
+[hoi]
+Tính $f(x)-(x-1)$. Khi $x\to\pm\infty$ hiệu đó tiến đến đâu? Đồ thị và đường thẳng thế nào?
+[traloi]
+$f(x)-(x-1)=\dfrac2{x+1}\to0$.
+Đồ thị sát dần đường $y=x-1$: tiệm cận xiên.
 ## Chạy sát một đường thẳng nghiêng
 @do {"x":[-7,9],"y":[-8,10],"f":["x+1/(x-1)","x"],"legend":false}
 [nho]
@@ -352,6 +438,15 @@ Trên hình có đồ thị của một hàm số bậc ba và một hàm phân 
 Đường nào của hàm nào? Dựa vào đâu? Muốn tự vẽ được các đồ thị này cần biết những gì?
 > Bậc ba liền một nét; phân thức có hai nhánh và hai tiệm cận.
 # 1. Sơ đồ khảo sát. Hàm số bậc ba
+## HĐ1. Khảo sát một hàm đã quen
+Cho hàm số bậc hai $y=x^2-4x+3$.
+[hoi]
+Thực hiện: tập xác định; $y'$ và bảng biến thiên; giới hạn tại vô cực; giao điểm với các trục; vẽ đồ thị.
+@bbt -oo | 2 | +oo ; y' : - 0 + ; y : +oo | -1 | +oo
+[traloi]
+$D=\mathbb R$; $y'=2x-4=0\Leftrightarrow x=2$; cực tiểu $(2;-1)$.
+Cắt $Oy$ tại $(0;3)$, cắt $Ox$ tại $(1;0)$, $(3;0)$.
+Các bước này dùng được cho mọi hàm số.
 ## Ba bước cho mọi hàm số
 [nho]
 Bước 1: Tập xác định
@@ -391,6 +486,14 @@ D. $y=x^4-3x^2+1$
 ! Giá trị cực đại $y(-1)=3$.
 % -1+3+1==3
 # 2. Hàm phân thức bậc nhất trên bậc nhất
+## HĐ2. Tách phần nguyên của phân thức
+Cho $y=\dfrac{x+1}{x-2}$.
+[hoi]
+a) Viết $y=1+\dfrac3{x-2}$. Từ đó thấy ngay hai đường tiệm cận nào?
+b) $y$ có cực trị không?
+[traloi]
+a) Tiệm cận đứng $x=2$, tiệm cận ngang $y=1$.
+b) $y'=\dfrac{-3}{(x-2)^2}<0$ với mọi $x\ne2$ nên không có cực trị.
 ## Hai nhánh hai bên tiệm cận
 [nho]
 $y=\dfrac{ax+b}{cx+d}$ $(c\ne0,\ ad-bc\ne0)$, $\ y'=\dfrac{ad-bc}{(cx+d)^2}$
@@ -419,6 +522,14 @@ D. $x=2$, $y=-1$
 = 1
 ! Đồ thị cắt $Oy$ tại $(0;1)$.
 # 3. Hàm phân thức bậc hai trên bậc nhất
+## HĐ3. Bể nước pha muối
+Bể có 200 lít nước. Mỗi phút bơm thêm 40 lít nước muối nồng độ 10 gam/lít.
+[hoi]
+a) Sau $t$ phút, bể có bao nhiêu lít nước, bao nhiêu gam muối? Viết nồng độ $f(t)$.
+b) $f(t)$ tăng hay giảm? Tiến đến số nào?
+[traloi]
+a) $200+40t$ lít; $400t$ gam; $f(t)=\dfrac{400t}{200+40t}=\dfrac{10t}{5+t}$.
+b) $f'(t)=\dfrac{50}{(5+t)^2}>0$ nên tăng, tiến đến 10 gam/lít nhưng không bao giờ đạt.
 ## Ví dụ 3. Có tiệm cận xiên
 Khảo sát sự biến thiên của $y=\dfrac{x^2-x+1}{x-1}=x+\dfrac1{x-1}$.
 [giai]
@@ -492,6 +603,14 @@ Có 100 m lưới để rào một mảnh vườn hình chữ nhật, một cạ
 Chọn $x=10$, $x=20$, $x=30$ thì diện tích bằng bao nhiêu? Diện tích lớn nhất là bao nhiêu?
 > 800; 1200; 1200. Lớn nhất 1250 m² khi $x=25$.
 # 1. Tốc độ thay đổi của một đại lượng
+## HĐ1. Nhớ lại ý nghĩa của đạo hàm
+[hoi]
+Nối mỗi đại lượng với đạo hàm của nó: a) quãng đường; b) vận tốc; c) chi phí sản xuất $C(x)$; d) số dân $P(t)$.
+[traloi]
+a) Vận tốc. b) Gia tốc.
+c) Chi phí biên: chi phí tăng thêm khi làm thêm một sản phẩm.
+d) Tốc độ tăng dân số.
+Đạo hàm luôn cho biết một đại lượng đang thay đổi nhanh hay chậm.
 ## Đạo hàm nói gì trong thực tế?
 [nho]
 $f'(x_0)$ là tốc độ thay đổi tức thời của $y=f(x)$ tại $x_0$
@@ -516,6 +635,17 @@ c) $a(t)=6t-18$, $a(5)=12$ m/s².
 ! $P'(t)=\dfrac{120}{(t+5)^2}$.
 % 120/100==1.2
 # 2. Bài toán tối ưu
+## HĐ2. Giá vé xem bóng đá
+Vé giá 100 nghìn đồng thì có 27 nghìn người xem. Cứ giảm 10 nghìn đồng thì thêm 3 nghìn người. Sân có 55 nghìn chỗ.
+[hoi]
+Gọi $x$ là giá vé (nghìn đồng).
+a) Viết số người xem theo $x$.
+b) Viết doanh thu $R(x)$. Muốn doanh thu lớn nhất thì làm gì tiếp?
+[traloi]
+a) $27+0{,}3(100-x)=57-0{,}3x$ (nghìn người).
+b) $R(x)=57x-0{,}3x^2$ (triệu đồng). Tính $R'(x)=57-0{,}6x=0\Leftrightarrow x=95$.
+Bán vé 95 nghìn đồng: có 28,5 nghìn người, doanh thu lớn nhất.
+% abs(57-0.6*95)<1e-9 and abs(57-0.3*95-28.5)<1e-9
 ## Năm bước
 [nho]
 Bước 1: Chọn ẩn $x$, đặt điều kiện theo thực tế

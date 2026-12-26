@@ -7,6 +7,15 @@ Mua 2 li trà và 3 cái bánh có đủ tiền không? Còn 3 li trà và 2 cá
 Gọi $x$ là số li trà, $y$ là số bánh. Viết điều kiện để đủ tiền.
 > $15x+10y\le60$. $(2;3)$ vừa đủ; $(3;2)$ thiếu 5 nghìn.
 # 1. Bất phương trình bậc nhất hai ẩn
+## HĐ1. Bán vé xem phim
+Vé loại 1 giá 50 nghìn đồng, vé loại 2 giá 100 nghìn đồng. Muốn không lỗ, rạp phải thu ít nhất 20 triệu đồng.
+[hoi]
+a) Bán $x$ vé loại 1 và $y$ vé loại 2 thì thu được bao nhiêu nghìn đồng?
+b) Viết điều kiện để rạp không lỗ. Bán 100 vé loại 1 và 100 vé loại 2 thì sao?
+[traloi]
+a) $50x+100y$ (nghìn đồng).
+b) $50x+100y\ge20000$, tức là $x+2y\ge400$.
+Với $x=y=100$: $100+200=300<400$ nên rạp bị lỗ.
 ## Khái niệm và nghiệm
 [nho]
 Dạng tổng quát: $ax+by\le c$ (hoặc $\ge$, $<$, $>$), với $a$, $b$ không đồng thời bằng 0.
@@ -35,6 +44,16 @@ C. $(0;2)$
 ! $1+4=5>3$. Cặp $(3;0)$ cho $3>3$ sai.
 % 1-2*(-2)>3 and not 3>3
 # 2. Biểu diễn miền nghiệm
+## HĐ2. Đường thẳng chia đôi mặt phẳng
+@hinh -2 5 -5 4 truc ; A 2 0 br ; B 0 -4 l ; thang A B ; C 3 -2 r ; D 0 2 l
+Đường thẳng $d:\ 2x-y=4$ chia mặt phẳng thành hai nửa.
+[hoi]
+a) Tính $2x-y$ tại $O(0;0)$, $D(0;2)$ và $C(3;-2)$. So sánh với 4.
+b) Hai điểm cùng phía với $d$ cho kết quả thế nào?
+[traloi]
+a) Tại $O$: 0; tại $D$: $-2$; tại $C$: 8.
+b) $O$ và $D$ cùng phía, đều nhỏ hơn 4. $C$ ở phía kia, lớn hơn 4.
+Thử một điểm là biết cả nửa mặt phẳng.
 ## Một nửa mặt phẳng
 @hinh -2 5 -2 6 truc ; nua 2 1 4 xanh ; A 2 0 tr ; B 0 4 r ; thang A B do ; chu 1 -1.2 $\text{miền}\ \text{nghiệm}$ xanh
 [nho]
@@ -117,6 +136,15 @@ Nhà bác Tư có 8 công đất trồng rau và hoa. Mỗi công rau cần 2 ng
 Gọi $x$, $y$ là số công trồng rau, trồng hoa. Có những điều kiện nào? Chúng phải xảy ra cùng lúc hay chỉ cần một?
 > $x+y\le8$; $2x+4y\le20$; $x\ge0$; $y\ge0$. Bài này được giải ở phần Vận dụng.
 # 1. Hệ bất phương trình
+## HĐ1. Nhập quạt về bán
+Cửa hàng nhập hai loại quạt: loại I giá 0,5 triệu đồng, loại II giá 1 triệu đồng. Vốn không quá 50 triệu đồng, kho chứa không quá 70 chiếc.
+[hoi]
+a) Gọi $x$, $y$ là số quạt loại I và II. Viết các điều kiện của $x$, $y$.
+b) Nhập 40 quạt loại I, 30 quạt loại II có được không? 30 quạt loại I và 40 quạt loại II thì sao?
+[traloi]
+a) $x\ge0$; $y\ge0$; $x+y\le70$; $0{,}5x+y\le50$.
+b) $(40;30)$: $70\le70$ và $50\le50$, được.
+$(30;40)$: $70\le70$ nhưng $55>50$, không được.
 ## Nghiệm chung
 [nho]
 Hệ bất phương trình bậc nhất hai ẩn gồm hai hay nhiều bất phương trình bậc nhất hai ẩn.
@@ -140,6 +168,15 @@ D. $(-1;2)$
 ! $(0;0),(0;1),(0;2),(1;0),(1;1),(2;0)$.
 % len([1 for x in range(3) for y in range(3) if x+y<=2])==6
 # 2. Biểu diễn miền nghiệm của hệ
+## HĐ2. Tô phần chung
+@hinh -1 7 -1 7 truc ; nua 1 1 5 xanh ; nua 1 2 8 la
+Trên cùng hệ trục: miền nghiệm của $x+y\le5$ (xanh dương) và của $x+2y\le8$ (xanh lá).
+[hoi]
+Điểm $(1;1)$, $(5;1)$, $(1;4)$ nằm trong phần chung không? Kiểm tra bằng cách thay số.
+[traloi]
+$(1;1)$: $2\le5$ và $3\le8$, thuộc phần chung.
+$(5;1)$: $6>5$, không thuộc.
+$(1;4)$: $5\le5$ nhưng $9>8$, không thuộc.
 ## Phần chung của các nửa mặt phẳng
 @hinh -1 6 -1 6 truc ; A 0 0 - ; B 4 0 tr ; C 2 3 tr ; D 0 4 r ; da A B C D la ; thang D C do ; thang B C xanh
 [nho]
@@ -164,6 +201,16 @@ D. $x+y\ge3$
 ! $3+y=5$.
 % 5-3==2
 # 3. Giá trị lớn nhất, nhỏ nhất
+## HĐ3. Tìm chỗ lãi nhất
+Trở lại bài nhập quạt: mỗi quạt loại I lãi 0,1 triệu đồng, loại II lãi 0,15 triệu đồng. Miền nghiệm là tứ giác có đỉnh $O(0;0)$, $A(70;0)$, $B(40;30)$, $C(0;50)$.
+[hoi]
+a) Viết biểu thức tiền lãi $F(x;y)$.
+b) Tính $F$ tại bốn đỉnh và tại điểm $(20;20)$ ở bên trong. So sánh.
+[traloi]
+a) $F=0{,}1x+0{,}15y$.
+b) $F(O)=0$; $F(A)=7$; $F(B)=8{,}5$; $F(C)=7{,}5$; $F(20;20)=5$.
+Lớn nhất tại đỉnh $B$: nhập 40 quạt loại I, 30 quạt loại II.
+% 0.1*40+0.15*30==8.5
 ## Chỉ cần xét các đỉnh
 [nho]
 $F(x;y)=ax+by$ trên miền đa giác đạt giá trị lớn nhất, nhỏ nhất tại một trong các đỉnh.

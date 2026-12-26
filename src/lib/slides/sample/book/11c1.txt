@@ -7,6 +7,15 @@ Hai lần đó kim phút ở cùng một vị trí. Góc mà kim đã quay có b
 Nếu vặn kim ngược lại thì ghi góc quay thế nào để phân biệt?
 > Gọi 2 em trả lời. Chốt: cần một loại góc có chiều quay và có thể lớn hơn 360°.
 # 1. Góc lượng giác
+## HĐ1. Kim phút quay
+Kim phút đang chỉ đúng số 2. Ta muốn kim chỉ đến số 12.
+[hoi]
+a) Quay theo chiều kim đồng hồ thì kim quét một góc bao nhiêu độ?
+b) Quay ngược chiều kim đồng hồ thì sao? Có bao nhiêu cách quay?
+[traloi]
+a) $300^\circ$ (chưa đủ một vòng), hoặc quay thêm các vòng nữa.
+b) $60^\circ$. Có vô số cách quay vì có thể thêm số vòng tùy ý.
+Cần cả chiều quay và số vòng: đó là góc lượng giác.
 ## Góc lượng giác
 @tron {"deg":120,"show":[]}
 [nho]
@@ -14,6 +23,14 @@ Tia $Om$ quay quanh gốc $O$ từ tia $Oa$ đến tia $Ob$ thì quét một gó
 Quay ngược chiều kim đồng hồ: chiều dương. Quay cùng chiều kim đồng hồ: chiều âm.
 Mỗi góc $(Oa,Ob)$ có vô số số đo, hơn kém nhau bội của $360^\circ$.
 > Kéo điểm trên đường tròn để học sinh thấy tia quay.
+## HĐ2. Cộng hai góc quay
+Tia quay từ $Ou$ đến $Ov$ được $30^\circ$, rồi từ $Ov$ đến $Ow$ được $75^\circ$.
+[hoi]
+Tia đã quay từ $Ou$ đến $Ow$ bao nhiêu độ? Nếu lần hai quay $-75^\circ$ thì sao?
+[traloi]
+$30^\circ+75^\circ=105^\circ$
+$30^\circ+(-75^\circ)=-45^\circ$
+Hệ thức Chasles: sđ$(Ou,Ov)$ + sđ$(Ov,Ow)$ = sđ$(Ou,Ow)$ $+k360^\circ$.
 ## Ví dụ 1. Kim phút
 Tính góc kim phút quét được sau 1 giờ 15 phút (tính theo chiều dương quy ước).
 [giai]
@@ -48,6 +65,14 @@ $180^\circ=\pi$ rad
 $1^\circ=\dfrac{\pi}{180}$ rad
 $1\text{ rad}=\left(\dfrac{180}{\pi}\right)^\circ$
 Cung chắn góc $\alpha$ rad trên đường tròn bán kính $R$ dài $l=R\alpha$.
+## HĐ3. Cung dài bao nhiêu?
+Đường tròn bán kính $R$ có chu vi $2\pi R$, ứng với góc ở tâm $2\pi$ rad.
+[hoi]
+a) Góc 1 rad chắn cung dài bao nhiêu?
+b) Góc $\alpha$ rad chắn cung dài bao nhiêu?
+[traloi]
+a) $\dfrac{2\pi R}{2\pi}=R$.
+b) $l=R\alpha$.
 ## Ví dụ 2. Đổi đơn vị và tính cung
 a) Đổi $150^\circ$ sang rađian. b) Đổi $\dfrac{3\pi}{4}$ sang độ. c) Đu quay bán kính 20 m quay được góc $150^\circ$. Cabin đi được bao nhiêu mét?
 [giai]
@@ -69,6 +94,21 @@ D. $\dfrac{2\pi}{3}$
 ! $l=60\cdot\dfrac{\pi}{3}=20\pi\approx62{,}8$ cm. Lưu ý: góc phải đổi ra rađian trước.
 % abs(20*pi-62.8)<0.05
 # 3. Giá trị lượng giác
+## HĐ4. Đánh dấu điểm trên đường tròn
+@tron {"deg":240,"show":[]}
+Đường tròn tâm $O$ bán kính 1, điểm gốc $A(1;0)$. Quay từ $OA$ ngược chiều kim đồng hồ.
+[hoi]
+a) Xác định điểm $M$ ứng với góc $\dfrac{4\pi}3$.
+b) Góc $-\dfrac{2\pi}3$ cho điểm nào?
+[traloi]
+a) $\dfrac{4\pi}3=240^\circ$, $M$ ở góc phần tư III.
+b) Vẫn là $M$, vì hai góc hơn kém nhau $2\pi$.
+## HĐ5. Nhắc lại lớp 10
+[hoi]
+Với $0^\circ\le\alpha\le180^\circ$ và $M(x;y)$ trên nửa đường tròn đơn vị, $\sin\alpha$, $\cos\alpha$, $\tan\alpha$ được tính thế nào? Nếu $M$ ở nửa dưới của đường tròn thì có dùng được không?
+[traloi]
+$\sin\alpha=y$, $\cos\alpha=x$, $\tan\alpha=\dfrac yx$ $(x\ne0)$.
+Dùng được cho mọi điểm của đường tròn, nên dùng được cho mọi góc lượng giác.
 ## Đọc sin, cos trên đường tròn
 @tron {"deg":150,"show":["sin","cos"]}
 Đường tròn lượng giác: tâm $O$, bán kính 1, điểm gốc $A(1;0)$. Góc $\alpha$ ứng với điểm $M(x;y)$.
@@ -83,6 +123,13 @@ Kéo $M$ sang góc phần tư II: dấu của $\sin$, $\cos$, $\tan$ thế nào?
 @bang Góc phần tư | I | II | III | IV ; $\sin\alpha$ | + | + | − | − ; $\cos\alpha$ | + | − | − | + ; $\tan\alpha,\cot\alpha$ | + | − | + | −
 [nho]
 Cách nhớ: I tất cả dương, II chỉ $\sin$, III chỉ $\tan$ và $\cot$, IV chỉ $\cos$.
+## HĐ6. Hệ thức cơ bản
+[hoi]
+a) $M(\cos\alpha;\sin\alpha)$ cách $O$ bao nhiêu? Suy ra $\sin^2\alpha+\cos^2\alpha$.
+b) Chia hai vế cho $\cos^2\alpha$ thì được gì?
+[traloi]
+a) $OM=1$ nên $\sin^2\alpha+\cos^2\alpha=1$.
+b) $1+\tan^2\alpha=\dfrac{1}{\cos^2\alpha}$ $(\cos\alpha\ne0)$.
 ## Ví dụ 3. Biết một giá trị, tính các giá trị còn lại
 Cho $\sin\alpha=\dfrac{3}{5}$ và $\dfrac{\pi}{2}<\alpha<\pi$. Tính $\cos\alpha$, $\tan\alpha$.
 [giai]
@@ -105,6 +152,14 @@ D. $-\dfrac{8}{13}$
 ! Chia cả tử và mẫu cho $\cos\alpha$: $P=\dfrac{2+1}{2-1}=3$.
 % (2+1)/(2-1)==3
 # 4. Góc có liên quan đặc biệt
+## HĐ7. Hai góc đối nhau
+@hinh -1.5 1.5 -1.4 1.4 truc ; tron O 1 xam ; O 0 0 bl ; M 0.8 0.6 tr ; N 0.8 -0.6 br ; doan O M do ; doan O N xanh ; doan M N dut
+$M$ ứng với góc $\alpha$, $N$ ứng với góc $-\alpha$.
+[hoi]
+$M$ và $N$ đối xứng qua trục nào? So sánh cos, sin của $\alpha$ và $-\alpha$.
+[traloi]
+Đối xứng qua trục hoành.
+$\cos(-\alpha)=\cos\alpha$; $\sin(-\alpha)=-\sin\alpha$; $\tan(-\alpha)=-\tan\alpha$.
 ## Các cặp góc liên quan
 @tron {"deg":30,"show":["sin","cos"]}
 [nho]
@@ -207,6 +262,14 @@ Có phải $\sin75^\circ=\sin45^\circ+\sin30^\circ$ không? Thử bấm máy: $\
 Vì sao kết quả đó chắc chắn sai?
 > Học sinh nhận ra sin không vượt quá 1. Từ đó cần công thức cho góc tổng.
 # 1. Công thức cộng
+## HĐ1. Thử với hai góc đã biết
+Lấy $a=60^\circ$, $b=30^\circ$.
+[hoi]
+a) Tính $\cos(a-b)$ và $\cos a\cos b+\sin a\sin b$. So sánh.
+b) Viết $\cos(a+b)=\cos(a-(-b))$ để suy ra công thức cho $\cos(a+b)$.
+[traloi]
+a) $\cos30^\circ=\dfrac{\sqrt3}2$; $\ \dfrac12\cdot\dfrac{\sqrt3}2+\dfrac{\sqrt3}2\cdot\dfrac12=\dfrac{\sqrt3}2$. Bằng nhau.
+b) $\cos(a+b)=\cos a\cos b-\sin a\sin b$.
 ## Công thức cộng
 [nho]
 $\cos(a-b)=\cos a\cos b+\sin a\sin b$
@@ -239,6 +302,13 @@ D. $-\cos x$
 ! $\dfrac{2+3}{1-2\cdot3}=-1$.
 % (2+3)/(1-6)==-1
 # 2. Công thức nhân đôi
+## HĐ2. Cho hai góc bằng nhau
+[hoi]
+Trong các công thức $\sin(a+b)$, $\cos(a+b)$, $\tan(a+b)$, thay $b=a$. Em được công thức gì?
+[traloi]
+$\sin2a=2\sin a\cos a$
+$\cos2a=\cos^2a-\sin^2a$
+$\tan2a=\dfrac{2\tan a}{1-\tan^2a}$
 ## Khi hai góc bằng nhau
 [hoi]
 Trong công thức cộng, cho $b=a$ thì $\sin2a$, $\cos2a$ bằng gì?
@@ -270,6 +340,22 @@ C. $\dfrac{7}{16}$
 ! Bình phương: $1+\sin2a=\dfrac{25}{16}$ nên $\sin2a=\dfrac{9}{16}=0{,}5625$.
 % 25/16-1==0.5625
 # 3. Biến đổi tích và tổng
+## HĐ3. Cộng hai công thức
+Có $\cos(a-b)=\cos a\cos b+\sin a\sin b$ và $\cos(a+b)=\cos a\cos b-\sin a\sin b$.
+[hoi]
+a) Cộng hai vế, rồi trừ hai vế.
+b) Làm tương tự với $\sin(a+b)$ và $\sin(a-b)$.
+[traloi]
+a) Cộng: $\cos a\cos b=\dfrac12[\cos(a-b)+\cos(a+b)]$.
+Trừ: $\sin a\sin b=\dfrac12[\cos(a-b)-\cos(a+b)]$.
+b) $\sin a\cos b=\dfrac12[\sin(a-b)+\sin(a+b)]$.
+## HĐ4. Đi theo chiều ngược lại
+Trong công thức tích thành tổng, đặt $u=a-b$, $v=a+b$.
+[hoi]
+Tính $a$, $b$ theo $u$, $v$ rồi viết $\cos u+\cos v$ thành tích.
+[traloi]
+$a=\dfrac{u+v}2$, $\ b=\dfrac{v-u}2$.
+$\cos u+\cos v=2\cos\dfrac{u+v}2\cos\dfrac{u-v}2$
 ## Tích thành tổng, tổng thành tích
 [nho]
 $\cos a\cos b=\dfrac12[\cos(a-b)+\cos(a+b)]$
@@ -350,6 +436,29 @@ Cứ sau bao nhiêu giờ thì hình ảnh lặp lại?
 Mực nước cao nhất, thấp nhất là bao nhiêu mét?
 > Lặp lại sau 12 giờ; cao nhất 4 m, thấp nhất 1 m. Giới thiệu từ “chu kì”.
 # 1. Hàm số chẵn, lẻ, tuần hoàn
+## HĐ1. Lập bảng giá trị
+@bang $x$ | $\dfrac\pi6$ | $0$ | $-\dfrac\pi2$ ; $\sin x$ | $\dfrac12$ | $0$ | $-1$ ; $\cos x$ | $\dfrac{\sqrt3}2$ | $1$ | $0$
+[hoi]
+Với mỗi $x$ có mấy giá trị $\sin x$, $\cos x$? $\tan x$ tính được với mọi $x$ trong bảng không?
+[traloi]
+Mỗi $x$ có đúng một giá trị, nên $y=\sin x$, $y=\cos x$ là các hàm số.
+$\tan\left(-\dfrac\pi2\right)$ không xác định vì $\cos x=0$.
+## HĐ2. Hai kiểu đối xứng
+@do {"x":[-4,4],"y":[-4,4],"f":["x^2","x^3"]}
+$f(x)=x^2$, $g(x)=x^3$.
+[hoi]
+So sánh $f(-x)$ với $f(x)$, $g(-x)$ với $g(x)$. Mỗi đồ thị đối xứng qua đâu?
+[traloi]
+$f(-x)=f(x)$: hàm số chẵn, đối xứng qua trục tung.
+$g(-x)=-g(x)$: hàm số lẻ, đối xứng qua gốc tọa độ.
+## HĐ3. Lặp lại sau mỗi vòng
+[hoi]
+a) So sánh $\sin(x+2\pi)$ với $\sin x$, $\cos(x+2\pi)$ với $\cos x$.
+b) So sánh $\tan(x+\pi)$ với $\tan x$.
+[traloi]
+a) Bằng nhau: quay thêm một vòng về đúng chỗ cũ.
+b) Bằng nhau, chỉ cần quay thêm nửa vòng.
+Các hàm số này lặp lại đều đặn: hàm số tuần hoàn.
 ## Đối xứng và lặp lại
 [nho]
 Tập xác định $D$ phải thỏa mãn: $x\in D$ thì $-x\in D$
@@ -391,6 +500,14 @@ Xem điểm chạy trên đường tròn và vết của tung độ, hoành đ�
 Điểm đi hết một vòng thì đồ thị vẽ được đoạn dài bao nhiêu?
 Trên $[0;2\pi]$, đồ thị $y=\sin x$ đi lên ở đâu, đi xuống ở đâu?
 > Bấm Start Animation trong khung GeoGebra. Cần có mạng; nếu không mở được thì dùng slide đồ thị kế tiếp.
+## HĐ4. Vẽ y = sin x từng điểm
+@bang $x$ | $0$ | $\dfrac\pi6$ | $\dfrac\pi2$ | $\dfrac{5\pi}6$ | $\pi$ ; $\sin x$ | $0$ | $\dfrac12$ | $1$ | $\dfrac12$ | $0$
+[hoi]
+a) Hàm số chẵn hay lẻ? Biết phần đồ thị trên $[0;\pi]$ thì suy ra phần trên $[-\pi;0]$ thế nào?
+b) Rồi vẽ trên toàn trục số bằng cách nào?
+[traloi]
+a) Lẻ: lấy đối xứng qua gốc $O$.
+b) Tuần hoàn chu kì $2\pi$: chép lại đoạn dài $2\pi$ sang hai bên.
 ## Hàm số y = sin x
 @do {"x":[-6.5,6.5],"y":[-3,3],"f":["sin(x)"]}
 [nho]
@@ -398,6 +515,14 @@ Tập xác định $\mathbb R$, tập giá trị $[-1;1]$
 Hàm số lẻ, tuần hoàn chu kì $2\pi$
 Đồng biến trên $\left(-\frac{\pi}{2}+k2\pi;\frac{\pi}{2}+k2\pi\right)$
 Nghịch biến trên $\left(\frac{\pi}{2}+k2\pi;\frac{3\pi}{2}+k2\pi\right)$
+## HĐ5. Từ sin sang cos
+@do {"x":[-7,7],"y":[-2,2],"f":["sin(x)","cos(x)"]}
+$\cos x=\sin\left(x+\dfrac\pi2\right)$.
+[hoi]
+Dịch đồ thị $y=\sin x$ sang bên nào, bao nhiêu thì được đồ thị $y=\cos x$? Hàm số $y=\cos x$ chẵn hay lẻ?
+[traloi]
+Dịch sang trái $\dfrac\pi2$.
+Hàm số chẵn, đồ thị đối xứng qua trục tung.
 ## Hàm số y = cos x
 @do {"x":[-6.5,6.5],"y":[-3,3],"f":["cos(x)","sin(x)"]}
 [nho]
@@ -427,12 +552,28 @@ D. $\dfrac{\pi}{4}$
 ! $T=\dfrac{2\pi}{4}=\dfrac{\pi}{2}$.
 % F(2,4)==F(1,2)
 # 3. Đồ thị y = tan x và y = cot x
+## HĐ6. Bảng giá trị của tan
+@bang $x$ | $-\dfrac\pi3$ | $-\dfrac\pi4$ | $0$ | $\dfrac\pi4$ | $\dfrac\pi3$ ; $\tan x$ | $-\sqrt3$ | $-1$ | $0$ | $1$ | $\sqrt3$
+[hoi]
+a) $x$ càng gần $\dfrac\pi2$ (từ bên trái) thì $\tan x$ thế nào? Thử bấm $\tan89^\circ$.
+b) Hàm số tăng hay giảm trên $\left(-\dfrac\pi2;\dfrac\pi2\right)$?
+[traloi]
+a) Lớn mãi: $\tan89^\circ\approx57{,}3$. Đồ thị không chạm đường $x=\dfrac\pi2$.
+b) Tăng.
+% abs(tan(radians(89))-57.29)<0.01
 ## Hàm số y = tan x
 @do {"x":[-6.5,6.5],"y":[-5,5],"f":["tan(x)"]}
 [nho]
 $D=\mathbb R\setminus\left\{\frac{\pi}{2}+k\pi\right\}$, tập giá trị $\mathbb R$
 Hàm số lẻ, tuần hoàn chu kì $\pi$
 Đồng biến trên $\left(-\frac{\pi}{2}+k\pi;\frac{\pi}{2}+k\pi\right)$
+## HĐ7. Bảng giá trị của cot
+@bang $x$ | $\dfrac\pi6$ | $\dfrac\pi4$ | $\dfrac\pi2$ | $\dfrac{3\pi}4$ | $\dfrac{5\pi}6$ ; $\cot x$ | $\sqrt3$ | $1$ | $0$ | $-1$ | $-\sqrt3$
+[hoi]
+Trên $(0;\pi)$ hàm số tăng hay giảm? Tại những $x$ nào $\cot x$ không xác định?
+[traloi]
+Giảm trên $(0;\pi)$.
+Không xác định khi $\sin x=0$, tức $x=k\pi$.
 ## Hàm số y = cot x
 @do {"x":[-6.5,6.5],"y":[-5,5],"f":["cot(x)"]}
 [nho]
@@ -511,6 +652,14 @@ Muốn bóng rơi cách chỗ đá 20 m thì phải đá góc nào?
 Lập phương trình của $\sin2\alpha$.
 > 400·sin2α/10 = 20, suy ra sin2α = 1/2. Bài này sẽ giải trọn ở phần Vận dụng.
 # 1. Phương trình tương đương
+## HĐ1. Hai phương trình cùng tập nghiệm
+Cho $2x-4=0$ và $(x-2)(x^2+1)=0$.
+[hoi]
+Tìm tập nghiệm của mỗi phương trình. Có nhận xét gì?
+[traloi]
+$2x-4=0$ có $S_1=\{2\}$.
+$x^2+1>0$ nên phương trình thứ hai có $S_2=\{2\}$.
+Cùng tập nghiệm: hai phương trình tương đương.
 ## Phương trình tương đương
 [nho]
 Hai phương trình tương đương khi có cùng tập nghiệm.
@@ -519,6 +668,15 @@ Nhân hoặc chia hai vế với cùng một số khác 0
 [hoi]
 $x^2=x$ và $x=1$ có tương đương không? Vì sao không được chia hai vế cho $x$?
 # 2. Phương trình sin x = m
+## HĐ2. Tìm mọi góc có sin bằng 1/2
+@tron {"deg":30,"show":["sin"]}
+Kéo điểm $M$ để $\sin x=\dfrac12$.
+[hoi]
+a) Trong một vòng có mấy vị trí của $M$? Đó là những góc nào?
+b) Quay thêm các vòng thì được những nghiệm nào nữa?
+[traloi]
+a) Hai vị trí: $\dfrac\pi6$ và $\pi-\dfrac\pi6=\dfrac{5\pi}6$.
+b) $x=\dfrac\pi6+k2\pi$ và $x=\dfrac{5\pi}6+k2\pi$ $(k\in\mathbb Z)$.
 ## Đường thẳng y = m cắt đồ thị sin
 @do {"x":[-7,13],"y":[-3,3],"f":["sin(x)","m"],"p":[{"name":"m","min":-2,"max":2,"value":0.5}]}
 Kéo $m$ và đếm số giao điểm.
@@ -551,6 +709,14 @@ D. $x=\dfrac{\pi}{3}+k2\pi$ hoặc $x=\dfrac{2\pi}{3}+k2\pi$
 ! $m\in\{-1;0;1\}$.
 % len([m for m in range(-5,6) if abs(m)<=1])==3
 # 3. Phương trình cos x = m
+## HĐ3. Tìm mọi góc có cos bằng −1/2
+@tron {"deg":120,"show":["cos"]}
+Kéo điểm $M$ để $\cos x=-\dfrac12$.
+[hoi]
+Hai vị trí của $M$ đối xứng với nhau qua trục nào? Viết tất cả các nghiệm.
+[traloi]
+Đối xứng qua trục cos (trục hoành): $\dfrac{2\pi}3$ và $-\dfrac{2\pi}3$.
+$x=\pm\dfrac{2\pi}3+k2\pi$ $(k\in\mathbb Z)$.
 ## Phương trình cos x = m
 @tron {"deg":60,"show":["cos"]}
 Hai điểm trên đường tròn có cùng hoành độ thì đối xứng nhau qua trục $Ox$.
@@ -580,6 +746,16 @@ C. $x=\pm\dfrac{\pi}{3}+k2\pi$
 ! Mỗi vòng dài $2\pi$ có 2 nghiệm, đoạn $[0;4\pi]$ gồm 2 vòng.
 % sum(1 for i in range(40000) if (cos(4*pi*i/40000)-1/3)*(cos(4*pi*(i+1)/40000)-1/3)<0)==4
 # 4. Phương trình tan x = m, cot x = m
+## HĐ4. Đếm giao điểm với đồ thị tan
+@do {"x":[-5,5],"y":[-4,4],"f":[{"expr":"tan(x)","from":-4.6,"to":-1.65},{"expr":"tan(x)","from":-1.49,"to":1.49},{"expr":"tan(x)","from":1.65,"to":4.6},"1"],"legend":false}
+Đồ thị $y=\tan x$ và đường thẳng $y=1$.
+[hoi]
+a) Trên $\left(-\dfrac\pi2;\dfrac\pi2\right)$ có mấy giao điểm? Hoành độ?
+b) Các giao điểm khác cách nhau bao nhiêu?
+[traloi]
+a) Một giao điểm, $x=\dfrac\pi4$.
+b) Cách đều nhau $\pi$: $x=\dfrac\pi4+k\pi$.
+Với $\cot x=-1$ trên $(0;\pi)$: $x=\dfrac{3\pi}4$, mọi nghiệm $x=\dfrac{3\pi}4+k\pi$.
 ## Phương trình tan x = m và cot x = m
 @do {"x":[-6.5,6.5],"y":[-5,5],"f":["tan(x)","m"],"p":[{"name":"m","min":-4,"max":4,"value":1}]}
 [hoi]

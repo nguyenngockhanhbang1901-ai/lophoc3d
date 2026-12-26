@@ -7,6 +7,15 @@ Dây và cột không cắt nhau. Có nói được chúng vuông góc với nha
 Làm sao đo góc giữa hai đường không gặp nhau?
 > Ý tưởng: dời song song một đường cho hai đường cắt nhau rồi đo.
 # 1. Góc giữa hai đường thẳng
+## HĐ1. Dời hai đường về cùng một điểm
+@3d lap-phuong
+Hình lập phương $ABCD.A'B'C'D'$. $AB$ và $B'C'$ chéo nhau.
+[hoi]
+a) Qua $B$ có đường nào song song với $B'C'$?
+b) Góc giữa $AB$ và đường đó là bao nhiêu? Nếu dời về điểm khác thì góc có thay đổi không?
+[traloi]
+a) $BC\ss B'C'$.
+b) $\widehat{ABC}=90^\circ$. Góc không đổi, nên lấy làm góc giữa $AB$ và $B'C'$.
 ## Góc giữa hai đường thẳng
 @3d lap-phuong-vuong-goc
 [nho]
@@ -40,6 +49,12 @@ D. $90^\circ$
 = 0
 ! $AD'\ss BC'$.
 # 2. Hai đường thẳng vuông góc
+## HĐ2. Vuông góc mà không cắt nhau
+[hoi]
+Cạnh tường thẳng đứng ở góc này và mép trần nhà ở phía đối diện: có cắt nhau không? Góc giữa chúng là bao nhiêu?
+[traloi]
+Không cắt nhau (chéo nhau) nhưng góc bằng $90^\circ$.
+Trong không gian, hai đường thẳng vuông góc có thể cắt nhau hoặc chéo nhau.
 ## Hai đường thẳng vuông góc
 @3d tu-dien-deu
 [nho]
@@ -112,6 +127,22 @@ Khi dựng cột cờ, thợ ngắm cột từ hai phía khác nhau. Cột thẳ
 Vì sao kiểm tra hai hướng là đủ, không cần kiểm tra mọi hướng?
 > Nối thẳng tới định lí: vuông góc với hai đường cắt nhau.
 # 1. Đường thẳng vuông góc với mặt phẳng
+## HĐ1. Gáy sách dựng trên bàn
+Mở quyển sách, dựng đứng trên mặt bàn. Gáy sách là $AB$, mỗi trang sách chạm mặt bàn theo một đường thẳng đi qua $B$.
+[hoi]
+a) $AB$ có vuông góc với mép dưới của từng trang không?
+b) $AB$ có vuông góc với mọi đường thẳng trên mặt bàn không?
+[traloi]
+a) Có, mỗi trang là hình chữ nhật.
+b) Có, kể cả các đường không đi qua $B$. Khi đó $AB\perp$ mặt bàn.
+> Cho học sinh làm ngay tại chỗ với quyển vở.
+## HĐ2. Kiểm tra mấy đường là đủ?
+Gấp đôi tờ bìa hình chữ nhật, mở ra và đặt đứng trên bàn.
+[hoi]
+Nếp gấp vuông góc với mấy đường trên mặt bàn? Như thế đã đủ để nếp gấp vuông góc với mặt bàn chưa? Nếu chỉ một đường thì sao?
+[traloi]
+Hai đường cắt nhau: đủ.
+Chỉ một đường: chưa đủ, tờ bìa vẫn có thể nghiêng.
 ## Định nghĩa và điều kiện
 @3d sa-vuong-goc-day-vuong
 [nho]
@@ -148,11 +179,27 @@ D. vuông tại $C$
 = 4
 ! $SAB$, $SAC$ vuông tại $A$; $ABC$, $SBC$ vuông tại $B$.
 # 2. Tính chất
+## HĐ3. Qua một điểm có mấy đường vuông góc?
+Treo quả dọi từ một điểm $O$ trên trần xuống sàn.
+[hoi]
+a) Có thể có hai dây dọi khác nhau cùng qua $O$ không?
+b) Ngược lại, qua $O$ có mấy mặt phẳng vuông góc với một đường thẳng cho trước?
+[traloi]
+a) Không, chỉ một đường thẳng qua $O$ vuông góc với mặt sàn.
+b) Đúng một mặt phẳng.
 ## Tính chất
 [nho]
 Có đúng một mặt phẳng đi qua một điểm và vuông góc với một đường thẳng cho trước
 Có đúng một đường thẳng đi qua một điểm và vuông góc với một mặt phẳng cho trước
 Mặt phẳng trung trực của đoạn $AB$: qua trung điểm và vuông góc với $AB$; gồm các điểm cách đều $A$ và $B$
+## HĐ4. Hai cây cột cùng dựng trên sân
+Hai cây cột cùng vuông góc với mặt sân.
+[hoi]
+a) Hai cột thế nào với nhau?
+b) Một cột vuông góc với sân, cột kia song song với cột đó. Cột kia có vuông góc với sân không?
+[traloi]
+a) Song song với nhau.
+b) Có.
 ## Liên hệ giữa song song và vuông góc
 @3d hop-chu-nhat
 [nho]
@@ -237,6 +284,15 @@ Bóng của một cái cột thẳng đứng lúc đó là gì? Bóng của mộ
 Góc giữa cành cây và mặt đất nên đo thế nào?
 > Bóng của cột là một điểm; bóng của cành cây là đoạn thẳng. Góc giữa cành và bóng của nó chính là góc cần định nghĩa.
 # 1. Phép chiếu vuông góc
+## HĐ1. Bóng của cây sào giữa trưa
+Giữa trưa tia nắng vuông góc với mặt sân. Cây sào $AB$ cắm nghiêng, $B$ chạm sân.
+[hoi]
+a) Bóng của $A$ nằm ở đâu?
+b) Bóng của cả cây sào là hình gì? Khi nào bóng chỉ còn một điểm?
+[traloi]
+a) Là chân đường vuông góc hạ từ $A$ xuống sân.
+b) Một đoạn thẳng. Còn một điểm khi sào dựng thẳng đứng.
+Lấy bóng theo phương vuông góc: phép chiếu vuông góc.
 ## Phép chiếu vuông góc
 @3d goc-sc-day
 [nho]
@@ -267,6 +323,13 @@ B. $AC$
 D. $AB$
 ! $CB\perp(SAB)$ nên $C$ chiếu thành $B$.
 # 2. Góc giữa đường thẳng và mặt phẳng
+## HĐ2. Đo độ nghiêng của cây sào
+Cây sào $AB$ dài 3 m, bóng lúc giữa trưa $HB$ dài 1,5 m.
+[hoi]
+Góc giữa cây sào và bóng của nó bằng bao nhiêu? Con số đó cho biết điều gì?
+[traloi]
+$\cos\widehat{ABH}=\dfrac{1{,}5}3=\dfrac12$ nên góc bằng $60^\circ$.
+Đó là độ nghiêng của sào so với mặt sân: góc giữa đường thẳng và mặt phẳng.
 ## Góc giữa đường thẳng và mặt phẳng
 @3d goc-sc-day
 [nho]
@@ -358,6 +421,14 @@ Vì sao cánh cửa luôn vuông góc với nền dù mở ra bao nhiêu?
 Độ mở của cửa so với tường đo bằng góc nào?
 > Bản lề vuông góc với nền, cửa chứa bản lề: chính là điều kiện hai mặt phẳng vuông góc. Độ mở của cửa: góc nhị diện.
 # 1. Góc giữa hai mặt phẳng
+## HĐ1. Mái nhà và mặt đất
+Hai mặt phẳng $(P)$, $(Q)$. Lấy $a\perp(P)$, $b\perp(Q)$.
+[hoi]
+a) Đổi $a$ thành $a'$ cũng vuông góc với $(P)$ thì góc $(a',b)$ có đổi không?
+b) Nên lấy góc nào làm góc giữa hai mặt phẳng?
+[traloi]
+a) Không, vì $a'\ss a$ hoặc trùng nhau.
+b) Lấy góc giữa $a$ và $b$: không phụ thuộc cách chọn hai đường.
 ## Góc giữa hai mặt phẳng
 @3d hai-mat-phang-vuong-goc
 [nho]
@@ -365,6 +436,14 @@ Góc giữa hai mặt phẳng là góc giữa hai đường thẳng lần lượ
 Cách tìm khi $(P)$ cắt $(Q)$ theo $\Delta$: lấy một điểm trên $\Delta$, trong mỗi mặt kẻ đường vuông góc với $\Delta$ tại điểm đó; góc giữa hai đường này là góc cần tìm.
 $(P)\perp(Q)$ khi góc bằng $90^\circ$
 # 2. Hai mặt phẳng vuông góc
+## HĐ2. Cánh cửa mở góc nào cũng vuông với sàn
+Bản lề cửa vuông góc với mặt sàn. Cánh cửa luôn chứa bản lề.
+[hoi]
+a) Mở cửa ở nhiều vị trí, cánh cửa có luôn vuông góc với sàn không?
+b) Rút ra cách chứng minh hai mặt phẳng vuông góc.
+[traloi]
+a) Luôn vuông góc.
+b) Mặt phẳng này chứa một đường thẳng vuông góc với mặt phẳng kia thì hai mặt phẳng vuông góc.
 ## Điều kiện và tính chất
 @3d hai-mat-phang-vuong-goc
 [nho]
@@ -373,6 +452,12 @@ $(P)\perp(Q)$, $a\subset(P)$, $a$ vuông góc với giao tuyến thì $a\perp(Q)
 Hai mặt phẳng cắt nhau cùng vuông góc với $(R)$ thì giao tuyến vuông góc với $(R)$
 [text]
 Cánh cửa chứa bản lề, bản lề vuông góc với nền nên cánh cửa vuông góc với nền.
+## HĐ3. Hai bức tường và góc phòng
+Hai bức tường cắt nhau, cùng vuông góc với sàn.
+[hoi]
+Giao tuyến của hai bức tường (cạnh góc phòng) có vuông góc với sàn không?
+[traloi]
+Có. Hai mặt phẳng cắt nhau cùng vuông góc với mặt phẳng thứ ba thì giao tuyến vuông góc với mặt phẳng thứ ba đó.
 ## Ví dụ 1. Chứng minh hai mặt phẳng vuông góc
 @3d sa-vuong-goc-day-vuong {"segments":[{"from":"A","to":"C","tone":"accent"},{"from":"B","to":"D","tone":"accent"}]}
 $S.ABCD$ có đáy là hình vuông, $SA\perp(ABCD)$. Chứng minh $(SBC)\perp(SAB)$ và $(SBD)\perp(SAC)$.
@@ -398,6 +483,14 @@ C. $(SBC)$
 D. $(ABCD)$
 ! $CD\perp AD$, $CD\perp SA$ nên $CD\perp(SAD)$.
 # 3. Góc nhị diện
+## HĐ4. Mở máy tính xách tay
+Màn hình và bàn phím của máy tính xách tay nối nhau ở bản lề.
+[hoi]
+a) Mở máy rộng hơn thì đại lượng nào thay đổi?
+b) Muốn đo độ mở, em đặt thước đo góc thế nào?
+[traloi]
+a) Độ mở giữa hai nửa mặt phẳng chung bờ là bản lề: góc nhị diện.
+b) Đặt thước trong mặt phẳng vuông góc với bản lề. Góc đo được từ $0^\circ$ đến $180^\circ$ là góc phẳng nhị diện.
 ## Góc nhị diện
 @3d goc-nhi-dien
 [nho]
@@ -426,6 +519,12 @@ Hình lập phương $ABCD.A'B'C'D'$.
 = 45
 ! $BA\perp BB'$, $BD\perp BB'$, góc phẳng là $\widehat{ABD}=45^\circ$.
 # 4. Một số hình đặc biệt
+## HĐ5. Tủ lạnh, viên gạch, xúc xắc
+[hoi]
+Cạnh bên của các vật này thế nào với mặt đáy? Vật nào có mọi mặt là hình chữ nhật, vật nào có mọi mặt là hình vuông?
+[traloi]
+Cạnh bên vuông góc với đáy: hình lăng trụ đứng.
+Tủ lạnh, viên gạch: hình hộp chữ nhật. Xúc xắc: hình lập phương.
 ## Lăng trụ đứng, hình hộp chữ nhật
 @3d lang-tru-dung
 [nho]
@@ -501,6 +600,14 @@ Muốn đo khoảng cách từ trần xuống sàn, em đo theo phương nào? �
 Hai đường dây điện chéo nhau ở hai độ cao: khoảng cách an toàn giữa chúng đo ở chỗ nào?
 > Khoảng cách luôn là đoạn ngắn nhất, và đoạn ngắn nhất là đoạn vuông góc.
 # 1. Khoảng cách từ một điểm
+## HĐ1. Đoạn nào ngắn nhất?
+@hinh -1 7 -1 5 ; M 3 4 t ; H 3 0 b ; K 5.5 0 b ; P 0 0 - ; Q 7 0 - ; thang P Q ; doan M H do ; doan M K xanh ; vuong H M K
+$H$ là hình chiếu của $M$ trên đường thẳng $a$, $K$ là điểm khác $H$ trên $a$.
+[hoi]
+So sánh $MH$ và $MK$. Nếu $a$ là một mặt phẳng $(P)$ thì điều này còn đúng không?
+[traloi]
+$MH<MK$ vì $MK$ là cạnh huyền.
+Vẫn đúng với mặt phẳng: $MH$ là khoảng cách ngắn nhất.
 ## Đến đường thẳng, đến mặt phẳng
 @3d khoang-cach-diem-mat
 [nho]
@@ -531,6 +638,13 @@ D. $CH$
 ! $\dfrac{3\cdot4}{5}=2{,}4$.
 % 3*4/5==2.4
 # 2. Khoảng cách giữa các đối tượng song song
+## HĐ2. Đo chiều cao trần nhà
+[hoi]
+a) Thanh xà ngang song song với sàn. Đo từ hai điểm khác nhau của xà xuống sàn, kết quả có khác nhau không?
+b) Đo từ trần đến sàn ở góc phòng và ở giữa phòng thì sao?
+[traloi]
+a) Bằng nhau.
+b) Bằng nhau, vì trần song song với sàn. Chỉ cần đo ở một điểm thuận tiện.
 ## Song song thì lấy điểm nào cũng được
 @3d hop-chu-nhat
 [nho]
@@ -559,6 +673,13 @@ Hình hộp chữ nhật có $AB=6$, $AD=8$, $AA'=5$.
 ! Bằng đường cao kẻ từ $B$ của tam giác $ABC$: $\dfrac{6\cdot8}{10}=4{,}8$.
 % 6*8/10==4.8
 # 3. Hai đường thẳng chéo nhau
+## HĐ3. Hai đường ống không chạm nhau
+Ống nước chạy dọc trên trần, ống điện chạy ngang trên sàn, hai ống chéo nhau.
+[hoi]
+Muốn nối hai ống bằng một thanh thẳng ngắn nhất thì thanh phải thế nào với mỗi ống?
+[traloi]
+Thanh cắt cả hai ống và vuông góc với cả hai: đoạn vuông góc chung.
+Độ dài của nó là khoảng cách giữa hai đường thẳng chéo nhau.
 ## Khoảng cách giữa hai đường thẳng chéo nhau
 @3d khoang-cach-cheo-nhau
 [nho]
@@ -628,6 +749,14 @@ Một cái phễu hình chóp và một cái hộp hình lăng trụ có đáy b
 Đổ đầy nước từ phễu sang hộp mấy lần thì đầy hộp? Hãy đoán.
 > Có thể làm thí nghiệm bằng bìa cứng và gạo. Kết quả: 3 lần, dẫn đến hệ số 1/3.
 # 1. Công thức thể tích
+## HĐ1. Xếp khối 1 cm³
+Hộp hình hộp chữ nhật dài 5 cm, rộng 4 cm, cao 3 cm.
+[hoi]
+a) Xếp đầy hộp bằng các khối lập phương cạnh 1 cm. Mỗi lớp có bao nhiêu khối, có mấy lớp?
+b) Thể tích liên hệ thế nào với diện tích đáy và chiều cao?
+[traloi]
+a) Mỗi lớp $5\cdot4=20$ khối, 3 lớp: 60 khối.
+b) $V=20\cdot3=60$ (cm³), bằng diện tích đáy nhân chiều cao.
 ## Thể tích các khối
 @3d the-tich-chop
 [nho]
@@ -657,6 +786,14 @@ D. $17$
 ! $\dfrac12\cdot3\cdot4\cdot10=60$.
 % 3*4/2*10==60
 # 2. Khối chóp đều và khối chóp cụt đều
+## HĐ2. Cắt ngọn một hình chóp
+Cắt hình chóp đều bằng một mặt phẳng song song với đáy, bỏ phần ngọn.
+[hoi]
+a) Phần còn lại có hai đáy thế nào với nhau? Mặt bên là hình gì?
+b) Tính thể tích phần còn lại bằng cách nào?
+[traloi]
+a) Hai đáy là hai đa giác đều đồng dạng nằm trên hai mặt phẳng song song; mặt bên là hình thang cân.
+b) Lấy thể tích hình chóp lớn trừ hình chóp nhỏ.
 ## Ví dụ 2. Kim tự tháp
 @3d chop-tu-giac-deu
 Kim tự tháp Kheops ban đầu có dạng chóp tứ giác đều, cạnh đáy khoảng 230 m, cao khoảng 147 m. Tính thể tích.
