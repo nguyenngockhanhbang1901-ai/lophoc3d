@@ -1,0 +1,483 @@
+=== 15
+# Khởi động
+## Nghịch lí Zénon
+@video EfqVnj-sgcc
+Muốn đi hết quãng đường 1 km phải đi hết một nửa, rồi một nửa của phần còn lại, rồi lại một nửa…
+[hoi]
+Số chặng là vô hạn. Vậy có bao giờ tới nơi không?
+> Video của TED-Ed (tiếng Anh, có thể bật phụ đề). Không có mạng thì vẽ đoạn thẳng rồi chia đôi liên tiếp. Trả lời ở mục 3.
+# 1. Giới hạn hữu hạn của dãy số
+## Càng ngày càng gần 0
+@do {"x":[0,20],"y":[-0.3,1.4],"f":["1/x"],"legend":false}
+@bang $n$ | 1 | 10 | 100 | 1000 ; $\dfrac1n$ | 1 | 0,1 | 0,01 | 0,001
+[hoi]
+Từ số hạng thứ mấy trở đi thì $u_n<0{,}001$?
+[nho]
+$\lim u_n=0$ nếu $|u_n|$ nhỏ hơn một số dương bé tùy ý, kể từ một số hạng nào đó trở đi.
+$\lim u_n=a$ nếu $\lim(u_n-a)=0$.
+## Các giới hạn cơ bản
+[nho]
+$\lim\dfrac1n=0$
+$\lim\dfrac{1}{n^k}=0$ với $k$ nguyên dương
+$\lim q^n=0$ nếu $|q|<1$
+$\lim c=c$ với $c$ là hằng số
+Nếu $\lim u_n=a$, $\lim v_n=b$: $\lim(u_n\pm v_n)=a\pm b$; $\lim(u_nv_n)=ab$; $\lim\dfrac{u_n}{v_n}=\dfrac ab$ $(b\ne0)$
+Nếu $u_n\ge0$ và $\lim u_n=a$ thì $\lim\sqrt{u_n}=\sqrt a$
+## Luyện tập 1
+@bai nhom 60 Giới hạn cơ bản
+? Dãy số nào có giới hạn bằng 0?
+A. $u_n=2^n$
+B. $u_n=n$
+*C. $u_n=\left(\dfrac23\right)^n$
+D. $u_n=(-1)^n$
+! $\left|\dfrac23\right|<1$.
+? $\lim\left(5+\dfrac3n\right)$ bằng bao nhiêu?
+= 5
+! $\lim\dfrac3n=0$.
+# 2. Tính giới hạn
+## Ví dụ 1. Chia cho lũy thừa cao nhất
+Tính: a) $\lim\dfrac{2n^2+3n-1}{n^2+4}$;
+b) $\lim\dfrac{3^n+2\cdot5^n}{5^n-1}$.
+[giai]
+Lời giải
+a) Chia cả tử và mẫu cho $n^2$:
+\lim\dfrac{2n^2+3n-1}{n^2+4} = \lim\dfrac{2+\frac3n-\frac{1}{n^2}}{1+\frac{4}{n^2}}=2
+b) Chia cả tử và mẫu cho $5^n$:
+\lim\dfrac{3^n+2\cdot5^n}{5^n-1} = \lim\dfrac{\left(\frac35\right)^n+2}{1-\left(\frac15\right)^n}=2
+## Luyện tập 2
+@bai canhan 90 Tính giới hạn dãy số
+? $\lim\dfrac{6n-1}{2n+5}$ bằng
+*A. $3$
+B. $-\dfrac15$
+C. $6$
+D. $0$
+! Chia cho $n$: $\dfrac62=3$.
+% abs((6e9-1)/(2e9+5)-3)<1e-6
+? $\lim\dfrac{n+2}{n^2+1}$ bằng bao nhiêu?
+= 0
+! Bậc tử nhỏ hơn bậc mẫu.
+? $\lim\dfrac{\sqrt{4n^2+n}}{n+1}$ bằng bao nhiêu?
+= 2
+! $\dfrac{\sqrt{4+\frac1n}}{1+\frac1n}\to2$.
+% abs(sqrt(4e16+1e8)/(1e8+1)-2)<1e-6
+# 3. Tổng của cấp số nhân lùi vô hạn
+## Trả lời Zénon
+Các chặng đường: $\dfrac12;\dfrac14;\dfrac18;\ldots$ là cấp số nhân có $q=\dfrac12$.
+[hoi]
+Tổng $n$ chặng đầu $S_n=1-\left(\dfrac12\right)^n$ tiến tới số nào?
+[nho]
+Cấp số nhân vô hạn có $|q|<1$ gọi là cấp số nhân lùi vô hạn, tổng của nó là $S=\dfrac{u_1}{1-q}$.
+[text]
+$\dfrac12+\dfrac14+\dfrac18+\ldots=\dfrac{\frac12}{1-\frac12}=1$: người đi bộ vẫn tới nơi.
+## Ví dụ 2. Số thập phân vô hạn tuần hoàn
+Viết $0{,}(27)=0{,}272727\ldots$ dưới dạng phân số.
+[giai]
+Lời giải
+0{,}(27) = \dfrac{27}{100}+\dfrac{27}{100^2}+\dfrac{27}{100^3}+\ldots
+Đây là tổng cấp số nhân lùi vô hạn với $u_1=\dfrac{27}{100}$, $q=\dfrac{1}{100}$:
+0{,}(27) = \dfrac{0{,}27}{1-0{,}01}=\dfrac{27}{99}=\dfrac{3}{11}
+## Luyện tập tổng vô hạn
+@bai nhom 90 Tổng cấp số nhân lùi vô hạn
+? Tổng $1+\dfrac13+\dfrac19+\ldots$ bằng bao nhiêu (số thập phân)?
+= 1,5
+! $\dfrac{1}{1-\frac13}=\dfrac32$.
+% F(1)/(1-F(1,3))==F(3,2)
+? $0{,}(4)$ bằng phân số nào?
+A. $\dfrac{4}{10}$
+B. $\dfrac{4}{11}$
+*C. $\dfrac49$
+D. $\dfrac{2}{5}$
+! $\dfrac{0{,}4}{1-0{,}1}=\dfrac49$.
+% F(4,10)/(1-F(1,10))==F(4,9)
+# 4. Giới hạn vô cực
+## Giới hạn vô cực
+[nho]
+$\lim n^k=+\infty$ ($k$ nguyên dương); $\ \lim q^n=+\infty$ $(q>1)$
+$\lim u_n=a$, $\lim v_n=\pm\infty$ thì $\lim\dfrac{u_n}{v_n}=0$
+$\lim u_n=a>0$, $\lim v_n=0$ và $v_n>0$ thì $\lim\dfrac{u_n}{v_n}=+\infty$
+$\lim u_n=+\infty$, $\lim v_n=a>0$ thì $\lim u_nv_n=+\infty$
+[text]
+Ví dụ: $\lim(n^2-5n)=\lim n^2\left(1-\dfrac5n\right)=+\infty$.
+## Luyện tập 3
+@bai nhom 90 Tổng vô hạn, giới hạn vô cực
+? Tổng $4+2+1+\dfrac12+\ldots$ bằng bao nhiêu?
+= 8
+! $\dfrac{4}{1-\frac12}=8$.
+% 4/(1-.5)==8
+? $\lim(3n-n^2)$ bằng
+A. $+\infty$
+*B. $-\infty$
+C. $0$
+D. $3$
+! $n^2\left(\dfrac3n-1\right)\to-\infty$.
+# Bài tập trọng tâm
+## Bài tập trọng tâm
+@bai canhan 120 Bài tập trọng tâm
+? $\lim\dfrac{1-2n^3}{n^3+n}$ bằng
+A. $1$
+B. $0$
+C. $2$
+*D. $-2$
+! Chia cho $n^3$.
+% abs((1-2*1e15)/(1e15+1e5)+2)<1e-6
+? Xét các khẳng định:
++ $\lim\dfrac{(-1)^n}{n}=0$
+- $\lim(-1)^n=1$
++ $\lim\dfrac{2^n}{3^n}=0$
+- $\lim\dfrac{n^2}{n+1}=1$
+! $(-1)^n$ không có giới hạn; $\dfrac{n^2}{n+1}\to+\infty$.
+? $\lim\left(\sqrt{n^2+6n}-n\right)$ bằng bao nhiêu?
+= 3
+! Nhân liên hợp: $\dfrac{6n}{\sqrt{n^2+6n}+n}\to\dfrac62=3$.
+% abs(6/(sqrt(1+6e-7)+1)-3)<1e-5
+? Số $0{,}(5)$ viết thành phân số tối giản $\dfrac ab$. Tính $a+b$.
+= 14
+! $\dfrac{0{,}5}{1-0{,}1}=\dfrac59$.
+% 5+9==14 and F(5,10)/(1-F(1,10))==F(5,9)
+## AI NHANH HƠN
+@dua nhom 30 Ai nhanh hơn: giới hạn dãy số
+? $\lim\dfrac{7}{n}$ bằng
+A. $7$
+*B. $0$
+C. $+\infty$
+D. $1$
+! Tử là hằng số, mẫu dần tới vô cực.
+? $\lim\dfrac{n}{n+1}$ bằng
+*A. $1$
+B. $0$
+C. $+\infty$
+D. $\dfrac12$
+! $\dfrac{1}{1+\frac1n}\to1$.
+? $\lim\left(\dfrac54\right)^n$ bằng
+A. $0$
+B. $1$
+C. $\dfrac54$
+*D. $+\infty$
+! $\dfrac54>1$.
+# Vận dụng
+## Quả bóng nảy mãi
+Thả bóng từ độ cao 10 m, mỗi lần nảy lên cao bằng $\dfrac34$ độ cao trước. Tính tổng quãng đường bóng đi được cho đến khi dừng hẳn.
+[giai]
+Lời giải
+Lần rơi đầu: 10 m. Mỗi lần nảy gồm một lượt lên và một lượt xuống bằng nhau.
+Độ cao các lần nảy: $7{,}5$; $7{,}5\cdot\dfrac34$; … là cấp số nhân lùi vô hạn.
+S = 10+2\cdot\dfrac{7{,}5}{1-\frac34}=10+60=70
+Bóng đi được tổng cộng 70 m.
+# Tổng kết
+## Ghi nhớ và dặn dò
+[nho]
+$\lim\dfrac{1}{n^k}=0$
+$\lim q^n=0$ khi $|q|<1$
+Phân thức: chia cho lũy thừa cao nhất của $n$ ở mẫu; có mũ: chia cho cơ số lớn nhất
+$S=\dfrac{u_1}{1-q}$ với $|q|<1$
+Dạng $\sqrt A-B$: nhân lượng liên hợp
+[text]
+Về nhà: làm bài tập SGK.
+=== 16
+# Khởi động
+## Bảng số không có f(1)
+Xét $f(x)=\dfrac{x^2-1}{x-1}$. Tại $x=1$ hàm số không xác định.
+@bang $x$ | 0,9 | 0,99 | 0,999 | 1 | 1,001 | 1,01 | 1,1 ; $f(x)$ | 1,9 | 1,99 | 1,999 | không có | 2,001 | 2,01 | 2,1
+[hoi]
+Khi $x$ rất gần 1 thì $f(x)$ gần số nào?
+> Nhấn mạnh: giới hạn nói về các giá trị gần x = 1, không cần f(1).
+# 1. Giới hạn hữu hạn tại một điểm
+## Định nghĩa
+@do {"x":[-3,5],"y":[-2,6],"f":["(x^2-1)/(x-1)"]}
+[nho]
+$\lim\limits_{x\to x_0}f(x)=L$ nếu với mọi dãy $(x_n)$, $x_n\ne x_0$ và $x_n\to x_0$, ta có $f(x_n)\to L$.
+Tổng, hiệu, tích, thương (mẫu khác 0), căn: tính như giới hạn dãy số
+$\lim\limits_{x\to x_0}c=c$; $\ \lim\limits_{x\to x_0}x^n=x_0^n$
+[text]
+Hàm đa thức: thay số trực tiếp, $\lim\limits_{x\to2}(x^2+3x)=10$.
+## Ví dụ 1. Dạng 0/0
+Tính: a) $\lim\limits_{x\to2}\dfrac{x^2-5x+6}{x-2}$;
+b) $\lim\limits_{x\to0}\dfrac{\sqrt{x+4}-2}{x}$.
+[giai]
+Lời giải
+a) Phân tích tử thành nhân tử:
+\lim\limits_{x\to2}\dfrac{(x-2)(x-3)}{x-2} = \lim\limits_{x\to2}(x-3)=-1
+b) Nhân lượng liên hợp:
+\lim\limits_{x\to0}\dfrac{(x+4)-4}{x(\sqrt{x+4}+2)} = \lim\limits_{x\to0}\dfrac{1}{\sqrt{x+4}+2}=\dfrac14
+## Luyện tập 1
+@bai nhom 120 Giới hạn tại một điểm
+? $\lim\limits_{x\to-1}(2x^2-x+1)$ bằng
+A. $2$
+B. $0$
+*C. $4$
+D. $-2$
+! $2+1+1=4$.
+% 2+1+1==4
+? $\lim\limits_{x\to3}\dfrac{x^2-9}{x-3}$ bằng bao nhiêu?
+= 6
+! $\lim\limits_{x\to3}(x+3)=6$.
+% 3+3==6
+? $\lim\limits_{x\to1}\dfrac{\sqrt{x+3}-2}{x-1}$ bằng bao nhiêu (số thập phân)?
+= 0,25
+! $\dfrac{1}{\sqrt{x+3}+2}\to\dfrac14$.
+% abs((sqrt(4.000001)-2)/0.000001-.25)<1e-4
+# 2. Giới hạn một bên
+## Đi từ bên trái, đi từ bên phải
+@do {"x":[-4,6],"y":[-2,6],"f":[{"expr":"x+1","to":1,"openTo":true},{"expr":"4-x","from":1}]}
+Hàm số bằng $x+1$ khi $x<1$ và bằng $4-x$ khi $x\ge1$.
+[hoi]
+$x$ dần tới 1 từ bên trái thì $f(x)$ gần số nào? Từ bên phải?
+[nho]
+Bên trái: $\lim\limits_{x\to x_0^-}f(x)$; bên phải: $\lim\limits_{x\to x_0^+}f(x)$
+$\lim\limits_{x\to x_0}f(x)=L$ khi và chỉ khi hai giới hạn một bên cùng bằng $L$
+## Ví dụ 2. Có giới hạn hay không?
+Cho $f(x)$ như hình trước: $f(x)=x+1$ nếu $x<1$; $f(x)=4-x$ nếu $x\ge1$. Có tồn tại $\lim\limits_{x\to1}f(x)$ không?
+[giai]
+Lời giải
+\lim\limits_{x\to1^-}f(x) = \lim\limits_{x\to1^-}(x+1)=2
+\lim\limits_{x\to1^+}f(x) = \lim\limits_{x\to1^+}(4-x)=3
+Hai giới hạn một bên khác nhau nên không tồn tại $\lim\limits_{x\to1}f(x)$.
+## Luyện tập giới hạn một bên
+@bai nhom 90 Trái và phải
+Cho $f(x)=2x+1$ khi $x\le1$ và $f(x)=x^2-3$ khi $x>1$.
+? $\lim\limits_{x\to1^-}f(x)$ bằng bao nhiêu?
+= 3
+! $2\cdot1+1=3$.
+% 2+1==3
+? $\lim\limits_{x\to1^+}f(x)$ bằng bao nhiêu?
+= -2
+! $1-3=-2$, khác giới hạn trái nên không tồn tại $\lim\limits_{x\to1}f(x)$.
+% 1-3==-2
+# 3. Giới hạn tại vô cực
+## Đi mãi về bên phải
+@do {"x":[-10,14],"y":[-6,10],"f":["(2x+1)/(x-1)","2"]}
+[nho]
+$\lim\limits_{x\to\pm\infty}c=c$
+$\lim\limits_{x\to\pm\infty}\dfrac{c}{x^k}=0$ ($k$ nguyên dương)
+Cách tính: chia cả tử và mẫu cho lũy thừa cao nhất của $x$
+Khi $x\to-\infty$: $\sqrt{x^2}=|x|=-x$
+## Ví dụ 3. Cẩn thận với âm vô cực
+Tính: a) $\lim\limits_{x\to+\infty}\dfrac{2x+1}{x-1}$;
+b) $\lim\limits_{x\to-\infty}\dfrac{\sqrt{x^2+2}}{x-1}$.
+[giai]
+Lời giải
+a) $\lim\limits_{x\to+\infty}\dfrac{2+\frac1x}{1-\frac1x}=2$
+b) Vì $x<0$ nên $\sqrt{x^2+2}=-x\sqrt{1+\dfrac{2}{x^2}}$.
+\lim\limits_{x\to-\infty}\dfrac{-x\sqrt{1+\frac{2}{x^2}}}{x\left(1-\frac1x\right)} = -1
+## Luyện tập 2
+@bai canhan 120 Một bên và vô cực
+? $\lim\limits_{x\to+\infty}\dfrac{3x^2-x}{x^2+2}$ bằng bao nhiêu?
+= 3
+! Chia cho $x^2$.
+% abs((3e16-1e8)/(1e16+2)-3)<1e-6
+? $\lim\limits_{x\to-\infty}\dfrac{\sqrt{4x^2+1}}{x}$ bằng
+A. $2$
+B. $4$
+*C. $-2$
+D. $-\infty$
+! $\dfrac{-x\sqrt{4+\frac{1}{x^2}}}{x}\to-2$.
+% abs(sqrt(4e12+1)/(-1e6)+2)<1e-6
+? Cho $f(x)=\dfrac{|x|}{x}$. $\lim\limits_{x\to0^-}f(x)$ bằng bao nhiêu?
+= -1
+! Khi $x<0$: $\dfrac{-x}{x}=-1$.
+# 4. Giới hạn vô cực
+## Giới hạn vô cực
+@do {"x":[-4,6],"y":[-8,8],"f":["1/(x-1)"]}
+[nho]
+$\lim\limits_{x\to a^+}\dfrac{1}{x-a}=+\infty$
+$\lim\limits_{x\to a^-}\dfrac{1}{x-a}=-\infty$
+$\lim\limits_{x\to+\infty}x^k=+\infty$
+$\lim\limits_{x\to-\infty}x^k=+\infty$ ($k$ chẵn), $=-\infty$ ($k$ lẻ)
+Thương có mẫu dần tới 0, tử dần tới $L\ne0$: ra $\pm\infty$, xét dấu của tử và mẫu
+## Ví dụ 4. Xét dấu để kết luận
+Tính $\lim\limits_{x\to2^+}\dfrac{x-5}{x-2}$ và $\lim\limits_{x\to2^-}\dfrac{x-5}{x-2}$.
+[giai]
+Lời giải
+Khi $x\to2$, tử dần tới $-3<0$, mẫu dần tới 0.
+Với $x\to2^+$: $x-2>0$ nên giới hạn bằng $-\infty$.
+Với $x\to2^-$: $x-2<0$ nên giới hạn bằng $+\infty$.
+## Luyện tập giới hạn vô cực
+@bai nhom 90 Dương hay âm vô cực?
+? $\lim\limits_{x\to1^-}\dfrac{x+2}{x-1}$ bằng
+A. $+\infty$
+*B. $-\infty$
+C. $3$
+D. $0$
+! Tử dần tới $3>0$, mẫu âm và dần tới 0.
+% (.999999+2)/(.999999-1)<-1000
+? $\lim\limits_{x\to-\infty}(x^4-2x)$ bằng
+*A. $+\infty$
+B. $-\infty$
+C. $0$
+D. $1$
+! $x^4\left(1-\dfrac{2}{x^3}\right)$, số mũ chẵn.
+# Bài tập trọng tâm
+## Bài tập trọng tâm
+@bai canhan 120 Bài tập trọng tâm
+? $\lim\limits_{x\to1}\dfrac{x^2+x-2}{x-1}$ bằng
+A. $0$
+*B. $3$
+C. $2$
+D. $+\infty$
+! $\dfrac{(x-1)(x+2)}{x-1}=x+2\to3$.
+% 1+2==3
+? Cho $f(x)=x^2$ khi $x\le2$ và $f(x)=mx-2$ khi $x>2$. Tìm $m$ để tồn tại $\lim\limits_{x\to2}f(x)$.
+= 3
+! $4=2m-2\Leftrightarrow m=3$.
+% 2*3-2==4
+? Xét các khẳng định:
++ $\lim\limits_{x\to0}\dfrac{x^2}{x}=0$
+- $\lim\limits_{x\to0^-}\dfrac1x=+\infty$
++ $\lim\limits_{x\to-\infty}x^3=-\infty$
++ $\lim\limits_{x\to+\infty}\dfrac{x+1}{x^2}=0$
+! $\lim\limits_{x\to0^-}\dfrac1x=-\infty$.
+? $\lim\limits_{x\to+\infty}\left(\sqrt{x^2+4x}-x\right)$ bằng bao nhiêu?
+= 2
+! $\dfrac{4x}{\sqrt{x^2+4x}+x}\to\dfrac42=2$.
+% abs(4/(sqrt(1+4e-8)+1)-2)<1e-6
+## AI NHANH HƠN
+@dua nhom 30 Ai nhanh hơn: giới hạn hàm số
+? $\lim\limits_{x\to2}(3x-1)$ bằng
+*A. $5$
+B. $6$
+C. $3$
+D. $2$
+! Thay $x=2$.
+% 3*2-1==5
+? $\lim\limits_{x\to+\infty}\dfrac{5}{x}$ bằng
+A. $5$
+B. $+\infty$
+C. $1$
+*D. $0$
+! Tử không đổi, mẫu tiến tới vô cực.
+? $\lim\limits_{x\to3^+}\dfrac{1}{x-3}$ bằng
+A. $-\infty$
+*B. $+\infty$
+C. $0$
+D. $1$
+! $x-3>0$ và dần tới 0.
+# Vận dụng
+## Chi phí trung bình
+Xưởng in tốn 20 triệu đồng tiền máy và 15 nghìn đồng cho mỗi quyển sách. In $x$ quyển thì chi phí trung bình mỗi quyển là $C(x)=\dfrac{20000+15x}{x}$ (nghìn đồng). Tính $\lim\limits_{x\to+\infty}C(x)$ và nêu ý nghĩa.
+[giai]
+Lời giải
+\lim\limits_{x\to+\infty}C(x) = \lim\limits_{x\to+\infty}\left(\dfrac{20000}{x}+15\right)=15
+In càng nhiều thì giá trung bình mỗi quyển càng gần 15 nghìn đồng, nhưng luôn cao hơn 15 nghìn đồng.
+# Tổng kết
+## Ghi nhớ và dặn dò
+@bang Dạng | Cách làm ; Thay được số | Thay trực tiếp ; $\frac00$ | Phân tích nhân tử hoặc nhân liên hợp ; $\frac{\infty}{\infty}$ | Chia cho lũy thừa cao nhất ; $\frac{L}{0}$, $L\ne0$ | Xét dấu, kết quả $\pm\infty$ ; Hai công thức | Tính hai giới hạn một bên
+[text]
+Về nhà: làm bài tập SGK.
+=== 17
+# Khởi động
+## Đường liền và đường đứt
+@do {"x":[-4,6],"y":[-2,6],"f":[{"expr":"x+1","to":1,"openTo":true},{"expr":"4-x","from":1}]}
+[hoi]
+Dùng bút vẽ đồ thị này, có chỗ nào phải nhấc bút không?
+Nhiệt độ trong ngày và giá vé giữ xe theo giờ: đồ thị nào liền, đồ thị nào đứt đoạn?
+> Nhiệt độ thay đổi liên tục; giá vé nhảy bậc.
+# 1. Hàm số liên tục tại một điểm
+## Định nghĩa
+[nho]
+$f(x)$ xác định trên khoảng $(a;b)$ chứa $x_0$. $f$ liên tục tại $x_0$ nếu $\lim\limits_{x\to x_0}f(x)=f(x_0)$.
+Không liên tục tại $x_0$: gọi là gián đoạn tại $x_0$
+[text]
+Kiểm tra ba điều: có $f(x_0)$; có giới hạn tại $x_0$; hai số đó bằng nhau.
+## Ví dụ 1. Xét tính liên tục
+Xét tính liên tục tại $x=2$ của $f(x)=\dfrac{x^2-4}{x-2}$ khi $x\ne2$ và $f(2)=4$.
+[giai]
+Lời giải
+Ta có $f(2)=4$.
+\lim\limits_{x\to2}f(x) = \lim\limits_{x\to2}\dfrac{(x-2)(x+2)}{x-2}=\lim\limits_{x\to2}(x+2)=4
+Vì $\lim\limits_{x\to2}f(x)=f(2)$ nên hàm số liên tục tại $x=2$.
+## Luyện tập 1
+@bai nhom 120 Liên tục tại một điểm
+? Hàm số nào gián đoạn tại $x=1$?
+A. $y=x^2+1$
+B. $y=\sin x$
+*C. $y=\dfrac{x}{x-1}$
+D. $y=\sqrt{x+3}$
+! Hàm số không xác định tại $x=1$.
+? Cho $f(x)=\dfrac{x^2-x}{x-1}$ khi $x\ne1$ và $f(1)=m$. Tìm $m$ để $f$ liên tục tại $x=1$.
+= 1
+! $\lim\limits_{x\to1}x=1$.
+? Cho $f(x)=2x+a$ khi $x<3$ và $f(x)=x^2$ khi $x\ge3$. Tìm $a$ để $f$ liên tục tại $x=3$.
+= 3
+! $6+a=9$.
+% 2*3+3==9
+# 2. Hàm số liên tục trên một khoảng
+## Liên tục trên khoảng, trên đoạn
+@do {"x":[-5,5],"y":[-4,4],"f":["x^3-3x"]}
+[nho]
+Trên khoảng $(a;b)$: liên tục tại mọi điểm của khoảng
+Trên đoạn $[a;b]$: liên tục trên $(a;b)$, $\lim\limits_{x\to a^+}f(x)=f(a)$, $\lim\limits_{x\to b^-}f(x)=f(b)$
+Đồ thị của hàm số liên tục trên một khoảng là đường liền
+Đa thức, $\sin x$, $\cos x$ liên tục trên $\mathbb R$; phân thức, $\tan x$, $\cot x$, $\sqrt x$ liên tục trên từng khoảng xác định
+# 3. Tính chất và ứng dụng
+## Đi từ âm sang dương
+@do {"x":[-3,4],"y":[-5,6],"f":["x^3-2x-2"]}
+Đồ thị là đường liền, đi từ dưới trục hoành lên trên trục hoành.
+[hoi]
+Đồ thị có buộc phải cắt trục hoành không?
+[nho]
+$f$ liên tục trên $[a;b]$ và $f(a)\cdot f(b)<0$ thì có ít nhất một $c\in(a;b)$ sao cho $f(c)=0$
+[text]
+Tổng, hiệu, tích của hai hàm liên tục tại $x_0$ thì liên tục tại $x_0$; thương cần mẫu khác 0 tại $x_0$.
+## Ví dụ 2. Chứng minh phương trình có nghiệm
+Chứng minh phương trình $x^3-2x-2=0$ có nghiệm trong khoảng $(1;2)$.
+[giai]
+Lời giải
+Xét $f(x)=x^3-2x-2$, là hàm đa thức nên liên tục trên $\mathbb R$, do đó liên tục trên $[1;2]$.
+f(1) = -3
+f(2) = 2
+$f(1)\cdot f(2)=-6<0$ nên phương trình có ít nhất một nghiệm thuộc $(1;2)$.
+## Luyện tập 2
+@bai canhan 120 Phương trình có nghiệm
+? Phương trình $x^3+x-3=0$ chắc chắn có nghiệm trong khoảng nào?
+A. $(-1;0)$
+B. $(0;1)$
+*C. $(1;2)$
+D. $(2;3)$
+! $f(1)=-1$, $f(2)=7$.
+% (1+1-3)*(8+2-3)<0
+? Xét $f(x)=x^2-4x+1$:
++ $f$ liên tục trên $\mathbb R$
++ $f(0)\cdot f(1)<0$
++ Phương trình $f(x)=0$ có nghiệm thuộc $(0;1)$
+- $f(1)\cdot f(3)<0$ nên có nghiệm thuộc $(1;3)$
+! $f(0)=1$, $f(1)=-2$, $f(3)=-2$.
+% 1*(1-4+1)<0 and (1-4+1)*(9-12+1)>0
+# Bài tập trọng tâm
+## Bài tập trọng tâm
+@bai canhan 120 Bài tập trọng tâm
+? Hàm số $y=\dfrac{x+1}{x^2-4}$ liên tục trên khoảng nào?
+A. $(-3;0)$
+*B. $(-2;2)$
+C. $(0;3)$
+D. $\mathbb R$
+! Hàm số không xác định tại $x=\pm2$.
+? Cho $f(x)=\dfrac{\sqrt{x+1}-1}{x}$ khi $x>0$ và $f(x)=2x+m$ khi $x\le0$. Tìm $m$ để $f$ liên tục tại $x=0$ (số thập phân).
+= 0,5
+! $\lim\limits_{x\to0^+}\dfrac{1}{\sqrt{x+1}+1}=\dfrac12$.
+% abs((sqrt(1.0000001)-1)/1e-7-.5)<1e-5
+? Khẳng định nào sai?
+*A. Nếu $f(a)\cdot f(b)<0$ thì phương trình $f(x)=0$ luôn có nghiệm thuộc $(a;b)$
+B. Hàm đa thức liên tục trên $\mathbb R$
+C. Hàm $y=\sin x$ liên tục trên $\mathbb R$
+D. Đồ thị của hàm số liên tục trên $(a;b)$ là đường liền trên khoảng đó
+! Thiếu điều kiện $f$ liên tục trên $[a;b]$. Ví dụ $f(x)=\dfrac1x$ trên $[-1;1]$.
+? Hàm số $y=\dfrac{1}{x^2-5x+6}$ gián đoạn tại bao nhiêu điểm?
+= 2
+! Tại $x=2$ và $x=3$.
+% 4-10+6==0 and 9-15+6==0
+# Vận dụng
+## Giá cước gửi xe
+Bãi xe thu: 5 nghìn đồng nếu gửi không quá 2 giờ; mỗi giờ tiếp theo thêm 2 nghìn đồng, chưa đủ một giờ tính tròn một giờ. Gọi $P(t)$ là số tiền khi gửi $t$ giờ. $P(t)$ có liên tục tại $t=2$, $t=3$ không? Điều đó có ý nghĩa gì với người gửi?
+[giai]
+Lời giải
+Khi $0<t\le2$: $P(t)=5$. Khi $2<t\le3$: $P(t)=7$. Khi $3<t\le4$: $P(t)=9$.
+Tại $t=2$: giới hạn trái bằng 5, giới hạn phải bằng 7 nên $P$ gián đoạn. Tại $t=3$ cũng vậy.
+Ý nghĩa: chỉ trễ một phút qua mốc giờ, số tiền đã nhảy thêm 2 nghìn đồng.
+# Tổng kết
+## Ghi nhớ và dặn dò
+[nho]
+Liên tục tại $x_0$: $\lim\limits_{x\to x_0}f(x)=f(x_0)$
+Hàm cho bởi hai công thức: so sánh giới hạn trái, giới hạn phải và $f(x_0)$
+Chứng minh có nghiệm: hàm liên tục trên $[a;b]$ và $f(a)f(b)<0$
+[text]
+Về nhà: làm bài tập SGK và bài tập cuối chương V.

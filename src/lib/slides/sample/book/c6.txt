@@ -1,0 +1,588 @@
+=== 18
+# Khởi động
+## Gấp giấy lên Mặt Trăng
+Tờ giấy dày 0,1 mm. Mỗi lần gấp đôi, độ dày tăng gấp đôi.
+[hoi]
+Gấp 10 lần thì dày bao nhiêu? Nếu gấp được 42 lần thì dày cỡ nào: tòa nhà, ngọn núi hay hơn?
+Độ dày sau $n$ lần gấp viết bằng công thức nào?
+> 10 lần: khoảng 10 cm. 42 lần: 0,1 mm · 2^42 ≈ 440 000 km, hơn khoảng cách tới Mặt Trăng (384 000 km).
+# 1. Lũy thừa với số mũ nguyên
+## Nhắc lại và mở rộng
+[nho]
+$a^n=a\cdot a\cdots a$ ($n$ thừa số, $n$ nguyên dương)
+$a^0=1$
+$a^{-n}=\dfrac{1}{a^n}$ với $a\ne0$
+[hoi]
+Xét dãy $8;4;2;1;\dfrac12;\dfrac14$: mỗi bước chia 2. Vì sao $2^0=1$ và $2^{-1}=\dfrac12$ là hợp lí?
+## Ví dụ 1. Kí hiệu khoa học
+Khối lượng Trái Đất khoảng $5{,}98\cdot10^{24}$ kg, khối lượng Mặt Trăng khoảng $7{,}35\cdot10^{22}$ kg. Trái Đất nặng gấp mấy lần Mặt Trăng?
+[giai]
+Lời giải
+\dfrac{5{,}98\cdot10^{24}}{7{,}35\cdot10^{22}} = \dfrac{5{,}98}{7{,}35}\cdot10^2\approx81{,}4
+Trái Đất nặng gấp khoảng 81 lần Mặt Trăng.
+## Luyện tập số mũ nguyên
+@bai nhom 60 Số mũ nguyên
+? $\left(\dfrac23\right)^{-2}$ bằng bao nhiêu (số thập phân)?
+= 2,25
+! $\left(\dfrac32\right)^2=\dfrac94$.
+% F(2,3)**-2==F(9,4)
+? Số $0{,}00032$ viết dạng kí hiệu khoa học là
+A. $32\cdot10^{-5}$
+B. $3{,}2\cdot10^{-3}$
+C. $3{,}2\cdot10^{4}$
+*D. $3{,}2\cdot10^{-4}$
+! Dời dấu phẩy 4 hàng.
+% abs(3.2e-4-0.00032)<1e-12
+# 2. Căn bậc n và số mũ hữu tỉ
+## Căn bậc n
+[nho]
+$b$ là căn bậc $n$ của $a$ khi $b^n=a$ ($n\ge2$)
+$n$ lẻ: mỗi số thực $a$ có đúng một căn bậc $n$, kí hiệu $\sqrt[n]{a}$
+$n$ chẵn: $a>0$ có hai căn bậc $n$ là $\sqrt[n]a$ và $-\sqrt[n]a$; $a<0$ không có
+$\sqrt[n]{a^n}=a$ khi $n$ lẻ, $=|a|$ khi $n$ chẵn
+## Số mũ hữu tỉ, số mũ thực
+[hoi]
+Muốn $\left(a^{\frac12}\right)^2=a$ thì $a^{\frac12}$ phải là số nào?
+[nho]
+$a>0$: $\ a^{\frac mn}=\sqrt[n]{a^m}$ ($m$ nguyên, $n$ nguyên dương)
+Số mũ vô tỉ: $a^\alpha=\lim a^{r_n}$ với $(r_n)$ là dãy số hữu tỉ dần tới $\alpha$
+[text]
+Ví dụ: $8^{\frac23}=\sqrt[3]{8^2}=4$; $\ 3^{\sqrt2}\approx4{,}73$ (bấm máy).
+## Luyện tập 1
+@bai nhom 90 Căn và lũy thừa
+? $27^{\frac23}$ bằng bao nhiêu?
+= 9
+! $\sqrt[3]{27^2}=9$.
+% round(27**(2/3),9)==9
+? $16^{-\frac34}$ bằng
+A. $8$
+B. $-8$
+C. $-\dfrac18$
+*D. $\dfrac18$
+! $\dfrac{1}{\left(\sqrt[4]{16}\right)^3}=\dfrac18$.
+% abs(16**(-.75)-1/8)<1e-9
+? $\sqrt[4]{(-3)^4}$ bằng
+A. $-3$
+*B. $3$
+C. $\pm3$
+D. $9$
+! $|-3|=3$.
+% ((-3)**4)**.25==3
+# 3. Tính chất
+## Quy tắc tính
+[nho]
+Với $a,b>0$ và $\alpha,\beta$ là số thực:
+$a^\alpha\cdot a^\beta=a^{\alpha+\beta}$
+$\dfrac{a^\alpha}{a^\beta}=a^{\alpha-\beta}$
+$(a^\alpha)^\beta=a^{\alpha\beta}$
+$(ab)^\alpha=a^\alpha b^\alpha$
+$\left(\dfrac ab\right)^\alpha=\dfrac{a^\alpha}{b^\alpha}$
+$a>1$: $a^\alpha>a^\beta\Leftrightarrow\alpha>\beta$; $\ $ $0<a<1$: $a^\alpha>a^\beta\Leftrightarrow\alpha<\beta$
+## Ví dụ 2. Rút gọn và so sánh
+a) Rút gọn $A=\dfrac{a^{\frac13}\cdot\sqrt a}{a^{-\frac16}}$ $(a>0)$. b) So sánh $0{,}3^{\sqrt2}$ và $0{,}3^{1{,}4}$.
+[giai]
+Lời giải
+A = a^{\frac13+\frac12+\frac16}=a
+b) $\sqrt2\approx1{,}414>1{,}4$ và cơ số $0{,}3<1$ nên $0{,}3^{\sqrt2}<0{,}3^{1{,}4}$.
+## Luyện tập 2
+@bai canhan 90 Quy tắc lũy thừa
+? Rút gọn $a^{\sqrt2}\cdot\left(\dfrac1a\right)^{\sqrt2-1}$ $(a>0)$ được
+*A. $a$
+B. $1$
+C. $a^{2\sqrt2-1}$
+D. $a^{-1}$
+! Số mũ: $\sqrt2-(\sqrt2-1)=1$.
+% abs(3**sqrt(2)*(1/3)**(sqrt(2)-1)-3)<1e-9
+? $\dfrac{2^{5}\cdot4^{-1}}{8^{\frac13}}$ bằng bao nhiêu?
+= 4
+! $2^{5-2-1}=4$.
+% 32/4/2==4
+? Khẳng định nào đúng?
+A. $2^{-3}>2^{-2}$
+B. $0{,}5^{3}>0{,}5^{2}$
+*C. $0{,}5^{-3}>0{,}5^{-2}$
+D. $3^{\sqrt2}<3^{1{,}4}$
+! $0{,}5<1$ và $-3<-2$.
+% .5**-3>.5**-2
+# Bài tập trọng tâm
+## Bài tập trọng tâm
+@bai canhan 120 Bài tập trọng tâm
+? Viết $\sqrt[3]{a^2}\cdot\sqrt a$ $(a>0)$ dưới dạng lũy thừa
+A. $a^{\frac13}$
+*B. $a^{\frac76}$
+C. $a$
+D. $a^{\frac56}$
+! $\dfrac23+\dfrac12=\dfrac76$.
+% F(2,3)+F(1,2)==F(7,6)
+? Xét các khẳng định (với $a>0$):
++ $a^{\frac12}=\sqrt a$
+- $(a^2)^3=a^5$
++ $a^{-2}=\dfrac{1}{a^2}$
+- $\sqrt[3]{-8}$ không tồn tại
+! $(a^2)^3=a^6$; $\sqrt[3]{-8}=-2$.
+? Biết $3^x=5$. Tính $9^x$.
+= 25
+! $9^x=(3^x)^2$.
+% 5**2==25
+? Gửi 200 triệu đồng, lãi suất 6%/năm, lãi kép theo năm. Sau 5 năm có bao nhiêu triệu đồng (làm tròn đến hàng đơn vị)?
+= 268
+! $200\cdot1{,}06^5\approx267{,}6$.
+% round(200*1.06**5)==268
+# Vận dụng
+## Lãi kép theo kì hạn
+Gửi $P$ đồng, lãi suất $r$ mỗi năm, một năm tính lãi $n$ lần thì sau $t$ năm có $A=P\left(1+\dfrac rn\right)^{nt}$. Bác Năm gửi 100 triệu đồng, lãi 6%/năm, tính lãi theo tháng. Sau 2 năm được bao nhiêu, hơn cách tính lãi theo năm bao nhiêu?
+[giai]
+Lời giải
+Theo tháng:
+A = 100\left(1+\dfrac{0{,}06}{12}\right)^{24}\approx112{,}716
+Theo năm:
+B = 100\cdot1{,}06^2=112{,}36
+Tính lãi theo tháng được nhiều hơn khoảng 0,36 triệu đồng.
+# Tổng kết
+## Ghi nhớ và dặn dò
+[nho]
+$a^{\frac mn}=\sqrt[n]{a^m}$
+$a^{-n}=\dfrac{1}{a^n}$
+Nhân thì cộng số mũ, chia thì trừ, lũy thừa của lũy thừa thì nhân
+So sánh: cơ số lớn hơn 1 giữ chiều, nhỏ hơn 1 đổi chiều
+[text]
+Về nhà: làm bài tập SGK. Câu hỏi cho bài sau: $2$ mũ bao nhiêu thì bằng $10$?
+=== 19
+# Khởi động
+## Tiền gấp đôi sau bao nhiêu năm?
+Gửi tiền với lãi suất 7%/năm, lãi kép. Sau $n$ năm số tiền gấp $1{,}07^n$ lần.
+[hoi]
+Muốn gấp đôi thì $1{,}07^n=2$. Làm sao tìm $n$?
+Thử $n=10$, $n=11$. Có phép tính nào cho ngay số mũ không?
+> 1,07^10 ≈ 1,967; 1,07^11 ≈ 2,105. Phép tìm số mũ chính là lôgarit.
+# 1. Khái niệm lôgarit
+## Lôgarit là số mũ
+[nho]
+$a>0$, $a\ne1$, $M>0$. Số $\alpha$ để $a^\alpha=M$ gọi là lôgarit cơ số $a$ của $M$: $\ \alpha=\log_aM\Leftrightarrow a^\alpha=M$
+$\log_a1=0$; $\ \log_aa=1$; $\ a^{\log_aM}=M$; $\ \log_aa^\alpha=\alpha$
+[text]
+Đọc $\log_28$ là “2 mũ mấy thì bằng 8?”, trả lời: 3.
+## Luyện tập 1
+@bai nhom 60 Mũ mấy thì bằng?
+? $\log_381$ bằng bao nhiêu?
+= 4
+! $3^4=81$.
+% 3**4==81
+? $\log_2\dfrac18$ bằng
+A. $3$
+B. $\dfrac13$
+*C. $-3$
+D. $-\dfrac13$
+! $2^{-3}=\dfrac18$.
+% 2**-3==1/8
+? $5^{\log_57}$ bằng bao nhiêu?
+= 7
+! $a^{\log_aM}=M$.
+# 2. Tính chất
+## Biến nhân thành cộng
+@bang $x$ | 1 | 2 | 3 | 4 | 5 | 6 | 7 ; $2^x$ | 2 | 4 | 8 | 16 | 32 | 64 | 128
+Muốn tính $4\cdot32$: cộng hai số ở hàng trên $2+5=7$, nhìn xuống hàng dưới được 128.
+[nho]
+Với $M,N>0$: $\ \log_a(MN)=\log_aM+\log_aN$
+$\log_a\dfrac MN=\log_aM-\log_aN$
+$\log_aM^\alpha=\alpha\log_aM$
+## Lôgarit giúp đi biển
+@video AGCUm_jWtt4
+Bốn trăm năm trước chưa có máy tính, người đi biển phải nhân chia những số rất dài để định vị. Bảng lôgarit đổi phép nhân thành phép cộng.
+> Video TED-Ed khoảng 4 phút, tiếng Anh; có thể chỉ chiếu một đoạn hoặc bỏ qua nếu thiếu thời gian.
+## Ví dụ 1. Tính giá trị biểu thức
+Tính $A=\log_612+\log_63$ và $B=\log_354-\log_32$.
+[giai]
+Lời giải
+A = \log_6(12\cdot3)=\log_636=2
+B = \log_3\dfrac{54}{2}=\log_327=3
+## Đổi cơ số
+[nho]
+$\log_aM=\dfrac{\log_bM}{\log_ba}$ $(b>0,\ b\ne1)$
+$\log_ab=\dfrac{1}{\log_ba}$ $(b\ne1)$
+$\log_{a^\alpha}M=\dfrac1\alpha\log_aM$ $(\alpha\ne0)$
+[text]
+Trả lời câu hỏi khởi động: $n=\log_{1{,}07}2=\dfrac{\log2}{\log1{,}07}\approx10{,}24$. Vậy gần 11 năm tiền mới gấp đôi.
+## Luyện tập 2
+@bai canhan 120 Tính chất của lôgarit
+? $\log_220-\log_25$ bằng bao nhiêu?
+= 2
+! $\log_24=2$.
+% abs(log2(20)-log2(5)-2)<1e-9
+? Cho $\log_ab=3$. Tính $\log_a(a^2b)$.
+= 5
+! $2+3=5$.
+% 2+3==5
+? Cho $\log_23=a$. Biểu diễn $\log_818$ theo $a$:
+A. $\dfrac{1+a}{3}$
+*B. $\dfrac{1+2a}{3}$
+C. $\dfrac{2+a}{3}$
+D. $3+2a$
+! $\dfrac13\log_2(2\cdot3^2)=\dfrac{1+2a}{3}$.
+% abs(log(18,8)-(1+2*log2(3))/3)<1e-9
+# 3. Lôgarit thập phân, lôgarit tự nhiên
+## Lôgarit thập phân và lôgarit tự nhiên
+[nho]
+$\log M$ (hoặc $\lg M$): lôgarit cơ số 10
+$\ln M$: lôgarit cơ số $e\approx2{,}71828$, với $e=\lim\left(1+\dfrac1n\right)^n$
+[text]
+Độ pH: $\text{pH}=-\log[\text H^+]$. Lãi kép liên tục: $A=Pe^{rt}$.
+## Ví dụ 2. Độ pH
+Nước chanh có $[\text H^+]=0{,}01$ mol/L, nước mưa có $[\text H^+]\approx2{,}5\cdot10^{-6}$ mol/L. Tính độ pH của mỗi loại. Loại nào chua hơn?
+[giai]
+Lời giải
+Nước chanh: $\text{pH}=-\log0{,}01=2$.
+Nước mưa: $\text{pH}=-\log(2{,}5\cdot10^{-6})=6-\log2{,}5\approx5{,}6$.
+Nước chanh có pH nhỏ hơn nên chua hơn.
+## Luyện tập lôgarit thập phân
+@bai nhom 60 Thực tế với lôgarit
+? Dung dịch có $[\text H^+]=10^{-9}$ mol/L. Độ pH bằng bao nhiêu?
+= 9
+! $-\log10^{-9}=9$.
+% -log10(1e-9)==9
+? $\ln\dfrac1e$ bằng
+A. $1$
+B. $e$
+*C. $-1$
+D. $0$
+! $\ln e^{-1}=-1$.
+% log(1/e)==-1
+# Bài tập trọng tâm
+## Bài tập trọng tâm
+@bai canhan 120 Bài tập trọng tâm
+? Với $M,N>0$, khẳng định nào sai?
+A. $\log_a(MN)=\log_aM+\log_aN$
+B. $\log_aM^2=2\log_aM$
+C. $\log_a\dfrac1N=-\log_aN$
+*D. $\log_a(M+N)=\log_aM+\log_aN$
+! Lôgarit của tổng không tách được.
+? Xét các khẳng định:
++ $\log1000=3$
++ $\ln e^2=2$
+- $\log_2(-4)=-2$
+- $\log_{\frac12}8=3$
+! Số âm không có lôgarit; $\log_{\frac12}8=-3$.
+% round(log(8,.5))==-3
+? $\log_23\cdot\log_32$ bằng bao nhiêu?
+= 1
+! $\log_ab\cdot\log_ba=1$.
+% abs(log2(3)*log(2,3)-1)<1e-9
+? Biết $\log2\approx0{,}301$. Số $2^{100}$ có bao nhiêu chữ số?
+= 31
+! $\log2^{100}\approx30{,}1$ nên có 31 chữ số.
+% len(str(2**100))==31
+## AI NHANH HƠN
+@dua nhom 30 Ai nhanh hơn: lôgarit
+? $\log_525$ bằng
+A. $5$
+*B. $2$
+C. $\dfrac12$
+D. $20$
+! $5^2=25$.
+? $\log_42$ bằng
+A. $2$
+B. $-2$
+*C. $\dfrac12$
+D. $4$
+! $4^{\frac12}=2$.
+% log(2,4)==.5
+? $\log5+\log2$ bằng
+*A. $1$
+B. $\log7$
+C. $7$
+D. $10$
+! $\log10=1$.
+# Vận dụng
+## Động đất
+Độ lớn $M$ của trận động đất tính theo năng lượng $E$ (jun): $\log E=4{,}8+1{,}5M$. Trận động đất 7 độ có năng lượng gấp bao nhiêu lần trận 5 độ?
+[giai]
+Lời giải
+\log E_7-\log E_5 = 1{,}5\cdot(7-5)=3
+\dfrac{E_7}{E_5} = 10^3=1000
+Hơn nhau 2 độ nhưng năng lượng gấp 1000 lần.
+# Tổng kết
+## Ghi nhớ và dặn dò
+[nho]
+$\log_aM=\alpha\Leftrightarrow a^\alpha=M$ $(0<a\ne1,\ M>0)$
+Nhân thành cộng, chia thành trừ, số mũ đưa ra trước
+Đổi cơ số: $\log_aM=\dfrac{\log_bM}{\log_ba}$
+Không có công thức cho $\log_a(M+N)$
+[text]
+Về nhà: làm bài tập SGK.
+=== 20
+# Khởi động
+## Hai đồ thị soi gương
+@do {"x":[-5,7],"y":[-4,6],"f":["2^x","ln(x)/ln(2)","x"]}
+Đồ thị $y=2^x$, $y=\log_2x$ và đường thẳng $y=x$.
+[hoi]
+Hai đường cong có quan hệ gì với đường thẳng $y=x$?
+Điểm $(3;8)$ thuộc $y=2^x$ thì điểm nào thuộc $y=\log_2x$?
+# 1. Hàm số mũ
+## Hàm số mũ
+@do {"x":[-5,5],"y":[-1,8],"f":["a^x"],"p":[{"name":"a","min":0.2,"max":4,"value":2}]}
+Kéo $a$ qua các giá trị lớn hơn 1 và nhỏ hơn 1.
+[nho]
+$y=a^x$ $(0<a\ne1)$: $D=\mathbb R$, tập giá trị $(0;+\infty)$, liên tục trên $\mathbb R$
+$a>1$: đồng biến; $\ 0<a<1$: nghịch biến
+Đồ thị đi qua $(0;1)$ và $(1;a)$, luôn nằm phía trên trục hoành
+## Luyện tập 1
+@bai nhom 60 Hàm số mũ
+? Hàm số nào nghịch biến trên $\mathbb R$?
+A. $y=3^x$
+B. $y=e^x$
+*C. $y=\left(\dfrac12\right)^x$
+D. $y=\left(\sqrt2\right)^x$
+! Cơ số $\dfrac12<1$.
+? Đồ thị $y=a^x$ đi qua $(2;9)$. Tìm $a$.
+= 3
+! $a^2=9$, $a>0$.
+% 3**2==9
+# 2. Hàm số lôgarit
+## Hàm số lôgarit
+@do {"x":[-1,9],"y":[-4,4],"f":["ln(x)/ln(2)","ln(x)/ln(0.5)"]}
+[nho]
+$y=\log_ax$ $(0<a\ne1)$: $D=(0;+\infty)$, tập giá trị $\mathbb R$, liên tục trên $(0;+\infty)$
+$a>1$: đồng biến; $\ 0<a<1$: nghịch biến
+Đồ thị đi qua $(1;0)$ và $(a;1)$, luôn nằm bên phải trục tung
+Đồ thị $y=a^x$ và $y=\log_ax$ đối xứng nhau qua đường thẳng $y=x$
+## Ví dụ 1. Tìm tập xác định
+Tìm tập xác định của: a) $y=\log_2(3-x)$; $\ $ b) $y=\ln(x^2-4)$.
+[giai]
+Lời giải
+a) Điều kiện $3-x>0\Leftrightarrow x<3$. Vậy $D=(-\infty;3)$.
+b) Điều kiện $x^2-4>0\Leftrightarrow x<-2$ hoặc $x>2$.
+Vậy $D=(-\infty;-2)\cup(2;+\infty)$.
+## Luyện tập 2
+@bai canhan 90 Hàm số lôgarit
+? Tập xác định của $y=\log_3(2x-6)$ là
+A. $[3;+\infty)$
+*B. $(3;+\infty)$
+C. $(-\infty;3)$
+D. $\mathbb R\setminus\{3\}$
+! $2x-6>0$.
+? Có bao nhiêu số nguyên thuộc tập xác định của $y=\log(4-x^2)$?
+= 3
+! $-2<x<2$: $-1;0;1$.
+% len([x for x in range(-9,9) if 4-x*x>0])==3
+? Khẳng định nào đúng?
+*A. $\log_{0{,}5}3>\log_{0{,}5}5$
+B. $\log_23>\log_25$
+C. $\ln2>\ln3$
+D. $\log_{0{,}1}2<\log_{0{,}1}7$
+! Cơ số nhỏ hơn 1 thì hàm nghịch biến.
+% log(3,.5)>log(5,.5)
+# 3. Đọc đồ thị
+## Ví dụ 2. So sánh cơ số
+@do {"x":[-4,4],"y":[-1,7],"f":["3^x","1.5^x","0.4^x"]}
+Ba đồ thị $y=a^x$, $y=b^x$, $y=c^x$ như hình (xanh dương, đỏ, xanh lá). So sánh $a,b,c$.
+[giai]
+Lời giải
+Đường xanh lá đi xuống nên $0<c<1$. Hai đường còn lại đi lên nên $a>1$, $b>1$.
+Kẻ đường thẳng $x=1$: giao điểm có tung độ lần lượt là $a,b,c$.
+Đường xanh dương cao nhất tại $x=1$ nên $a>b>1>c$.
+## Luyện tập đọc đồ thị
+@do {"x":[-1,8],"y":[-4,4],"f":["ln(x)/ln(2)","ln(x)/ln(5)","ln(x)/ln(0.4)"],"legend":false}
+Xanh dương: $y=\log_ax$; đỏ: $y=\log_bx$; xanh lá: $y=\log_cx$.
+@bai nhom 90 Đọc đồ thị lôgarit
+? Cơ số nào nhỏ hơn 1?
+A. $a$
+B. $b$
+*C. $c$
+D. Không có
+! Đồ thị xanh lá đi xuống.
+? Kẻ đường thẳng $y=1$. So sánh nào đúng?
+*A. $c<1<a<b$
+B. $c<1<b<a$
+C. $a<b<c$
+D. $b<a<1<c$
+! Tại $y=1$ hoành độ là cơ số: xanh dương gặp trước, đỏ gặp sau.
+% 0.4<1<2<5
+# Bài tập trọng tâm
+## Bài tập trọng tâm
+@bai canhan 120 Bài tập trọng tâm
+? Đồ thị hàm số $y=\log_ax$ luôn đi qua điểm nào?
+A. $(0;1)$
+B. $(1;1)$
+*C. $(1;0)$
+D. $(0;0)$
+! $\log_a1=0$.
+? Xét hàm số $y=\left(\dfrac13\right)^x$:
++ Tập xác định là $\mathbb R$
+- Đồng biến trên $\mathbb R$
++ Đồ thị đi qua $(-1;3)$
++ Đồ thị không cắt trục hoành
+! $\left(\dfrac13\right)^{-1}=3$.
+% (1/3)**-1==3
+? Hàm số $y=\log_2(x^2-2x+m)$ xác định với mọi $x$ khi $m>k$. Tìm số $k$.
+= 1
+! $\Delta'=1-m<0\Leftrightarrow m>1$.
+? Dân số tăng theo $N=N_0e^{0{,}012t}$ ($t$ tính bằng năm). Sau 20 năm dân số tăng bao nhiêu phần trăm (làm tròn đến hàng đơn vị)?
+= 27
+! $e^{0{,}24}\approx1{,}271$.
+% round((exp(.24)-1)*100)==27
+# Vận dụng
+## Cốc cà phê nguội dần
+Cà phê $95^\circ$C đặt trong phòng $25^\circ$C, sau $t$ phút có nhiệt độ $T=25+70e^{-0{,}05t}$. Sau 10 phút cà phê bao nhiêu độ? Sau bao lâu còn $60^\circ$C?
+[giai]
+Lời giải
+T(10) = 25+70e^{-0{,}5}\approx67{,}5
+Muốn $T=60$:
+e^{-0{,}05t} = \dfrac{35}{70}=\dfrac12
+t = \dfrac{\ln2}{0{,}05}\approx13{,}9
+Sau 10 phút còn khoảng $67{,}5^\circ$C; khoảng 14 phút thì còn $60^\circ$C.
+# Tổng kết
+## Ghi nhớ và dặn dò
+@bang | $y=a^x$ | $y=\log_ax$ ; Tập xác định | $\mathbb R$ | $(0;+\infty)$ ; Tập giá trị | $(0;+\infty)$ | $\mathbb R$ ; $a>1$ | đồng biến | đồng biến ; $0<a<1$ | nghịch biến | nghịch biến ; Đi qua | $(0;1)$ | $(1;0)$
+[text]
+Về nhà: làm bài tập SGK, vẽ đồ thị $y=3^x$ và $y=\log_3x$ trên cùng hệ trục.
+=== 21
+# Khởi động
+## Bao giờ đủ tiền mua xe?
+Anh Minh gửi 300 triệu đồng, lãi suất 6,5%/năm, lãi kép theo năm. Anh cần 400 triệu đồng để mua xe.
+[hoi]
+Sau ít nhất bao nhiêu năm anh đủ tiền? Viết điều kiện của $n$.
+Ẩn số nằm ở đâu trong điều kiện này?
+> 300·1,065^n ≥ 400. Ẩn nằm ở số mũ. Giải ở phần Vận dụng.
+# 1. Phương trình mũ
+## Phương trình mũ
+@do {"x":[-4,5],"y":[-3,8],"f":["2^x","m"],"p":[{"name":"m","min":-2,"max":7,"value":4}]}
+Kéo $m$: khi nào đường thẳng $y=m$ cắt đồ thị $y=2^x$?
+[nho]
+$a^x=b$ $(0<a\ne1)$: $\ b>0$ có nghiệm duy nhất $x=\log_ab$; $\ b\le0$ vô nghiệm
+$a^{u(x)}=a^{v(x)}\Leftrightarrow u(x)=v(x)$
+## Ví dụ 1. Giải phương trình mũ
+Giải: a) $2^{x+1}=16$; $\ $ b) $3^{2x-1}=5$; $\ $ c) $4^x-3\cdot2^x+2=0$.
+[giai]
+Lời giải
+a) $2^{x+1}=2^4\Leftrightarrow x+1=4\Leftrightarrow x=3$
+b) $2x-1=\log_35\Leftrightarrow x=\dfrac{1+\log_35}{2}$
+c) Đặt $t=2^x>0$: $t^2-3t+2=0\Leftrightarrow t=1$ hoặc $t=2$
+Với $t=1$: $x=0$. Với $t=2$: $x=1$. Vậy $S=\{0;1\}$.
+## Luyện tập 1
+@bai nhom 120 Phương trình mũ
+? Nghiệm của phương trình $5^{x-2}=25$ là
+A. $x=3$
+B. $x=2$
+C. $x=7$
+*D. $x=4$
+! $x-2=2$.
+% 5**(4-2)==25
+? Tìm nghiệm của $2^{3x}=\dfrac{1}{64}$.
+= -2
+! $3x=-6$.
+% 2**(-6)==1/64
+? Tổng các nghiệm của $9^x-4\cdot3^x+3=0$ bằng bao nhiêu?
+= 1
+! $3^x=1$ hoặc $3^x=3$: $x=0$, $x=1$.
+% 1-4+3==0 and 9-12+3==0
+# 2. Phương trình lôgarit
+## Phương trình lôgarit
+[nho]
+$\log_ax=b\Leftrightarrow x=a^b$
+$\log_au(x)=\log_av(x)\Leftrightarrow u(x)=v(x)$ và $u(x)>0$
+Luôn đặt điều kiện cho biểu thức trong lôgarit trước khi biến đổi
+## Ví dụ 2. Đừng quên điều kiện
+Giải phương trình $\log_2x+\log_2(x-2)=3$.
+[giai]
+Lời giải
+Điều kiện: $x>0$ và $x-2>0$, tức $x>2$.
+$\log_2[x(x-2)]=3\Leftrightarrow x^2-2x=8$
+$\Leftrightarrow x=4$ hoặc $x=-2$
+Đối chiếu điều kiện: loại $x=-2$. Vậy $x=4$.
+## Luyện tập 2
+@bai canhan 120 Phương trình lôgarit
+? Nghiệm của $\log_3(x+1)=2$ là bao nhiêu?
+= 8
+! $x+1=9$.
+% 3**2-1==8
+? Phương trình $\log(x^2-3x)=\log(x-3)$ có bao nhiêu nghiệm?
+*A. $0$
+B. $1$
+C. $2$
+D. $3$
+! $x^2-4x+3=0$: $x=1$, $x=3$, cả hai đều không thỏa mãn $x-3>0$.
+% 1-3<=0 and 3-3<=0
+? Tìm nghiệm của $\log_2(x+3)=1+\log_2x$.
+= 3
+! $x+3=2x$.
+% log2(6)==1+log2(3)
+# 3. Bất phương trình mũ
+## Nhìn đồ thị để nhớ chiều
+@do {"x":[-4,5],"y":[-1,8],"f":["2^x","0.5^x","4"]}
+[nho]
+$a^x>b$ với $b\le0$: tập nghiệm $\mathbb R$
+$b>0$, $a>1$: $\ a^x>b\Leftrightarrow x>\log_ab$ (giữ chiều)
+$b>0$, $0<a<1$: $\ a^x>b\Leftrightarrow x<\log_ab$ (đổi chiều)
+# 4. Bất phương trình lôgarit
+## Bất phương trình lôgarit
+[nho]
+$a>1$: $\ \log_ax>b\Leftrightarrow x>a^b$
+$0<a<1$: $\ \log_ax>b\Leftrightarrow0<x<a^b$
+## Ví dụ 3. Giải bất phương trình
+Giải: a) $\left(\dfrac13\right)^x\ge9$;
+b) $\log_{0{,}5}(x-1)>-2$.
+[giai]
+Lời giải
+a) $\left(\dfrac13\right)^x\ge\left(\dfrac13\right)^{-2}\Leftrightarrow x\le-2$ (cơ số nhỏ hơn 1, đổi chiều)
+b) Điều kiện $x>1$. Cơ số $0{,}5<1$ nên:
+$x-1<0{,}5^{-2}=4\Leftrightarrow x<5$
+Kết hợp điều kiện: $1<x<5$.
+## Luyện tập 3
+@bai nhom 120 Bất phương trình
+? Tập nghiệm của $2^x<8$ là
+A. $(0;3)$
+*B. $(-\infty;3)$
+C. $(3;+\infty)$
+D. $(-\infty;3]$
+! $2^x<2^3\Leftrightarrow x<3$.
+? Bất phương trình $\log_2(x-1)\le3$ có bao nhiêu nghiệm nguyên?
+= 8
+! $1<x\le9$: từ 2 đến 9.
+% len([x for x in range(2,50) if log2(x-1)<=3])==8
+? Tập nghiệm của $\log_{\frac13}x>1$ là
+A. $\left(\dfrac13;+\infty\right)$
+B. $\left(-\infty;\dfrac13\right)$
+*C. $\left(0;\dfrac13\right)$
+D. $(0;3)$
+! Đổi chiều và nhớ $x>0$.
+% log(.1,1/3)>1
+# Bài tập trọng tâm
+## Bài tập trọng tâm
+@bai canhan 120 Bài tập trọng tâm
+? Phương trình $3^x=-9$ có bao nhiêu nghiệm?
+*A. $0$
+B. $1$
+C. $2$
+D. Vô số
+! $3^x>0$ với mọi $x$.
+? Xét bất phương trình $\log_{0{,}2}(2x-1)\ge\log_{0{,}2}5$:
++ Điều kiện là $x>\dfrac12$
+- Tương đương với $2x-1\ge5$
++ $x=2$ là một nghiệm
++ Tập nghiệm là $\left(\dfrac12;3\right]$
+! Cơ số nhỏ hơn 1: $0<2x-1\le5$.
+% log(3,.2)>=log(5,.2)
+? Tìm nghiệm của $4^{x}=8^{x-1}$.
+= 3
+! $2x=3x-3$.
+% 4**3==8**2
+? Bất phương trình $3^{x^2-2x}<27$ có bao nhiêu nghiệm nguyên?
+= 3
+! $x^2-2x-3<0\Leftrightarrow-1<x<3$: $0;1;2$.
+% len([x for x in range(-9,9) if x*x-2*x<3])==3
+# Vận dụng
+## Trở lại bài toán mua xe
+Tìm số năm ít nhất để $300\cdot1{,}065^n\ge400$. Nếu lãi suất chỉ 5%/năm thì phải đợi thêm mấy năm?
+[giai]
+Lời giải
+$1{,}065^n\ge\dfrac43\Leftrightarrow n\ge\log_{1{,}065}\dfrac43\approx4{,}57$
+Cần ít nhất 5 năm.
+Với 5%: $n\ge\log_{1{,}05}\dfrac43\approx5{,}90$, cần 6 năm, tức đợi thêm 1 năm.
+# Tổng kết
+## Ghi nhớ và dặn dò
+[nho]
+Phương trình mũ: cùng cơ số, đặt ẩn phụ $t=a^x>0$, hoặc lấy lôgarit
+Phương trình lôgarit: điều kiện trước, đối chiếu sau
+Bất phương trình: cơ số lớn hơn 1 giữ chiều, nhỏ hơn 1 đổi chiều
+[text]
+Về nhà: làm bài tập SGK và bài tập cuối chương VI.

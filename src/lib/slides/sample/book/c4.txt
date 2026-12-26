@@ -1,0 +1,713 @@
+=== 10
+# Khởi động
+## Vì sao kiềng ba chân luôn vững?
+Bàn bốn chân hay bị cập kênh, còn kiềng ba chân hoặc giá đỡ máy ảnh ba chân thì đặt đâu cũng đứng vững.
+[hoi]
+Điều gì về ba điểm và bốn điểm trong không gian giải thích chuyện này?
+> Cho học sinh thử đặt quyển vở lên ba đầu bút rồi bốn đầu bút. Chốt: qua ba điểm không thẳng hàng có đúng một mặt phẳng.
+# 1. Các tính chất thừa nhận
+## Điểm, đường thẳng, mặt phẳng
+@3d line-plane-contained
+[nho]
+Qua hai điểm phân biệt có đúng một đường thẳng.
+Qua ba điểm không thẳng hàng có đúng một mặt phẳng.
+Đường thẳng có hai điểm phân biệt thuộc $(P)$ thì nằm trong $(P)$.
+Tồn tại bốn điểm không cùng thuộc một mặt phẳng.
+Hai mặt phẳng phân biệt có điểm chung thì có đường thẳng chung đi qua điểm đó (giao tuyến).
+> Xoay mô hình để học sinh thấy đường thẳng không rời khỏi mặt phẳng.
+## Cách xác định một mặt phẳng
+[nho]
+Ba điểm không thẳng hàng $A,B,C$: mặt phẳng $(ABC)$
+Một đường thẳng $d$ và một điểm $A\notin d$: mặt phẳng $(A,d)$
+Hai đường thẳng cắt nhau $a,b$: mặt phẳng $(a,b)$
+[text]
+Khi vẽ hình biểu diễn: đường nhìn thấy vẽ nét liền, đường bị che vẽ nét đứt; song song vẽ song song.
+## Luyện tập 1
+@3d tu-dien
+@bai nhom 60 Điểm và mặt phẳng
+? Trong hình tứ diện $ABCD$, điểm $D$ có thuộc mặt phẳng $(ABC)$ không?
+A. Có
+*B. Không
+C. Chỉ khi nhìn từ trên xuống
+D. Chỉ khi $D$ nằm trên hình vẽ tam giác $ABC$
+! Bốn đỉnh của tứ diện không đồng phẳng.
+? Tứ diện $ABCD$ có bao nhiêu mặt?
+= 4
+! $(ABC)$, $(ABD)$, $(ACD)$, $(BCD)$.
+# 2. Giao tuyến của hai mặt phẳng
+## Tìm giao tuyến thế nào?
+@3d giao-tuyen-sac-sbd
+Hai mặt phẳng $(SAC)$ và $(SBD)$ đều chứa $S$. Muốn có giao tuyến, cần thêm một điểm chung nữa.
+[hoi]
+Điểm nào vừa thuộc $AC$, vừa thuộc $BD$?
+[nho]
+Cách tìm giao tuyến: tìm hai điểm chung phân biệt của hai mặt phẳng.
+> Xoay để học sinh nhìn dọc theo SO, hai mặt phẳng trông như hai đường cắt nhau.
+## Ví dụ 1. Giao tuyến trong hình chóp
+@3d chop-tu-giac {"points":[{"kind":"meet","name":"O","a":"A","b":"C","c":"B","d":"D"}],"segments":[{"from":"A","to":"C"},{"from":"B","to":"D"},{"from":"S","to":"O","tone":"accent"}]}
+Cho hình chóp $S.ABCD$ có đáy là hình bình hành. Tìm giao tuyến của $(SAC)$ và $(SBD)$.
+[giai]
+Lời giải
+Điểm $S$ thuộc cả hai mặt phẳng. (1)
+Gọi $O$ là giao điểm của $AC$ và $BD$.
+$O\in AC\subset(SAC)$, $O\in BD\subset(SBD)$. (2)
+Từ (1) và (2): $(SAC)\cap(SBD)=SO$.
+## Luyện tập 2
+@3d chop-tu-giac {"points":[{"kind":"mid","name":"M","a":"S","b":"C"}],"segments":[{"from":"B","to":"M","tone":"accent"},{"from":"A","to":"M","tone":"accent"}]}
+$M$ là trung điểm của $SC$.
+@bai nhom 120 Giao tuyến
+? Giao tuyến của $(ABM)$ và $(SBC)$ là
+A. $AM$
+B. $SC$
+*C. $BM$
+D. $BC$
+! $B$ và $M$ là hai điểm chung ($M\in SC\subset(SBC)$).
+? Giao tuyến của $(SAB)$ và $(ABCD)$ là
+*A. $AB$
+B. $SA$
+C. $CD$
+D. $SB$
+! Hai điểm chung là $A$ và $B$.
+# 3. Giao điểm của đường thẳng và mặt phẳng
+## Đường thẳng xuyên qua mặt phẳng
+@3d giao-diem-mn-day
+Đường thẳng $MN$ cắt mặt phẳng $(ABCD)$ ở đâu?
+[nho]
+Cách tìm giao điểm của $d$ và $(P)$: tìm trong $(P)$ một đường thẳng $a$ cắt $d$. Giao điểm của $d$ và $a$ là điểm cần tìm.
+Chưa thấy $a$: chọn mặt phẳng $(Q)$ chứa $d$, tìm giao tuyến $a$ của $(P)$ và $(Q)$.
+## Ví dụ 2. Giao điểm và ba điểm thẳng hàng
+@3d tu-dien {"points":[{"kind":"mid","name":"M","a":"A","b":"B"},{"kind":"ratio","name":"N","a":"A","b":"C","t":0.75},{"kind":"meet","name":"I","a":"M","b":"N","c":"B","d":"C"}],"segments":[{"from":"M","to":"I","tone":"accent"},{"from":"C","to":"I"}]}
+Tứ diện $ABCD$, $M$ là trung điểm $AB$, $N$ thuộc $AC$ với $AN=\dfrac34AC$. Tìm giao điểm của $MN$ và $(BCD)$.
+[giai]
+Lời giải
+Trong $(ABC)$: $\dfrac{AM}{AB}\ne\dfrac{AN}{AC}$ nên $MN$ cắt $BC$ tại $I$.
+$I\in BC\subset(BCD)$ nên $I\in(BCD)$.
+Vậy $I$ là giao điểm của $MN$ và $(BCD)$.
+## Luyện tập giao điểm
+@3d chop-tu-giac {"points":[{"kind":"mid","name":"M","a":"S","b":"A"},{"kind":"meet","name":"O","a":"A","b":"C","c":"B","d":"D"}],"segments":[{"from":"C","to":"M","tone":"accent"},{"from":"A","to":"C"},{"from":"B","to":"D"},{"from":"S","to":"O","tone":"second"}]}
+Đáy $ABCD$ là hình bình hành tâm $O$, $M$ là trung điểm của $SA$.
+@bai nhom 120 Giao điểm của đường và mặt
+? Giao điểm của $CM$ và $(SBD)$ nằm trên đường thẳng nào?
+A. $SB$
+*B. $SO$
+C. $BD$
+D. $SD$
+! $CM\subset(SAC)$ và $(SAC)\cap(SBD)=SO$.
+? Giao điểm $I$ của $CM$ và $SO$ là trọng tâm của tam giác nào?
+*A. $SAC$
+B. $SBD$
+C. $SAB$
+D. $ABC$
+! $CM$, $SO$ là hai trung tuyến của tam giác $SAC$.
+# 4. Hình chóp và hình tứ diện
+## Hình chóp, hình tứ diện
+@3d chop-tu-giac
+[nho]
+Hình chóp $S.A_1A_2\ldots A_n$: đỉnh $S$, mặt đáy là đa giác, các mặt bên là tam giác chung đỉnh $S$
+Tứ diện $ABCD$: bốn mặt đều là tam giác
+Tứ diện đều: bốn mặt là các tam giác đều
+[hoi]
+Hình chóp tứ giác có bao nhiêu mặt, bao nhiêu cạnh?
+# Bài tập trọng tâm
+## Bài tập trọng tâm
+@bai canhan 120 Bài tập trọng tâm
+? Mệnh đề nào sai?
+A. Qua hai điểm phân biệt có đúng một đường thẳng
+*B. Qua ba điểm bất kì có đúng một mặt phẳng
+C. Hai mặt phẳng phân biệt có điểm chung thì có một đường thẳng chung
+D. Hai đường thẳng cắt nhau xác định một mặt phẳng
+! Ba điểm phải không thẳng hàng.
+? Hình chóp $S.ABCD$ có $AB$ cắt $CD$ tại $E$. Giao tuyến của $(SAB)$ và $(SCD)$ là
+A. $SA$
+B. $AD$
+C. $SO$ với $O=AC\cap BD$
+*D. $SE$
+! $S$ và $E$ là hai điểm chung.
+? Hình chóp tứ giác $S.ABCD$. Xét các khẳng định:
++ Có 5 mặt
++ Có 8 cạnh
+- $S\in(ABCD)$
++ $(SAB)\cap(SBC)=SB$
+! 4 mặt bên và 1 đáy; 4 cạnh bên và 4 cạnh đáy.
+% 4+1==5 and 4+4==8
+? Có bao nhiêu mặt phẳng đi qua 3 trong 4 đỉnh của một tứ diện?
+= 4
+! $C_4^3=4$.
+% comb(4,3)==4
+## AI NHANH HƠN
+@dua nhom 30 Ai nhanh hơn: điểm, đường, mặt
+? Hai mặt phẳng phân biệt có hai điểm chung $A,B$ thì giao tuyến của chúng là
+*A. đường thẳng $AB$
+B. đoạn thẳng $AB$
+C. điểm $A$
+D. trung điểm $AB$
+! Giao tuyến là một đường thẳng.
+? Số cạnh của hình tứ diện là
+A. $4$
+B. $5$
+*C. $6$
+D. $8$
+! 3 cạnh bên và 3 cạnh đáy.
+? Điều kiện để ba điểm xác định đúng một mặt phẳng là
+A. ba điểm thẳng hàng
+*B. ba điểm không thẳng hàng
+C. ba điểm cách đều nhau
+D. ba điểm phân biệt
+! Ba điểm phân biệt thẳng hàng thì có vô số mặt phẳng đi qua.
+# Vận dụng
+## Thước thợ nề
+Người thợ nề đặt thước thẳng theo nhiều hướng lên mặt tường vừa trát để kiểm tra tường có phẳng không. Giải thích cách làm đó.
+[giai]
+Lời giải
+Nếu tường phẳng thì thước chạm tường tại hai điểm phân biệt sẽ nằm trọn trên mặt tường.
+Nếu có khe hở giữa thước và tường, tức có điểm của thước không thuộc mặt tường, thì tường chưa phẳng.
+Phải đặt theo nhiều hướng vì một hướng chỉ kiểm tra được một đường thẳng.
+# Tổng kết
+## Ghi nhớ và dặn dò
+[nho]
+Giao tuyến của hai mặt phẳng: tìm hai điểm chung
+Giao điểm của $d$ và $(P)$: tìm đường thẳng $a\subset(P)$ cắt $d$
+Chứng minh ba điểm thẳng hàng: chúng cùng thuộc giao tuyến của hai mặt phẳng
+[text]
+Về nhà: làm bài tập SGK; làm mô hình tứ diện bằng que và đất nặn.
+=== 11
+# Khởi động
+## Hai con đường không gặp nhau
+Cầu vượt và con đường chạy bên dưới không bao giờ cắt nhau. Hai đường ray tàu hỏa cũng không cắt nhau.
+[hoi]
+Hai trường hợp đó có giống nhau không? Khác ở chỗ nào?
+> Đường ray cùng nằm trên một mặt phẳng; cầu vượt và đường dưới thì không có mặt phẳng nào chứa cả hai.
+# 1. Vị trí tương đối
+## Song song hay chéo nhau?
+@3d pair-skew
+[nho]
+Đồng phẳng: cắt nhau (một điểm chung), song song (không có điểm chung), trùng nhau
+Không đồng phẳng: chéo nhau
+[text]
+Hai đường thẳng không có điểm chung thì song song hoặc chéo nhau. Muốn kết luận song song phải chỉ ra chúng cùng nằm trong một mặt phẳng.
+> Xoay mô hình: có góc nhìn thấy hai đường như cắt nhau, đổi góc thì tách rời.
+## Ví dụ 1. Nhận biết trong hình lập phương
+@3d lap-phuong {"segments":[{"from":"A","to":"B","tone":"accent"},{"from":"D'","to":"C'","tone":"accent"},{"from":"C","to":"C'","tone":"second"}]}
+Hình lập phương $ABCD.A'B'C'D'$. Xét vị trí của $AB$ với: a) $D'C'$; b) $CC'$; c) $BC$.
+[giai]
+Lời giải
+a) $AB$ và $D'C'$ cùng song song với $DC$ nên $AB\ss D'C'$.
+b) $AB$ và $CC'$ không cùng thuộc mặt phẳng nào nên chéo nhau.
+c) $AB$ và $BC$ cắt nhau tại $B$.
+## Luyện tập 1
+@3d lap-phuong
+@bai nhom 60 Vị trí của hai đường thẳng
+? Đường thẳng $AA'$ và $BC$
+A. song song
+B. cắt nhau
+*C. chéo nhau
+D. trùng nhau
+! Không có mặt phẳng nào chứa cả hai đường.
+? Có bao nhiêu cạnh khác của hình lập phương song song với $AB$?
+= 3
+! $DC$, $A'B'$, $D'C'$.
+? Có bao nhiêu cạnh của hình lập phương chéo với $AB$?
+= 4
+! $CC'$, $DD'$, $A'D'$, $B'C'$.
+% 12-1-3-4==4
+# 2. Tính chất của hai đường thẳng song song
+## Tính chất
+[nho]
+Qua một điểm nằm ngoài đường thẳng có đúng một đường thẳng song song với đường thẳng đó.
+Hai đường thẳng phân biệt cùng song song với đường thẳng thứ ba thì song song với nhau.
+[text]
+Công cụ chứng minh song song: đường trung bình, định lí Thalès, hình bình hành, tính chất bắc cầu.
+## Ví dụ 2. Đường trung bình
+@3d duong-trung-binh-tu-dien
+Tứ diện $ABCD$, $M,N$ lần lượt là trung điểm của $AB,AC$. Chứng minh $MN\ss BC$. Nếu $P,Q$ là trung điểm của $DB,DC$ thì $MNQP$ là hình gì?
+[giai]
+Lời giải
+$MN$ là đường trung bình của tam giác $ABC$ nên $MN\ss BC$, $MN=\dfrac12BC$.
+$PQ$ là đường trung bình của tam giác $DBC$ nên $PQ\ss BC$, $PQ=\dfrac12BC$.
+Suy ra $MN\ss PQ$ và $MN=PQ$: $MNQP$ là hình bình hành.
+## Luyện tập 2
+@3d chop-tu-giac {"points":[{"kind":"mid","name":"M","a":"S","b":"A"},{"kind":"mid","name":"N","a":"S","b":"B"}],"segments":[{"from":"M","to":"N","tone":"accent"}]}
+Hình chóp $S.ABCD$ có đáy là hình bình hành; $M,N$ là trung điểm của $SA,SB$.
+@bai nhom 90 Chứng minh song song
+? Đường thẳng $MN$ song song với đường nào?
+A. $AD$
+B. $SC$
+C. $BD$
+*D. $CD$
+! $MN\ss AB$ và $AB\ss CD$.
+? Biết $AB=12$. Tính $MN$.
+= 6
+! $MN=\dfrac12AB$.
+% 12/2==6
+# 3. Ba mặt phẳng đôi một cắt nhau
+## Ba giao tuyến
+@3d giao-tuyen-song-song
+[nho]
+Ba mặt phẳng đôi một cắt nhau theo ba giao tuyến phân biệt thì ba giao tuyến đó đồng quy hoặc đôi một song song.
+Hệ quả: hai mặt phẳng phân biệt chứa hai đường thẳng song song thì giao tuyến (nếu có) song song với hai đường đó hoặc trùng với một trong hai.
+## Ví dụ 3. Giao tuyến qua phương song song
+@3d giao-tuyen-song-song
+Hình chóp $S.ABCD$ đáy là hình bình hành. Tìm giao tuyến của $(SAB)$ và $(SCD)$.
+[giai]
+Lời giải
+$S$ là một điểm chung của hai mặt phẳng.
+$AB\subset(SAB)$, $CD\subset(SCD)$ và $AB\ss CD$.
+Vậy giao tuyến là đường thẳng $d$ đi qua $S$ và song song với $AB$, $CD$.
+## Luyện tập giao tuyến
+@3d chop-tu-giac
+$S.ABCD$ có đáy là hình bình hành.
+@bai nhom 90 Giao tuyến song song
+? Giao tuyến của $(SAD)$ và $(SBC)$ là đường thẳng đi qua $S$ và song song với
+A. $AB$
+B. $BD$
+C. $AC$
+*D. $BC$
+! $AD\ss BC$.
+? Hai mặt phẳng chứa hai đường thẳng song song $a$, $b$ thì giao tuyến (nếu có) của chúng
+A. vuông góc với $a$
+*B. song song với $a$, $b$ hoặc trùng với một trong hai
+C. cắt $a$ và $b$
+D. chéo với $a$ và $b$
+! Hệ quả của định lí ba giao tuyến.
+# Bài tập trọng tâm
+## Bài tập trọng tâm
+@bai canhan 90 Bài tập trọng tâm
+? Mệnh đề nào đúng?
+A. Hai đường thẳng không có điểm chung thì song song
+B. Hai đường thẳng chéo nhau thì đồng phẳng
+*C. Hai đường thẳng song song thì đồng phẳng
+D. Hai đường thẳng không song song thì cắt nhau
+! Song song: cùng thuộc một mặt phẳng và không có điểm chung.
+? Hình chóp $S.ABCD$ đáy là hình bình hành. Giao tuyến của $(SAD)$ và $(SBC)$ song song với
+*A. $AD$
+B. $AB$
+C. $AC$
+D. $SD$
+! $AD\ss BC$.
+? Tứ diện $ABCD$, $G_1,G_2$ là trọng tâm của tam giác $ABC$, $ABD$. Xét các khẳng định:
++ $G_1G_2\ss CD$
++ $G_1G_2=\dfrac13CD$
+- $G_1G_2$ và $CD$ chéo nhau
++ $AB$ và $CD$ chéo nhau
+! Gọi $M$ là trung điểm $AB$: $\dfrac{MG_1}{MC}=\dfrac{MG_2}{MD}=\dfrac13$.
+? Tứ diện có tất cả các cạnh bằng 10. $M,N,P,Q$ là trung điểm của $AB,BC,CD,DA$. Chu vi tứ giác $MNPQ$ bằng bao nhiêu?
+= 20
+! Mỗi cạnh bằng nửa $AC$ hoặc $BD$, tức bằng 5.
+% 4*5==20
+# Vận dụng
+## Mái nhà
+Hai mái nhà là hai mặt phẳng cắt nhau theo nóc nhà. Hai mép mái (diềm mái) nằm ngang, song song với nhau. Vì sao nóc nhà song song với diềm mái?
+[giai]
+Lời giải
+Hai mái chứa hai đường thẳng song song là hai diềm mái.
+Theo hệ quả, giao tuyến của hai mái là nóc nhà song song với hai diềm mái.
+Vì vậy khi lợp, thợ chỉ cần căng dây theo diềm mái là có hướng của nóc.
+# Tổng kết
+## Ghi nhớ và dặn dò
+[nho]
+Không có điểm chung: song song (đồng phẳng) hoặc chéo nhau (không đồng phẳng)
+Chứng minh song song: đường trung bình, Thalès, hình bình hành, bắc cầu
+Tìm giao tuyến: một điểm chung và một phương song song
+[text]
+Về nhà: làm bài tập SGK; tìm ba cặp đường thẳng chéo nhau trong phòng học.
+=== 12
+# Khởi động
+## Xà ngang khung thành
+@3d goal
+Xà ngang của khung thành và mặt sân bóng.
+[hoi]
+Kéo dài xà ngang mãi, nó có chạm mặt sân không?
+Trên mặt sân có đường nào song song với xà ngang?
+> Vạch vôi giữa hai cột dọc song song với xà ngang: đây chính là dấu hiệu nhận biết sắp học.
+# 1. Vị trí tương đối
+## Ba vị trí của đường thẳng và mặt phẳng
+@3d line-plane-parallel
+[nho]
+$d$ và $(P)$ có vô số điểm chung: $d\subset(P)$
+$d$ và $(P)$ có đúng một điểm chung: $d$ cắt $(P)$
+$d$ và $(P)$ không có điểm chung: $d\ss(P)$
+## Luyện tập 1
+@3d lap-phuong
+@bai nhom 60 Đường thẳng và mặt phẳng
+? Vị trí của $A'B'$ và mặt phẳng $(ABCD)$ là
+A. cắt nhau
+*B. song song
+C. $A'B'$ nằm trong $(ABCD)$
+D. không xác định được
+! Hai đối tượng không có điểm chung.
+? Có bao nhiêu cạnh của hình lập phương song song với mặt phẳng $(ABCD)$?
+= 4
+! Bốn cạnh của đáy $A'B'C'D'$.
+# 2. Dấu hiệu nhận biết
+## Làm sao biết song song?
+Không thể kéo dài mãi để kiểm tra. Ta tìm một đường thẳng “làm chứng” nằm trong mặt phẳng.
+[nho]
+Nếu $a\not\subset(P)$, $a\ss b$ và $b\subset(P)$ thì $a\ss(P)$.
+[text]
+Ba điều phải viết đủ khi chứng minh: $a$ không nằm trong $(P)$; $a\ss b$; $b$ nằm trong $(P)$.
+## Ví dụ 1. Trọng tâm
+@3d trong-tam-song-song
+Tứ diện $ABCD$, $G_1,G_2$ là trọng tâm của hai tam giác $ABC$ và $ACD$. Chứng minh $G_1G_2\ss(BCD)$.
+[giai]
+Lời giải
+Gọi $M,N$ là trung điểm của $BC$, $CD$.
+Trọng tâm chia trung tuyến theo tỉ số: $\dfrac{AG_1}{AM}=\dfrac{AG_2}{AN}=\dfrac23$.
+Theo định lí Thalès đảo, $G_1G_2\ss MN$.
+Mà $MN\subset(BCD)$ và $G_1G_2\not\subset(BCD)$ nên $G_1G_2\ss(BCD)$.
+## Luyện tập 2
+@3d om-song-song-scd
+Hình chóp $S.ABCD$ đáy là hình bình hành tâm $O$, $M$ là trung điểm của $SA$.
+@bai nhom 120 Dấu hiệu nhận biết
+? Đáy $ABCD$ là hình bình hành. Đường thẳng $CD$ song song với mặt phẳng nào?
+A. $(SAD)$
+B. $(SBC)$
+C. $(ABCD)$
+*D. $(SAB)$
+! $CD\ss AB$, $AB\subset(SAB)$, $CD\not\subset(SAB)$.
+? Gọi $I$ là trung điểm $SC$. Đường thẳng $OI$ song song với mặt phẳng nào?
+*A. $(SAB)$
+B. $(SBC)$
+C. $(SCD)$
+D. $(SAC)$
+! $OI$ là đường trung bình của tam giác $SAC$ nên $OI\ss SA$, $SA\subset(SAB)$.
+# 3. Tính chất
+## Từ song song với mặt đến song song với đường
+@3d om-song-song-scd
+[nho]
+$a\ss(P)$, $(Q)$ chứa $a$ và $(Q)$ cắt $(P)$ theo $b$ thì $a\ss b$.
+Hai mặt phẳng phân biệt cùng song song với $a$ thì giao tuyến (nếu có) song song với $a$.
+Cho hai đường thẳng chéo nhau: có đúng một mặt phẳng chứa đường này và song song với đường kia.
+[text]
+Chú ý: $a\ss(P)$ không có nghĩa $a$ song song với mọi đường trong $(P)$.
+## Ví dụ 2. Dựng giao tuyến
+@3d tu-dien {"points":[{"kind":"ratio","name":"M","a":"A","b":"B","t":0.4},{"kind":"ratio","name":"N","a":"A","b":"C","t":0.4},{"kind":"ratio","name":"P","a":"D","b":"B","t":0.4},{"kind":"ratio","name":"Q","a":"D","b":"C","t":0.4}],"segments":[{"from":"M","to":"N","tone":"accent"}]}
+Tứ diện $ABCD$, $M$ thuộc cạnh $AB$. Mặt phẳng $(\alpha)$ qua $M$ và song song với $BC$, cắt $(ABC)$ theo đường nào?
+[giai]
+Lời giải
+$BC\ss(\alpha)$ và $BC\subset(ABC)$.
+$(ABC)$ cắt $(\alpha)$ theo giao tuyến đi qua $M$ nên giao tuyến song song với $BC$.
+Kẻ $MN\ss BC$ $(N\in AC)$. Vậy giao tuyến là $MN$.
+## Luyện tập tính chất
+@3d duong-trung-binh-tu-dien
+@bai nhom 90 Dựng giao tuyến
+? Mặt phẳng $(\alpha)$ qua trung điểm $M$ của $AB$ và song song với $BC$. $(\alpha)$ cắt $AC$ tại
+A. $A$
+B. $C$
+C. điểm bất kì
+*D. trung điểm của $AC$
+! Giao tuyến qua $M$ song song với $BC$ là đường trung bình.
+? Biết $BC=10$. Đoạn giao tuyến của $(\alpha)$ với tam giác $ABC$ dài bao nhiêu?
+= 5
+! Bằng nửa $BC$.
+% 10/2==5
+# Bài tập trọng tâm
+## Bài tập trọng tâm
+@bai canhan 120 Bài tập trọng tâm
+? Cho $a\ss(P)$ và $b\subset(P)$. Khi đó $a$ và $b$
+A. luôn song song
+B. cắt nhau
+*C. song song hoặc chéo nhau
+D. luôn chéo nhau
+! Chúng không có điểm chung.
+? Hình chóp $S.ABCD$ đáy là hình bình hành tâm $O$; $M,N$ là trung điểm của $SA,SD$. Xét các khẳng định:
++ $MN\ss(SBC)$
++ $MN\ss(ABCD)$
+- $MN\ss(SAD)$
++ $OM\ss(SCD)$
+! $MN\ss AD\ss BC$; $MN\subset(SAD)$; $OM\ss SC$.
+? Tứ diện $ABCD$ có $BC=9$; $M\in AB$, $AM=\dfrac13AB$. Mặt phẳng qua $M$ song song với $BC$ cắt $AC$ tại $N$. Tính $MN$.
+= 3
+! $MN\ss BC$ nên $\dfrac{MN}{BC}=\dfrac{AM}{AB}=\dfrac13$.
+% 9/3==3
+? Điều kiện nào đủ để kết luận $a\ss(P)$?
+A. $a\ss b$ và $b\ss(P)$
+*B. $a\ss b$, $b\subset(P)$, $a\not\subset(P)$
+C. $a$ không cắt đường thẳng $b\subset(P)$
+D. $a$ và $(P)$ có một điểm chung
+! Phương án A còn thiếu trường hợp $a\subset(P)$.
+# Vận dụng
+## Treo tranh, đóng kệ
+Thợ mộc đóng một kệ sách dài lên tường và muốn mép kệ song song với mặt sàn. Anh chỉ cần kẻ trên tường một đường song song với chân tường. Vì sao?
+[giai]
+Lời giải
+Chân tường là đường thẳng nằm trong mặt sàn.
+Mép kệ song song với chân tường và không nằm trong mặt sàn.
+Theo dấu hiệu nhận biết, mép kệ song song với mặt sàn.
+# Tổng kết
+## Ghi nhớ và dặn dò
+[nho]
+$a\ss(P)$: không có điểm chung
+Chứng minh: tìm $b\subset(P)$ với $a\ss b$, nhớ nêu $a\not\subset(P)$
+Dùng tính chất: mặt phẳng chứa $a$ cắt $(P)$ theo giao tuyến song song với $a$
+[text]
+Về nhà: làm bài tập SGK; chụp ảnh một ví dụ đường thẳng song song với mặt phẳng ở nhà em.
+=== 13
+# Khởi động
+## Các tầng của tòa nhà
+Sàn các tầng của tòa nhà, các ngăn của giá sách, các bậc cầu thang.
+[hoi]
+Kéo dài hai mặt sàn mãi, chúng có gặp nhau không?
+Thợ xây kiểm tra hai mặt sàn song song bằng cách nào, khi không thể kéo dài chúng?
+> Thợ chỉ cần đặt thước thủy theo hai hướng cắt nhau: đó là ý của dấu hiệu nhận biết.
+# 1. Hai mặt phẳng song song
+## Định nghĩa và dấu hiệu nhận biết
+@3d mat-phang-song-song-chop
+[nho]
+$(P)\ss(Q)$ nếu chúng không có điểm chung.
+Nếu $(P)$ chứa hai đường thẳng cắt nhau $a,b$ và $a\ss(Q)$, $b\ss(Q)$ thì $(P)\ss(Q)$.
+[hoi]
+Nếu $a$ và $b$ song song với nhau thì có kết luận được không?
+## Ví dụ 1. Bốn trung điểm
+@3d mat-phang-song-song-chop
+Hình chóp $S.ABCD$ đáy là hình bình hành; $M,N,P,Q$ là trung điểm của $SA,SB,SC,SD$. Chứng minh $(MNPQ)\ss(ABCD)$.
+[giai]
+Lời giải
+$MN$ là đường trung bình của tam giác $SAB$ nên $MN\ss AB$, suy ra $MN\ss(ABCD)$.
+$NP$ là đường trung bình của tam giác $SBC$ nên $NP\ss BC$, suy ra $NP\ss(ABCD)$.
+$MN$ và $NP$ cắt nhau tại $N$, cùng nằm trong $(MNPQ)$.
+Vậy $(MNPQ)\ss(ABCD)$.
+## Luyện tập 1
+@3d hop-hai-mat-song-song
+Hình hộp $ABCD.A'B'C'D'$.
+@bai nhom 90 Hai mặt phẳng song song
+? Mặt phẳng $(A'BD)$ song song với mặt phẳng nào?
+A. $(ABCD)$
+B. $(A'B'C'D')$
+C. $(ACC'A')$
+*D. $(CB'D')$
+! $BD\ss B'D'$ và $A'B\ss D'C$.
+? Hình hộp có bao nhiêu cặp mặt đối diện song song?
+= 3
+! Hình hộp có 6 mặt, chia thành 3 cặp.
+# 2. Tính chất
+## Tính chất của hai mặt phẳng song song
+@3d hinh-hop
+[nho]
+Qua một điểm nằm ngoài $(P)$ có đúng một mặt phẳng song song với $(P)$.
+$(P)\ss(Q)$ và $(R)$ cắt $(P)$ theo $a$ thì $(R)$ cắt $(Q)$ theo $b$ và $a\ss b$.
+Mọi đường thẳng nằm trong $(P)$ đều song song với $(Q)$ khi $(P)\ss(Q)$.
+[hoi]
+Tìm trong mô hình: mặt phẳng $(AA'C'C)$ cắt hai đáy theo hai đường nào?
+# 3. Định lí Thalès trong không gian
+## Định lí Thalès
+[nho]
+Ba mặt phẳng đôi một song song chắn trên hai cát tuyến bất kì các đoạn thẳng tương ứng tỉ lệ:
+$\dfrac{AB}{A'B'}=\dfrac{BC}{B'C'}=\dfrac{AC}{A'C'}$
+[text]
+Hình dung: ba tầng nhà song song, cầu thang và cột nhà là hai cát tuyến.
+## Ví dụ 2. Cầu thang hai tầng
+Ba mặt sàn song song. Cột thẳng đứng bị chắn thành $AB=3{,}2$ m, $BC=4$ m. Thanh dốc bị chắn thành $A'B'=4$ m và $B'C'$. Tính $B'C'$.
+[giai]
+Lời giải
+Theo định lí Thalès:
+\dfrac{A'B'}{AB} = \dfrac{B'C'}{BC}
+B'C' = \dfrac{4\cdot4}{3{,}2}=5
+Đoạn $B'C'$ dài 5 m.
+## Luyện tập Thalès
+@bai nhom 90 Định lí Thalès
+? Ba mặt phẳng song song chắn trên hai cát tuyến: $AB=2$, $AC=6$, $A'B'=3$. Tính $A'C'$.
+= 9
+! $\dfrac{A'C'}{AC}=\dfrac{A'B'}{AB}=\dfrac32$.
+% 6*3/2==9
+? Trong định lí Thalès không gian, hai cát tuyến
+A. phải song song với nhau
+B. phải cắt nhau
+C. phải vuông góc với các mặt phẳng
+*D. có thể có vị trí bất kì, kể cả chéo nhau
+! Định lí đúng với hai cát tuyến bất kì.
+# 4. Hình lăng trụ và hình hộp
+## Hình lăng trụ, hình hộp
+@3d lang-tru-tam-giac
+[nho]
+Hai đáy nằm trong hai mặt phẳng song song, là hai đa giác bằng nhau
+Các cạnh bên song song và bằng nhau; các mặt bên là hình bình hành
+Hình hộp: hình lăng trụ có đáy là hình bình hành; sáu mặt đều là hình bình hành
+## Luyện tập 2
+@3d lang-tru-tam-giac
+@bai nhom 90 Lăng trụ và Thalès
+? Khẳng định nào sai về hình lăng trụ?
+A. Các cạnh bên song song
+B. Hai đáy bằng nhau
+*C. Các mặt bên là hình chữ nhật
+D. Các mặt bên là hình bình hành
+! Mặt bên chỉ là hình chữ nhật khi là lăng trụ đứng.
+? Hình lăng trụ tam giác có bao nhiêu cạnh?
+= 9
+! 3 cạnh bên và 6 cạnh đáy.
+% 3*3==9
+? Ba mặt phẳng song song chắn hai cát tuyến: $AB=6$, $BC=9$, $A'B'=8$. Tính $B'C'$.
+= 12
+! $\dfrac{8\cdot9}{6}=12$.
+% 8*9/6==12
+# Bài tập trọng tâm
+## Bài tập trọng tâm
+@bai canhan 120 Bài tập trọng tâm
+? Điều kiện nào đủ để $(P)\ss(Q)$?
+A. $(P)$ chứa một đường thẳng song song với $(Q)$
+B. $(P)$ chứa hai đường thẳng song song với nhau và cùng song song với $(Q)$
+*C. $(P)$ chứa hai đường thẳng cắt nhau cùng song song với $(Q)$
+D. $(P)$ và $(Q)$ cùng song song với một đường thẳng
+! Hai đường phải cắt nhau.
+? Hình hộp $ABCD.A'B'C'D'$. Xét các khẳng định:
++ $(ABB'A')\ss(DCC'D')$
++ $AC\ss(A'B'C'D')$
+- $AC\ss BD$
++ Bốn đường chéo cắt nhau tại trung điểm mỗi đường
+! $AC$ và $BD$ cắt nhau.
+? Hình lăng trụ ngũ giác có bao nhiêu mặt?
+= 7
+! 5 mặt bên và 2 đáy.
+% 5+2==7
+? Cho $(P)\ss(Q)$, $a\subset(P)$, $b\subset(Q)$. Khi đó $a$ và $b$
+A. song song
+B. cắt nhau
+C. trùng nhau
+*D. song song hoặc chéo nhau
+! Chúng không có điểm chung.
+# Vận dụng
+## Kiểm tra mặt bàn thăng bằng
+Để biết mặt bàn có nằm ngang (song song với mặt nước yên) không, người ta đặt ống thủy lên bàn hai lần theo hai hướng khác nhau. Vì sao một lần là chưa đủ?
+[giai]
+Lời giải
+Mỗi lần đặt, ống thủy cho biết một đường thẳng trên mặt bàn song song với mặt nước.
+Một đường thẳng song song chưa đủ để hai mặt phẳng song song: bàn có thể nghiêng theo hướng kia.
+Hai hướng cắt nhau cùng song song với mặt nước thì mặt bàn nằm ngang.
+# Tổng kết
+## Ghi nhớ và dặn dò
+[nho]
+Chứng minh $(P)\ss(Q)$: hai đường thẳng cắt nhau trong $(P)$ cùng song song với $(Q)$
+Mặt phẳng thứ ba cắt hai mặt song song theo hai giao tuyến song song
+Lăng trụ, hộp: đáy song song và bằng nhau, cạnh bên song song và bằng nhau
+[text]
+Về nhà: làm bài tập SGK; gấp một hộp giấy và chỉ ra các cặp mặt song song.
+=== 14
+# Khởi động
+## Bóng của khung cửa sổ
+Nắng chiếu qua khung cửa sổ hình chữ nhật, in bóng xuống sàn nhà. Các tia nắng coi như song song với nhau.
+[hoi]
+Bóng của khung cửa có còn là hình chữ nhật không? Hai cạnh đối diện của bóng có song song không?
+> Có thể dùng đèn pin đặt xa và một khung bìa để làm thử tại lớp.
+# 1. Phép chiếu song song
+## Phép chiếu song song
+@3d hinh-bieu-dien-tu-dien
+Cho mặt phẳng $(P)$ và đường thẳng $l$ cắt $(P)$.
+[nho]
+Qua $M$ kẻ đường thẳng song song (hoặc trùng) với $l$, cắt $(P)$ tại $M'$. $M'$ là hình chiếu song song của $M$ trên $(P)$ theo phương $l$.
+$(P)$: mặt phẳng chiếu; $\ l$: phương chiếu
+[text]
+Tia nắng là phương chiếu, sàn nhà là mặt phẳng chiếu, bóng là hình chiếu.
+## Ví dụ 1. Chiếu trong hình hộp
+@3d hinh-hop {"segments":[{"from":"A'","to":"C'","tone":"accent"},{"from":"A","to":"C","tone":"accent"}]}
+Hình hộp $ABCD.A'B'C'D'$. Tìm hình chiếu của $A'$, $C'$ và đoạn $A'C'$ trên $(ABCD)$ theo phương $AA'$.
+[giai]
+Lời giải
+$A'A\ss AA'$ (trùng phương chiếu), $A\in(ABCD)$ nên hình chiếu của $A'$ là $A$.
+$C'C\ss AA'$, $C\in(ABCD)$ nên hình chiếu của $C'$ là $C$.
+Hình chiếu của đoạn $A'C'$ là đoạn $AC$.
+## Luyện tập 1
+@3d lang-tru-tam-giac
+Lăng trụ $ABC.A'B'C'$, chiếu lên $(ABC)$ theo phương $AA'$.
+@bai nhom 60 Tìm hình chiếu
+? Hình chiếu của điểm $B'$ là
+A. $A$
+*B. $B$
+C. $C$
+D. $B'$
+! $BB'\ss AA'$.
+? Hình chiếu của tam giác $A'B'C'$ là
+A. một điểm
+B. một đoạn thẳng
+C. tam giác $A'B'C'$
+*D. tam giác $ABC$
+! Mỗi đỉnh $A',B',C'$ có hình chiếu là $A,B,C$.
+# 2. Tính chất
+## Cái gì giữ nguyên, cái gì thay đổi?
+[nho]
+Ba điểm thẳng hàng thành ba điểm thẳng hàng, giữ thứ tự
+Đường thẳng thành đường thẳng; tia thành tia; đoạn thẳng thành đoạn thẳng
+Hai đường thẳng song song thành hai đường song song hoặc trùng nhau
+Giữ tỉ số độ dài của hai đoạn cùng nằm trên một đường thẳng hoặc trên hai đường thẳng song song
+[text]
+Không giữ: độ dài và số đo góc nói chung. (Xét các đường thẳng không song song, không trùng với phương chiếu.)
+## Ví dụ 2. Trung điểm và trọng tâm
+Hình chiếu song song của tam giác $ABC$ là tam giác $A'B'C'$. Chứng minh trọng tâm $G$ của tam giác $ABC$ có hình chiếu là trọng tâm tam giác $A'B'C'$.
+[giai]
+Lời giải
+Trung điểm $M$ của $BC$ có hình chiếu $M'$ với $\dfrac{B'M'}{M'C'}=\dfrac{BM}{MC}=1$ nên $M'$ là trung điểm $B'C'$.
+$G$ thuộc đoạn $AM$ và $AG=\dfrac23AM$ nên $G'$ thuộc $A'M'$ và $A'G'=\dfrac23A'M'$.
+Vậy $G'$ là trọng tâm của tam giác $A'B'C'$.
+## Luyện tập tính chất
+@bai nhom 60 Cái gì được giữ nguyên?
+? Hình chiếu song song của hình bình hành (không suy biến) là
+*A. hình bình hành
+B. hình chữ nhật
+C. hình thang có hai đáy khác nhau
+D. tứ giác bất kì
+! Các cạnh đối song song có hình chiếu song song.
+? $M$ là trung điểm của $AB$, hình chiếu $A'M'=4$. Tính $A'B'$.
+= 8
+! Trung điểm được giữ nguyên.
+% 4*2==8
+# 3. Hình biểu diễn
+## Vẽ hình không gian lên giấy
+[nho]
+Hình biểu diễn của một hình là hình chiếu song song của nó hoặc hình đồng dạng với hình chiếu đó.
+Tam giác bất kì: biểu diễn được mọi tam giác (vuông, cân, đều)
+Hình bình hành: biểu diễn được hình chữ nhật, hình thoi, hình vuông
+Hình thang: giữ hai đáy song song và giữ tỉ số hai đáy
+Hình tròn: thường vẽ thành hình elip
+## Luyện tập 2
+@bai canhan 90 Tính chất và hình biểu diễn
+? Hình biểu diễn của hình vuông không thể là
+A. hình bình hành
+B. hình vuông
+C. hình thoi
+*D. hình thang có hai đáy không bằng nhau
+! Hai cạnh đối song song và bằng nhau nên hình biểu diễn là hình bình hành (hoặc suy biến thành đoạn thẳng).
+? $M$ thuộc đoạn $AB$ với $AM=3MB$. Hình chiếu là $A',M',B'$ và $A'B'=12$. Tính $A'M'$.
+= 9
+! $A'M'=\dfrac34A'B'=9$.
+% 12*3/4==9
+? Phép chiếu song song luôn giữ nguyên
+*A. tính thẳng hàng của ba điểm
+B. độ dài đoạn thẳng
+C. số đo góc
+D. diện tích
+! Độ dài, góc, diện tích có thể thay đổi.
+# Bài tập trọng tâm
+## Bài tập trọng tâm
+@bai canhan 90 Bài tập trọng tâm
+? Hình chiếu song song của hai đường thẳng cắt nhau (không cùng phương với phương chiếu) có thể là
+A. hai đường thẳng song song
+*B. hai đường thẳng cắt nhau hoặc trùng nhau
+C. hai đường thẳng chéo nhau
+D. hai điểm
+! Hình chiếu của giao điểm thuộc cả hai hình chiếu.
+? Hình thang $ABCD$ có đáy $AB=2CD$. Xét hình biểu diễn $A'B'C'D'$ của nó:
++ $A'B'\ss C'D'$
++ $A'B'=2C'D'$
+- $A'D'=AD$
+- Góc $A'$ luôn bằng góc $A$
+! Giữ song song và tỉ số trên hai đường song song; không giữ độ dài, góc.
+? Tam giác đều $ABC$ có hình biểu diễn là tam giác $A'B'C'$, $M'$ trên $B'C'$ biểu diễn chân đường cao kẻ từ $A$. Biết $B'C'=14$. Tính $B'M'$.
+= 7
+! Trong tam giác đều, chân đường cao là trung điểm của $BC$, và trung điểm được giữ nguyên.
+% 14/2==7
+# Vận dụng
+## Đo chiều cao cột cờ bằng bóng nắng
+Cùng một lúc, cây gậy 1,5 m dựng thẳng đứng có bóng dài 1,2 m, cột cờ thẳng đứng có bóng dài 8 m trên mặt sân phẳng. Cột cờ cao bao nhiêu?
+[giai]
+Lời giải
+Gậy và cột cờ song song nên phép chiếu song song (tia nắng) giữ tỉ số độ dài của chúng.
+\dfrac{h}{8} = \dfrac{1{,}5}{1{,}2}
+h = \dfrac{8\cdot1{,}5}{1{,}2}=10
+Cột cờ cao 10 m.
+> Có thể cho các tổ ra sân đo thật.
+# Tổng kết
+## Ghi nhớ và dặn dò
+[nho]
+Phép chiếu song song: qua $M$ kẻ đường song song với phương chiếu, cắt mặt phẳng chiếu
+Giữ: thẳng hàng, thứ tự, song song (hoặc trùng), tỉ số trên đường song song
+Không giữ: độ dài, góc
+[text]
+Về nhà: làm bài tập SGK và bài tập cuối chương IV.

@@ -1,5 +1,15 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import {
+  LibraryBig,
   AArrowDown,
   AArrowUp,
   AlignCenter,
@@ -190,6 +200,10 @@ import { clampBox } from "@/lib/slides/boxes";
 import { solidFigure } from "@/lib/solids/catalog";
 import { SOLID_PREFIX } from "@/lib/slides/model-library";
 
+const SampleDialog = lazy(() =>
+  import("./SampleDialog").then((m) => ({ default: m.SampleDialog })),
+);
+
 /** "Ghi chú": kept when the box is left, so typing is not one save a letter. */
 function NotesBox({ notes, onSave }: { notes: string; onSave: (text: string) => void }) {
   const [text, setText] = useState(notes);
@@ -303,7 +317,7 @@ export function SlideEditor({
   const [namesOpen, setNamesOpen] = useState(false);
   const [takeOpen, setTakeOpen] = useState(false);
   const [dialog, setDialog] = useState<
-    "new" | "lessons" | "theme" | "versions" | "export" | "cards" | null
+    "new" | "samples" | "lessons" | "theme" | "versions" | "export" | "cards" | null
   >(null);
   const [twoScreens, setTwoScreens] = useState<{
     id: string;
@@ -1325,6 +1339,10 @@ export function SlideEditor({
           </span>
         )}
         <span className="ml-auto" />
+        <Button size="sm" onClick={() => setDialog("samples")}>
+          <LibraryBig />
+          Kho bài giảng mẫu
+        </Button>
         <Button variant="outline" size="sm" onClick={() => setDialog("new")}>
           <Plus />
           Thêm bài học
@@ -1376,7 +1394,8 @@ export function SlideEditor({
 
       {!hist || !content ? (
         <p>
-          Chưa có bài học dạng slide. Bấm "Thêm bài học" hoặc "Nhập PowerPoint, Word" để bắt đầu.
+          Chưa có bài học dạng slide. Bấm "Kho bài giảng mẫu", "Thêm bài học" hoặc "Nhập PowerPoint,
+          Word" để bắt đầu.
         </p>
       ) : (
         <>
@@ -1656,6 +1675,22 @@ export function SlideEditor({
             createLesson({ title: t, content: c });
           }}
         />
+      )}
+      {dialog === "samples" && (
+        <Suspense fallback={null}>
+          <SampleDialog
+            canInsert={!!activeKey && !!slide}
+            onClose={() => setDialog(null)}
+            onUse={(t, c) => {
+              setDialog(null);
+              createLesson({ title: t, content: c });
+            }}
+            onInsert={(slides) => {
+              setDialog(null);
+              putSlides(slides);
+            }}
+          />
+        </Suspense>
       )}
       {dialog === "lessons" && (
         <LessonsDialog

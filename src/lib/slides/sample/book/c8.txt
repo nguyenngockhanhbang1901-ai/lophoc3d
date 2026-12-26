@@ -1,0 +1,342 @@
+=== 28
+# Khởi động
+## Tuyển thành viên câu lạc bộ
+Câu lạc bộ nhận bạn nào “chơi được đàn hoặc biết hát”. An chỉ biết hát, Bình biết cả hai, Chi không biết gì.
+[hoi]
+Ai được nhận? Chữ “hoặc” ở đây có bao gồm trường hợp cả hai không?
+> An và Bình. “Hoặc” trong toán gồm cả trường hợp xảy ra đồng thời.
+# 1. Biến cố hợp
+## Biến cố hợp
+[nho]
+Biến cố hợp của $A$ và $B$ là biến cố “$A$ hoặc $B$ xảy ra”, kí hiệu $A\cup B$.
+$A\cup B$ xảy ra khi có ít nhất một trong hai biến cố xảy ra; là tập con $A\cup B$ của $\Omega$.
+## Ví dụ 1. Gieo xúc xắc
+Gieo một con xúc xắc. $A$: “Số chấm là số chẵn”; $B$: “Số chấm chia hết cho 3”. Viết tập hợp mô tả $A$, $B$, $A\cup B$ và phát biểu $A\cup B$ bằng lời.
+[giai]
+Lời giải
+$A=\{2;4;6\}$, $\ B=\{3;6\}$
+$A\cup B=\{2;3;4;6\}$
+Bằng lời: “Số chấm là số chẵn hoặc chia hết cho 3”.
+## Luyện tập biến cố hợp
+@bai nhom 60 “Hoặc” trong toán
+? Gieo một xúc xắc. $A$: “Số chấm nhỏ hơn 3”, $B$: “Số chấm là số lẻ”. $A\cup B$ có bao nhiêu kết quả?
+= 4
+! $\{1;2;3;5\}$.
+% len({1,2}|{1,3,5})==4
+? $A\cup B$ xảy ra khi
+A. chỉ $A$ xảy ra
+B. cả $A$ và $B$ cùng xảy ra
+*C. ít nhất một trong hai biến cố xảy ra
+D. không biến cố nào xảy ra
+! “Hoặc” gồm cả trường hợp cả hai xảy ra.
+# 2. Biến cố giao
+## Biến cố giao
+[nho]
+Biến cố giao của $A$ và $B$ là biến cố “Cả $A$ và $B$ cùng xảy ra”, kí hiệu $AB$ (hoặc $A\cap B$).
+Là tập con $A\cap B$ của $\Omega$.
+[text]
+Với xúc xắc ở Ví dụ 1: $AB=\{6\}$, “Số chấm chẵn và chia hết cho 3”.
+## Luyện tập 1
+@bai nhom 90 Hợp và giao
+Rút một thẻ từ hộp có các thẻ đánh số 1 đến 10. $A$: “Số ghi trên thẻ là số nguyên tố”; $B$: “Số ghi trên thẻ lớn hơn 6”.
+? Biến cố $AB$ là tập nào?
+A. $\{2;3;5;7;8;9;10\}$
+*B. $\{7\}$
+C. $\{2;3;5\}$
+D. $\{8;9;10\}$
+! $A=\{2;3;5;7\}$, $B=\{7;8;9;10\}$.
+% {2,3,5,7}&{7,8,9,10}=={7}
+? Biến cố $A\cup B$ có bao nhiêu kết quả?
+= 7
+! $\{2;3;5;7;8;9;10\}$.
+% len({2,3,5,7}|{7,8,9,10})==7
+# 3. Biến cố độc lập
+## Có ảnh hưởng đến nhau không?
+Hộp có 3 bi đỏ, 2 bi xanh. Lấy lần lượt hai viên.
+[hoi]
+Lấy viên thứ nhất rồi trả lại hộp: kết quả lần 1 có làm thay đổi cơ hội lấy bi đỏ lần 2 không? Nếu không trả lại thì sao?
+[nho]
+$A$ và $B$ độc lập nếu việc xảy ra hay không xảy ra của biến cố này không ảnh hưởng đến xác suất xảy ra của biến cố kia.
+$A,B$ độc lập thì $A$ và $\overline B$, $\overline A$ và $B$, $\overline A$ và $\overline B$ cũng độc lập.
+## Ví dụ 2. Độc lập hay không?
+Hộp có 3 bi đỏ, 2 bi xanh, lấy lần lượt hai viên. $A$: “Lần 1 lấy bi đỏ”; $B$: “Lần 2 lấy bi đỏ”. Xét tính độc lập khi: a) có hoàn lại; b) không hoàn lại.
+[giai]
+Lời giải
+a) Có hoàn lại: dù $A$ xảy ra hay không, lần 2 hộp vẫn có 3 đỏ, 2 xanh nên $P(B)=\dfrac35$. Hai biến cố độc lập.
+b) Không hoàn lại: nếu $A$ xảy ra, $P(B)=\dfrac24$; nếu $A$ không xảy ra, $P(B)=\dfrac34$. Hai biến cố không độc lập.
+## Luyện tập 2
+@bai canhan 90 Biến cố độc lập
+? Cặp biến cố nào độc lập?
+A. Rút hai lá bài không hoàn lại: “lá đầu là át” và “lá sau là át”
+*B. Gieo hai đồng xu: “đồng thứ nhất sấp” và “đồng thứ hai ngửa”
+C. Gieo một xúc xắc: “được mặt 6” và “được số chẵn”
+D. “Trời mưa” và “đường ướt”
+! Hai đồng xu không ảnh hưởng nhau.
+? Hai xạ thủ bắn riêng rẽ vào bia. $A$: “Người I trúng”; $B$: “Người II trúng”. “Có đúng một người trúng” là biến cố
+A. $A\cup B$
+B. $AB$
+*C. $A\overline B\cup\overline AB$
+D. $\overline A\,\overline B$
+! Người này trúng và người kia trượt.
+# Bài tập trọng tâm
+## Bài tập trọng tâm
+@bai canhan 90 Bài tập trọng tâm
+? $A$: “Học sinh thích Toán”, $B$: “Học sinh thích Văn”. Biến cố “Học sinh không thích môn nào trong hai môn” là
+A. $\overline A\cup\overline B$
+B. $A\cup B$
+C. $AB$
+*D. $\overline A\,\overline B$
+! Không thích Toán và không thích Văn.
+? Gieo hai con xúc xắc. $A$: “Tổng số chấm bằng 8”; $B$: “Hai mặt giống nhau”. Xét các khẳng định:
++ $A$ có 5 kết quả
++ $AB$ có 1 kết quả
+- $A\cup B$ có 11 kết quả
++ $n(\Omega)=36$
+! $AB=\{(4;4)\}$; $n(A\cup B)=5+6-1=10$.
+% len([1 for i in range(1,7) for j in range(1,7) if i+j==8 or i==j])==10
+? Chọn một số tự nhiên từ 1 đến 20. $A$: “Chia hết cho 2”; $B$: “Chia hết cho 5”. $A\cup B$ có bao nhiêu kết quả?
+= 12
+! $10+4-2=12$.
+% len([i for i in range(1,21) if i%2==0 or i%5==0])==12
+? Hai động cơ máy bay chạy độc lập. “Có ít nhất một động cơ chạy tốt” là biến cố đối của biến cố nào?
+A. Cả hai chạy tốt
+B. Đúng một động cơ chạy tốt
+*C. Cả hai động cơ đều hỏng
+D. Động cơ I hỏng
+! Phủ định của “ít nhất một” là “không có cái nào”.
+# Vận dụng
+## Mạch điện hai bóng đèn
+Hai bóng đèn I, II. $A$: “Bóng I sáng được”, $B$: “Bóng II sáng được”. Mạch nối tiếp có dòng điện khi cả hai bóng tốt; mạch song song có dòng điện khi ít nhất một bóng tốt. Biểu diễn biến cố “mạch có dòng điện” cho mỗi cách mắc. Cách nào an toàn hơn khi một bóng cháy?
+[giai]
+Lời giải
+Mắc nối tiếp: $AB$.
+Mắc song song: $A\cup B$.
+Mắc song song tốt hơn: một bóng cháy, bóng kia vẫn sáng. Vì vậy điện trong nhà mắc song song.
+# Tổng kết
+## Ghi nhớ và dặn dò
+[nho]
+$A\cup B$: ít nhất một xảy ra (“hoặc”)
+$AB$: cả hai cùng xảy ra (“và”)
+Độc lập: không ảnh hưởng xác suất của nhau
+Đúng một: $A\overline B\cup\overline AB$; không có cái nào: $\overline A\,\overline B$
+[text]
+Về nhà: làm bài tập SGK.
+=== 29
+# Khởi động
+## Bao nhiêu bạn chơi thể thao?
+Lớp có 40 học sinh: 20 bạn chơi bóng đá, 15 bạn chơi cầu lông, 8 bạn chơi cả hai môn.
+[hoi]
+Có phải $20+15=35$ bạn chơi ít nhất một môn không? Vì sao?
+> 8 bạn bị đếm hai lần. Số đúng: 27.
+# 1. Biến cố xung khắc
+## Không thể cùng xảy ra
+[nho]
+$A$ và $B$ xung khắc nếu $A$ và $B$ không đồng thời xảy ra: $A\cap B=\varnothing$.
+$A$ và $\overline A$ luôn xung khắc.
+[text]
+Gieo một xúc xắc: “được mặt 1” và “được số chẵn” xung khắc; “được số chẵn” và “được mặt 6” không xung khắc.
+## Công thức cho biến cố xung khắc
+[nho]
+$A,B$ xung khắc thì $P(A\cup B)=P(A)+P(B)$.
+## Ví dụ 1. Cùng màu
+Hộp có 5 bi đỏ, 4 bi xanh. Lấy ngẫu nhiên hai viên. Tính xác suất hai viên cùng màu.
+[giai]
+Lời giải
+$A$: “Hai viên đỏ”, $B$: “Hai viên xanh”. $A$ và $B$ xung khắc.
+P(A\cup B) = \dfrac{C_5^2}{C_9^2}+\dfrac{C_4^2}{C_9^2}=\dfrac{10}{36}+\dfrac{6}{36}=\dfrac49
+## Luyện tập 1
+@bai nhom 120 Biến cố xung khắc
+? Gieo một xúc xắc. Hai biến cố nào xung khắc?
+A. “Số chẵn” và “lớn hơn 3”
+B. “Số lẻ” và “chia hết cho 3”
+*C. “Số lẻ” và “chia hết cho 4”
+D. “Nhỏ hơn 4” và “số nguyên tố”
+! Số chia hết cho 4 chỉ có 4, là số chẵn.
+? $A,B$ xung khắc, $P(A)=0{,}3$, $P(B)=0{,}45$. Tính $P(A\cup B)$.
+= 0,75
+! $0{,}3+0{,}45$.
+% .3+.45==.75
+? Hộp có 6 bi trắng, 4 bi đen. Lấy 2 viên. Xác suất hai viên cùng màu là (làm tròn đến hàng phần trăm)
+= 0,47 ~0.005
+! $\dfrac{15+6}{45}=\dfrac{7}{15}\approx0{,}47$.
+% abs((comb(6,2)+comb(4,2))/comb(10,2)-.47)<.005
+# 2. Công thức cộng xác suất
+## Công thức cộng xác suất
+[hoi]
+Trở lại lớp 40 học sinh: vì sao phải trừ đi 8?
+[nho]
+Với $A$, $B$ bất kì: $\ P(A\cup B)=P(A)+P(B)-P(AB)$
+[text]
+Lớp học: $P=\dfrac{20}{40}+\dfrac{15}{40}-\dfrac{8}{40}=\dfrac{27}{40}$.
+## Ví dụ 2. Dùng cả biến cố đối
+Một khảo sát cho thấy 60% học sinh dùng ứng dụng X, 50% dùng ứng dụng Y, 30% dùng cả hai. Chọn ngẫu nhiên một học sinh. Tính xác suất em đó: a) dùng ít nhất một ứng dụng; b) không dùng ứng dụng nào.
+[giai]
+Lời giải
+P(A\cup B) = 0{,}6+0{,}5-0{,}3=0{,}8
+P(\overline A\,\overline B) = 1-P(A\cup B)=0{,}2
+## Luyện tập 2
+@bai canhan 120 Công thức cộng
+? $P(A)=0{,}5$, $P(B)=0{,}6$, $P(A\cup B)=0{,}8$. Tính $P(AB)$.
+= 0,3
+! $0{,}5+0{,}6-0{,}8=0{,}3$.
+% abs(.5+.6-.8-.3)<1e-9
+? Rút một lá bài từ bộ 52 lá. Xác suất được lá át hoặc lá cơ là
+A. $\dfrac{17}{52}$
+*B. $\dfrac{4}{13}$
+C. $\dfrac{1}{52}$
+D. $\dfrac{5}{13}$
+! $\dfrac{4}{52}+\dfrac{13}{52}-\dfrac{1}{52}=\dfrac{16}{52}$.
+% F(16,52)==F(4,13)
+# Bài tập trọng tâm
+## Bài tập trọng tâm
+@bai canhan 120 Bài tập trọng tâm
+? Khẳng định nào đúng với mọi biến cố $A,B$?
+A. $P(A\cup B)=P(A)+P(B)$
+B. $P(AB)=P(A)P(B)$
+C. $P(A\cup B)=P(A)P(B)$
+*D. $P(A\cup B)=P(A)+P(B)-P(AB)$
+! Các công thức A, B cần thêm điều kiện.
+? Lớp có 45 học sinh: 25 em giỏi Toán, 23 em giỏi Lí, 14 em giỏi cả hai. Chọn một em. Xét các khẳng định:
++ Có 34 em giỏi ít nhất một môn
+- Xác suất em đó không giỏi môn nào là $\dfrac{14}{45}$
++ Có 11 em chỉ giỏi Toán
+- Hai biến cố “giỏi Toán”, “giỏi Lí” xung khắc
+! $25+23-14=34$, còn 11 em không giỏi môn nào.
+% 25+23-14==34 and 45-34==11 and 25-14==11
+? Chọn một số từ 1 đến 100. Xác suất số đó chia hết cho 4 hoặc cho 6 là bao nhiêu?
+= 0,33
+! $25+16-8=33$.
+% len([i for i in range(1,101) if i%4==0 or i%6==0])==33
+? Hộp có 7 sản phẩm tốt, 3 phế phẩm. Lấy 3 sản phẩm. Xác suất có không quá một phế phẩm là (làm tròn đến hàng phần trăm)
+= 0,82 ~0.005
+! $\dfrac{C_7^3+C_3^1C_7^2}{C_{10}^3}=\dfrac{35+63}{120}\approx0{,}82$.
+% abs((35+63)/120-.82)<.005
+# Vận dụng
+## Nhóm máu
+Ở một vùng, tỉ lệ nhóm máu: O 42%, A 21%, B 31%, AB 6%. Người nhóm máu B có thể nhận hồng cầu từ người nhóm O hoặc B (không xét yếu tố Rh). Chọn ngẫu nhiên một người, tính xác suất người đó cho được người nhóm máu B.
+[giai]
+Lời giải
+Mỗi người chỉ có một nhóm máu nên “nhóm O” và “nhóm B” xung khắc.
+P = 0{,}42+0{,}31=0{,}73
+Xác suất là 73%.
+> Tỉ lệ nhóm máu là số liệu giả định cho bài toán; có thể thay bằng số liệu thật của địa phương.
+# Tổng kết
+## Ghi nhớ và dặn dò
+[nho]
+Xung khắc: $AB=\varnothing$, $P(A\cup B)=P(A)+P(B)$
+Tổng quát: $P(A\cup B)=P(A)+P(B)-P(AB)$
+$P(\overline A)=1-P(A)$; $\ P(\overline A\,\overline B)=1-P(A\cup B)$
+Xung khắc khác độc lập
+[text]
+Về nhà: làm bài tập SGK.
+=== 30
+# Khởi động
+## Hai lần thi, đỗ một lần là được
+Một thí sinh có xác suất đỗ mỗi lần thi bằng lái là 0,7. Các lần thi không ảnh hưởng nhau.
+[hoi]
+Khả năng trượt cả hai lần là bao nhiêu? Hãy đoán: 0,6; 0,3 hay nhỏ hơn?
+> Hình dung 100 người như vậy: 30 người trượt lần 1; trong 30 người đó khoảng 9 người trượt tiếp. Vậy 0,09.
+# 1. Công thức nhân xác suất
+## Công thức nhân
+[nho]
+$A$, $B$ độc lập thì $P(AB)=P(A)\cdot P(B)$.
+Ngược lại, nếu $P(AB)\ne P(A)\cdot P(B)$ thì $A$, $B$ không độc lập.
+[text]
+Trượt cả hai lần: $0{,}3\cdot0{,}3=0{,}09$. Nhiều biến cố độc lập: nhân tất cả xác suất.
+## Ví dụ 1. Hai xạ thủ
+Hai xạ thủ bắn độc lập, xác suất bắn trúng lần lượt là 0,8 và 0,7. Tính xác suất: a) cả hai trúng; b) đúng một người trúng; c) ít nhất một người trúng.
+[giai]
+Lời giải
+Gọi $A$: “Người I trúng”, $B$: “Người II trúng”. $A$, $B$ độc lập.
+P(AB) = 0{,}8\cdot0{,}7=0{,}56
+P(A\overline B\cup\overline AB) = 0{,}8\cdot0{,}3+0{,}2\cdot0{,}7=0{,}38
+P(A\cup B) = 1-0{,}2\cdot0{,}3=0{,}94
+## Sơ đồ hình cây
+@bang Người I | Người II | Xác suất ; Trúng 0,8 | Trúng 0,7 | $0{,}8\cdot0{,}7=0{,}56$ ; Trúng 0,8 | Trượt 0,3 | $0{,}8\cdot0{,}3=0{,}24$ ; Trượt 0,2 | Trúng 0,7 | $0{,}2\cdot0{,}7=0{,}14$ ; Trượt 0,2 | Trượt 0,3 | $0{,}2\cdot0{,}3=0{,}06$
+[text]
+Nhân dọc theo nhánh, cộng các nhánh phù hợp. Kiểm tra: $0{,}56+0{,}24+0{,}14+0{,}06=1$.
+## Luyện tập 1
+@bai nhom 120 Công thức nhân
+? $A,B$ độc lập, $P(A)=0{,}4$, $P(B)=0{,}5$. Tính $P(AB)$.
+= 0,2
+! $0{,}4\cdot0{,}5$.
+% .4*.5==.2
+? Hai máy chạy độc lập, xác suất hỏng trong ngày là 0,1 và 0,2. Xác suất cả hai máy đều chạy tốt là
+A. $0{,}02$
+B. $0{,}7$
+C. $0{,}98$
+*D. $0{,}72$
+! $0{,}9\cdot0{,}8=0{,}72$.
+% abs(.9*.8-.72)<1e-9
+? Vẫn hai máy đó, xác suất có đúng một máy hỏng là bao nhiêu?
+= 0,26
+! $0{,}1\cdot0{,}8+0{,}9\cdot0{,}2=0{,}26$.
+% abs(.1*.8+.9*.2-.26)<1e-9
+# 2. Kiểm tra tính độc lập
+## Ví dụ 2. Hai biến cố có độc lập không?
+Khảo sát 100 người: 40 người tập thể dục thường xuyên, 60 người ngủ ngon, 30 người vừa tập thể dục vừa ngủ ngon. Việc tập thể dục và ngủ ngon có độc lập không?
+[giai]
+Lời giải
+$P(A)=0{,}4$; $\ P(B)=0{,}6$; $\ P(AB)=0{,}3$
+P(A)\cdot P(B) = 0{,}24
+$P(AB)\ne P(A)P(B)$ nên hai biến cố không độc lập.
+Trong nhóm được hỏi, việc tập thể dục có liên quan đến việc ngủ ngon.
+> Lưu ý học sinh: liên quan chưa chắc là nguyên nhân.
+## Luyện tập 2
+@bai canhan 120 Độc lập và xung khắc
+? $P(A)=0{,}5$, $P(B)=0{,}4$, $P(AB)=0{,}2$. Khi đó $A$ và $B$
+*A. độc lập
+B. xung khắc
+C. đối nhau
+D. không độc lập
+! $0{,}5\cdot0{,}4=0{,}2=P(AB)$.
+% .5*.4==.2
+? $A$, $B$ xung khắc và $P(A)=0{,}3$, $P(B)=0{,}2$. Khẳng định nào đúng?
+A. $P(AB)=0{,}06$
+B. $A$, $B$ độc lập
+*C. $P(AB)=0$ nên $A$, $B$ không độc lập
+D. $P(A\cup B)=0{,}44$
+! $0\ne0{,}06$.
+# Bài tập trọng tâm
+## Bài tập trọng tâm
+@bai canhan 120 Bài tập trọng tâm
+? Gieo đồng xu cân đối 3 lần. Xác suất cả ba lần đều sấp là
+A. $\dfrac38$
+*B. $\dfrac18$
+C. $\dfrac12$
+D. $\dfrac16$
+! $\left(\dfrac12\right)^3$.
+% .5**3==1/8
+? $A,B$ độc lập, $P(A)=0{,}6$, $P(B)=0{,}5$. Xét các khẳng định:
++ $P(AB)=0{,}3$
++ $P(A\cup B)=0{,}8$
+- $P(A\overline B)=0{,}2$
++ $P(\overline A\,\overline B)=0{,}2$
+! $P(A\overline B)=0{,}6\cdot0{,}5=0{,}3$.
+% abs(.6+.5-.3-.8)<1e-9 and abs(.4*.5-.2)<1e-9
+? Trả lời hú họa 4 câu trắc nghiệm, mỗi câu 4 phương án, một phương án đúng. Xác suất đúng ít nhất một câu là (làm tròn đến hàng phần trăm)
+= 0,68 ~0.005
+! $1-0{,}75^4\approx0{,}68$.
+% abs(1-.75**4-.68)<.005
+? Hộp I có 3 bi đỏ, 2 bi xanh; hộp II có 4 bi đỏ, 1 bi xanh. Lấy mỗi hộp một viên. Xác suất hai viên cùng màu là bao nhiêu (số thập phân)?
+= 0,56
+! $\dfrac35\cdot\dfrac45+\dfrac25\cdot\dfrac15=\dfrac{14}{25}$.
+% F(12,25)+F(2,25)==F(14,25)
+# Vận dụng
+## Bao nhiêu báo cháy là đủ?
+Một thiết bị báo cháy hoạt động đúng với xác suất 0,9 khi có cháy. Lắp nhiều thiết bị hoạt động độc lập. Cần ít nhất bao nhiêu thiết bị để xác suất có ít nhất một thiết bị báo đúng lớn hơn 0,999?
+[giai]
+Lời giải
+Lắp $n$ thiết bị, xác suất tất cả không báo là $0{,}1^n$.
+Xác suất có ít nhất một thiết bị báo: $1-0{,}1^n$.
+Cần $1-0{,}1^n>0{,}999\Leftrightarrow0{,}1^n<0{,}001\Leftrightarrow n>3$.
+Vậy cần ít nhất 4 thiết bị.
+# Tổng kết
+## Ghi nhớ và dặn dò
+[nho]
+Độc lập: $P(AB)=P(A)P(B)$
+Ít nhất một: $1-P(\overline A)P(\overline B)$
+Đúng một: $P(A)P(\overline B)+P(\overline A)P(B)$
+Đặt tên biến cố, viết biến cố cần tìm qua $A$, $B$ rồi mới tính
+[text]
+Về nhà: làm bài tập SGK và bài tập cuối chương VIII.
