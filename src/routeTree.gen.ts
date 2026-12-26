@@ -23,6 +23,7 @@ import { Route as LopThiRouteImport } from './routes/lop-thi'
 import { Route as LuyenThiRouteImport } from './routes/luyen-thi'
 import { Route as MaTranDeRouteImport } from './routes/ma-tran-de'
 import { Route as NganHangDeRouteImport } from './routes/ngan-hang-de'
+import { Route as PdfSangWordRouteImport } from './routes/pdf-sang-word'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as SinhDeRouteImport } from './routes/sinh-de'
 import { Route as SoDiemRouteImport } from './routes/so-diem'
@@ -32,6 +33,7 @@ import { Route as SuaBaiRouteImport } from './routes/sua-bai'
 import { Route as ThietBiRouteImport } from './routes/thiet-bi'
 import { Route as ThongKeRouteImport } from './routes/thong-ke'
 import { Route as TrinhChieuRouteImport } from './routes/trinh-chieu'
+import { Route as TronDeRouteImport } from './routes/tron-de'
 import { Route as XemBaiRouteImport } from './routes/xem-bai'
 import { Route as XemSuaBaiRouteImport } from './routes/xem-sua-bai'
 import { Route as XuLyVanBanRouteImport } from './routes/xu-ly-van-ban'
@@ -115,6 +117,11 @@ const NganHangDeRoute = NganHangDeRouteImport.update({
   path: '/ngan-hang-de',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PdfSangWordRoute = PdfSangWordRouteImport.update({
+  id: '/pdf-sang-word',
+  path: '/pdf-sang-word',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
   id: '/reset-password',
   path: '/reset-password',
@@ -158,6 +165,11 @@ const ThongKeRoute = ThongKeRouteImport.update({
 const TrinhChieuRoute = TrinhChieuRouteImport.update({
   id: '/trinh-chieu',
   path: '/trinh-chieu',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TronDeRoute = TronDeRouteImport.update({
+  id: '/tron-de',
+  path: '/tron-de',
   getParentRoute: () => rootRouteImport,
 } as any)
 const XemBaiRoute = XemBaiRouteImport.update({
@@ -236,6 +248,7 @@ export interface FileRoutesByFullPath {
   '/luyen-thi': typeof LuyenThiRoute
   '/ma-tran-de': typeof MaTranDeRoute
   '/ngan-hang-de': typeof NganHangDeRoute
+  '/pdf-sang-word': typeof PdfSangWordRoute
   '/reset-password': typeof ResetPasswordRoute
   '/sinh-de': typeof SinhDeRoute
   '/so-diem': typeof SoDiemRoute
@@ -245,6 +258,7 @@ export interface FileRoutesByFullPath {
   '/thiet-bi': typeof ThietBiRoute
   '/thong-ke': typeof ThongKeRoute
   '/trinh-chieu': typeof TrinhChieuRoute
+  '/tron-de': typeof TronDeRoute
   '/xem-bai': typeof XemBaiRoute
   '/xem-sua-bai': typeof XemSuaBaiRoute
   '/xu-ly-van-ban': typeof XuLyVanBanRoute
@@ -273,6 +287,7 @@ export interface FileRoutesByTo {
   '/luyen-thi': typeof LuyenThiRoute
   '/ma-tran-de': typeof MaTranDeRoute
   '/ngan-hang-de': typeof NganHangDeRoute
+  '/pdf-sang-word': typeof PdfSangWordRoute
   '/reset-password': typeof ResetPasswordRoute
   '/sinh-de': typeof SinhDeRoute
   '/so-diem': typeof SoDiemRoute
@@ -282,6 +297,7 @@ export interface FileRoutesByTo {
   '/thiet-bi': typeof ThietBiRoute
   '/thong-ke': typeof ThongKeRoute
   '/trinh-chieu': typeof TrinhChieuRoute
+  '/tron-de': typeof TronDeRoute
   '/xem-bai': typeof XemBaiRoute
   '/xem-sua-bai': typeof XemSuaBaiRoute
   '/xu-ly-van-ban': typeof XuLyVanBanRoute
@@ -311,6 +327,7 @@ export interface FileRoutesById {
   '/luyen-thi': typeof LuyenThiRoute
   '/ma-tran-de': typeof MaTranDeRoute
   '/ngan-hang-de': typeof NganHangDeRoute
+  '/pdf-sang-word': typeof PdfSangWordRoute
   '/reset-password': typeof ResetPasswordRoute
   '/sinh-de': typeof SinhDeRoute
   '/so-diem': typeof SoDiemRoute
@@ -320,6 +337,7 @@ export interface FileRoutesById {
   '/thiet-bi': typeof ThietBiRoute
   '/thong-ke': typeof ThongKeRoute
   '/trinh-chieu': typeof TrinhChieuRoute
+  '/tron-de': typeof TronDeRoute
   '/xem-bai': typeof XemBaiRoute
   '/xem-sua-bai': typeof XemSuaBaiRoute
   '/xu-ly-van-ban': typeof XuLyVanBanRoute
@@ -350,6 +368,7 @@ export interface FileRouteTypes {
     | '/luyen-thi'
     | '/ma-tran-de'
     | '/ngan-hang-de'
+    | '/pdf-sang-word'
     | '/reset-password'
     | '/sinh-de'
     | '/so-diem'
@@ -359,6 +378,7 @@ export interface FileRouteTypes {
     | '/thiet-bi'
     | '/thong-ke'
     | '/trinh-chieu'
+    | '/tron-de'
     | '/xem-bai'
     | '/xem-sua-bai'
     | '/xu-ly-van-ban'
@@ -387,6 +407,7 @@ export interface FileRouteTypes {
     | '/luyen-thi'
     | '/ma-tran-de'
     | '/ngan-hang-de'
+    | '/pdf-sang-word'
     | '/reset-password'
     | '/sinh-de'
     | '/so-diem'
@@ -396,6 +417,7 @@ export interface FileRouteTypes {
     | '/thiet-bi'
     | '/thong-ke'
     | '/trinh-chieu'
+    | '/tron-de'
     | '/xem-bai'
     | '/xem-sua-bai'
     | '/xu-ly-van-ban'
@@ -424,6 +446,7 @@ export interface FileRouteTypes {
     | '/luyen-thi'
     | '/ma-tran-de'
     | '/ngan-hang-de'
+    | '/pdf-sang-word'
     | '/reset-password'
     | '/sinh-de'
     | '/so-diem'
@@ -433,6 +456,7 @@ export interface FileRouteTypes {
     | '/thiet-bi'
     | '/thong-ke'
     | '/trinh-chieu'
+    | '/tron-de'
     | '/xem-bai'
     | '/xem-sua-bai'
     | '/xu-ly-van-ban'
@@ -462,6 +486,7 @@ export interface RootRouteChildren {
   LuyenThiRoute: typeof LuyenThiRoute
   MaTranDeRoute: typeof MaTranDeRoute
   NganHangDeRoute: typeof NganHangDeRoute
+  PdfSangWordRoute: typeof PdfSangWordRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   SinhDeRoute: typeof SinhDeRoute
   SoDiemRoute: typeof SoDiemRoute
@@ -471,6 +496,7 @@ export interface RootRouteChildren {
   ThietBiRoute: typeof ThietBiRoute
   ThongKeRoute: typeof ThongKeRoute
   TrinhChieuRoute: typeof TrinhChieuRoute
+  TronDeRoute: typeof TronDeRoute
   XemBaiRoute: typeof XemBaiRoute
   XemSuaBaiRoute: typeof XemSuaBaiRoute
   XuLyVanBanRoute: typeof XuLyVanBanRoute
@@ -585,6 +611,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof NganHangDeRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/pdf-sang-word': {
+      id: '/pdf-sang-word'
+      path: '/pdf-sang-word'
+      fullPath: '/pdf-sang-word'
+      preLoaderRoute: typeof PdfSangWordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/reset-password': {
       id: '/reset-password'
       path: '/reset-password'
@@ -646,6 +679,13 @@ declare module '@tanstack/react-router' {
       path: '/trinh-chieu'
       fullPath: '/trinh-chieu'
       preLoaderRoute: typeof TrinhChieuRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tron-de': {
+      id: '/tron-de'
+      path: '/tron-de'
+      fullPath: '/tron-de'
+      preLoaderRoute: typeof TronDeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/xem-bai': {
@@ -750,6 +790,7 @@ const rootRouteChildren: RootRouteChildren = {
   LuyenThiRoute: LuyenThiRoute,
   MaTranDeRoute: MaTranDeRoute,
   NganHangDeRoute: NganHangDeRoute,
+  PdfSangWordRoute: PdfSangWordRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   SinhDeRoute: SinhDeRoute,
   SoDiemRoute: SoDiemRoute,
@@ -759,6 +800,7 @@ const rootRouteChildren: RootRouteChildren = {
   ThietBiRoute: ThietBiRoute,
   ThongKeRoute: ThongKeRoute,
   TrinhChieuRoute: TrinhChieuRoute,
+  TronDeRoute: TronDeRoute,
   XemBaiRoute: XemBaiRoute,
   XemSuaBaiRoute: XemSuaBaiRoute,
   XuLyVanBanRoute: XuLyVanBanRoute,

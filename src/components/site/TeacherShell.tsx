@@ -17,7 +17,9 @@ import {
   Database,
   FileBarChart,
   FileText,
+  FileOutput,
   FileType2,
+  Shuffle,
   GraduationCap,
   Grid2x2,
   Home,
@@ -68,6 +70,8 @@ export type TeacherNavKey =
   | "prep"
   | "maker"
   | "solve"
+  | "mix"
+  | "pdf"
   | "offline"
   | "board"
   | "doctools"
@@ -110,6 +114,8 @@ const GROUPS: { title?: string; items: Item[] }[] = [
       { key: "maker", label: "Sinh đề bằng AI", icon: Sparkles, href: "/sinh-de" },
       { key: "solve", label: "Giải bài bằng AI", icon: Lightbulb, href: "/giai-bai" },
       { key: "prep", label: "Luyện thi", icon: Dumbbell, href: "/luyen-thi" },
+      { key: "mix", label: "Trộn đề", icon: Shuffle, href: "/tron-de" },
+      { key: "pdf", label: "PDF sang Word", icon: FileOutput, href: "/pdf-sang-word" },
       { key: "doctools", label: "Xử lý văn bản", icon: FileType2, href: "/xu-ly-van-ban" },
       { key: "marking", label: "Chấm bài viết tay", icon: PenTool, href: "/cham-viet-tay" },
       {

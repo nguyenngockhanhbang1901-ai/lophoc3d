@@ -75,6 +75,18 @@ function Tools() {
             {name}
           </button>
         ))}
+        <Link
+          to="/pdf-sang-word"
+          className="rounded-full border bg-card px-4 py-2 text-sm font-medium hover:bg-muted"
+        >
+          PDF sang Word
+        </Link>
+        <Link
+          to="/tron-de"
+          className="rounded-full border bg-card px-4 py-2 text-sm font-medium hover:bg-muted"
+        >
+          Trộn đề
+        </Link>
       </div>
       {/* both stay, so changing over does not lose a file being worked on */}
       <div hidden={tool !== "latex"}>

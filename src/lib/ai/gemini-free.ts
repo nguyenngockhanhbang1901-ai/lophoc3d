@@ -28,6 +28,9 @@ export const CHAIN = {
   solve: ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"],
   /** photos of handwriting: many requests, 3.8 is left for writing as long as others can */
   photo: ["gemini-3.6-flash", "gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"],
+  /** copying a printed page: 3.6 reads, 3.8 looks for its mistakes */
+  read: ["gemini-3.6-flash", "gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"],
+  proof: ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"],
   sort: ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3.6-flash", "gemini-3.8-flash"],
 } as const satisfies Record<string, readonly FreeModel[]>;
 export type FreeTask = keyof typeof CHAIN;
