@@ -1,0 +1,370 @@
+=== 12
+# Khởi động
+## Hai số đo của một cái bàn
+Hai nhóm cùng đo chiều dài một cái bàn: nhóm I được 1,2 m, nhóm II được 121 cm.
+[hoi]
+Vì sao hai kết quả khác nhau? Có biết được chiều dài đúng không?
+Sai 1 cm khi đo cái bàn và sai 1 cm khi đo con kiến, trường hợp nào nghiêm trọng hơn?
+> Chuẩn bị thước dây cho hai nhóm đo thật.
+# 1. Sai số tuyệt đối
+## Số gần đúng và sai số tuyệt đối
+[nho]
+$a$ là số gần đúng của số đúng $\bar a$
+Sai số tuyệt đối: $\Delta_a=|\bar a-a|$
+Nếu $\Delta_a\le d$ thì viết $\bar a=a\pm d$, $d$ là độ chính xác
+Khi đó $\bar a$ nằm trong đoạn $[a-d;a+d]$
+## Ví dụ 1. Gói kẹo 500 g
+Trên bao bì ghi khối lượng tịnh $500\pm5$ g. a) Khối lượng thật nằm trong đoạn nào? b) Cân được 497 g thì có đúng như ghi không?
+[giai]
+Lời giải
+a) Từ $500-5=495$ g đến $500+5=505$ g.
+b) $497\in[495;505]$ nên vẫn đúng với bao bì.
+## Luyện tập 1
+@bai nhom 90 Sai số tuyệt đối
+? Dùng $3{,}14$ thay cho $\pi$. Khẳng định nào đúng?
+A. $\Delta<0{,}001$
+*B. $\Delta<0{,}002$
+C. $\Delta=0{,}01$
+D. $\Delta>0{,}01$
+! $\pi-3{,}14\approx0{,}0016$.
+% 0.001<pi-3.14<0.002
+? Đo cây cầu được $\bar a=152\pm0{,}2$ (m). Chiều dài thật lớn nhất có thể là bao nhiêu mét?
+= 152,2
+! $152+0{,}2$.
+% 152+.2==152.2
+# 2. Sai số tương đối
+## Phép đo nào chính xác hơn?
+[nho]
+$\delta_a=\dfrac{\Delta_a}{|a|}$, thường viết dạng phần trăm
+Nếu $\bar a=a\pm d$ thì $\delta_a\le\dfrac{d}{|a|}$
+$\delta_a$ càng nhỏ thì phép đo càng chính xác
+## Ví dụ 2. So sánh hai phép đo
+Đo quãng đường AB được $1500\pm3$ (m), đo chiều dài lớp học được $8\pm0{,}04$ (m). Phép đo nào chính xác hơn?
+[giai]
+Lời giải
+Quãng đường: $\delta_1\le\dfrac{3}{1500}=0{,}2\%$
+Lớp học: $\delta_2\le\dfrac{0{,}04}{8}=0{,}5\%$
+Phép đo quãng đường chính xác hơn, dù sai số tuyệt đối lớn hơn.
+## Luyện tập 2
+@bai canhan 90 Sai số tương đối
+? Cân được $50\pm0{,}5$ kg. Sai số tương đối không vượt quá bao nhiêu phần trăm?
+= 1
+! $\dfrac{0{,}5}{50}=1\%$.
+% .5/50*100==1
+? Phép đo nào chính xác nhất?
+A. $20\pm0{,}5$
+B. $100\pm2$
+*C. $500\pm4$
+D. $5\pm0{,}1$
+! Lần lượt $2{,}5\%$; $2\%$; $0{,}8\%$; $2\%$.
+% min([(.5/20,"A"),(2/100,"B"),(4/500,"C"),(.1/5,"D")])[1]=="C"
+# 3. Quy tròn số gần đúng
+## Quy tròn đến hàng nào?
+[nho]
+Chữ số ngay sau hàng quy tròn nhỏ hơn 5: giữ nguyên; từ 5 trở lên: cộng 1 vào hàng quy tròn
+Sai số quy tròn không vượt quá nửa đơn vị của hàng quy tròn
+Biết độ chính xác $d$: quy tròn đến hàng gấp 10 lần hàng của chữ số khác 0 đầu tiên bên trái của $d$
+## Ví dụ 3. Quy tròn theo độ chính xác
+Quy tròn: a) $a=28\,731$ với $d=300$; b) $b=2{,}71828$ với $d=0{,}002$.
+[giai]
+Lời giải
+a) Chữ số khác 0 đầu tiên của $d$ ở hàng trăm nên quy tròn đến hàng nghìn: $a\approx29\,000$.
+b) Chữ số khác 0 đầu tiên của $d$ ở hàng phần nghìn nên quy tròn đến hàng phần trăm: $b\approx2{,}72$.
+## Luyện tập 3
+@bai nhom 90 Quy tròn
+? Quy tròn $15{,}4673$ đến hàng phần trăm.
+= 15,47
+! Chữ số tiếp theo là 7.
+% round(15.4673,2)==15.47
+? Số $a=1\,234\,567$ có độ chính xác $d=2000$. Số quy tròn của $a$ là
+A. $1\,234\,600$
+B. $1\,235\,000$
+*C. $1\,230\,000$
+D. $1\,200\,000$
+! $d$ có chữ số khác 0 đầu tiên ở hàng nghìn nên quy tròn đến hàng chục nghìn.
+% round(1234567,-4)==1230000
+# Bài tập trọng tâm
+## Bài tập trọng tâm
+@bai canhan 180 Bài tập trọng tâm
+? Kết quả đo là $\bar a=25{,}6\pm0{,}1$. Khẳng định nào đúng?
+*A. $25{,}5\le\bar a\le25{,}7$
+B. $\bar a=25{,}6$
+C. $\bar a=25{,}7$
+D. $\Delta_a=0{,}1$
+! Chỉ biết $\Delta_a\le0{,}1$.
+? Lấy $1{,}41$ làm giá trị gần đúng của $\sqrt2$. Xét các khẳng định:
++ $\Delta<0{,}005$
++ $1{,}41<\sqrt2$
+- $\sqrt2=1{,}41\pm0{,}001$
++ Sai số tương đối nhỏ hơn $1\%$
+! $\sqrt2-1{,}41\approx0{,}0042$.
+% .001<sqrt(2)-1.41<.005 and (sqrt(2)-1.41)/1.41<.01
+? Dân số một xã khoảng $12\,500\pm50$ người. Sai số tương đối không vượt quá bao nhiêu phần trăm?
+= 0,4
+! $\dfrac{50}{12500}=0{,}004$.
+% 50/12500*100==0.4
+# Vận dụng
+## Cắt kính cho bàn
+Mặt bàn hình chữ nhật dài $120\pm0{,}5$ (cm), rộng $60\pm0{,}5$ (cm). Diện tích mặt bàn nằm trong khoảng nào?
+[giai]
+Lời giải
+Nhỏ nhất: $119{,}5\cdot59{,}5=7110{,}25$ (cm²)
+Lớn nhất: $120{,}5\cdot60{,}5=7290{,}25$ (cm²)
+Diện tích từ 7110,25 cm² đến 7290,25 cm², chênh lệch 180 cm².
+Sai số nhỏ ở từng cạnh có thể thành sai số lớn khi nhân.
+# Tổng kết
+## Ghi nhớ và dặn dò
+[nho]
+$\Delta_a=|\bar a-a|$; $\ \delta_a=\dfrac{\Delta_a}{|a|}$
+So sánh độ chính xác của hai phép đo: dùng sai số tương đối
+Quy tròn: giữ các chữ số tin được, không giữ thừa
+[text]
+Về nhà: làm bài tập SGK; đo chiều cao của mình ba lần, ghi kết quả dạng $a\pm d$.
+=== 13
+# Khởi động
+## Lương trung bình 15 triệu
+Một cơ sở có 5 người, lương tháng (triệu đồng): 7; 7; 8; 8; 45. Quảng cáo tuyển dụng ghi “lương trung bình 15 triệu”.
+[hoi]
+Quảng cáo có nói sai không? Con số nào phản ánh đúng hơn mức lương của phần lớn nhân viên?
+> $(7+7+8+8+45):5=15$. Trung vị là 8.
+# 1. Số trung bình và trung vị
+## Hai cách tìm “giữa”
+[nho]
+Số trung bình: $\bar x=\dfrac{x_1+x_2+\ldots+x_n}{n}$
+Có bảng tần số: $\bar x=\dfrac{m_1x_1+m_2x_2+\ldots+m_kx_k}{n}$
+Trung vị $M_e$: sắp xếp số liệu không giảm
+$n$ lẻ: số ở chính giữa. $n$ chẵn: trung bình cộng của hai số chính giữa
+[text]
+Trung vị ít bị ảnh hưởng bởi giá trị quá lớn hoặc quá nhỏ.
+## Ví dụ 1. Số trang sách đọc mỗi ngày
+Số trang sách An đọc trong 8 ngày: 12; 5; 20; 15; 8; 15; 10; 11. Tính số trung bình và trung vị.
+[giai]
+Lời giải
+$\bar x=\dfrac{12+5+20+15+8+15+10+11}{8}=\dfrac{96}{8}=12$
+Sắp xếp: 5; 8; 10; 11; 12; 15; 15; 20.
+Hai số chính giữa là 11 và 12.
+$M_e=\dfrac{11+12}{2}=11{,}5$
+## Luyện tập 1
+@bai nhom 120 Trung bình, trung vị
+Điểm kiểm tra của một tổ: 6; 9; 5; 8; 7; 10; 4.
+? Số trung bình bằng bao nhiêu?
+= 7
+! $\dfrac{49}{7}=7$.
+% sum([6,9,5,8,7,10,4])/7==7
+? Trung vị bằng bao nhiêu?
+= 7
+! Sắp xếp: 4; 5; 6; 7; 8; 9; 10.
+% sorted([6,9,5,8,7,10,4])[3]==7
+? Nếu điểm 10 bị ghi nhầm thành 100 thì số đặc trưng nào không đổi?
+A. Số trung bình
+*B. Trung vị
+C. Cả hai
+D. Không số nào
+! Vị trí chính giữa vẫn là 7.
+# 2. Tứ phân vị
+## Chia bốn
+[nho]
+Sắp xếp số liệu không giảm. $Q_2=M_e$
+$Q_1$: trung vị của nửa bên trái $Q_2$
+$Q_3$: trung vị của nửa bên phải $Q_2$
+Khi $n$ lẻ, không tính $Q_2$ vào hai nửa
+[text]
+$Q_1,Q_2,Q_3$ chia mẫu thành bốn phần, mỗi phần khoảng 25% số liệu.
+## Ví dụ 2. Tìm tứ phân vị
+Thời gian đi học (phút) của 11 bạn: 5; 7; 8; 10; 12; 15; 15; 18; 20; 25; 30. Tìm các tứ phân vị.
+[giai]
+Lời giải
+Số liệu đã sắp xếp, $n=11$ nên $Q_2$ là số thứ 6: $Q_2=15$.
+Nửa trái: 5; 7; 8; 10; 12 có trung vị $Q_1=8$.
+Nửa phải: 15; 18; 20; 25; 30 có trung vị $Q_3=20$.
+Khoảng 25% số bạn đi học hết từ 20 phút trở lên.
+## Luyện tập 2
+@bai canhan 150 Tứ phân vị
+Mẫu số liệu: 2; 3; 5; 6; 8; 9; 11; 14.
+? $Q_2$ bằng bao nhiêu?
+= 7
+! $\dfrac{6+8}2=7$.
+% (6+8)/2==7
+? $Q_1$ bằng bao nhiêu?
+= 4
+! Nửa trái 2; 3; 5; 6 có trung vị $\dfrac{3+5}2$.
+% (3+5)/2==4
+? $Q_3$ bằng bao nhiêu?
+= 10
+! Nửa phải 8; 9; 11; 14 có trung vị $\dfrac{9+11}2$.
+% (9+11)/2==10
+# 3. Mốt và lựa chọn số đại diện
+## Bán giày cỡ nào nhiều nhất?
+@bang Cỡ giày | 37 | 38 | 39 | 40 | 41 ; Số đôi bán | 8 | 15 | 32 | 21 | 9
+[nho]
+Mốt $M_o$ là giá trị xuất hiện nhiều lần nhất; một mẫu có thể có nhiều mốt
+Số liệu khá đều: dùng số trung bình
+Có giá trị quá lớn hoặc quá nhỏ: dùng trung vị
+Quan tâm giá trị phổ biến: dùng mốt
+[hoi]
+Cửa hàng nên nhập nhiều giày cỡ nào? Cỡ giày trung bình có ý nghĩa ở đây không?
+## Luyện tập 3
+@bai nhom 60 Mốt và chọn số đại diện
+? Mốt của mẫu số liệu trong bảng cỡ giày: 37 (8 đôi), 38 (15), 39 (32), 40 (21), 41 (9) là
+A. 32
+B. 40
+*C. 39
+D. 41
+! Mốt là cỡ giày, không phải số đôi bán.
+? Khảo sát thu nhập của một xóm có một gia đình rất giàu. Nên dùng số nào làm đại diện?
+A. Số trung bình
+*B. Trung vị
+C. Giá trị lớn nhất
+D. Mốt
+! Trung vị ít bị ảnh hưởng bởi giá trị quá lớn.
+# Bài tập trọng tâm
+## Bài tập trọng tâm
+@bai canhan 240 Bài tập trọng tâm
+@bang Số bàn thắng | 0 | 1 | 2 | 3 | 4 ; Số trận | 4 | 7 | 5 | 3 | 1
+? Số bàn thắng trung bình mỗi trận là bao nhiêu?
+= 1,5
+! $\dfrac{0\cdot4+1\cdot7+2\cdot5+3\cdot3+4\cdot1}{20}=\dfrac{30}{20}$.
+% (7+10+9+4)/20==1.5
+? Trung vị của mẫu số liệu là
+A. 2
+B. 1,5
+*C. 1
+D. 7
+! 20 trận: số thứ 10 và thứ 11 đều bằng 1.
+% sorted([0]*4+[1]*7+[2]*5+[3]*3+[4])[9:11]==[1,1]
+? Xét các khẳng định:
++ Mốt là 1
+- $Q_1=0$
++ $Q_3=2$
++ Có 9 trận ghi từ 2 bàn trở lên
+! $Q_1$ là trung bình của số thứ 5 và thứ 6, đều bằng 1; $Q_3$ của số thứ 15 và 16, đều bằng 2.
+% sorted([0]*4+[1]*7+[2]*5+[3]*3+[4])[4:6]==[1,1] and sorted([0]*4+[1]*7+[2]*5+[3]*3+[4])[14:16]==[2,2]
+# Vận dụng
+## Đọc quảng cáo
+Dùng lại bảng lương 7; 7; 8; 8; 45 (triệu đồng). Viết một câu giới thiệu trung thực về lương của cơ sở. Nếu tuyển thêm một nhân viên lương 8 triệu, số trung bình và trung vị thay đổi thế nào?
+[giai]
+Lời giải
+Có thể viết: “Một nửa số người có lương không quá 8 triệu đồng”.
+Thêm một người lương 8: $\bar x=\dfrac{83}{6}\approx13{,}8$, giảm hơn 1 triệu.
+Sắp xếp: 7; 7; 8; 8; 8; 45 nên $M_e=8$, không đổi.
+# Tổng kết
+## Ghi nhớ và dặn dò
+[nho]
+Luôn sắp xếp số liệu trước khi tìm trung vị, tứ phân vị
+Trung bình nhạy với giá trị bất thường, trung vị thì ít
+Mốt là giá trị của số liệu, không phải tần số
+[text]
+Về nhà: làm bài tập SGK; ghi thời gian dùng điện thoại mỗi ngày trong một tuần để dùng ở bài sau.
+=== 14
+# Khởi động
+## Chọn ai đi thi?
+Hai bạn bắn cung, mỗi bạn bắn 5 lần. An: 8; 8; 9; 7; 8. Bình: 10; 5; 10; 6; 9.
+[hoi]
+Tính điểm trung bình của mỗi bạn. Bằng nhau thì chọn ai? Dựa vào điều gì?
+> Trung bình đều bằng 8. An ổn định hơn.
+# 1. Khoảng biến thiên và khoảng tứ phân vị
+## Số liệu trải rộng đến đâu?
+[nho]
+Khoảng biến thiên: $R$ bằng giá trị lớn nhất trừ giá trị nhỏ nhất
+Khoảng tứ phân vị: $\Delta_Q=Q_3-Q_1$, đo độ phân tán của 50% số liệu ở giữa
+Giá trị nhỏ hơn $Q_1-1{,}5\Delta_Q$ hoặc lớn hơn $Q_3+1{,}5\Delta_Q$ là giá trị bất thường
+## Ví dụ 1. Tìm giá trị bất thường
+Thời gian giải bài (phút) của 9 bạn: 4; 6; 7; 7; 8; 9; 9; 11; 25. Tính $R$, $\Delta_Q$ và tìm giá trị bất thường.
+[giai]
+Lời giải
+$R=25-4=21$
+$Q_2=8$; nửa trái 4; 6; 7; 7 có $Q_1=6{,}5$; nửa phải 9; 9; 11; 25 có $Q_3=10$.
+$\Delta_Q=10-6{,}5=3{,}5$
+$Q_3+1{,}5\Delta_Q=15{,}25$; $\ Q_1-1{,}5\Delta_Q=1{,}25$
+Vì $25>15{,}25$ nên 25 là giá trị bất thường.
+## Luyện tập 1
+@bai nhom 150 Khoảng tứ phân vị
+Mẫu số liệu: 3; 5; 6; 8; 10; 12; 13; 15.
+? Khoảng biến thiên bằng bao nhiêu?
+= 12
+! $15-3$.
+% 15-3==12
+? Khoảng tứ phân vị bằng bao nhiêu?
+= 7
+! $Q_1=5{,}5$; $Q_3=12{,}5$.
+% (12+13)/2-(5+6)/2==7
+? Thêm số nào thì chắc chắn làm thay đổi khoảng biến thiên?
+A. 4
+B. 9
+C. 14
+*D. 20
+! 20 lớn hơn giá trị lớn nhất hiện có.
+# 2. Phương sai và độ lệch chuẩn
+## Lệch khỏi trung bình bao nhiêu?
+[nho]
+Phương sai: $s^2=\dfrac{(x_1-\bar x)^2+\ldots+(x_n-\bar x)^2}{n}$
+Tính nhanh: $s^2=\dfrac{x_1^2+\ldots+x_n^2}{n}-\bar x^2$
+Độ lệch chuẩn: $s=\sqrt{s^2}$, cùng đơn vị với số liệu
+$s$ càng lớn thì số liệu càng phân tán
+## Ví dụ 2. Trả lời câu hỏi khởi động
+An: 8; 8; 9; 7; 8. Bình: 10; 5; 10; 6; 9. Tính phương sai, độ lệch chuẩn của mỗi bạn.
+[giai]
+Lời giải
+Cả hai có $\bar x=8$.
+An: $s^2=\dfrac{0+0+1+1+0}{5}=0{,}4$; $\ s\approx0{,}63$
+Bình: $s^2=\dfrac{4+9+4+4+1}{5}=4{,}4$; $\ s\approx2{,}10$
+An có độ lệch chuẩn nhỏ hơn nên bắn ổn định hơn. Nên chọn An.
+## Luyện tập 2
+@bai canhan 150 Phương sai, độ lệch chuẩn
+? Mẫu số liệu 2; 4; 6; 8 có phương sai bằng bao nhiêu?
+= 5
+! $\bar x=5$; $\dfrac{9+1+1+9}4=5$.
+% (9+1+1+9)/4==5
+? Phương sai bằng 6,25 thì độ lệch chuẩn bằng bao nhiêu?
+= 2,5
+! $\sqrt{6{,}25}$.
+% sqrt(6.25)==2.5
+? Mẫu số liệu có độ lệch chuẩn bằng 0 khi
+A. số trung bình bằng 0
+*B. mọi giá trị bằng nhau
+C. mẫu có số lẻ phần tử
+D. mốt bằng trung vị
+! Khi đó mọi độ lệch $x_i-\bar x$ đều bằng 0.
+# Bài tập trọng tâm
+## Bài tập trọng tâm
+@bai canhan 240 Bài tập trọng tâm
+? Số đặc trưng nào không đo độ phân tán?
+A. Khoảng biến thiên
+B. Độ lệch chuẩn
+*C. Trung vị
+D. Khoảng tứ phân vị
+! Trung vị đo xu thế trung tâm.
+? Mẫu số liệu: 5; 7; 7; 8; 8; 13. Xét các khẳng định:
++ $\bar x=8$
++ $R=8$
+- $s^2=36$
++ $\Delta_Q=1$
+! $s^2=\dfrac{9+1+1+0+0+25}6=6$; $Q_1=7$, $Q_3=8$.
+% (9+1+1+25)/6==6
+? Hai lớp có cùng điểm trung bình 7. Lớp A có $s=0{,}8$, lớp B có $s=1{,}9$. Lớp nào học đều hơn?
+*A. Lớp A
+B. Lớp B
+C. Như nhau
+D. Không so sánh được
+! Độ lệch chuẩn nhỏ hơn thì đều hơn.
+? Cộng thêm 3 vào mỗi giá trị của mẫu có độ lệch chuẩn 2. Độ lệch chuẩn mới bằng bao nhiêu?
+= 2
+! Các độ lệch $x_i-\bar x$ không đổi.
+# Vận dụng
+## Chọn máy đóng gói
+Hai máy đóng gói gạo 1000 g. Cân thử 5 gói mỗi máy (g). Máy I: 998; 1001; 1000; 999; 1002. Máy II: 990; 1010; 1005; 1000; 995. Nên chọn máy nào?
+[giai]
+Lời giải
+Cả hai máy có trung bình 1000 g.
+Máy I: $s^2=\dfrac{4+1+0+1+4}5=2$, $s\approx1{,}4$ g
+Máy II: $s^2=\dfrac{100+100+25+0+25}5=50$, $s\approx7{,}1$ g
+Chọn máy I vì khối lượng các gói đồng đều hơn.
+# Tổng kết
+## Ghi nhớ và dặn dò
+[nho]
+$R$ dễ tính nhưng chỉ dùng hai giá trị
+$\Delta_Q$ ít bị ảnh hưởng bởi giá trị bất thường
+$s^2$, $s$ dùng mọi giá trị; nhỏ hơn thì đều hơn
+So sánh hai mẫu: xem trung tâm trước, độ phân tán sau
+[text]
+Về nhà: làm bài tập SGK và bài tập cuối chương V; tính $\bar x$, $s$ của thời gian dùng điện thoại trong tuần.

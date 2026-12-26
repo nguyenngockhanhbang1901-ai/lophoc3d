@@ -1,0 +1,311 @@
+=== 1
+# Khởi động
+## Câu nào đúng, câu nào sai?
+(1) Cà Mau là tỉnh cực Nam của Việt Nam.
+(2) $\sqrt2$ là số hữu tỉ.
+(3) Hôm nay trời đẹp quá!
+(4) Bạn đã làm bài tập chưa?
+[hoi]
+Câu nào khẳng định được là đúng, câu nào khẳng định được là sai, câu nào không xác định được?
+> (1) đúng, (2) sai, (3) và (4) không có tính đúng sai.
+# 1. Mệnh đề, mệnh đề chứa biến
+## Mệnh đề là gì?
+[nho]
+Mệnh đề là một khẳng định hoặc đúng hoặc sai, không thể vừa đúng vừa sai.
+Câu hỏi, câu cảm thán, câu mệnh lệnh không phải là mệnh đề.
+Mệnh đề chứa biến: chưa biết đúng hay sai, thay giá trị của biến vào thì được một mệnh đề.
+[text]
+“$n$ chia hết cho 3” là mệnh đề chứa biến: $n=6$ thì đúng, $n=7$ thì sai.
+## Ví dụ 1. Nhận biết mệnh đề
+Câu nào là mệnh đề? Xét tính đúng sai. a) 17 là số nguyên tố. b) Hãy mở cửa ra! c) $3+5>9$. d) $x+2=5$.
+[giai]
+Lời giải
+a) Là mệnh đề đúng.
+b) Là câu mệnh lệnh, không phải mệnh đề.
+c) Là mệnh đề sai vì 8 không lớn hơn 9.
+d) Là mệnh đề chứa biến: đúng khi $x=3$, sai với các giá trị khác của $x$.
+## Luyện tập 1
+@bai nhom 90 Nhận biết mệnh đề
+? Câu nào sau đây là mệnh đề?
+A. Mấy giờ rồi?
+*B. 2027 là số lẻ.
+C. Cố lên các bạn!
+D. $x>4$.
+! Là khẳng định đúng. $x>4$ là mệnh đề chứa biến.
+? Cho $P(n)$: “$n^2<20$” với $n$ là số tự nhiên. Có bao nhiêu giá trị của $n$ để $P(n)$ đúng?
+= 5
+! $n\in\{0;1;2;3;4\}$.
+% len([n for n in range(50) if n*n<20])==5
+# 2. Mệnh đề phủ định
+## Nói ngược lại
+[nho]
+Mệnh đề phủ định của $P$ kí hiệu là $\overline P$.
+$P$ đúng thì $\overline P$ sai; $P$ sai thì $\overline P$ đúng.
+Cách viết: thêm hoặc bớt từ “không” trước vị ngữ.
+[hoi]
+Phủ định của “5 lớn hơn 7” có phải là “5 nhỏ hơn 7” không?
+> Phủ định đúng là “5 không lớn hơn 7”, tức “5 nhỏ hơn hoặc bằng 7”.
+## Luyện tập 2
+@bai canhan 90 Mệnh đề phủ định
+? Phủ định của mệnh đề “$\pi>3{,}15$” là
+A. $\pi<3{,}15$
+B. $\pi\ge3{,}15$
+*C. $\pi\le3{,}15$
+D. $\pi=3{,}15$
+! “Không lớn hơn” nghĩa là nhỏ hơn hoặc bằng.
+? Mệnh đề nào có mệnh đề phủ định là mệnh đề đúng?
+*A. 15 là số nguyên tố.
+B. 15 chia hết cho 5.
+C. 15 là số lẻ.
+D. $15>\sqrt{15}$.
+! 15 chia hết cho 3 nên mệnh đề đã cho sai, phủ định của nó đúng.
+# 3. Kéo theo, đảo, tương đương
+## Nếu trời mưa thì đường ướt
+[nho]
+Mệnh đề kéo theo “Nếu $P$ thì $Q$”, kí hiệu $P\Rightarrow Q$. Chỉ sai khi $P$ đúng và $Q$ sai.
+$P\Rightarrow Q$ đúng: $P$ là điều kiện đủ để có $Q$, $Q$ là điều kiện cần để có $P$.
+Mệnh đề đảo của $P\Rightarrow Q$ là $Q\Rightarrow P$.
+$P\Leftrightarrow Q$ đúng khi cả hai chiều đều đúng: “$P$ khi và chỉ khi $Q$”.
+[hoi]
+Đường ướt thì có chắc là trời mưa không?
+## Ví dụ 2. Mệnh đề đảo có đúng không?
+Xét hai mệnh đề: a) “Nếu $n$ chia hết cho 6 thì $n$ chia hết cho 3”. b) “Nếu tam giác có hai góc $60^\circ$ thì tam giác đó đều”. Phát biểu mệnh đề đảo và xét tính đúng sai.
+[giai]
+Lời giải
+a) Đảo: “Nếu $n$ chia hết cho 3 thì $n$ chia hết cho 6”. Sai, chẳng hạn $n=9$.
+b) Đảo: “Nếu tam giác đều thì tam giác đó có hai góc $60^\circ$”. Đúng.
+Vậy ở câu b, hai mệnh đề tương đương: “Tam giác đều khi và chỉ khi có hai góc $60^\circ$”.
+## Luyện tập 3
+@bai nhom 120 Cần, đủ, tương đương
+? “Tứ giác là hình vuông” là điều kiện gì để “tứ giác có bốn góc vuông”?
+A. Cần và đủ
+*B. Đủ nhưng không cần
+C. Cần nhưng không đủ
+D. Không cần, không đủ
+! Hình chữ nhật cũng có bốn góc vuông mà không phải hình vuông.
+? Xét các mệnh đề:
++ Nếu $a=b$ thì $a^2=b^2$
+- Nếu $a^2=b^2$ thì $a=b$
++ $x^2=0\Leftrightarrow x=0$
+- $x>2\Leftrightarrow x^2>4$
+! $a=1$, $b=-1$ bác bỏ mệnh đề thứ hai; $x=-3$ bác bỏ mệnh đề thứ tư.
+% (-3)**2>4 and not -3>2
+# 4. Kí hiệu với mọi, tồn tại
+## Chỉ cần một ví dụ
+[nho]
+$\forall$: với mọi. $\exists$: tồn tại, có ít nhất một.
+Phủ định của “$\forall x\in X,\ P(x)$” là “$\exists x\in X,\ \overline{P(x)}$”.
+Phủ định của “$\exists x\in X,\ P(x)$” là “$\forall x\in X,\ \overline{P(x)}$”.
+[text]
+Muốn bác bỏ mệnh đề “với mọi”, chỉ cần một ví dụ sai.
+## Ví dụ 3. Đúng hay sai?
+Xét tính đúng sai và viết phủ định của: a) $\forall x\in\mathbb R,\ x^2>0$; b) $\exists n\in\mathbb N,\ n^2=n$.
+[giai]
+Lời giải
+a) Sai vì $x=0$ thì $0^2=0$. Phủ định: $\exists x\in\mathbb R,\ x^2\le0$.
+b) Đúng vì $n=1$ thì $1^2=1$. Phủ định: $\forall n\in\mathbb N,\ n^2\ne n$.
+## Luyện tập 4
+@bai nhom 90 Với mọi, tồn tại
+? Phủ định của “$\forall x\in\mathbb R,\ x^2+1\ge2x$” là
+A. $\forall x\in\mathbb R,\ x^2+1<2x$
+B. $\exists x\in\mathbb R,\ x^2+1\ge2x$
+C. $\exists x\in\mathbb R,\ x^2+1\le2x$
+*D. $\exists x\in\mathbb R,\ x^2+1<2x$
+! Đổi $\forall$ thành $\exists$, đổi $\ge$ thành $<$.
+? Mệnh đề nào đúng?
+A. $\forall x\in\mathbb R,\ x^2\ge x$
+B. $\exists x\in\mathbb Q,\ x^2=3$
+*C. $\exists x\in\mathbb Z,\ x^2=2x$
+D. $\forall n\in\mathbb N,\ 2n$ là số lẻ
+! $x=0$ hoặc $x=2$. Câu A sai khi $x=0{,}5$.
+% 0.25<0.5 and 2**2==2*2
+# Bài tập trọng tâm
+## Bài tập trọng tâm
+@bai canhan 180 Bài tập trọng tâm
+? Mệnh đề $P\Rightarrow Q$ chỉ sai khi
+A. $P$ sai, $Q$ đúng
+B. $P$ sai, $Q$ sai
+C. $P$ đúng, $Q$ đúng
+*D. $P$ đúng, $Q$ sai
+! Theo định nghĩa của mệnh đề kéo theo.
+? Trong các câu: “Số 0 là số tự nhiên”, “Đẹp quá!”, “$\sqrt9=3$”, “Bạn tên gì?”, “Mặt Trăng tự phát sáng”, có bao nhiêu mệnh đề?
+= 3
+! Câu thứ nhất, thứ ba (đúng) và thứ năm (sai).
+? Xét các mệnh đề:
++ $\exists x\in\mathbb R,\ x^2<x$
+- $\forall x\in\mathbb R,\ |x|>0$
++ “$n$ chia hết cho 10” là điều kiện đủ để “$n$ chia hết cho 5”
+- “$n$ chia hết cho 2” là điều kiện đủ để “$n$ chia hết cho 4”
+! $x=0{,}5$ cho mệnh đề đầu; $x=0$ bác bỏ mệnh đề hai; $n=6$ bác bỏ mệnh đề bốn.
+% .25<.5 and 6%4!=0
+# Vận dụng
+## Ai nói thật?
+Ba bạn An, Bình, Chi, chỉ có một bạn làm vỡ bình hoa. An nói: “Bình làm vỡ”. Bình nói: “Không phải em”. Chi nói: “Không phải em”. Biết chỉ một câu nói đúng. Ai làm vỡ bình?
+[giai]
+Lời giải
+Câu của An và câu của Bình là phủ định của nhau nên có đúng một câu đúng trong hai câu này.
+Chỉ có một câu đúng nên câu của Chi sai.
+Vậy Chi làm vỡ bình. Khi đó An sai, Bình đúng, hợp lí.
+> Cho các nhóm trình bày cách khác: giả sử lần lượt từng bạn làm vỡ rồi đếm số câu đúng.
+# Tổng kết
+## Ghi nhớ và dặn dò
+[nho]
+Mệnh đề: khẳng định đúng hoặc sai
+$P\Rightarrow Q$ chỉ sai khi $P$ đúng, $Q$ sai; đảo là $Q\Rightarrow P$
+$\Leftrightarrow$: đúng cả hai chiều, là điều kiện cần và đủ
+Phủ định: $\forall$ đổi thành $\exists$ và ngược lại, đổi luôn tính chất
+[text]
+Về nhà: làm bài tập SGK; tìm trong đời sống một câu “nếu… thì…” có mệnh đề đảo sai.
+=== 2
+# Khởi động
+## Hai câu lạc bộ
+Lớp 10A có 40 học sinh: 18 bạn vào câu lạc bộ bóng đá, 15 bạn vào câu lạc bộ cờ vua, 6 bạn vào cả hai.
+[hoi]
+Có bao nhiêu bạn vào ít nhất một câu lạc bộ? Bao nhiêu bạn không vào câu lạc bộ nào?
+> $18+15-6=27$ bạn; $40-27=13$ bạn. Để học sinh thử cộng $18+15$ rồi phát hiện đếm lặp.
+# 1. Tập hợp, tập con
+## Cách cho tập hợp
+[nho]
+Liệt kê phần tử: $A=\{1;2;3;4\}$
+Chỉ ra tính chất đặc trưng: $A=\{x\in\mathbb N\mid1\le x\le4\}$
+Tập rỗng $\varnothing$ không có phần tử nào. Số phần tử của $A$ kí hiệu là $n(A)$.
+$A\subset B$: mọi phần tử của $A$ đều thuộc $B$. $A=B$ khi $A\subset B$ và $B\subset A$.
+$\varnothing\subset A$ và $A\subset A$ với mọi tập $A$.
+## Ví dụ 1. Viết tập hợp
+a) Liệt kê $A=\{x\in\mathbb Z\mid x^2-x-6=0\}$. b) Viết các tập con của $B=\{a;b\}$.
+[giai]
+Lời giải
+a) $x^2-x-6=0\Leftrightarrow x=3$ hoặc $x=-2$. Vậy $A=\{-2;3\}$.
+b) Các tập con: $\varnothing$, $\{a\}$, $\{b\}$, $\{a;b\}$.
+Có 4 tập con. Tập có $n$ phần tử có $2^n$ tập con.
+## Luyện tập 1
+@bai nhom 90 Tập hợp, tập con
+? Tập $\{x\in\mathbb N\mid2x-7<0\}$ có bao nhiêu phần tử?
+= 4
+! $x<3{,}5$ nên $x\in\{0;1;2;3\}$.
+% len([x for x in range(20) if 2*x-7<0])==4
+? Tập $C=\{1;3;5\}$ có bao nhiêu tập con?
+A. 3
+B. 6
+C. 7
+*D. 8
+! $2^3=8$, kể cả $\varnothing$ và $C$.
+% 2**3==8
+# 2. Các tập hợp số
+## Khoảng, đoạn, nửa khoảng
+[nho]
+$\mathbb N\subset\mathbb Z\subset\mathbb Q\subset\mathbb R$
+Khoảng: $(a;b)=\{x\in\mathbb R\mid a<x<b\}$
+Đoạn: $[a;b]=\{x\in\mathbb R\mid a\le x\le b\}$
+Nửa khoảng: $[a;b)$, $(a;b]$, $[a;+\infty)$, $(-\infty;b]$
+[text]
+Ngoặc vuông là lấy đầu mút, ngoặc tròn là không lấy. Ở $\pm\infty$ luôn dùng ngoặc tròn.
+## Luyện tập 2
+@bai canhan 60 Viết bằng khoảng, đoạn
+? Tập $\{x\in\mathbb R\mid-1<x\le4\}$ là
+A. $[-1;4]$
+*B. $(-1;4]$
+C. $[-1;4)$
+D. $(-1;4)$
+! Không lấy $-1$, lấy 4.
+? Đoạn $[-2;3]$ chứa bao nhiêu số nguyên?
+= 6
+! $-2;-1;0;1;2;3$.
+% len(range(-2,4))==6
+# 3. Các phép toán trên tập hợp
+## Giao, hợp, hiệu, phần bù
+@hinh -4 4 -3 3 ; A -1.2 0 - ; B 1.2 0 - ; I -1.2 0 - ; tron A 2 xanh ; tron B 2 do ; chu -2.2 0 $A\setminus{B}$ xanh ; chu 0 0 $A\cap{B}$ tim ; chu 2.2 0 $B\setminus{A}$ do ; chu -2.6 2.2 $A$ xanh ; chu 2.6 2.2 $B$ do
+[nho]
+Giao: $A\cap B$ gồm các phần tử thuộc cả $A$ và $B$
+Hợp: $A\cup B$ gồm các phần tử thuộc $A$ hoặc thuộc $B$
+Hiệu: $A\setminus B$ gồm các phần tử thuộc $A$ nhưng không thuộc $B$
+Phần bù: $A\subset E$ thì $C_EA=E\setminus A$
+$n(A\cup B)=n(A)+n(B)-n(A\cap B)$
+## Ví dụ 2. Tìm giao, hợp, hiệu
+Cho $A=[-2;3)$ và $B=(1;5]$. Tìm $A\cap B$, $A\cup B$, $A\setminus B$, $C_{\mathbb R}A$.
+@hinh -4 7 -3 3 ; P -4 0 - ; Q 7 0 - ; A -2 1 - ; B 3 1 - ; C 1 -1 - ; D 5 -1 - ; doan P Q ; doan A B xanh ; doan C D do ; chu -2 1 $\bf[$ xanh ; chu 3 1 $\bf)$ xanh ; chu 1 -1 $\bf($ do ; chu 5 -1 $\bf]$ do ; chu -2 1.8 $-2$ ; chu 3 1.8 $3$ ; chu 1 -1.8 $1$ ; chu 5 -1.8 $5$ ; chu 0.5 1.8 $A$ xanh ; chu 3 -1.8 $B$ do
+[giai]
+Lời giải
+Biểu diễn hai tập trên trục số.
+$A\cap B=(1;3)$
+$A\cup B=[-2;5]$
+$A\setminus B=[-2;1]$
+$C_{\mathbb R}A=(-\infty;-2)\cup[3;+\infty)$
+## Luyện tập 3
+@bai nhom 120 Phép toán tập hợp
+? Cho $A=(-\infty;2]$, $B=(0;7)$. Tập $A\cap B$ là
+*A. $(0;2]$
+B. $(0;2)$
+C. $(-\infty;7)$
+D. $[0;2]$
+! Phần chung từ 0 (không lấy) đến 2 (lấy).
+? Cho $A=(-\infty;2]$, $B=(0;7)$. Tập $B\setminus A$ là
+A. $[2;7)$
+B. $(-\infty;0]$
+*C. $(2;7)$
+D. $(0;2]$
+! Bỏ các số không lớn hơn 2 khỏi $B$.
+? Cho $n(A)=12$, $n(B)=9$, $n(A\cup B)=16$. Tính $n(A\cap B)$.
+= 5
+! $12+9-16=5$.
+% 12+9-16==5
+# Bài tập trọng tâm
+## Bài tập trọng tâm
+@bai canhan 180 Bài tập trọng tâm
+? Cho $A=\{1;2;3;4;5\}$, $B=\{2;4;6;8\}$. Tập $A\setminus B$ là
+A. $\{2;4\}$
+*B. $\{1;3;5\}$
+C. $\{6;8\}$
+D. $\{1;2;3;4;5;6;8\}$
+! Bỏ 2 và 4 khỏi $A$.
+% {1,2,3,4,5}-{2,4,6,8}=={1,3,5}
+? Cho $A=[-3;4)$, $B=[1;6]$. Xét các khẳng định:
++ $A\cap B=[1;4)$
++ $A\cup B=[-3;6]$
+- $A\setminus B=[-3;1]$
+- $B\setminus A=(4;6]$
+! $A\setminus B=[-3;1)$ vì $1\in B$; $B\setminus A=[4;6]$ vì $4\notin A$.
+? Trong 45 học sinh có 25 em thích Toán, 20 em thích Văn, 10 em không thích môn nào. Có bao nhiêu em thích cả hai môn?
+= 10
+! Thích ít nhất một môn: $45-10=35$. Thích cả hai: $25+20-35=10$.
+% 25+20-35==10
+? Có bao nhiêu số nguyên $m$ để $[m;m+2]\subset(-1;6)$?
+= 4
+! $m>-1$ và $m+2<6$ nên $m\in\{0;1;2;3\}$.
+% len([m for m in range(-9,9) if m>-1 and m+2<6])==4
+## AI NHANH HƠN
+@dua canhan 90 Khoảng, đoạn
+? $(0;3)\cup[3;5)$ bằng
+A. $[0;5)$
+B. $(0;5]$
+*C. $(0;5)$
+D. $(0;3)$
+! Số 3 thuộc tập thứ hai.
+? $[1;4]\cap[4;9]$ bằng
+A. $\varnothing$
+*B. $\{4\}$
+C. $[1;9]$
+D. $4$
+! Chỉ có số 4 thuộc cả hai đoạn, kết quả là một tập hợp.
+? $\mathbb R\setminus(-\infty;2)$ bằng
+A. $(2;+\infty)$
+B. $(-\infty;2]$
+C. $\{2\}$
+*D. $[2;+\infty)$
+! Số 2 không bị bỏ đi.
+# Vận dụng
+## Khảo sát ba môn
+Khảo sát 100 khách du lịch: 60 người thích biển, 45 người thích rừng, 20 người không thích cả hai. Có bao nhiêu người thích cả biển và rừng? Bao nhiêu người chỉ thích rừng?
+[giai]
+Lời giải
+Số người thích ít nhất một nơi: $100-20=80$.
+Số người thích cả hai: $60+45-80=25$.
+Số người chỉ thích rừng: $45-25=20$.
+# Tổng kết
+## Ghi nhớ và dặn dò
+[nho]
+$\cap$: “và”; $\cup$: “hoặc”; $\setminus$: “thuộc tập này, không thuộc tập kia”
+Với khoảng, đoạn: vẽ trục số, chú ý lấy hay không lấy đầu mút
+Đếm: $n(A\cup B)=n(A)+n(B)-n(A\cap B)$
+[text]
+Về nhà: làm bài tập SGK và bài tập cuối chương I.

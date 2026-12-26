@@ -1,10 +1,15 @@
-// "Kho bài giảng mẫu": the ready lessons of Toán 11 by chapter, looked through slide by slide.
+// "Kho bài giảng mẫu": the ready lessons of Toán 10, 11, 12 by chapter, looked through slide by slide.
 // Using one makes an ordinary lesson of the teacher's own; single slides can go into the open one.
 import { memo, useEffect, useMemo, useState } from "react";
 import { BookOpen, Box, CheckSquare, ChartLine, Film, Smartphone, X } from "lucide-react";
-import { lessonChoices, lessonNumber } from "@/lib/exam/lessons11";
 import { nameKey } from "@/lib/exam/accounts";
-import { SAMPLE_CHAPTERS, loadSamples } from "@/lib/slides/sample";
+import {
+  SAMPLE_CHAPTERS,
+  SAMPLE_GRADES,
+  loadSamples,
+  sampleTitle,
+  type SampleGrade,
+} from "@/lib/slides/sample";
 import {
   SAMPLE_DEFAULTS,
   sampleContent,
@@ -20,20 +25,20 @@ import { QuestionView } from "../exam/ExamMath";
 import { Button } from "../ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../ui/dialog";
 import { Input } from "../ui/input";
-import { domMeasure } from "./measure";
+import { domMeasure, fontsForMeasure } from "./measure";
 import { SlideCanvas } from "./SlideCanvas";
 
 const Thumb = memo(function Thumb({ slide }: { slide: Slide }) {
   return <SlideCanvas slide={slide} step={999} lite />;
 });
-const NAMES = new Map(
-  lessonChoices([]).flatMap((t) => {
-    const n = lessonNumber(t);
-    return n ? [[n, t] as const] : [];
-  }),
-);
-export const sampleTitle = (n: number) => NAMES.get(n) ?? `Bài ${n}`;
-const chapterOf = (n: number) => SAMPLE_CHAPTERS.find((c) => n >= c.from && n <= c.to)!;
+const GRADE_KEY = "kho-bai-mau-khoi";
+const savedGrade = (): SampleGrade => {
+  try {
+    return SAMPLE_GRADES.find((g) => `${g}` === localStorage.getItem(GRADE_KEY)) ?? 11;
+  } catch {
+    return 11;
+  }
+};
 
 export function SampleDialog({
   canInsert,
@@ -47,6 +52,7 @@ export function SampleDialog({
   onInsert: (slides: Slide[]) => void;
   onClose: () => void;
 }) {
+  const [grade, setGrade] = useState(savedGrade);
   const [n, setN] = useState(1);
   const [search, setSearch] = useState("");
   const [lesson, setLesson] = useState<SampleLesson | null>(null);
@@ -55,13 +61,15 @@ export function SampleDialog({
   const [theme, setTheme] = useState("xanh-duong");
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [big, setBig] = useState<Slide | null>(null);
-  const chapter = chapterOf(n);
+  const chapters = SAMPLE_CHAPTERS.filter((c) => c.grade === grade);
+  const chapter = chapters.find((c) => n >= c.from && n <= c.to)!;
+  const name = sampleTitle(chapter, n);
   useEffect(() => {
     let on = true;
     setLesson(null);
     setError("");
-    loadSamples(chapter.id)
-      .then((all) => on && setLesson(all.find((l) => l.number === n) ?? null))
+    Promise.all([loadSamples(chapter.id), fontsForMeasure()])
+      .then(([all]) => on && setLesson(all.find((l) => l.number === n) ?? null))
       .catch(() => on && setError("Không tải được bài mẫu, hãy kiểm tra mạng rồi thử lại"));
     return () => {
       on = false;
@@ -73,15 +81,15 @@ export function SampleDialog({
     let k = 0;
     const made = sampleContent(
       lesson,
-      sampleTitle(n),
-      "Toán 11 · Kết nối tri thức",
+      name,
+      `Toán ${grade} · Kết nối tri thức`,
       domMeasure,
       options,
-      () => `mau-${n}-${++k}`,
+      () => `mau-${grade}-${n}-${++k}`,
     );
     const look = THEMES.find((t) => t.id === theme) ?? THEMES[0]!;
     return applyTheme(made, look);
-  }, [lesson, n, options, theme]);
+  }, [lesson, n, name, grade, options, theme]);
   const stats = lesson && sampleStats(lesson);
   const open = (next: number) => {
     setN(next);
@@ -96,15 +104,17 @@ export function SampleDialog({
       a.id = crypto.randomUUID();
       a.slides = a.slides.map((s) => freshSlide(s));
     }
-    onUse(sampleTitle(n), { ...own, folder: chapter.title.split(".")[0]! });
+    onUse(name, { ...own, folder: `Toán ${grade} · ${chapter.title.split(".")[0]!}` });
   };
   const slides = content?.activities.flatMap((a) => a.slides) ?? [];
-  const found = SAMPLE_CHAPTERS.map((c) => ({
-    c,
-    list: Array.from({ length: c.to - c.from + 1 }, (_, i) => c.from + i).filter((i) =>
-      nameKey(`${c.title} ${sampleTitle(i)}`).includes(nameKey(search)),
-    ),
-  })).filter((g) => g.list.length);
+  const found = chapters
+    .map((c) => ({
+      c,
+      list: Array.from({ length: c.to - c.from + 1 }, (_, i) => c.from + i).filter((i) =>
+        nameKey(`${c.title} ${sampleTitle(c, i)}`).includes(nameKey(search)),
+      ),
+    }))
+    .filter((g) => g.list.length);
   let count = 0;
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
@@ -116,7 +126,7 @@ export function SampleDialog({
           setBig(null);
         }}
       >
-        <DialogTitle>Kho bài giảng mẫu Toán 11</DialogTitle>
+        <DialogTitle>Kho bài giảng mẫu Toán {grade}</DialogTitle>
         <DialogDescription>
           Kết nối tri thức. Bấm “Dùng bài này” để có một bản riêng rồi sửa, thêm, bớt tùy ý; bài mẫu
           vẫn giữ nguyên trong kho.
@@ -126,6 +136,28 @@ export function SampleDialog({
             aria-label="Danh sách bài mẫu"
             className="max-h-48 shrink-0 overflow-y-auto rounded-md border p-2 md:max-h-none md:w-[300px]"
           >
+            <div className="mb-2 grid grid-cols-3 gap-1" role="group" aria-label="Khối">
+              {SAMPLE_GRADES.map((g) => (
+                <Button
+                  key={g}
+                  size="sm"
+                  variant={g === grade ? "default" : "outline"}
+                  aria-pressed={g === grade}
+                  onClick={() => {
+                    if (g === grade) return;
+                    setGrade(g);
+                    open(1);
+                    try {
+                      localStorage.setItem(GRADE_KEY, `${g}`);
+                    } catch {
+                      // private window: the choice only lasts while the box is open
+                    }
+                  }}
+                >
+                  Khối {g}
+                </Button>
+              ))}
+            </div>
             <Input
               aria-label="Tìm bài mẫu"
               placeholder="Tìm bài"
@@ -145,7 +177,7 @@ export function SampleDialog({
                         className={`w-full rounded px-2 py-1 text-left text-sm ${i === n ? "bg-primary text-primary-foreground" : "hover:bg-muted"}`}
                         onClick={() => open(i)}
                       >
-                        {sampleTitle(i)}
+                        {sampleTitle(c, i)}
                       </button>
                     </li>
                   ))}
@@ -158,7 +190,7 @@ export function SampleDialog({
           </nav>
           <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3">
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-              <h2 className="mr-auto text-lg font-bold">{sampleTitle(n)}</h2>
+              <h2 className="mr-auto text-lg font-bold">{name}</h2>
               <Button disabled={!content} onClick={use}>
                 <BookOpen />
                 Dùng bài này

@@ -181,9 +181,10 @@ use the editor.
 - Slides, 3D models: a chosen model takes the mouse itself in the editor (moved by its frame and grip); the side it was turned to is `view` on the element, read and written by KeepView inside every scene.
 - "Sơ đồ tư duy" (/so-do-tu-duy, src/lib/mindmap pure except store.ts, src/components/mindmap): the maps of all lessons of Toán 10, 11, 12 (Kết nối tri thức) are outlines in src/lib/mindmap/book/toan1x.txt ("# I. chapter", "## 1. lesson", "- " branches, TeX between $…$), read by book.ts when a grade is opened; book.test.ts sets every formula. Lesson ids ("11-b16", "11-c5", "11-all") are the keys of the teachers' changed copies: never change them. Maps are rows of `lessons` with key "mindmap:goc-<id>" (changed copy of a book map; deleting it brings the book's back) or "mindmap:<uuid>" (own), so every list of lessons leaves MAP_KEY_PATTERN out. Chapter and grade maps are put together from the lessons, the teacher's copies and own maps included, until the teacher changes them. MapCanvas only draws and reports (sizes are measured on the page, layout.ts places); changes are pure functions in map.ts; MapWorkspace saves by itself. Pictures of a map are made by html-to-image: keep `fill="none"` on the lines as an attribute.
 
-## Kho bài giảng mẫu Toán 11 (26/12/2026)
+## Kho bài giảng mẫu Toán 10, 11, 12 (26/12/2026)
 
-- Bài viết bằng kí hiệu gọn trong `src/lib/slides/sample/book/c1…c9.txt` (cách viết: đầu `sample/read.ts`); `build.ts` dựng thành slide bình thường, `SampleDialog` xem, dùng cả bài hoặc chèn từng slide. Tải theo chương khi mở.
+- Bài viết bằng kí hiệu gọn trong `src/lib/slides/sample/book/<khối>c<chương>.txt` (cách viết: đầu `sample/read.ts`); `build.ts` dựng thành slide bình thường, `SampleDialog` xem, dùng cả bài hoặc chèn từng slide. Tải theo chương khi mở.
+- `@hinh` (figure.ts) vẽ hình phẳng thành các đường, hình, chữ bình thường của slide; `@bbt` là bảng biến thiên, bảng xét dấu. Tên chương, tên bài ở `sample/index.ts`.
 - "Dùng bài này" tạo bản riêng (id mới) trong `lessons`; bài mẫu chỉ sửa trong mã nguồn. Không đổi số bài `=== n`.
 - Mỗi ví dụ phải có bài luyện tập `@bai` ngay sau. Dòng `%` là phép tính kiểm lại đáp án, web bỏ qua; đổi số trong câu thì đổi cả dòng `%`.
 - Dòng lời giải có dấu `=` không tự xuống dòng: ở slide có hình, viết tiếp bằng dòng bắt đầu bằng `=`.

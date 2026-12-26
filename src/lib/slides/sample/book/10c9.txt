@@ -1,0 +1,231 @@
+=== 26
+# Khởi động
+## Gieo hai xúc xắc, chọn tổng nào?
+Hai đội chơi: đội A thắng nếu tổng số chấm bằng 7, đội B thắng nếu tổng bằng 11, các trường hợp khác gieo lại.
+[hoi]
+Trò chơi có công bằng không? Em chọn đội nào? Vì sao?
+> Cho lớp gieo thật 20 lần rồi thống kê. Tổng 7 có 6 khả năng, tổng 11 chỉ có 2.
+# 1. Phép thử, không gian mẫu, biến cố
+## Liệt kê mọi khả năng
+[nho]
+Phép thử ngẫu nhiên: không đoán trước được kết quả nhưng biết tập các kết quả có thể xảy ra
+Không gian mẫu $\Omega$: tập tất cả các kết quả có thể xảy ra
+Biến cố: một tập con của $\Omega$; mỗi phần tử là một kết quả thuận lợi
+Biến cố đối của $E$: $\overline E=\Omega\setminus E$
+## Ví dụ 1. Tung đồng xu ba lần
+Tung một đồng xu ba lần (S: sấp, N: ngửa). a) Mô tả $\Omega$. b) Viết tập hợp mô tả $E$: “Có đúng hai lần sấp” và $\overline F$ với $F$: “Có ít nhất một lần sấp”.
+[giai]
+Lời giải
+a) $\Omega=\{SSS;SSN;SNS;NSS;SNN;NSN;NNS;NNN\}$, $n(\Omega)=8$.
+b) $E=\{SSN;SNS;NSS\}$
+$\overline F$: “Không có lần sấp nào”, $\overline F=\{NNN\}$.
+## Luyện tập 1
+@bai nhom 90 Không gian mẫu, biến cố
+? Gieo một xúc xắc hai lần. Không gian mẫu có bao nhiêu phần tử?
+= 36
+! $6\cdot6$.
+? Gieo một xúc xắc. Biến cố đối của “Số chấm lớn hơn 4” là
+A. “Số chấm nhỏ hơn 4”
+B. “Số chấm bằng 4”
+*C. “Số chấm không lớn hơn 4”
+D. “Số chấm lớn hơn 3”
+! $\overline E=\{1;2;3;4\}$.
+# 2. Định nghĩa cổ điển của xác suất
+## Tỉ số các khả năng
+[nho]
+Các kết quả đồng khả năng: $P(E)=\dfrac{n(E)}{n(\Omega)}$
+$0\le P(E)\le1$; $P(\Omega)=1$; $P(\varnothing)=0$
+Biến cố có xác suất rất bé thì trong một phép thử coi như không xảy ra
+[text]
+Xúc xắc cân đối, rút thẻ ngẫu nhiên, lấy bi giống nhau về kích thước: các kết quả đồng khả năng.
+## Ví dụ 2. Trò chơi có công bằng không?
+Gieo đồng thời hai xúc xắc cân đối. Tính xác suất để tổng số chấm bằng 7 và để tổng bằng 11.
+[giai]
+Lời giải
+$n(\Omega)=36$
+Tổng bằng 7: $(1;6),(2;5),(3;4),(4;3),(5;2),(6;1)$, có 6 kết quả.
+$P=\dfrac{6}{36}=\dfrac16$
+Tổng bằng 11: $(5;6),(6;5)$, có 2 kết quả.
+$P=\dfrac{2}{36}=\dfrac{1}{18}$
+Đội A có khả năng thắng gấp 3 lần. Trò chơi không công bằng.
+## Luyện tập 2
+@bai canhan 120 Tính xác suất
+? Rút ngẫu nhiên một thẻ từ các thẻ đánh số 1 đến 20. Xác suất rút được số chia hết cho 3 là
+A. $\dfrac13$
+*B. $\dfrac3{10}$
+C. $\dfrac7{20}$
+D. $\dfrac1{20}$
+! Có 6 số: 3; 6; 9; 12; 15; 18.
+% F(len([n for n in range(1,21) if n%3==0]),20)==F(3,10)
+? Gieo hai xúc xắc. Xác suất để hai mặt cùng số chấm bằng $\dfrac1k$. Tìm $k$.
+= 6
+! $\dfrac{6}{36}$.
+? Tung đồng xu cân đối 3 lần. Xác suất có đúng một lần ngửa bằng bao nhiêu (số thập phân)?
+= 0,375
+! $\dfrac38$.
+% 3/8==0.375
+# Bài tập trọng tâm
+## Bài tập trọng tâm
+@bai canhan 210 Bài tập trọng tâm
+? Số nào không thể là xác suất của một biến cố?
+A. 0
+B. $\dfrac23$
+C. 1
+*D. $\dfrac54$
+! Xác suất không lớn hơn 1.
+? Gieo hai xúc xắc cân đối. Xét các khẳng định:
++ Xác suất tổng số chấm bằng 2 là $\dfrac1{36}$
++ Tổng bằng 7 có xác suất lớn nhất trong các tổng
+- Xác suất tổng lớn hơn 10 là $\dfrac16$
++ Xác suất để tích số chấm là số lẻ bằng $\dfrac14$
+! Tổng 11 hoặc 12 có 3 kết quả: $\dfrac1{12}$; tích lẻ khi cả hai lẻ: $\dfrac9{36}$.
+% len([1 for i in range(1,7) for j in range(1,7) if i+j>10])==3 and len([1 for i in range(1,7) for j in range(1,7) if i*j%2])==9
+? Hộp có 4 bi đỏ, 6 bi xanh. Lấy ngẫu nhiên một bi. Xác suất lấy được bi đỏ bằng bao nhiêu?
+= 0,4
+! $\dfrac4{10}$.
+? Chọn ngẫu nhiên một số tự nhiên có hai chữ số. Xác suất để hai chữ số giống nhau bằng bao nhiêu?
+= 0,1
+! 9 số trong 90 số.
+% 9/90==0.1
+# Vận dụng
+## Quay số trúng thưởng
+Một vòng quay chia thành 12 ô bằng nhau: 1 ô “Xe đạp”, 3 ô “Vở”, 8 ô “Chúc may mắn”. Mỗi lượt giá 10 nghìn đồng, xe đạp trị giá 1 triệu đồng. Tính xác suất trúng xe đạp và xác suất không trúng gì. Nếu 120 người chơi mỗi người một lượt, người tổ chức có thể phải chuẩn bị khoảng bao nhiêu xe đạp?
+[giai]
+Lời giải
+$P(\text{xe đạp})=\dfrac1{12}$; $\ P(\text{không trúng})=\dfrac8{12}=\dfrac23$
+120 lượt thì khoảng $120\cdot\dfrac1{12}=10$ lượt trúng xe đạp.
+Tiền thu chỉ 1,2 triệu đồng, tiền xe khoảng 10 triệu đồng. Người tổ chức khó chấp nhận lỗ như vậy, nên phải xem lại vòng quay có thật sự chia đều không.
+# Tổng kết
+## Ghi nhớ và dặn dò
+[nho]
+Mô tả $\Omega$, đếm $n(\Omega)$
+Đếm $n(E)$ theo cùng một cách
+$P(E)=\dfrac{n(E)}{n(\Omega)}$, chỉ dùng khi các kết quả đồng khả năng
+[text]
+Về nhà: làm bài tập SGK; gieo hai xúc xắc 50 lần, so sánh với xác suất đã tính.
+=== 27
+# Khởi động
+## Bốc thăm có ai cùng tổ?
+Tổ 1 có 5 bạn, tổ 2 có 4 bạn. Bốc thăm 3 bạn đi thi.
+[hoi]
+Có thể liệt kê hết các khả năng không? Đếm bằng cách nào nhanh hơn?
+> $C_9^3=84$ khả năng, dùng tổ hợp.
+# 1. Dùng phương pháp tổ hợp
+## Đếm bằng công thức
+[nho]
+Lấy đồng thời, không kể thứ tự: đếm bằng $C_n^k$
+Lấy lần lượt, có thứ tự: đếm bằng $A_n^k$ hoặc quy tắc nhân
+Đếm $n(\Omega)$ và $n(E)$ theo cùng một cách
+## Ví dụ 1. Bốc thăm đi thi
+Tổ 1 có 5 bạn, tổ 2 có 4 bạn. Chọn ngẫu nhiên 3 bạn. Tính xác suất: a) có đúng 2 bạn tổ 1; b) cả ba bạn cùng tổ.
+[giai]
+Lời giải
+$n(\Omega)=C_9^3=84$
+a) $n(E)=C_5^2\cdot C_4^1=10\cdot4=40$, $\ P=\dfrac{40}{84}=\dfrac{10}{21}$
+b) $n(F)=C_5^3+C_4^3=10+4=14$, $\ P=\dfrac{14}{84}=\dfrac16$
+## Luyện tập 1
+@bai nhom 150 Dùng tổ hợp
+? Hộp có 6 bi trắng, 4 bi đen. Lấy ngẫu nhiên 2 bi. Xác suất hai bi cùng màu trắng là
+A. $\dfrac35$
+B. $\dfrac25$
+*C. $\dfrac13$
+D. $\dfrac2{15}$
+! $\dfrac{C_6^2}{C_{10}^2}=\dfrac{15}{45}$.
+% F(comb(6,2),comb(10,2))==F(1,3)
+? Xếp ngẫu nhiên 4 bạn A, B, C, D thành một hàng. Xác suất A đứng đầu hàng bằng bao nhiêu (số thập phân)?
+= 0,25
+! $\dfrac{3!}{4!}$.
+% factorial(3)/factorial(4)==0.25
+# 2. Dùng sơ đồ hình cây
+## Mỗi đường đi là một kết quả
+@hinh 0 8 0 7 ; O 0.5 3.5 - ; A 3 5.4 - ; B 3 1.6 - ; C 5.6 6.4 - ; D 5.6 4.4 - ; E 5.6 2.6 - ; F 5.6 0.6 - ; doan O A ; doan O B ; doan A C xanh ; doan A D xanh ; doan B E do ; doan B F do ; chu 3 5.9 $\text{Trai}$ xanh ; chu 3 1.1 $\text{Gái}$ do ; chu 6.4 6.4 $\text{Trai}$ ; chu 6.4 4.4 $\text{Gái}$ ; chu 6.4 2.6 $\text{Trai}$ ; chu 6.4 0.6 $\text{Gái}$
+[nho]
+Dùng khi phép thử gồm nhiều bước, mỗi bước ít kết quả
+Mỗi đường đi từ gốc đến ngọn là một kết quả
+Đếm số ngọn cho $n(\Omega)$
+## Ví dụ 2. Gia đình ba con
+Giả sử sinh con trai hay con gái là đồng khả năng. Một gia đình có 3 con. Tính xác suất để có 2 trai, 1 gái và để có con đầu lòng là gái.
+[giai]
+Lời giải
+Sơ đồ hình cây có $2\cdot2\cdot2=8$ kết quả.
+Có 2 trai, 1 gái: TTG, TGT, GTT. $P=\dfrac38$
+Con đầu là gái: GTT, GTG, GGT, GGG. $P=\dfrac48=\dfrac12$
+## Luyện tập 2
+@bai canhan 90 Sơ đồ hình cây
+? Tung một đồng xu và gieo một xúc xắc. Có bao nhiêu kết quả có thể?
+= 12
+! $2\cdot6$.
+? Tung một đồng xu và gieo một xúc xắc. Xác suất được mặt sấp và số chấm chẵn là
+A. $\dfrac12$
+B. $\dfrac16$
+C. $\dfrac1{12}$
+*D. $\dfrac14$
+! 3 kết quả trong 12.
+% F(3,12)==F(1,4)
+# 3. Xác suất của biến cố đối
+## Đi đường vòng cho nhanh
+[nho]
+$P(\overline E)=1-P(E)$
+Dùng khi gặp “có ít nhất một”, “không phải tất cả”
+## Ví dụ 3. Có ít nhất một bạn nữ
+Nhóm có 6 nam, 4 nữ. Chọn ngẫu nhiên 3 bạn. Tính xác suất có ít nhất một bạn nữ.
+[giai]
+Lời giải
+$n(\Omega)=C_{10}^3=120$
+$\overline E$: “Không có bạn nữ nào”, $n(\overline E)=C_6^3=20$
+$P(E)=1-\dfrac{20}{120}=\dfrac56$
+## Luyện tập 3
+@bai nhom 120 Biến cố đối
+? Gieo hai xúc xắc. Xác suất có ít nhất một mặt 6 chấm là
+A. $\dfrac{1}{3}$
+*B. $\dfrac{11}{36}$
+C. $\dfrac{25}{36}$
+D. $\dfrac16$
+! $1-\dfrac{25}{36}$.
+% 1-F(25,36)==F(11,36)
+? Biết $P(E)=0{,}35$. Tính $P(\overline E)$.
+= 0,65
+! $1-0{,}35$.
+% 1-.35==.65
+# Bài tập trọng tâm
+## Bài tập trọng tâm
+@bai canhan 240 Bài tập trọng tâm
+? Lấy ngẫu nhiên 2 lá từ bộ bài 52 lá. Xác suất được hai lá át là
+A. $\dfrac1{13}$
+B. $\dfrac{1}{26}$
+*C. $\dfrac1{221}$
+D. $\dfrac{2}{52}$
+! $\dfrac{C_4^2}{C_{52}^2}=\dfrac{6}{1326}$.
+% F(comb(4,2),comb(52,2))==F(1,221)
+? Hộp có 5 thẻ đánh số 1 đến 5. Rút ngẫu nhiên đồng thời 2 thẻ. Xét các khẳng định:
++ $n(\Omega)=10$
++ Xác suất tổng hai số bằng 5 là $0{,}2$
+- Xác suất tổng hai số chẵn là $0{,}5$
++ Xác suất có ít nhất một số chẵn là $0{,}7$
+! Tổng chẵn: hai số cùng tính chẵn lẻ, $C_3^2+C_2^2=4$, xác suất $0{,}4$; không có số chẵn: $C_3^2=3$.
+% (comb(3,2)+comb(2,2))/10==.4 and 1-comb(3,2)/10==.7
+? Chọn ngẫu nhiên 2 trong 8 bạn, trong đó có An và Bình. Xác suất chọn được cả hai bạn bằng $\dfrac1k$. Tìm $k$.
+= 28
+! $C_8^2=28$.
+% comb(8,2)==28
+? Đề có 4 câu trắc nghiệm, mỗi câu 4 phương án. Chọn bừa cả 4 câu. Xác suất đúng cả 4 câu bằng $\dfrac1k$. Tìm $k$.
+= 256
+! $4^4$.
+% 4**4==256
+# Vận dụng
+## Hai người cùng ngày sinh
+Trong nhóm 5 bạn, tính xác suất để có ít nhất hai bạn sinh cùng một ngày trong tuần (thứ hai đến chủ nhật, giả sử đồng khả năng).
+[giai]
+Lời giải
+$n(\Omega)=7^5=16\,807$
+$\overline E$: “Năm bạn sinh vào năm thứ khác nhau”, $n(\overline E)=A_7^5=2520$
+$P(E)=1-\dfrac{2520}{16807}\approx0{,}85$
+Khả năng rất cao, khác với cảm giác ban đầu. Kiểm tra ngay với tổ của em.
+# Tổng kết
+## Ghi nhớ và dặn dò
+[nho]
+Chọn cách đếm: tổ hợp, quy tắc nhân, hoặc sơ đồ hình cây
+Gặp “ít nhất”: thử biến cố đối trước
+Kết quả phải nằm từ 0 đến 1
+[text]
+Về nhà: làm bài tập SGK và bài tập cuối chương IX.

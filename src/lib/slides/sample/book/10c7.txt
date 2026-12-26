@@ -1,0 +1,504 @@
+=== 19
+# Khởi động
+## Đường bay thẳng
+@hinh -1 9 -1 7 truc ; A 1 1 b ; B 5 3 b ; thang A B xanh
+Trên màn hình ra đa, máy bay đi thẳng qua $A(1;1)$ rồi $B(5;3)$.
+[hoi]
+Máy bay có đi qua điểm $C(9;5)$ không? Làm sao kiểm tra một điểm bất kì có nằm trên đường bay?
+> $\overrightarrow{AC}=(8;4)=2\overrightarrow{AB}$ nên có. Cần phương trình của đường thẳng.
+# 1. Phương trình tổng quát
+## Vectơ pháp tuyến
+@hinh -2 6 -2 6 truc ; A 1 3 bl ; B 5 1 t ; N 2 5 r ; thang A B xanh ; vt A N do ; vuong A N B ; chu 0.8 4.6 $\vec{n}$ do ; chu 4.6 2.2 $\Delta$ xanh
+[nho]
+$\vec n\ne\vec0$ là vectơ pháp tuyến của $\Delta$ khi giá của $\vec n$ vuông góc với $\Delta$
+$\Delta$ qua $M(x_0;y_0)$, pháp tuyến $\vec n=(a;b)$: $\ a(x-x_0)+b(y-y_0)=0$
+Phương trình tổng quát: $ax+by+c=0$ với $a$, $b$ không đồng thời bằng 0
+## Ví dụ 1. Đường cao của tam giác
+@hinh -2 7 -2 6 truc ; A 1 5 t ; B -1 -1 l ; C 5 2 r ; H 3 1 br ; doan A B ; doan B C ; doan A C ; doan A H do ; vuong H A C
+Cho $A(1;5)$, $B(-1;-1)$, $C(5;2)$. Viết phương trình tổng quát của đường cao $AH$.
+[giai]
+Lời giải
+$AH\perp BC$ nên $\overrightarrow{BC}=(6;3)$ là vectơ pháp tuyến, lấy gọn $\vec n=(2;1)$.
+$AH$ qua $A(1;5)$: $2(x-1)+1(y-5)=0$
+Vậy $AH:\ 2x+y-7=0$.
+## Luyện tập 1
+@bai nhom 120 Phương trình tổng quát
+? Đường thẳng $3x-4y+5=0$ có một vectơ pháp tuyến là
+*A. $(3;-4)$
+B. $(4;3)$
+C. $(3;5)$
+D. $(-4;5)$
+! Lấy hệ số của $x$ và $y$.
+? Đường thẳng qua $M(2;1)$, pháp tuyến $\vec n=(1;-2)$ có phương trình là
+A. $x-2y+4=0$
+B. $2x+y-5=0$
+C. $x+2y-4=0$
+*D. $x-2y=0$
+! $(x-2)-2(y-1)=0\Leftrightarrow x-2y=0$.
+% 2-2*1==0
+# 2. Phương trình tham số
+## Vectơ chỉ phương
+[nho]
+$\vec u\ne\vec0$ là vectơ chỉ phương của $\Delta$ khi giá của $\vec u$ song song hoặc trùng với $\Delta$
+$\Delta$ qua $M(x_0;y_0)$, chỉ phương $\vec u=(a;b)$: $\ \begin{cases}x=x_0+at\\y=y_0+bt\end{cases}$
+Mỗi giá trị của $t$ cho một điểm trên $\Delta$
+$\vec n=(a;b)$ thì $\vec u=(b;-a)$ hoặc $(-b;a)$
+## Ví dụ 2. Qua hai điểm
+Viết phương trình tham số và phương trình tổng quát của đường thẳng qua $A(1;1)$, $B(5;3)$.
+[giai]
+Lời giải
+$\overrightarrow{AB}=(4;2)$, chọn $\vec u=(2;1)$.
+Tham số: $x=1+2t$, $\ y=1+t$.
+$\vec n=(1;-2)$: $(x-1)-2(y-1)=0$
+Tổng quát: $x-2y+1=0$.
+Kiểm tra $C(9;5)$: $9-10+1=0$, đúng.
+## Luyện tập 2
+@bai canhan 120 Phương trình tham số
+? Đường thẳng $x=3-t$, $\ y=2+4t$ có một vectơ chỉ phương là
+A. $(3;2)$
+*B. $(-1;4)$
+C. $(4;1)$
+D. $(1;4)$
+! Lấy hệ số của $t$.
+? Điểm nào thuộc đường thẳng $x=1+2t$, $\ y=-1+3t$?
+A. $(2;3)$
+B. $(1;1)$
+*C. $(3;2)$
+D. $(5;4)$
+! $t=1$.
+% (1+2,-1+3)==(3,2)
+? Đường thẳng $x=2t$, $\ y=5-t$ cắt trục $Ox$ tại điểm có hoành độ bằng bao nhiêu?
+= 10
+! $y=0$ khi $t=5$.
+% 2*5==10
+# Bài tập trọng tâm
+## Bài tập trọng tâm
+@bai canhan 240 Bài tập trọng tâm
+? Đường thẳng qua $A(3;0)$, $B(0;-2)$ có phương trình là
+A. $\dfrac x3+\dfrac y2=1$
+*B. $\dfrac x3-\dfrac y2=1$
+C. $\dfrac x{-2}+\dfrac y3=1$
+D. $2x+3y=6$
+! Phương trình đoạn chắn $\dfrac x3+\dfrac{y}{-2}=1$.
+? Cho $\Delta:\ 2x-3y+6=0$. Xét các khẳng định:
++ $\vec n=(2;-3)$ là một vectơ pháp tuyến
++ $\vec u=(3;2)$ là một vectơ chỉ phương
+- $\Delta$ đi qua $O$
++ $\Delta$ cắt $Oy$ tại $(0;2)$
+! Thay $O$: $6\ne0$.
+% 2*3-3*2==0 and -3*2+6==0
+? Trung trực của $AB$ với $A(1;2)$, $B(5;4)$ có phương trình $2x+y+c=0$. Tìm $c$.
+= -9
+! Qua trung điểm $(3;3)$: $6+3+c=0$.
+% 6+3-9==0
+? Đường thẳng qua $M(1;4)$ có hệ số góc 3 cắt $Oy$ tại điểm có tung độ bằng bao nhiêu?
+= 1
+! $y=3(x-1)+4=3x+1$.
+% 3*0-3+4==1
+# Vận dụng
+## Đổi độ C sang độ F
+Nhiệt độ F là hàm số bậc nhất của nhiệt độ C: nước đóng băng ở 0°C ứng với 32°F, sôi ở 100°C ứng với 212°F. Viết phương trình đường thẳng biểu diễn mối liên hệ. Có nhiệt độ nào hai thang chỉ cùng một số không?
+[giai]
+Lời giải
+Đường thẳng qua $(0;32)$ và $(100;212)$ có $\overrightarrow{AB}=(100;180)$, chọn $\vec u=(5;9)$.
+$9(x-0)-5(y-32)=0\Leftrightarrow9x-5y+160=0$, tức $y=\dfrac95x+32$.
+Cùng một số: $x=y$ thì $4x+160=0\Leftrightarrow x=-40$.
+$-40$°C bằng $-40$°F.
+# Tổng kết
+## Ghi nhớ và dặn dò
+[nho]
+Tổng quát: cần một điểm và một vectơ pháp tuyến
+Tham số: cần một điểm và một vectơ chỉ phương
+Đổi qua lại: đảo hai số, đổi dấu một số
+Đường cao: pháp tuyến là cạnh đối diện
+[text]
+Về nhà: làm bài tập SGK.
+=== 20
+# Khởi động
+## Hai con đường trên bản đồ
+@hinh -2 6 -2 6 truc ; A 0 1 - ; B 4 5 - ; C 0 5 - ; D 5 0 - ; thang A B xanh ; thang C D do
+Hai con đường có phương trình $x-y+1=0$ và $x+y-5=0$.
+[hoi]
+Hai đường có cắt nhau không? Ở đâu? Có vuông góc không? Làm sao biết mà không cần vẽ?
+> Cắt tại $(2;3)$, vuông góc.
+# 1. Vị trí tương đối
+## Đếm nghiệm của hệ
+[nho]
+Xét hệ gồm phương trình của $\Delta_1$ và $\Delta_2$
+Một nghiệm: cắt nhau. Vô nghiệm: song song. Vô số nghiệm: trùng nhau
+$\vec n_1$, $\vec n_2$ không cùng phương thì cắt nhau; $\vec n_1\cdot\vec n_2=0$ thì vuông góc
+Song song với $ax+by+c=0$: dạng $ax+by+m=0$ $(m\ne c)$
+Vuông góc với $ax+by+c=0$: dạng $bx-ay+m=0$
+## Ví dụ 1. Xét vị trí tương đối
+Xét vị trí của $\Delta:\ x-2y+3=0$ với mỗi đường: a) $d_1:\ 2x-4y+1=0$; b) $d_2:\ 3x+y-5=0$.
+[giai]
+Lời giải
+a) $\vec n=(1;-2)$, $\vec n_1=(2;-4)=2\vec n$ và $1\ne2\cdot3$ nên $\Delta\ss d_1$.
+b) $\vec n_2=(3;1)$ không cùng phương với $\vec n$ nên hai đường cắt nhau.
+Giải hệ được $x=1$, $y=2$. Giao điểm $(1;2)$.
+## Luyện tập 1
+@bai nhom 120 Song song, cắt, vuông góc
+? Đường nào song song với $3x-y+2=0$?
+A. $x+3y-1=0$
+B. $6x-2y+4=0$
+*C. $6x-2y+1=0$
+D. $3x+y+2=0$
+! Câu B trùng với đường đã cho.
+? Tìm $m$ để $x+my-1=0$ vuông góc với $2x-y+3=0$.
+= 2
+! $2-m=0$.
+% 1*2+2*-1==0
+? Đường thẳng qua $A(1;2)$ song song với $4x-3y+1=0$ là $4x-3y+c=0$. Tìm $c$.
+= 2
+! $4-6+c=0$.
+% 4-6+2==0
+# 2. Góc giữa hai đường thẳng
+## Góc nhọn trong bốn góc
+@hinh -3 3 -3 3 ; O 0 0 b ; A 2.6 0.6 - ; B 1.4 2.4 - ; thang O A xanh ; thang O B do ; chu 0.95 0.75 $\varphi$
+[nho]
+Góc giữa hai đường thẳng từ $0^\circ$ đến $90^\circ$
+$\cos\varphi=\dfrac{|a_1a_2+b_1b_2|}{\sqrt{a_1^2+b_1^2}\cdot\sqrt{a_2^2+b_2^2}}$
+Dùng hai vectơ pháp tuyến hoặc hai vectơ chỉ phương đều được
+## Ví dụ 2. Tính góc
+Tính góc giữa $d_1:\ x-3y+1=0$ và $d_2:\ x=1+2t$, $y=3+4t$.
+[giai]
+Lời giải
+$\vec n_1=(1;-3)$. $\vec u_2=(2;4)$ nên $\vec n_2=(4;-2)$, chọn $(2;-1)$.
+\cos\varphi = \dfrac{|1\cdot2+(-3)(-1)|}{\sqrt{10}\cdot\sqrt5}=\dfrac{5}{5\sqrt2}=\dfrac{1}{\sqrt2}
+Vậy $\varphi=45^\circ$.
+## Luyện tập 2
+@bai canhan 90 Góc giữa hai đường thẳng
+? Góc giữa $x-y=0$ và trục $Ox$ bằng bao nhiêu độ?
+= 45
+! Trục $Ox$ có pháp tuyến $(0;1)$; $\cos\varphi=\dfrac1{\sqrt2}$.
+? Góc giữa $\sqrt3x-y=0$ và $x-\sqrt3y=0$ bằng
+A. $60^\circ$
+*B. $30^\circ$
+C. $90^\circ$
+D. $45^\circ$
+! $\cos\varphi=\dfrac{2\sqrt3}{4}=\dfrac{\sqrt3}2$.
+% abs(2*sqrt(3)/4-cos(radians(30)))<1e-9
+# 3. Khoảng cách từ một điểm đến đường thẳng
+## Đoạn vuông góc ngắn nhất
+@hinh -2 6 -2 6 truc ; M 4 5 r ; H 1.6 3.2 l ; A -0.8 6.4 - ; B 4 0 - ; thang A B xanh ; doan M H do ; vuong H M B
+[nho]
+$d(M,\Delta)=\dfrac{|ax_0+by_0+c|}{\sqrt{a^2+b^2}}$ với $M(x_0;y_0)$, $\Delta:\ ax+by+c=0$
+Hai đường song song: lấy một điểm trên đường này, tính khoảng cách đến đường kia
+[text]
+Hình bên: $M(4;5)$, $\Delta:\ 4x+3y-16=0$, $\ d=\dfrac{|16+15-16|}{5}=3$.
+## Ví dụ 3. Hai đường thẳng song song
+Tính khoảng cách giữa $\Delta_1:\ 3x-4y+2=0$ và $\Delta_2:\ 3x-4y-13=0$.
+[giai]
+Lời giải
+Lấy $A(2;2)\in\Delta_1$ vì $6-8+2=0$.
+d(A,\Delta_2) = \dfrac{|6-8-13|}{\sqrt{9+16}}=\dfrac{15}{5}=3
+Khoảng cách giữa hai đường thẳng bằng 3.
+## Luyện tập 3
+@bai nhom 120 Khoảng cách
+? Khoảng cách từ $O$ đến $3x+4y-10=0$ bằng bao nhiêu?
+= 2
+! $\dfrac{10}5$.
+% 10/hypot(3,4)==2
+? Khoảng cách từ $M(1;-1)$ đến $5x-12y+9=0$ bằng bao nhiêu?
+= 2
+! $\dfrac{|5+12+9|}{13}=2$.
+% (5+12+9)/13==2
+# Bài tập trọng tâm
+## Bài tập trọng tâm
+@bai canhan 240 Bài tập trọng tâm
+? Hai đường thẳng $2x+y-1=0$ và $x-2y+3=0$
+A. song song
+B. trùng nhau
+*C. vuông góc
+D. cắt nhau nhưng không vuông góc
+! $2\cdot1+1\cdot(-2)=0$.
+% 2*1+1*-2==0
+? Tam giác $ABC$ có $A(1;4)$, $B(-3;1)$, $C(3;-7)$. Xét các khẳng định:
+- $\overrightarrow{BC}=(6;8)$
++ $BC$ có phương trình $4x+3y+9=0$
++ $d(A,BC)=5$
++ Diện tích tam giác bằng 25
+! $\overrightarrow{BC}=(6;-8)$, $BC=10$; $d=\dfrac{|4+12+9|}5=5$.
+% -12+3+9==0 and 12-21+9==0 and (4+12+9)/5==5
+? Có bao nhiêu điểm trên $Ox$ cách $\Delta:\ 3x-4y=0$ một khoảng bằng 3?
+= 2
+! $\dfrac{|3x|}5=3\Leftrightarrow x=\pm5$.
+% 3*5/5==3
+? Bán kính đường tròn tâm $I(2;1)$ tiếp xúc với $x+y+1=0$ bằng $k\sqrt2$. Tìm $k$.
+= 2
+! $\dfrac{4}{\sqrt2}=2\sqrt2$.
+% abs(4/sqrt(2)-2*sqrt(2))<1e-9
+# Vận dụng
+## Đặt trạm bơm gần kênh nhất
+Kênh nước có phương trình $3x+4y-24=0$ (đơn vị km), nhà máy ở $M(1;1)$. Tính chiều dài đường ống ngắn nhất từ nhà máy đến kênh và tìm vị trí đặt trạm bơm.
+[giai]
+Lời giải
+$d(M,\Delta)=\dfrac{|3+4-24|}{5}=3{,}4$ (km)
+Đường thẳng qua $M$ vuông góc với kênh: $x=1+3t$, $y=1+4t$.
+Thay vào: $3(1+3t)+4(1+4t)-24=0\Leftrightarrow t=0{,}68$.
+Trạm bơm đặt tại $H(3{,}04;3{,}72)$, ống dài 3,4 km.
+# Tổng kết
+## Ghi nhớ và dặn dò
+[nho]
+Song song: pháp tuyến cùng phương; vuông góc: tích vô hướng bằng 0
+Góc và khoảng cách đều có dấu giá trị tuyệt đối ở tử
+Khoảng cách: đưa đường thẳng về dạng tổng quát trước
+[text]
+Về nhà: làm bài tập SGK.
+=== 21
+# Khởi động
+## Vùng phủ sóng
+@hinh -3 7 -3 7 truc ; I 2 2 bl ; tron I 4 xanh ; A 5 4 r ; B 6 5 r ; doan I A do
+Trạm phát sóng ở $I(2;2)$, phủ sóng trong bán kính 4 km.
+[hoi]
+Nhà ở $A(5;4)$ và $B(6;5)$ có sóng không? Điểm $M(x;y)$ nằm đúng trên ranh giới thì $x$, $y$ thỏa mãn điều gì?
+> $IA=\sqrt{13}<4$ có sóng; $IB=5>4$ không có. $(x-2)^2+(y-2)^2=16$.
+# 1. Phương trình đường tròn
+## Tâm và bán kính
+[nho]
+Đường tròn tâm $I(a;b)$, bán kính $R$: $(x-a)^2+(y-b)^2=R^2$
+Khai triển: $x^2+y^2-2ax-2by+c=0$ với $a^2+b^2-c>0$
+Khi đó tâm $I(a;b)$, $R=\sqrt{a^2+b^2-c}$
+[text]
+Trong dạng khai triển, hệ số của $x^2$ và $y^2$ bằng nhau, không có $xy$.
+## Ví dụ 1. Tìm tâm và bán kính
+Phương trình nào là phương trình đường tròn? Tìm tâm, bán kính. a) $x^2+y^2-4x+6y-12=0$; b) $x^2+y^2+2x+4y+9=0$.
+[giai]
+Lời giải
+a) $a=2$, $b=-3$, $c=-12$: $a^2+b^2-c=4+9+12=25>0$.
+Là đường tròn tâm $I(2;-3)$, $R=5$.
+b) $a=-1$, $b=-2$, $c=9$: $1+4-9=-4<0$.
+Không phải phương trình đường tròn.
+## Luyện tập 1
+@bai nhom 120 Tâm và bán kính
+? Đường tròn $(x+1)^2+(y-3)^2=16$ có tâm là
+A. $(1;-3)$
+*B. $(-1;3)$
+C. $(1;3)$
+D. $(-1;-3)$
+! $x+1=x-(-1)$.
+? Bán kính của $x^2+y^2-2x-4y-4=0$ bằng bao nhiêu?
+= 3
+! $\sqrt{1+4+4}$.
+% sqrt(1+4+4)==3
+# 2. Viết phương trình đường tròn
+## Ví dụ 2. Đường kính và tiếp xúc
+Viết phương trình đường tròn: a) đường kính $AB$ với $A(1;2)$, $B(7;-6)$; b) tâm $I(1;1)$, tiếp xúc với $\Delta:\ 3x+4y+8=0$.
+[giai]
+Lời giải
+a) Tâm là trung điểm $AB$: $(4;-2)$. $AB=\sqrt{36+64}=10$ nên $R=5$.
+$(x-4)^2+(y+2)^2=25$
+b) $R=d(I,\Delta)=\dfrac{|3+4+8|}{5}=3$
+$(x-1)^2+(y-1)^2=9$
+## Luyện tập 2
+@bai canhan 120 Lập phương trình đường tròn
+? Đường tròn tâm $O$ đi qua $A(3;-4)$ có phương trình là
+A. $x^2+y^2=5$
+B. $x^2+y^2=7$
+*C. $x^2+y^2=25$
+D. $(x-3)^2+(y+4)^2=25$
+! $R=OA=5$, $R^2=25$.
+% hypot(3,4)==5
+? Đường tròn đi qua $O$, $A(4;0)$, $B(0;6)$ có tâm $I(a;b)$. Tính $a+b$.
+= 5
+! Tam giác vuông tại $O$ nên tâm là trung điểm $AB$: $(2;3)$.
+% 2+3==5
+# 3. Tiếp tuyến của đường tròn
+## Vuông góc với bán kính
+@hinh -3 6 -2 6 truc ; I 1 1 bl ; M 3 4 tr ; tron I 3.606 xanh ; A 6 2 - ; B 0 6 - ; thang A B do ; doan I M ; vuong M I A
+[nho]
+Tiếp tuyến tại $M(x_0;y_0)$ của đường tròn tâm $I(a;b)$ đi qua $M$ và có pháp tuyến $\overrightarrow{MI}$:
+$(a-x_0)(x-x_0)$ $+(b-y_0)(y-y_0)=0$
+$\Delta$ tiếp xúc đường tròn $\Leftrightarrow d(I,\Delta)=R$
+## Ví dụ 3. Tiếp tuyến tại một điểm
+Viết phương trình tiếp tuyến của $(C):\ (x-1)^2+(y-1)^2=13$ tại $M(3;4)$.
+[giai]
+Lời giải
+Kiểm tra: $4+9=13$ nên $M\in(C)$.
+Tâm $I(1;1)$, $\overrightarrow{IM}=(2;3)$ là vectơ pháp tuyến.
+$2(x-3)+3(y-4)=0\Leftrightarrow2x+3y-18=0$
+## Luyện tập 3
+@bai nhom 120 Tiếp tuyến
+? Tiếp tuyến của $x^2+y^2=25$ tại $M(3;4)$ là
+*A. $3x+4y-25=0$
+B. $3x+4y+25=0$
+C. $4x-3y=0$
+D. $4x+3y-24=0$
+! Pháp tuyến $\overrightarrow{OM}=(3;4)$.
+% 9+16-25==0
+? Đường thẳng $x+y+m=0$ $(m>0)$ tiếp xúc với $x^2+y^2=8$. Tìm $m$.
+= 4
+! $\dfrac{m}{\sqrt2}=2\sqrt2$.
+% abs(4/sqrt(2)-sqrt(8))<1e-9
+# Bài tập trọng tâm
+## Bài tập trọng tâm
+@bai canhan 240 Bài tập trọng tâm
+? Phương trình nào là phương trình đường tròn?
+A. $x^2+2y^2-4x=1$
+B. $x^2+y^2+xy-9=0$
+C. $x^2+y^2+2x+2=0$
+*D. $x^2+y^2-6y=0$
+! Câu C có $1-2<0$. Câu D: tâm $(0;3)$, $R=3$.
+? Cho $(C):\ (x-2)^2+(y+1)^2=9$. Xét các khẳng định:
++ Tâm $I(2;-1)$, bán kính 3
++ $A(2;2)$ thuộc $(C)$
+- $O$ nằm ngoài $(C)$
++ $(C)$ tiếp xúc với đường thẳng $x=5$
+! $IO=\sqrt5<3$ nên $O$ nằm trong.
+% (2-2)**2+(2+1)**2==9 and sqrt(5)<3 and 5-2==3
+? $\Delta:\ 3x+4y-5=0$ cắt đường tròn tâm $O$, bán kính $\sqrt{10}$ theo một dây cung. Độ dài dây cung bằng bao nhiêu?
+= 6
+! $d=1$, dây cung $2\sqrt{10-1}=6$.
+% 2*sqrt(10-1)==6
+? Khoảng cách từ $M(5;5)$ đến điểm gần nhất trên $(x-1)^2+(y-2)^2=4$ bằng bao nhiêu?
+= 3
+! $IM=5$, $5-2=3$.
+% hypot(4,3)-2==3
+# Vận dụng
+## Tâm chấn động đất
+Trạm $O(0;0)$ đo được tâm chấn cách 5 (đơn vị 100 km), trạm $A(6;0)$ đo được cách 5, trạm $B(0;8)$ đo được cách 5. Tìm tâm chấn.
+@hinh -6 12 -6 14 truc ; O 0 0 - ; A 6 0 b ; B 0 8 l ; tron O 5 xanh ; tron A 5 do ; tron B 5 la ; M 3 4 r
+[giai]
+Lời giải
+Tâm chấn $M(x;y)$ thỏa mãn $x^2+y^2=25$ và $(x-6)^2+y^2=25$.
+Trừ hai phương trình: $12x-36=0\Leftrightarrow x=3$, nên $y=\pm4$.
+Từ trạm $B$: $x^2+(y-8)^2=25$ đúng với $(3;4)$, sai với $(3;-4)$.
+Tâm chấn ở $M(3;4)$. Vì vậy cần ít nhất ba trạm đo.
+# Tổng kết
+## Ghi nhớ và dặn dò
+[nho]
+Cần tâm và bán kính là viết được phương trình
+Dạng khai triển: $R=\sqrt{a^2+b^2-c}$, tâm lấy $-\dfrac12$ hệ số của $x$, $y$
+Tiếp tuyến vuông góc với bán kính tại tiếp điểm
+[text]
+Về nhà: làm bài tập SGK.
+=== 22
+# Khởi động
+## Bóng của chiếc đèn pin
+Chiếu đèn pin vuông góc lên tường được hình tròn. Nghiêng dần đèn, vùng sáng thay đổi: dẹt ra, rồi hở một đầu, rồi thành một nhánh cong.
+[hoi]
+Gọi tên các đường em nhìn thấy. Trong đời sống, em còn gặp chúng ở đâu?
+> Thử thật bằng đèn pin điện thoại có chụp ống giấy. Đường tròn, elip, parabol, một nhánh hypebol.
+# 1. Elip
+## Tổng hai khoảng cách không đổi
+@hinh -6 6 -5 5 truc ; O 0 0 - ; E -4 0 b ; F 4 0 b ; M 3 2.4 tr ; elip 5 3 xanh ; doan M E do ; doan M F do
+[nho]
+Elip gồm các điểm $M$ sao cho $MF_1+MF_2=2a$, với $F_1F_2=2c$, $a>c>0$
+Phương trình chính tắc: $\dfrac{x^2}{a^2}+\dfrac{y^2}{b^2}=1$ $(a>b>0)$
+$c=\sqrt{a^2-b^2}$, tiêu điểm $F_1(-c;0)$, $F_2(c;0)$
+[text]
+Hình bên: $a=5$, $b=3$, $c=4$; $E$, $F$ là hai tiêu điểm.
+## Ví dụ 1. Đọc và viết phương trình elip
+a) Tìm tiêu điểm của $\dfrac{x^2}{169}+\dfrac{y^2}{25}=1$. b) Viết phương trình elip có $a=10$ và tiêu cự 12.
+[giai]
+Lời giải
+a) $c=\sqrt{169-25}=12$. Tiêu điểm $(-12;0)$ và $(12;0)$.
+b) $2c=12$ nên $c=6$, $b^2=100-36=64$.
+Phương trình: $\dfrac{x^2}{100}+\dfrac{y^2}{64}=1$.
+## Luyện tập 1
+@bai nhom 120 Elip
+? Elip $\dfrac{x^2}{25}+\dfrac{y^2}{16}=1$ có tiêu cự bằng bao nhiêu?
+= 6
+! $c=3$, tiêu cự $2c=6$.
+% 2*sqrt(25-16)==6
+? $M$ thuộc elip $\dfrac{x^2}{49}+\dfrac{y^2}{9}=1$, hai tiêu điểm $F_1$, $F_2$. Tổng $MF_1+MF_2$ bằng
+A. 7
+B. 9
+*C. 14
+D. 49
+! $2a=14$.
+# 2. Hypebol
+## Hiệu hai khoảng cách không đổi
+@hinh -7 7 -6 6 truc ; E -5 0 b ; F 5 0 b ; hypebol 4 3 do ; M 5 2.25 r ; doan M E dut ; doan M F dut
+[nho]
+Hypebol gồm các điểm $M$ sao cho $|MF_1-MF_2|=2a$, với $F_1F_2=2c$, $c>a>0$
+Phương trình chính tắc: $\dfrac{x^2}{a^2}-\dfrac{y^2}{b^2}=1$ $(a,b>0)$
+$c=\sqrt{a^2+b^2}$, tiêu điểm $F_1(-c;0)$, $F_2(c;0)$
+[text]
+Hình bên: $a=4$, $b=3$, $c=5$; $E$, $F$ là hai tiêu điểm.
+## Ví dụ 2. Lập phương trình hypebol
+Viết phương trình chính tắc của hypebol đi qua $A(6;0)$ và có một tiêu điểm $F_2(10;0)$.
+[giai]
+Lời giải
+Qua $A(6;0)$: $\dfrac{36}{a^2}=1$ nên $a^2=36$.
+$c=10$ nên $b^2=c^2-a^2=100-36=64$.
+Phương trình: $\dfrac{x^2}{36}-\dfrac{y^2}{64}=1$.
+## Luyện tập 2
+@bai canhan 90 Hypebol
+? Hypebol $\dfrac{x^2}{9}-\dfrac{y^2}{16}=1$ có tiêu điểm là
+A. $(\pm\sqrt7;0)$
+*B. $(\pm5;0)$
+C. $(\pm3;0)$
+D. $(0;\pm5)$
+! $c=\sqrt{9+16}=5$.
+? $M$ thuộc hypebol $\dfrac{x^2}{9}-\dfrac{y^2}{16}=1$. Giá trị $|MF_1-MF_2|$ bằng bao nhiêu?
+= 6
+! $2a=6$.
+# 3. Parabol
+## Cách đều một điểm và một đường
+@hinh -3 6 -5 5 truc ; parabol 2 la ; F 1 0 b ; A -1 -5 - ; B -1 5 - ; thang A B do ; M 4 4 r ; H -1 4 l ; doan M F ; doan M H dut ; chu -1.7 -3 $\Delta$ do
+[nho]
+Parabol gồm các điểm $M$ cách đều tiêu điểm $F$ và đường chuẩn $\Delta$
+Phương trình chính tắc: $y^2=2px$ $(p>0)$
+Tiêu điểm $F\left(\dfrac p2;0\right)$, đường chuẩn $x=-\dfrac p2$
+[text]
+Hình bên: $y^2=4x$, $F(1;0)$, $MF=MH=5$.
+## Ví dụ 3. Chảo thu sóng
+Mặt cắt của chảo parabol có miệng rộng 2 m, sâu 0,25 m. Đầu thu đặt ở tiêu điểm. Đầu thu cách đáy chảo bao nhiêu?
+[giai]
+Lời giải
+Đặt đỉnh parabol ở đáy chảo: $y^2=2px$, đi qua $(0{,}25;1)$.
+$1=2p\cdot0{,}25\Leftrightarrow p=2$.
+Tiêu điểm $F(1;0)$. Đầu thu cách đáy chảo 1 m.
+## Luyện tập 3
+@bai nhom 120 Parabol
+? Parabol $y^2=8x$ có đường chuẩn là
+A. $x=2$
+B. $x=-4$
+C. $y=-2$
+*D. $x=-2$
+! $2p=8$, $p=4$, $x=-\dfrac p2=-2$.
+? $M$ thuộc parabol $y^2=12x$ và có hoành độ 4. Khoảng cách từ $M$ đến tiêu điểm bằng bao nhiêu?
+= 7
+! $MF=x_M+\dfrac p2=4+3$.
+% hypot(4-3,sqrt(48))==7
+# Bài tập trọng tâm
+## Bài tập trọng tâm
+@bai canhan 210 Bài tập trọng tâm
+? Phương trình $\dfrac{x^2}{16}-\dfrac{y^2}{4}=1$ là phương trình chính tắc của
+A. elip
+B. parabol
+*C. hypebol
+D. đường tròn
+! Có dấu trừ giữa hai phân số.
+? Cho elip $\dfrac{x^2}{100}+\dfrac{y^2}{36}=1$. Xét các khẳng định:
++ $a=10$, $b=6$
++ Tiêu điểm $(\pm8;0)$
+- Tiêu cự bằng 8
++ Elip đi qua $(0;6)$
+! Tiêu cự $2c=16$.
+% sqrt(100-36)==8
+? Parabol chính tắc có tiêu điểm $F(3;0)$ có dạng $y^2=kx$. Tìm $k$.
+= 12
+! $\dfrac p2=3$, $p=6$, $2p=12$.
+? Hypebol chính tắc có $b=5$ và tiêu cự 26. Tìm $a$.
+= 12
+! $c=13$, $a=\sqrt{169-25}$.
+% sqrt(169-25)==12
+# Vận dụng
+## Hầm đường bộ nửa elip
+@hinh -6 6 -1 6 truc ; ham 4*sqrt(1-x^2/25) -5 5 xanh ; A 3 0 b ; B 3 3.2 tr ; doan A B do
+Miệng hầm là nửa elip rộng 10 m, cao 4 m. Xe cao 3 m, mép ngoài cách trục hầm 3 m có qua được không?
+[giai]
+Lời giải
+$a=5$, $b=4$: $\dfrac{x^2}{25}+\dfrac{y^2}{16}=1$
+Tại $x=3$: $y^2=16\left(1-\dfrac{9}{25}\right)=\dfrac{256}{25}$, $y=3{,}2$.
+$3{,}2>3$ nên xe qua được, còn dư 0,2 m.
+# Tổng kết
+## Ghi nhớ và dặn dò
+[nho]
+Elip: dấu cộng, $a^2=b^2+c^2$
+Hypebol: dấu trừ, $c^2=a^2+b^2$
+Parabol: $y^2=2px$, tiêu điểm $\left(\dfrac p2;0\right)$
+[text]
+Về nhà: làm bài tập SGK và bài tập cuối chương VII; dùng hai đinh ghim và sợi dây để vẽ một elip.

@@ -1,0 +1,232 @@
+=== 3
+# Khởi động
+## Mua trà và bánh
+Một li trà 15 nghìn đồng, một cái bánh 10 nghìn đồng. Nhóm bạn có 60 nghìn đồng.
+[hoi]
+Mua 2 li trà và 3 cái bánh có đủ tiền không? Còn 3 li trà và 2 cái bánh?
+Gọi $x$ là số li trà, $y$ là số bánh. Viết điều kiện để đủ tiền.
+> $15x+10y\le60$. $(2;3)$ vừa đủ; $(3;2)$ thiếu 5 nghìn.
+# 1. Bất phương trình bậc nhất hai ẩn
+## Khái niệm và nghiệm
+[nho]
+Dạng tổng quát: $ax+by\le c$ (hoặc $\ge$, $<$, $>$), với $a$, $b$ không đồng thời bằng 0.
+Cặp $(x_0;y_0)$ là nghiệm khi thay vào được khẳng định đúng.
+Bất phương trình bậc nhất hai ẩn luôn có vô số nghiệm.
+## Ví dụ 1. Kiểm tra nghiệm
+Cho $3x+2y\le12$. Cặp nào là nghiệm: $(2;3)$, $(3;2)$, $(0;-5)$?
+[giai]
+Lời giải
+$(2;3)$: $6+6=12\le12$ đúng, là nghiệm.
+$(3;2)$: $9+4=13\le12$ sai, không là nghiệm.
+$(0;-5)$: $-10\le12$ đúng, là nghiệm.
+## Luyện tập 1
+@bai nhom 90 Nghiệm của bất phương trình
+? Bất phương trình nào là bất phương trình bậc nhất hai ẩn?
+A. $x^2+y\le1$
+B. $xy>2$
+*C. $3x-y\ge4$
+D. $2x+\dfrac1y<0$
+! Hai ẩn đều có bậc 1.
+? Cặp số nào là nghiệm của $x-2y>3$?
+A. $(3;0)$
+B. $(1;1)$
+C. $(0;2)$
+*D. $(1;-2)$
+! $1+4=5>3$. Cặp $(3;0)$ cho $3>3$ sai.
+% 1-2*(-2)>3 and not 3>3
+# 2. Biểu diễn miền nghiệm
+## Một nửa mặt phẳng
+@hinh -2 5 -2 6 truc ; nua 2 1 4 xanh ; A 2 0 tr ; B 0 4 r ; thang A B do ; chu 1 -1.2 $\text{miền}\ \text{nghiệm}$ xanh
+[nho]
+Vẽ đường thẳng $d:\ ax+by=c$
+Lấy điểm thử không thuộc $d$, thường là $O$ nếu $c\ne0$
+Điểm thử là nghiệm: lấy nửa chứa nó. Không là nghiệm: lấy nửa còn lại
+$\le,\ge$: kể cả bờ $d$, vẽ nét liền. $<,>$: không kể bờ, vẽ nét đứt
+[text]
+Hình bên: $2x+y\le4$. Thử $O$: $0\le4$ đúng nên lấy nửa chứa $O$.
+## Ví dụ 2. Biểu diễn miền nghiệm
+Biểu diễn miền nghiệm của $x-2y>2$.
+@hinh -2 5 -4 3 truc ; nua -1 2 -2 la ; A 2 0 t ; B 0 -1 l ; thang A B do dut
+[giai]
+Lời giải
+Vẽ nét đứt đường thẳng $x-2y=2$ qua $(2;0)$ và $(0;-1)$.
+Thử $O(0;0)$: $0>2$ sai.
+Miền nghiệm là nửa mặt phẳng không chứa $O$, không kể bờ.
+## Luyện tập 2
+@hinh -2 5 -2 5 truc ; nua 1 1 3 la ; A 3 0 t ; B 0 3 r ; thang A B xanh
+@bai nhom 120 Miền nghiệm
+? Phần tô màu (kể cả bờ) là miền nghiệm của bất phương trình nào?
+A. $x+y\ge3$
+*B. $x+y\le3$
+C. $x-y\le3$
+D. $x+y<3$
+! Bờ là $x+y=3$, chứa $O$, kể cả bờ.
+? Điểm nào thuộc miền nghiệm của $x+y\le3$?
+A. $(2;2)$
+B. $(4;0)$
+*C. $(-1;4)$
+D. $(1;3)$
+! $-1+4=3\le3$.
+% -1+4<=3 and 2+2>3
+# Bài tập trọng tâm
+## Bài tập trọng tâm
+@bai canhan 180 Bài tập trọng tâm
+? Miền nghiệm của $2x-3y+6>0$ không chứa điểm nào?
+A. $(0;0)$
+B. $(1;1)$
+*C. $(-3;1)$
+D. $(3;2)$
+! $-6-3+6=-3>0$ sai.
+% -6-3+6<=0 and 2-3+6>0 and 6-6+6>0
+? Cho bất phương trình $4x+3y\ge12$. Xét các khẳng định:
+- $O(0;0)$ thuộc miền nghiệm
++ $(3;0)$ thuộc miền nghiệm
++ Miền nghiệm kể cả bờ $4x+3y=12$
++ $(1;3)$ là một nghiệm
+! $O$ cho $0\ge12$ sai; $(3;0)$ nằm trên bờ; $4+9=13\ge12$.
+% 4+9>=12
+? Có bao nhiêu cặp số tự nhiên $(x;y)$ thỏa mãn $x+2y\le3$?
+= 6
+! $y=0$: $x=0;1;2;3$; $y=1$: $x=0;1$.
+% len([1 for x in range(9) for y in range(9) if x+2*y<=3])==6
+? Tìm $m$ để $(2;m)$ nằm trên bờ của miền nghiệm $5x-y\le7$.
+= 3
+! $10-m=7$.
+% 5*2-3==7
+# Vận dụng
+## Gói cước điện thoại
+Một thuê bao có 90 nghìn đồng. Gọi nội mạng 1 nghìn đồng/phút, ngoại mạng 1,5 nghìn đồng/phút. Viết điều kiện của số phút gọi nội mạng $x$ và ngoại mạng $y$. Gọi 30 phút nội mạng thì gọi ngoại mạng nhiều nhất bao nhiêu phút?
+[giai]
+Lời giải
+Điều kiện: $x+1{,}5y\le90$ với $x\ge0$, $y\ge0$.
+Với $x=30$: $1{,}5y\le60\Leftrightarrow y\le40$.
+Gọi ngoại mạng nhiều nhất 40 phút.
+# Tổng kết
+## Ghi nhớ và dặn dò
+[nho]
+Vẽ bờ, thử một điểm, chọn nửa mặt phẳng
+Dấu có “bằng”: bờ nét liền, kể cả bờ; không có “bằng”: nét đứt
+Bờ đi qua $O$ thì lấy điểm thử khác, chẳng hạn $(1;0)$
+[text]
+Về nhà: làm bài tập SGK; viết một tình huống mua sắm thành bất phương trình hai ẩn.
+=== 4
+# Khởi động
+## Trồng rau hay trồng hoa?
+Nhà bác Tư có 8 công đất trồng rau và hoa. Mỗi công rau cần 2 ngày công, mỗi công hoa cần 4 ngày công, cả nhà chỉ có 20 ngày công.
+[hoi]
+Gọi $x$, $y$ là số công trồng rau, trồng hoa. Có những điều kiện nào? Chúng phải xảy ra cùng lúc hay chỉ cần một?
+> $x+y\le8$; $2x+4y\le20$; $x\ge0$; $y\ge0$. Bài này được giải ở phần Vận dụng.
+# 1. Hệ bất phương trình
+## Nghiệm chung
+[nho]
+Hệ bất phương trình bậc nhất hai ẩn gồm hai hay nhiều bất phương trình bậc nhất hai ẩn.
+Nghiệm của hệ là nghiệm chung của tất cả các bất phương trình.
+## Ví dụ 1. Kiểm tra nghiệm của hệ
+Cho hệ $x+y\le5$, $\ x-y\ge1$, $\ y\ge0$. Cặp $(3;1)$ và $(2;2)$ có là nghiệm không?
+[giai]
+Lời giải
+$(3;1)$: $4\le5$ đúng, $2\ge1$ đúng, $1\ge0$ đúng. Là nghiệm.
+$(2;2)$: $4\le5$ đúng, $0\ge1$ sai. Không là nghiệm.
+## Luyện tập 1
+@bai nhom 60 Nghiệm của hệ
+? Điểm nào thuộc miền nghiệm của hệ $x+y\le4$, $\ x\ge0$, $\ y\ge1$?
+A. $(0;0)$
+*B. $(2;1)$
+C. $(4;1)$
+D. $(-1;2)$
+! $3\le4$, $2\ge0$, $1\ge1$.
+? Hệ $x\ge0$, $\ y\ge0$, $\ x+y\le2$ có bao nhiêu nghiệm nguyên?
+= 6
+! $(0;0),(0;1),(0;2),(1;0),(1;1),(2;0)$.
+% len([1 for x in range(3) for y in range(3) if x+y<=2])==6
+# 2. Biểu diễn miền nghiệm của hệ
+## Phần chung của các nửa mặt phẳng
+@hinh -1 6 -1 6 truc ; A 0 0 - ; B 4 0 tr ; C 2 3 tr ; D 0 4 r ; da A B C D la ; thang D C do ; thang B C xanh
+[nho]
+Biểu diễn từng bất phương trình trên cùng một hệ trục, gạch bỏ phần không thuộc
+Phần còn lại không bị gạch là miền nghiệm của hệ
+Tìm tọa độ đỉnh: giải hệ gồm phương trình hai đường thẳng đi qua đỉnh đó
+[text]
+Hình bên: $x+2y\le8$, $3x+2y\le12$, $x\ge0$, $y\ge0$.
+Đỉnh $C$: $x+2y=8$ và $3x+2y=12$ cho $C(2;3)$.
+## Luyện tập 2
+@hinh -1 6 -1 6 truc ; A 0 0 - ; B 3 0 tr ; C 3 2 tr ; D 0 5 r ; da A B C D xanh ; thang D C do ; thang B C la
+@bai nhom 120 Đọc miền nghiệm
+Miền tô màu là miền nghiệm của hệ gồm $x\ge0$, $y\ge0$, $x+y\le5$ và một bất phương trình nữa.
+? Bất phương trình còn lại là
+A. $y\le3$
+B. $x\ge3$
+*C. $x\le3$
+D. $x+y\ge3$
+! Miền nằm bên trái đường thẳng $x=3$.
+? Đỉnh $C$ có tung độ bằng bao nhiêu?
+= 2
+! $3+y=5$.
+% 5-3==2
+# 3. Giá trị lớn nhất, nhỏ nhất
+## Chỉ cần xét các đỉnh
+[nho]
+$F(x;y)=ax+by$ trên miền đa giác đạt giá trị lớn nhất, nhỏ nhất tại một trong các đỉnh.
+Cách làm: tìm các đỉnh, tính $F$ tại từng đỉnh, so sánh.
+## Ví dụ 2. Tìm giá trị lớn nhất
+@hinh -1 6 -1 6 truc ; A 0 0 - ; B 4 0 tr ; C 2 3 tr ; D 0 4 r ; da A B C D la
+Tìm giá trị lớn nhất của $F=5x+4y$ trên miền $x+2y\le8$, $3x+2y\le12$, $x\ge0$, $y\ge0$.
+[giai]
+Lời giải
+Các đỉnh: $O(0;0)$, $B(4;0)$, $C(2;3)$, $D(0;4)$.
+$F(O)=0$; $F(B)=20$
+$F(C)=22$; $F(D)=16$
+Giá trị lớn nhất là 22 khi $x=2$, $y=3$.
+## Luyện tập 3
+@bai nhom 120 Tìm giá trị lớn nhất
+Miền nghiệm là tứ giác có các đỉnh $O(0;0)$, $B(3;0)$, $C(3;2)$, $D(0;5)$.
+? Giá trị lớn nhất của $F=2x+y$ là bao nhiêu?
+= 8
+! Tại $C$: $6+2=8$; tại $B$: 6; tại $D$: 5.
+% max(2*x+y for x,y in [(0,0),(3,0),(3,2),(0,5)])==8
+? Giá trị nhỏ nhất của $G=x-y$ đạt tại đỉnh nào?
+A. $O$
+B. $B$
+C. $C$
+*D. $D$
+! $G(D)=-5$.
+% min((x-y,n) for x,y,n in [(0,0,"O"),(3,0,"B"),(3,2,"C"),(0,5,"D")])[1]=="D"
+# Bài tập trọng tâm
+## Bài tập trọng tâm
+@bai canhan 240 Bài tập trọng tâm
+? Hệ nào là hệ bất phương trình bậc nhất hai ẩn?
+A. $x^2+y\ge0$ và $x\le1$
+*B. $x+y>1$ và $2x-y\le3$
+C. $xy\le4$ và $x\ge0$
+D. $x+y=1$ và $x-y=2$
+! Các hệ khác có bậc hai, tích hai ẩn, hoặc là hệ phương trình.
+? Cho hệ $x\ge0$, $\ y\ge0$, $\ 2x+y\le6$, $\ x+y\le4$. Xét các khẳng định:
++ $O(0;0)$ thuộc miền nghiệm
++ $(2;2)$ là một đỉnh của miền nghiệm
+- $(3;1)$ thuộc miền nghiệm
++ Giá trị lớn nhất của $F=3x+2y$ là 10
+! Đỉnh: $(0;0),(3;0),(2;2),(0;4)$; $F$ bằng $0;9;10;8$.
+% max(3*x+2*y for x,y in [(0,0),(3,0),(2,2),(0,4)])==10 and 2*3+1>6
+? Đường thẳng $x+y=7$ và $x-y=1$ cắt nhau tại đỉnh có hoành độ bằng bao nhiêu?
+= 4
+! Cộng hai phương trình: $2x=8$.
+% 4+3==7 and 4-3==1
+# Vận dụng
+## Trồng rau hay trồng hoa?
+Mỗi công rau lãi 3 triệu đồng, mỗi công hoa lãi 5 triệu đồng. Đất 8 công, công lao động 20 ngày (rau 2 ngày, hoa 4 ngày mỗi công). Nên trồng thế nào để lãi nhiều nhất?
+@hinh -1 10 -1 9 truc ; O 0 0 - ; B 8 0 t ; C 6 2 tr ; D 0 5 r ; da O B C D la ; thang B C do ; thang D C xanh
+[giai]
+Lời giải
+Điều kiện: $x+y\le8$; $x+2y\le10$; $x\ge0$; $y\ge0$.
+Lãi $F=3x+5y$ (triệu đồng).
+Tại $(8;0)$: 24. Tại $(6;2)$: 28.
+Tại $(0;5)$: 25. Tại $(0;0)$: 0.
+Nên trồng 6 công rau, 2 công hoa, lãi 28 triệu đồng.
+# Tổng kết
+## Ghi nhớ và dặn dò
+[nho]
+Miền nghiệm của hệ là phần chung của các miền nghiệm
+Tối ưu: đặt ẩn, lập hệ điều kiện, lập $F$, tìm đỉnh, tính $F$ tại các đỉnh
+Đọc lại đề để trả lời đúng đơn vị và ý nghĩa
+[text]
+Về nhà: làm bài tập SGK và bài tập cuối chương II.

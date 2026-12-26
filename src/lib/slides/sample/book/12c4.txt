@@ -1,0 +1,332 @@
+=== 11
+# Khởi động
+## Biết vận tốc, tìm quãng đường
+Xe chạy với vận tốc $v(t)=2t+3$ (m/s). Ta biết $v(t)=s'(t)$.
+[hoi]
+Hàm số $s(t)$ nào có đạo hàm bằng $2t+3$? Có duy nhất không?
+> $t^2+3t$, $t^2+3t+1$, $\ldots$, $t^2+3t+C$.
+# 1. Nguyên hàm
+## Đi ngược với đạo hàm
+@do {"x":[-4,4],"y":[-5,7],"f":["x^2-2*x+c","2*x-2"],"p":[{"name":"c","min":-3,"max":4,"value":0}],"legend":false}
+[nho]
+$F$ là nguyên hàm của $f$ trên $K$ nếu $F'(x)=f(x)$ với mọi $x\in K$
+Họ tất cả các nguyên hàm: $\displaystyle\int f(x)\,dx=F(x)+C$
+[text]
+Kéo $c$: đồ thị xanh trượt lên xuống nhưng đạo hàm (đỏ) không đổi.
+## Ví dụ 1. Kiểm tra bằng đạo hàm
+Chứng minh $F(x)=(x-1)e^x$ là một nguyên hàm của $f(x)=xe^x$ trên $\mathbb R$. Tìm nguyên hàm $G$ của $f$ có $G(0)=3$.
+[giai]
+Lời giải
+$F'(x)=e^x+(x-1)e^x=xe^x=f(x)$ với mọi $x$.
+$G(x)=(x-1)e^x+C$, $G(0)=-1+C=3\Leftrightarrow C=4$.
+Vậy $G(x)=(x-1)e^x+4$.
+## Luyện tập 1
+@bai nhom 90 Khái niệm nguyên hàm
+? Hàm số nào là một nguyên hàm của $f(x)=3x^2$?
+A. $6x$
+*B. $x^3-5$
+C. $3x^3$
+D. $x^2+1$
+! $(x^3-5)'=3x^2$.
+? $F$ là nguyên hàm của $f(x)=2x$ và $F(1)=4$. Tính $F(3)$.
+= 12
+! $F(x)=x^2+3$.
+% 1+3==4 and 9+3==12
+# 2. Tính chất và nguyên hàm cơ bản
+## Bảng cần thuộc
+@bang $f(x)$ | Nguyên hàm | $f(x)$ | Nguyên hàm ; $x^\alpha$ $(\alpha\ne-1)$ | $\frac{x^{\alpha+1}}{\alpha+1}+C$ | $\frac1x$ | $\ln|x|+C$ ; $\cos x$ | $\sin x+C$ | $\sin x$ | $-\cos x+C$ ; $\frac{1}{\cos^2x}$ | $\tan x+C$ | $\frac1{\sin^2x}$ | $-\cot x+C$ ; $e^x$ | $e^x+C$ | $a^x$ | $\frac{a^x}{\ln a}+C$
+[nho]
+$\displaystyle\int kf(x)\,dx=k\int f(x)\,dx$ $(k\ne0)$
+$\displaystyle\int[f(x)\pm g(x)]\,dx=\int f(x)\,dx\pm\int g(x)\,dx$
+## Ví dụ 2. Tính nguyên hàm
+Tìm: a) $\displaystyle\int\left(4x^3-\dfrac2x+5\right)dx$;
+b) $\displaystyle\int\dfrac{x^2+\sqrt x}{x}\,dx$ với $x>0$.
+[giai]
+Lời giải
+a) $x^4-2\ln|x|+5x+C$
+b) $\dfrac{x^2+\sqrt x}{x}=x+x^{-\frac12}$
+$\displaystyle\int\left(x+x^{-\frac12}\right)dx=\dfrac{x^2}2+2\sqrt x+C$
+Phải biến đổi thành tổng trước, không lấy nguyên hàm của tử chia nguyên hàm của mẫu.
+## Luyện tập 2
+@bai canhan 150 Tính nguyên hàm
+? $\displaystyle\int(2\cos x-3\sin x)\,dx$ bằng
+A. $-2\sin x-3\cos x+C$
+B. $2\sin x-3\cos x+C$
+*C. $2\sin x+3\cos x+C$
+D. $-2\sin x+3\cos x+C$
+! $\int\sin x\,dx=-\cos x+C$.
+? $\displaystyle\int3^x\,dx$ bằng
+A. $3^x+C$
+B. $3^x\ln3+C$
+C. $\dfrac{3^{x+1}}{x+1}+C$
+*D. $\dfrac{3^x}{\ln3}+C$
+! Theo bảng nguyên hàm.
+? $F(x)$ là nguyên hàm của $f(x)=\dfrac1x$ trên $(0;+\infty)$, $F(1)=2$. Tính $F(e)$.
+= 3
+! $F(x)=\ln x+2$.
+# Bài tập trọng tâm
+## Bài tập trọng tâm
+@bai canhan 240 Bài tập trọng tâm
+? $\displaystyle\int(x+1)^2dx$ bằng
+A. $\dfrac{(x+1)^2}{2}+C$
+B. $2(x+1)+C$
+*C. $\dfrac{x^3}3+x^2+x+C$
+D. $x^3+x^2+x+C$
+! Khai triển $x^2+2x+1$ trước.
+? Cho $f(x)=e^x+2x$. Xét các khẳng định:
++ $\int f(x)\,dx=e^x+x^2+C$
++ Nguyên hàm $F$ có $F(0)=0$ là $F(x)=e^x+x^2-1$
+- $f'(x)$ là một nguyên hàm của $f(x)$
++ Hai nguyên hàm bất kì của $f$ hơn kém nhau một hằng số
+! $f'(x)=e^x+2$, đạo hàm của nó là $e^x\ne f(x)$.
+% exp(0)+0-1==0
+? Biết $\displaystyle\int(ax+b)\,dx=3x^2-4x+C$. Tính $a+b$.
+= 2
+! $a=6$, $b=-4$.
+% 6-4==2
+? Một nguyên hàm $F$ của $f(x)=\sin x$ có $F(0)=1$. Tính $F(\pi)$.
+= 3
+! $F(x)=-\cos x+2$.
+% -cos(0)+2==1 and -cos(pi)+2==3
+# Vận dụng
+## Cây lớn lên thế nào?
+Một cây lúc trồng cao 1,2 m. Tốc độ tăng chiều cao sau $t$ năm là $h'(t)=0{,}06t^2-0{,}5t+1$ (m/năm), $0\le t\le3$. Cây cao bao nhiêu sau 3 năm?
+[giai]
+Lời giải
+$h(t)=\displaystyle\int(0{,}06t^2-0{,}5t+1)\,dt=0{,}02t^3-0{,}25t^2+t+C$
+$h(0)=1{,}2$ nên $C=1{,}2$.
+$h(3)=0{,}54-2{,}25+3+1{,}2=2{,}49$
+Sau 3 năm cây cao khoảng 2,49 m.
+# Tổng kết
+## Ghi nhớ và dặn dò
+[nho]
+Tìm nguyên hàm xong, lấy đạo hàm để kiểm tra
+Luôn viết $+C$; có điều kiện $F(x_0)$ thì tìm được $C$
+Tích, thương: biến đổi thành tổng trước
+[text]
+Về nhà: làm bài tập SGK, học thuộc bảng nguyên hàm.
+=== 12
+# Khởi động
+## Diện tích dưới đường cong
+@do {"x":[-1,4],"y":[-1,6],"f":["x^2/2+1"],"legend":false}
+Hình phẳng nằm dưới đồ thị $y=\dfrac{x^2}2+1$, trên trục $Ox$, từ $x=0$ đến $x=2$.
+[hoi]
+Ước lượng diện tích bằng cách đếm ô. Có cách nào tính đúng không?
+> Diện tích đúng: $\dfrac{8}{6}+2=\dfrac{10}3\approx3{,}33$.
+# 1. Khái niệm tích phân
+## Từ diện tích đến nguyên hàm
+@hinh -1 4 -1 5 truc ; A 0 0 - ; B 2 0 - ; C 2 3 - ; D 0 1 - ; P 0.5 1.125 - ; Q 1 1.5 - ; R 1.5 2.125 - ; da A B C R Q P D la ; ham x^2/2+1 -1 2.8 xanh ; doan B C do ; chu 1 0.6 $S$ ; chu 2.3 -0.7 $b$ ; chu 0.4 -0.7 $a$
+[nho]
+$f$ liên tục trên $[a;b]$, $F$ là một nguyên hàm của $f$ trên $[a;b]$:
+$\displaystyle\int_a^bf(x)\,dx=F(x)\Big|_a^b=F(b)-F(a)$
+$f(x)\ge0$ trên $[a;b]$: tích phân bằng diện tích hình thang cong giới hạn bởi đồ thị, $Ox$, $x=a$, $x=b$
+Quy ước: $\displaystyle\int_a^af(x)\,dx=0$, $\ \displaystyle\int_b^af(x)\,dx=-\int_a^bf(x)\,dx$
+## Ví dụ 1. Tính tích phân
+Tính: a) $\displaystyle\int_0^2\left(\dfrac{x^2}2+1\right)dx$; b) $\displaystyle\int_1^e\dfrac1x\,dx$.
+[giai]
+Lời giải
+a) $\left(\dfrac{x^3}6+x\right)\Big|_0^2=\dfrac86+2=\dfrac{10}3$
+Đây là diện tích ở phần khởi động.
+b) $\ln|x|\,\Big|_1^e=\ln e-\ln1=1$
+## Luyện tập 1
+@bai nhom 120 Tính tích phân
+? $\displaystyle\int_1^3(2x-1)\,dx$ bằng bao nhiêu?
+= 6
+! $(x^2-x)\Big|_1^3=6-0$.
+% (9-3)-(1-1)==6
+? $\displaystyle\int_0^{\frac\pi2}\cos x\,dx$ bằng bao nhiêu?
+= 1
+! $\sin\dfrac\pi2-\sin0$.
+% sin(pi/2)-sin(0)==1
+? Cho $F'(x)=f(x)$, $F(1)=2$, $F(4)=9$. Tính $\displaystyle\int_1^4f(x)\,dx$.
+= 7
+! $9-2$.
+# 2. Tính chất của tích phân
+## Tách, ghép, đưa hệ số ra ngoài
+[nho]
+$\displaystyle\int_a^bkf(x)\,dx=k\int_a^bf(x)\,dx$
+$\displaystyle\int_a^b[f(x)\pm g(x)]\,dx=\int_a^bf(x)\,dx\pm\int_a^bg(x)\,dx$
+$\displaystyle\int_a^bf(x)\,dx=\int_a^cf(x)\,dx+\int_c^bf(x)\,dx$ $(a<c<b)$
+[text]
+Có dấu giá trị tuyệt đối: tìm nghiệm, tách thành các đoạn để bỏ dấu.
+## Ví dụ 2. Tích phân có giá trị tuyệt đối
+Tính $I=\displaystyle\int_0^3|x-1|\,dx$.
+@do {"x":[-1,4],"y":[-1,4],"f":["abs(x-1)"],"legend":false}
+[giai]
+Lời giải
+$x-1=0\Leftrightarrow x=1\in(0;3)$, tách tại $x=1$.
+$I=\displaystyle\int_0^1(1-x)\,dx+\int_1^3(x-1)\,dx$
+$I=\dfrac12+2=\dfrac52$
+Kiểm tra trên hình: hai tam giác vuông có diện tích $\dfrac12$ và 2.
+## Luyện tập 2
+@bai canhan 150 Tính chất tích phân
+? Cho $\displaystyle\int_0^2f(x)\,dx=3$, $\displaystyle\int_0^2g(x)\,dx=-1$. Tính $\displaystyle\int_0^2[2f(x)-3g(x)]\,dx$.
+= 9
+! $2\cdot3-3\cdot(-1)$.
+% 2*3+3==9
+? Cho $\displaystyle\int_1^5f(x)\,dx=8$, $\displaystyle\int_1^3f(x)\,dx=5$. Tính $\displaystyle\int_3^5f(x)\,dx$.
+= 3
+! $8-5$.
+? $\displaystyle\int_{-1}^1|x|\,dx$ bằng
+A. $0$
+B. $2$
+*C. $1$
+D. $\dfrac12$
+! Hai tam giác vuông diện tích $\dfrac12$.
+# Bài tập trọng tâm
+## Bài tập trọng tâm
+@bai canhan 240 Bài tập trọng tâm
+? $\displaystyle\int_0^1e^x\,dx$ bằng
+A. $e$
+*B. $e-1$
+C. $1$
+D. $e+1$
+! $e^1-e^0$.
+? Cho $f$ liên tục trên $\mathbb R$. Xét các khẳng định:
++ $\displaystyle\int_2^2f(x)\,dx=0$
++ $\displaystyle\int_a^bf(x)\,dx=\int_a^bf(t)\,dt$
+- $\displaystyle\int_a^b[f(x)]^2dx=\left(\int_a^bf(x)\,dx\right)^2$
++ $\displaystyle\int_0^1f(x)\,dx=-\int_1^0f(x)\,dx$
+! Với $f(x)=x$ trên $[0;1]$: $\dfrac13\ne\dfrac14$.
+? Tìm $m>0$ biết $\displaystyle\int_0^m2x\,dx=16$.
+= 4
+! $m^2=16$.
+? Vật chuyển động với $v(t)=10-2t$ (m/s). Quãng đường đi từ $t=0$ đến khi dừng bằng bao nhiêu mét?
+= 25
+! Dừng khi $t=5$: $(10t-t^2)\Big|_0^5$.
+% 50-25==25
+# Vận dụng
+## Phanh xe có kịp không?
+Xe chạy 72 km/h thì thấy chướng ngại vật cách 45 m. Tài xế phản ứng mất 0,5 giây rồi phanh, vận tốc sau khi phanh là $v(t)=20-8t$ (m/s). Xe có dừng kịp không?
+[giai]
+Lời giải
+72 km/h bằng 20 m/s. Trong 0,5 giây phản ứng xe đi $20\cdot0{,}5=10$ m.
+Xe dừng khi $20-8t=0\Leftrightarrow t=2{,}5$.
+Quãng đường phanh: $\displaystyle\int_0^{2{,}5}(20-8t)\,dt=(20t-4t^2)\Big|_0^{2{,}5}=25$ (m).
+Tổng cộng 35 m, nhỏ hơn 45 m. Xe dừng kịp, cách chướng ngại vật 10 m.
+# Tổng kết
+## Ghi nhớ và dặn dò
+[nho]
+$\displaystyle\int_a^bf(x)\,dx=F(b)-F(a)$, kết quả là một số
+$f\ge0$: tích phân là diện tích
+Tích phân của vận tốc cho độ dịch chuyển; quãng đường dùng $|v(t)|$
+[text]
+Về nhà: làm bài tập SGK.
+=== 13
+# Khởi động
+## Diện tích chiếc lá
+@do {"x":[-0.5,1.5],"y":[-0.5,1.5],"f":[{"expr":"sqrt(x)","from":0,"to":1},{"expr":"x^2","from":0,"to":1}],"legend":false}
+Chiếc lá nằm giữa hai đường cong $y=\sqrt x$ và $y=x^2$ (đơn vị dm).
+[hoi]
+Có thể lấy diện tích dưới đường nào trừ diện tích dưới đường nào?
+> $\int_0^1\sqrt x\,dx-\int_0^1x^2dx=\dfrac23-\dfrac13=\dfrac13$ dm².
+# 1. Diện tích hình phẳng
+## Với trục hoành và giữa hai đồ thị
+[nho]
+Giới hạn bởi $y=f(x)$, $Ox$, $x=a$, $x=b$: $\ S=\displaystyle\int_a^b|f(x)|\,dx$
+Giới hạn bởi $y=f(x)$, $y=g(x)$, $x=a$, $x=b$: $\ S=\displaystyle\int_a^b|f(x)-g(x)|\,dx$
+Đề không cho cận: giải $f(x)=g(x)$ để tìm cận
+## Ví dụ 1. Diện tích có phần dưới trục hoành
+@do {"x":[-1,4],"y":[-3,4],"f":["x^2-2*x"],"legend":false}
+Tính diện tích hình phẳng giới hạn bởi $y=x^2-2x$, $Ox$, $x=0$, $x=3$.
+[giai]
+Lời giải
+$x^2-2x\le0$ trên $[0;2]$, $\ge0$ trên $[2;3]$.
+$S=\displaystyle\int_0^2(2x-x^2)\,dx+\int_2^3(x^2-2x)\,dx$
+$S=\dfrac43+\dfrac43=\dfrac83$
+Nếu bỏ quên giá trị tuyệt đối thì được 0.
+## Ví dụ 2. Giữa parabol và đường thẳng
+@do {"x":[-3,4],"y":[-2,6],"f":["x+2","x^2"],"legend":false}
+Tính diện tích hình phẳng giới hạn bởi $y=x^2$ và $y=x+2$.
+[giai]
+Lời giải
+$x^2=x+2\Leftrightarrow x=-1$ hoặc $x=2$.
+Trên $[-1;2]$, đường thẳng nằm trên parabol.
+$S=\displaystyle\int_{-1}^2(x+2-x^2)\,dx$
+$S=\left(\dfrac{x^2}2+2x-\dfrac{x^3}3\right)\Big|_{-1}^2=\dfrac92$
+## Luyện tập 1
+@bai nhom 180 Diện tích hình phẳng
+? Diện tích giới hạn bởi $y=3x^2$, $Ox$, $x=0$, $x=2$ bằng bao nhiêu?
+= 8
+! $x^3\Big|_0^2$.
+% 2**3==8
+? Diện tích giới hạn bởi $y=x^2$ và $y=x$ là
+A. $\displaystyle\int_0^1(x^2-x)\,dx$
+*B. $\displaystyle\int_0^1(x-x^2)\,dx$
+C. $\displaystyle\int_{-1}^1|x-x^2|\,dx$
+D. $\displaystyle\pi\int_0^1(x-x^2)\,dx$
+! Trên $[0;1]$: $x\ge x^2$.
+? Diện tích giới hạn bởi $y=4-x^2$ và $Ox$ bằng $\dfrac{k}{3}$. Tìm $k$.
+= 32
+! $\displaystyle\int_{-2}^2(4-x^2)\,dx=16-\dfrac{16}3$.
+% abs(16-16/3-32/3)<1e-9
+# 2. Thể tích
+## Cắt lát rồi cộng lại
+[nho]
+Mặt cắt vuông góc với $Ox$ tại $x$ có diện tích $S(x)$: $\ V=\displaystyle\int_a^bS(x)\,dx$
+Quay hình phẳng giới hạn bởi $y=f(x)$, $Ox$, $x=a$, $x=b$ quanh $Ox$: $\ V=\pi\displaystyle\int_a^bf^2(x)\,dx$
+[text]
+Khối tròn xoay có mặt cắt là hình tròn bán kính $|f(x)|$ nên $S(x)=\pi f^2(x)$.
+## Ví dụ 3. Khối tròn xoay
+@do {"x":[-1,5],"y":[-3,3],"f":[{"expr":"sqrt(x)","from":0,"to":4},{"expr":"-sqrt(x)","from":0,"to":4}],"legend":false}
+Quay hình phẳng giới hạn bởi $y=\sqrt x$, $Ox$, $x=0$, $x=4$ quanh $Ox$. Tính thể tích.
+[giai]
+Lời giải
+$V=\pi\displaystyle\int_0^4(\sqrt x)^2dx=\pi\int_0^4x\,dx$
+$V=\pi\cdot\dfrac{x^2}2\Big|_0^4=8\pi$
+## Ví dụ 4. Chứng minh công thức khối cầu
+@hinh -4 4 -4 4 truc ; ham sqrt(9-x^2) -3 3 xanh ; ham -sqrt(9-x^2) -3 3 xanh ; A 1.5 2.598 tr ; B 1.5 -2.598 - ; H 1.5 0 br ; O 0 0 - ; doan A B do ; doan O A dut
+Dùng tích phân chứng minh thể tích khối cầu bán kính $R$ là $\dfrac43\pi R^3$.
+[giai]
+Lời giải
+Quay nửa hình tròn dưới đồ thị $y=\sqrt{R^2-x^2}$ quanh $Ox$.
+$V=\pi\displaystyle\int_{-R}^R(R^2-x^2)\,dx$
+$V=\pi\left(R^2x-\dfrac{x^3}3\right)\Big|_{-R}^R=\dfrac43\pi R^3$
+## Luyện tập 2
+@bai canhan 150 Thể tích
+? Quay hình giới hạn bởi $y=x$, $Ox$, $x=0$, $x=3$ quanh $Ox$, được khối có thể tích $k\pi$. Tìm $k$.
+= 9
+! $\pi\cdot\dfrac{x^3}3\Big|_0^3$, đúng bằng thể tích khối nón.
+% 27/3==9
+? Vật thể có mặt cắt tại $x$ $(0\le x\le2)$ là hình vuông cạnh $3x$. Thể tích bằng bao nhiêu?
+= 24
+! $\displaystyle\int_0^29x^2dx=3x^3\Big|_0^2$.
+% 3*8==24
+# Bài tập trọng tâm
+## Bài tập trọng tâm
+@bai canhan 270 Bài tập trọng tâm
+? Thể tích khối tròn xoay khi quay hình giới hạn bởi $y=e^x$, $Ox$, $x=0$, $x=1$ quanh $Ox$ là
+A. $\displaystyle\pi\int_0^1e^x\,dx$
+B. $\displaystyle\int_0^1e^{2x}\,dx$
+*C. $\displaystyle\pi\int_0^1e^{2x}\,dx$
+D. $\displaystyle\pi^2\int_0^1e^{x}\,dx$
+! $(e^x)^2=e^{2x}$.
+? Hình phẳng $(H)$ giới hạn bởi $y=x^3$, $Ox$, $x=-1$, $x=1$. Xét các khẳng định:
+- $S=\displaystyle\int_{-1}^1x^3\,dx$
++ $S=2\displaystyle\int_0^1x^3\,dx$
++ $S=\dfrac12$
+- Quay $(H)$ quanh $Ox$ được khối có thể tích $\dfrac{\pi}{7}$
+! Thể tích $\pi\displaystyle\int_{-1}^1x^6dx=\dfrac{2\pi}7$.
+% 2*F(1,4)==F(1,2) and F(2,7)!=F(1,7)
+? Diện tích giới hạn bởi $y=\sin x$, $Ox$, $x=0$, $x=2\pi$ bằng bao nhiêu?
+= 4
+! $2\displaystyle\int_0^\pi\sin x\,dx$.
+% abs(2*(-cos(pi)+cos(0))-4)<1e-9
+# Vận dụng
+## Thể tích chum nước
+@do {"x":[-5,5],"y":[-5,5],"f":[{"expr":"4-x^2/8","from":-4,"to":4},{"expr":"x^2/8-4","from":-4,"to":4}],"legend":false}
+Chum cao 8 dm, đặt nằm ngang thì đường viền là $y=4-\dfrac{x^2}8$ với $-4\le x\le4$ (dm). Chum chứa được bao nhiêu lít nước (bỏ qua bề dày)?
+[giai]
+Lời giải
+$V=\pi\displaystyle\int_{-4}^4\left(4-\dfrac{x^2}8\right)^2dx$
+$=2\pi\displaystyle\int_0^4\left(16-x^2+\dfrac{x^4}{64}\right)dx$
+$=2\pi\left(64-\dfrac{64}3+\dfrac{16}5\right)\approx288$
+Chum chứa khoảng 288 lít.
+# Tổng kết
+## Ghi nhớ và dặn dò
+[nho]
+Diện tích: có giá trị tuyệt đối, tìm cận bằng phương trình hoành độ giao điểm
+Thể tích khối tròn xoay: có $\pi$ và bình phương
+Luôn vẽ hình trước khi lập tích phân
+[text]
+Về nhà: làm bài tập SGK và bài tập cuối chương IV.

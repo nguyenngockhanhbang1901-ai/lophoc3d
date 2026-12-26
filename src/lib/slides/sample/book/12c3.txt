@@ -1,0 +1,213 @@
+=== 9
+# Khởi động
+## Hai lớp cùng điểm trung bình
+@bang Điểm | $[4;5)$ | $[5;6)$ | $[6;7)$ | $[7;8)$ | $[8;9)$ ; Lớp A | 0 | 6 | 28 | 6 | 0 ; Lớp B | 8 | 8 | 8 | 8 | 8
+[hoi]
+Hai lớp đều có 40 học sinh và điểm trung bình đều khoảng 6,5. Có thể nói hai lớp học như nhau không?
+Nhìn vào bảng, lớp nào có điểm đồng đều hơn?
+> Lớp A tập trung quanh 6,5; lớp B trải đều. Cần số đo độ phân tán.
+# 1. Khoảng biến thiên
+## Rộng bao nhiêu?
+[nho]
+Mẫu số liệu ghép nhóm có các nhóm $[a_1;a_2),\ldots,[a_k;a_{k+1})$, nhóm đầu và nhóm cuối có tần số khác 0
+Khoảng biến thiên: $R=a_{k+1}-a_1$
+Là giá trị xấp xỉ cho khoảng biến thiên của mẫu số liệu gốc
+## Ví dụ 1. So sánh hai lớp
+Tính khoảng biến thiên điểm của lớp A và lớp B trong bảng: lớp A có điểm trong $[5;8)$, lớp B có điểm trong $[4;9)$.
+[giai]
+Lời giải
+Lớp A: hai nhóm $[4;5)$ và $[8;9)$ có tần số 0 nên không tính. $R_A=8-5=3$
+Lớp B: $R_B=9-4=5$
+Điểm lớp B phân tán hơn.
+## Luyện tập 1
+@bai nhom 90 Khoảng biến thiên
+@bang Thời gian (phút) | $[0;10)$ | $[10;20)$ | $[20;30)$ | $[30;40)$ | $[40;50)$ ; Số học sinh | 0 | 9 | 14 | 7 | 2
+? Khoảng biến thiên của mẫu số liệu bằng bao nhiêu phút?
+= 40
+! Nhóm đầu có tần số khác 0 là $[10;20)$: $50-10$.
+% 50-10==40
+? Khoảng biến thiên của mẫu ghép nhóm so với của mẫu gốc thì
+A. luôn bằng nhau
+B. luôn nhỏ hơn
+*C. là giá trị xấp xỉ, không nhỏ hơn
+D. không liên quan
+! Các giá trị gốc đều nằm trong $[a_1;a_{k+1})$.
+# 2. Khoảng tứ phân vị
+## Độ rộng của nửa giữa
+[nho]
+$\Delta_Q=Q_3-Q_1$
+$Q_1=a_p+\dfrac{\frac n4-(m_1+\ldots+m_{p-1})}{m_p}\cdot(a_{p+1}-a_p)$, nhóm $p$ là nhóm đầu tiên có tần số tích lũy $\ge\dfrac n4$
+$Q_3$: thay $\dfrac n4$ bởi $\dfrac{3n}4$
+[text]
+$\Delta_Q$ càng nhỏ thì nửa giữa của số liệu càng tập trung. $\Delta_Q$ ít bị ảnh hưởng bởi giá trị bất thường.
+## Ví dụ 2. Tính khoảng tứ phân vị
+@bang Cao (cm) | $[150;155)$ | $[155;160)$ | $[160;165)$ | $[165;170)$ | $[170;175)$ ; Tần số | 4 | 10 | 14 | 8 | 4 ; Tích lũy | 4 | 14 | 28 | 36 | 40
+[giai]
+Lời giải
+$n=40$, $\dfrac n4=10$: nhóm $[155;160)$. $\ Q_1=155+\dfrac{10-4}{10}\cdot5=158$
+$\dfrac{3n}4=30$: nhóm $[165;170)$. $\ Q_3=165+\dfrac{30-28}{8}\cdot5=166{,}25$
+$\Delta_Q=166{,}25-158=8{,}25$ (cm)
+## Luyện tập 2
+@bai canhan 180 Khoảng tứ phân vị
+@bang Quãng đường (km) | $[0;2)$ | $[2;4)$ | $[4;6)$ | $[6;8)$ ; Số người | 8 | 16 | 10 | 6
+? Tính $Q_1$.
+= 2,25
+! $n=40$: $2+\dfrac{10-8}{16}\cdot2$.
+% 2+2/16*2==2.25
+? Tính $Q_3$.
+= 5,2
+! $4+\dfrac{30-24}{10}\cdot2$.
+% abs(4+6/10*2-5.2)<1e-9
+? Tính $\Delta_Q$.
+= 2,95
+! $5{,}2-2{,}25$.
+% abs(5.2-2.25-2.95)<1e-9
+# Bài tập trọng tâm
+## Bài tập trọng tâm
+@bai canhan 240 Bài tập trọng tâm
+@bang Tuổi thọ pin (giờ) | $[8;10)$ | $[10;12)$ | $[12;14)$ | $[14;16)$ ; Số pin | 5 | 15 | 20 | 10
+? Khoảng biến thiên bằng
+A. 6
+*B. 8
+C. 15
+D. 16
+! $16-8$.
+? Xét các khẳng định:
++ Cỡ mẫu là 50
++ $Q_1$ thuộc nhóm $[10;12)$
+- $Q_3$ thuộc nhóm $[14;16)$
++ $Q_1=11$
+! $\dfrac{3n}4=37{,}5\le40$ nên $Q_3$ thuộc $[12;14)$; $Q_1=10+\dfrac{12{,}5-5}{15}\cdot2=11$.
+% 10+7.5/15*2==11 and 20<37.5<=40
+? Tính $Q_3$.
+= 13,75
+! $12+\dfrac{37{,}5-20}{20}\cdot2$.
+% 12+17.5/20*2==13.75
+? Muốn đo độ phân tán mà ít bị ảnh hưởng bởi giá trị quá lớn hoặc quá nhỏ, nên dùng
+A. khoảng biến thiên
+B. số trung bình
+*C. khoảng tứ phân vị
+D. mốt
+! $\Delta_Q$ chỉ dùng nửa giữa của số liệu.
+# Vận dụng
+## Chọn tuyến xe buýt
+Thời gian đi của hai tuyến (phút) trong 40 ngày: tuyến 1 có $Q_1=22$, $Q_3=26$, khoảng biến thiên 25; tuyến 2 có $Q_1=18$, $Q_3=32$, khoảng biến thiên 20. Hôm có bài kiểm tra, nên chọn tuyến nào?
+[giai]
+Lời giải
+$\Delta_{Q1}=26-22=4$; $\ \Delta_{Q2}=32-18=14$
+Tuyến 1 có một nửa số ngày chỉ dao động trong 4 phút, ổn định hơn.
+Khoảng biến thiên của tuyến 1 lớn hơn có thể do một vài ngày kẹt xe bất thường.
+Nên chọn tuyến 1 và đi sớm phòng ngày bất thường.
+# Tổng kết
+## Ghi nhớ và dặn dò
+[nho]
+$R=a_{k+1}-a_1$, bỏ các nhóm đầu, cuối có tần số 0
+$\Delta_Q=Q_3-Q_1$: lập tần số tích lũy, tìm nhóm chứa $Q_1$, $Q_3$
+Số nhỏ hơn: số liệu tập trung hơn
+[text]
+Về nhà: làm bài tập SGK; ghi thời gian đến trường trong 10 ngày.
+=== 10
+# Khởi động
+## Hai cổ phiếu
+Lợi nhuận hằng tháng (%) của hai cổ phiếu trong 5 tháng. Cổ phiếu X: 4; 5; 5; 5; 6. Cổ phiếu Y: $-5$; 1; 5; 9; 15.
+[hoi]
+Trung bình mỗi cổ phiếu là bao nhiêu? Mua cổ phiếu nào thì “dễ ngủ” hơn? Vì sao?
+> Cùng trung bình 5%. Y dao động mạnh, rủi ro cao hơn.
+# 1. Phương sai và độ lệch chuẩn
+## Trung bình của bình phương độ lệch
+[nho]
+$x_i$: giá trị đại diện (trung điểm) của nhóm thứ $i$; $\ \bar x=\dfrac{m_1x_1+\ldots+m_kx_k}{n}$
+Phương sai: $s^2=\dfrac{m_1(x_1-\bar x)^2+\ldots+m_k(x_k-\bar x)^2}{n}$
+Tính nhanh: $s^2=\dfrac{m_1x_1^2+\ldots+m_kx_k^2}{n}-\bar x^2$
+Độ lệch chuẩn: $s=\sqrt{s^2}$, cùng đơn vị với số liệu
+## Ví dụ 1. Tính từng bước
+@bang Điểm | $[5;6)$ | $[6;7)$ | $[7;8)$ | $[8;9)$ ; Giá trị đại diện | 5,5 | 6,5 | 7,5 | 8,5 ; Số học sinh | 6 | 14 | 14 | 6
+[giai]
+Lời giải
+$\bar x=\dfrac{6\cdot5{,}5+14\cdot6{,}5+14\cdot7{,}5+6\cdot8{,}5}{40}=7$
+$s^2=\dfrac{6\cdot1{,}5^2+14\cdot0{,}5^2+14\cdot0{,}5^2+6\cdot1{,}5^2}{40}=0{,}85$
+$s=\sqrt{0{,}85}\approx0{,}92$ (điểm)
+> $6\cdot2{,}25\cdot2+14\cdot0{,}25\cdot2=27+7=34$; $34:40=0{,}85$.
+## Luyện tập 1
+@bai nhom 180 Phương sai, độ lệch chuẩn
+@bang Thời gian (giờ) | $[0;2)$ | $[2;4)$ | $[4;6)$ ; Số người | 5 | 10 | 5
+? Số trung bình bằng bao nhiêu?
+= 3
+! $\dfrac{5\cdot1+10\cdot3+5\cdot5}{20}$.
+% (5+30+25)/20==3
+? Phương sai bằng bao nhiêu?
+= 2
+! $\dfrac{5\cdot4+0+5\cdot4}{20}$.
+% (20+20)/20==2
+? Độ lệch chuẩn gần nhất với số nào?
+A. 2
+B. 4
+*C. 1,41
+D. 1,73
+! $\sqrt2$.
+# 2. Ý nghĩa và so sánh
+## Con số nhỏ, dữ liệu đều
+[nho]
+Phương sai, độ lệch chuẩn càng lớn thì số liệu càng phân tán quanh số trung bình
+Hai mẫu cùng đơn vị, số trung bình gần nhau: mẫu có $s$ nhỏ hơn thì đồng đều hơn
+Trong đầu tư: $s$ lớn nghĩa là rủi ro cao
+[text]
+Bấm máy: vào Thống kê một biến, bật cột tần số, nhập giá trị đại diện, đọc $\bar x$ và $\sigma_x$ (không lấy $s_x$).
+## Ví dụ 2. So sánh hai vườn bưởi
+@bang Khối lượng (kg) | $[0,8;1,0)$ | $[1,0;1,2)$ | $[1,2;1,4)$ | $[1,4;1,6)$ ; Vườn A | 5 | 45 | 45 | 5 ; Vườn B | 25 | 25 | 25 | 25
+[giai]
+Lời giải
+Cả hai vườn có $\bar x=1{,}2$ kg.
+$s_A^2=\dfrac{10\cdot0{,}3^2+90\cdot0{,}1^2}{100}=0{,}018$, $\ s_A\approx0{,}13$ kg
+$s_B^2=\dfrac{50\cdot0{,}3^2+50\cdot0{,}1^2}{100}=0{,}05$, $\ s_B\approx0{,}22$ kg
+Bưởi vườn A đồng đều hơn, dễ bán theo cùng một loại giá.
+## Luyện tập 2
+@bai canhan 120 So sánh độ phân tán
+? Hai xạ thủ có điểm trung bình đều 8,5. Độ lệch chuẩn của người I là 0,6; người II là 1,1. Khẳng định nào đúng?
+A. Người II bắn ổn định hơn
+*B. Người I bắn ổn định hơn
+C. Hai người như nhau
+D. Người II có điểm trung bình cao hơn
+! Độ lệch chuẩn nhỏ hơn.
+? Phương sai của mẫu số liệu đo bằng cm có đơn vị là
+A. cm
+B. m
+C. không có đơn vị
+*D. cm²
+! Là trung bình của bình phương độ lệch.
+# Bài tập trọng tâm
+## Bài tập trọng tâm
+@bai canhan 270 Bài tập trọng tâm
+@bang Số giờ tự học | $[0;1)$ | $[1;2)$ | $[2;3)$ | $[3;4)$ ; Lớp 12A | 4 | 16 | 16 | 4
+? Số giờ tự học trung bình bằng bao nhiêu?
+= 2
+! Bảng đối xứng quanh 2.
+% (4*.5+16*1.5+16*2.5+4*3.5)/40==2
+? Phương sai bằng bao nhiêu?
+= 0,65
+! $\dfrac{8\cdot1{,}5^2+32\cdot0{,}5^2}{40}$.
+% (8*2.25+32*.25)/40==.65
+? Xét các khẳng định:
++ Độ lệch chuẩn lớn hơn 0,8
++ Khoảng biến thiên bằng 4
+- Nếu mỗi em học thêm 1 giờ thì phương sai tăng thêm 1
++ Nếu mỗi em học thêm 1 giờ thì số trung bình tăng thêm 1
+! $\sqrt{0{,}65}\approx0{,}81$; cộng cùng một số không làm thay đổi phương sai.
+% sqrt(.65)>.8
+# Vận dụng
+## Đầu tư vào đâu?
+Lãi suất hằng năm (%) của hai quỹ trong 20 năm: quỹ I có $\bar x=8{,}2$, $s=1{,}5$; quỹ II có $\bar x=8{,}5$, $s=6{,}4$. Người sắp nghỉ hưu và người trẻ có tiền nhàn rỗi nên cân nhắc thế nào?
+[giai]
+Lời giải
+Lãi trung bình gần bằng nhau, quỹ II dao động mạnh hơn nhiều.
+Với quỹ II, có năm lãi cao và cũng có năm có thể lỗ.
+Người cần tiền ổn định thường ưu tiên độ lệch chuẩn nhỏ.
+Người chấp nhận rủi ro có thể cân nhắc quỹ II, nhưng quá khứ không bảo đảm cho tương lai.
+# Tổng kết
+## Ghi nhớ và dặn dò
+[nho]
+Lấy giá trị đại diện, tính $\bar x$, rồi $s^2$, rồi $s$
+$s$ cùng đơn vị với số liệu; $s$ nhỏ là đồng đều
+So sánh $s$ khi hai mẫu cùng đơn vị và trung bình gần nhau
+[text]
+Về nhà: làm bài tập SGK và bài tập cuối chương III.

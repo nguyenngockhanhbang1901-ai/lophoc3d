@@ -11,6 +11,7 @@ import {
   type SlideElement,
 } from "../types";
 import { newSlide } from "../model";
+import { drawFigure } from "./figure";
 import type { SampleBlock, SampleGame, SampleLesson, SampleMedia, SampleSlide } from "./read";
 
 export interface SampleOptions {
@@ -29,7 +30,14 @@ const SIZES = [36, 34, 32, 30, 28, 26, 24, 22, 20, 19, 18, 17];
 const high = (px: number) => px / 7.2;
 type Part = Omit<SlideElement, "id">;
 
-function mediaPart(m: SampleMedia, box: { x: number; y: number; w: number; h: number }): Part {
+function mediaParts(m: SampleMedia, box: { x: number; y: number; w: number; h: number }): Part[] {
+  if (m.kind === "hinh") return drawFigure(m.figure, box);
+  return [mediaPart(m, box)];
+}
+function mediaPart(
+  m: Exclude<SampleMedia, { kind: "hinh" }>,
+  box: { x: number; y: number; w: number; h: number },
+): Part {
   const base = { ...box, text: "", anim: "immediate" as const };
   if (m.kind === "3d")
     return { ...base, type: "model3d", modelId: m.id, ...(m.solid ? { solid: m.solid } : {}) };
@@ -78,6 +86,8 @@ function blockPart(b: SampleBlock, first: boolean, size: number): Part {
       color: "#0f172a",
     };
   }
+  if (b.kind === "bbt")
+    return { ...base, type: "vartable", text: "", vartable: b.vartable!, color: "#0f172a" };
   // a little air above every line, so that fractions of two lines do not touch
   if (b.kind !== "giai" && (b.lines.length > 1 || b.lines.some(tall)))
     base.rich = b.lines.map((t, i) => ({
@@ -219,9 +229,12 @@ function stack(
       y += head.h + 1;
     }
     const p = { ...blockPart(b, i === 0, size), x, w, y };
-    const h = p.table
-      ? p.table.rows.reduce((s, r) => s + r.h, 0) * high(size * 1.95)
-      : Math.max(high(size * 1.6), measure({ ...p, id: "do", w: p.stroke ? w - 0.8 : w }) + 0.8);
+    const h = p.vartable
+      ? // one line for x and each row of signs, the arrows need about three
+        (1 + p.vartable.rows.length + (p.vartable.fn ? 3.2 : 0)) * high(size * 1.75)
+      : p.table
+        ? p.table.rows.reduce((s, r) => s + r.h, 0) * high(size * 1.95)
+        : Math.max(high(size * 1.6), measure({ ...p, id: "do", w: p.stroke ? w - 1.4 : w }) + 0.8);
     y += h + GAP;
     // the first line of a solution comes together with its heading
     return [
@@ -305,7 +318,7 @@ export function sampleSlide(
   ];
   if (s.media)
     parts.push(
-      mediaPart(
+      ...mediaParts(
         s.media,
         flat
           ? { x: 48, y: 20, w: 48, h: 50 }
@@ -340,7 +353,11 @@ export function sampleContent(
 ): SlideContent {
   const cover = newSlide("cover", id);
   cover.elements = cover.elements.map((e) =>
-    e.type === "title" ? { ...e, text: title } : e.type === "text" ? { ...e, text: about } : e,
+    e.type === "title"
+      ? { ...e, text: title, ...(title.length > 62 ? { fontSize: 44 } : {}) }
+      : e.type === "text"
+        ? { ...e, text: about }
+        : e,
   );
   return {
     kind: "slides",

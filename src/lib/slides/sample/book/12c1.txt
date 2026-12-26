@@ -1,0 +1,596 @@
+=== 1
+# Khởi động
+## Độ cao của khinh khí cầu
+@do {"x":[-0.5,6.5],"y":[-1,13],"f":[{"expr":"x^3/3-3*x^2+8*x","from":0,"to":6}],"legend":false}
+Độ cao của khinh khí cầu (trăm mét) theo thời gian $x$ (giờ): $h(x)=\dfrac13x^3-3x^2+8x$, $0\le x\le6$.
+[hoi]
+Khi nào khí cầu lên, khi nào xuống? Điểm nào cao hơn các điểm lân cận?
+Làm sao tìm chính xác các thời điểm đó khi không có đồ thị?
+> $h'(x)=x^2-6x+8=(x-2)(x-4)$. Lên đến giờ thứ 2, xuống đến giờ thứ 4, rồi lại lên.
+# 1. Tính đơn điệu của hàm số
+## Dấu đạo hàm và chiều biến thiên
+@do {"x":[-4,4],"y":[-5,5],"f":["x^3/3-x","x^2-1"]}
+[nho]
+$f'(x)>0$ với mọi $x\in K$ thì $f$ đồng biến trên $K$
+$f'(x)<0$ với mọi $x\in K$ thì $f$ nghịch biến trên $K$
+Vẫn đúng khi $f'(x)=0$ tại một số hữu hạn điểm của $K$
+[hoi]
+Xanh là $f$, đỏ là $f'$. Khi đồ thị đỏ nằm dưới trục hoành, đồ thị xanh đi thế nào?
+## Ví dụ 1. Xét tính đơn điệu
+Xét tính đơn điệu của $y=x^3-3x^2+2$.
+[giai]
+Lời giải
+Tập xác định $\mathbb R$. $y'=3x^2-6x=3x(x-2)$, $y'=0\Leftrightarrow x=0$ hoặc $x=2$.
+Đồng biến trên $(-\infty;0)$ và $(2;+\infty)$, nghịch biến trên $(0;2)$.
+@bbt -oo | 0 | 2 | +oo ; y' : + 0 - 0 + ; y : -oo | 2 | -2 | +oo
+## Luyện tập 1
+@bai nhom 120 Xét tính đơn điệu
+? Hàm số $y=x^3-12x+1$ nghịch biến trên khoảng nào?
+A. $(-\infty;-2)$
+*B. $(-2;2)$
+C. $(2;+\infty)$
+D. $(0;4)$
+! $y'=3x^2-12<0\Leftrightarrow-2<x<2$.
+% 3*0-12<0 and 3*4-12==0
+? Hàm số $y=\dfrac{x-1}{x+2}$
+*A. đồng biến trên từng khoảng xác định
+B. nghịch biến trên từng khoảng xác định
+C. đồng biến trên $\mathbb R$
+D. nghịch biến trên $\mathbb R$
+! $y'=\dfrac{3}{(x+2)^2}>0$ với mọi $x\ne-2$.
+% 1*2-(-1)*1==3
+# 2. Cực trị của hàm số
+## Đỉnh đồi và đáy thung lũng
+[nho]
+$f'$ đổi dấu từ $+$ sang $-$ khi qua $x_0$: $f$ đạt cực đại tại $x_0$
+$f'$ đổi dấu từ $-$ sang $+$ khi qua $x_0$: $f$ đạt cực tiểu tại $x_0$
+$f'(x_0)=0$ mà $f'$ không đổi dấu thì $x_0$ không là điểm cực trị
+[text]
+$x_0$: điểm cực trị của hàm số; $f(x_0)$: giá trị cực trị; $(x_0;f(x_0))$: điểm cực trị của đồ thị.
+## Ví dụ 2. Tìm cực trị
+Tìm cực trị của $y=x^4-8x^2+3$.
+[giai]
+Lời giải
+$y'=4x^3-16x=4x(x^2-4)$, $y'=0\Leftrightarrow x=0$ hoặc $x=\pm2$.
+Đạt cực đại tại $x=0$, $y_{CĐ}=3$; đạt cực tiểu tại $x=\pm2$, $y_{CT}=-13$.
+@bbt -oo | -2 | 0 | 2 | +oo ; y' : - 0 + 0 - 0 + ; y : +oo | -13 | 3 | -13 | +oo
+## Luyện tập 2
+@bai canhan 120 Tìm cực trị
+@bbt -oo | -1 | 3 | +oo ; y' : + 0 - 0 + ; y : -oo | 5 | -4 | +oo
+? Theo bảng biến thiên trên màn hình, hàm số đạt cực đại tại
+A. $x=5$
+B. $x=3$
+*C. $x=-1$
+D. $x=-4$
+! Tại $x=-1$, $y'$ đổi dấu từ $+$ sang $-$.
+? Giá trị cực tiểu của hàm số đó bằng bao nhiêu?
+= -4
+! Đạt tại $x=3$.
+? Hàm số $y=x^3$ có bao nhiêu điểm cực trị?
+= 0
+! $y'=3x^2$ không đổi dấu qua $x=0$.
+# Bài tập trọng tâm
+## Bài tập trọng tâm
+@bai canhan 240 Bài tập trọng tâm
+? Hàm số $f$ có $f'(x)=x(x-1)^2(x+3)$. Số điểm cực trị của $f$ là
+A. 1
+*B. 2
+C. 3
+D. 0
+! $f'$ đổi dấu qua $x=0$ và $x=-3$, không đổi dấu qua $x=1$.
+? Cho $y=x^3-6x^2+9x$. Xét các khẳng định:
++ $y'=3(x-1)(x-3)$
++ Hàm số nghịch biến trên $(1;3)$
+- Hàm số đạt cực tiểu tại $x=1$
++ Giá trị cực đại bằng 4
+! Cực đại tại $x=1$, $y=4$; cực tiểu tại $x=3$, $y=0$.
+% 1-6+9==4 and 27-54+27==0
+? Hàm số $y=x^2-4\ln x$ đạt cực tiểu tại $x=\sqrt k$. Tìm $k$.
+= 2
+! $y'=2x-\dfrac4x=0\Leftrightarrow x^2=2$ $(x>0)$.
+% abs(2*sqrt(2)-4/sqrt(2))<1e-9
+? Có bao nhiêu số nguyên $m$ để $y=x^3+mx^2+3x$ đồng biến trên $\mathbb R$?
+= 7
+! $y'=3x^2+2mx+3\ge0$: $m^2-9\le0$.
+% len([m for m in range(-9,10) if m*m-9<=0])==7
+# Vận dụng
+## Thuốc trong máu
+Sau khi tiêm $t$ giờ, nồng độ thuốc trong máu là $C(t)=\dfrac{0{,}3t}{t^2+4}$ (mg/ml). Nồng độ tăng, giảm khi nào? Cao nhất lúc nào?
+[giai]
+Lời giải
+$C'(t)=\dfrac{0{,}3(4-t^2)}{(t^2+4)^2}$, với $t>0$: $C'(t)=0\Leftrightarrow t=2$.
+$C'(t)>0$ khi $0<t<2$; $C'(t)<0$ khi $t>2$.
+Nồng độ tăng trong 2 giờ đầu rồi giảm dần.
+Cao nhất sau 2 giờ: $C(2)=0{,}075$ mg/ml.
+# Tổng kết
+## Ghi nhớ và dặn dò
+[nho]
+Các bước: tập xác định, $y'$, nghiệm của $y'$, bảng biến thiên, kết luận
+Kết luận trên từng khoảng, không nối bằng dấu $\cup$
+Cực trị: $y'$ phải đổi dấu
+[text]
+Về nhà: làm bài tập SGK.
+=== 2
+# Khởi động
+## Gấp hộp không nắp
+Từ tấm bìa vuông cạnh 12 cm, cắt bốn góc bốn hình vuông cạnh $x$ rồi gấp thành hộp không nắp.
+[hoi]
+Cho $x=1$, $x=2$, $x=3$: thể tích hộp bằng bao nhiêu? Có chắc $x=2$ cho hộp lớn nhất không?
+> $V=x(12-2x)^2$: 100; 128; 108. Cho học sinh gấp thật bằng giấy kẻ ô.
+# 1. Định nghĩa
+## Lớn nhất trên cả tập
+[nho]
+$M=\max\limits_{D}f(x)$: $f(x)\le M$ với mọi $x\in D$ và có $x_0\in D$ để $f(x_0)=M$
+$m=\min\limits_{D}f(x)$: $f(x)\ge m$ với mọi $x\in D$ và có $x_0\in D$ để $f(x_0)=m$
+Cách chung: lập bảng biến thiên trên $D$ rồi kết luận
+## Ví dụ 1. Trên một khoảng
+Tìm giá trị nhỏ nhất của $y=x+\dfrac4x$ trên $(0;+\infty)$. Có giá trị lớn nhất không?
+[giai]
+Lời giải
+$y'=1-\dfrac4{x^2}$, $y'=0\Leftrightarrow x=2$ (vì $x>0$).
+Giá trị nhỏ nhất bằng 4 tại $x=2$. Không có giá trị lớn nhất.
+@bbt 0 | 2 | +oo ; y' : || - 0 + ; y : +oo / +oo | 4 | +oo
+## Luyện tập 1
+@bai nhom 120 Lớn nhất, nhỏ nhất trên khoảng
+? Giá trị lớn nhất của $y=-x^2+6x-5$ trên $\mathbb R$ bằng bao nhiêu?
+= 4
+! Tại $x=3$: $-9+18-5$.
+% -9+18-5==4
+? Hàm số $y=2x+1$ trên khoảng $(0;1)$
+A. có giá trị lớn nhất bằng 3
+B. có giá trị nhỏ nhất bằng 1
+*C. không có giá trị lớn nhất, không có giá trị nhỏ nhất
+D. có giá trị lớn nhất bằng 2
+! $1<y<3$ nhưng không đạt được 1 và 3.
+# 2. Trên một đoạn
+## Chỉ cần so sánh vài số
+[nho]
+Hàm số liên tục trên $[a;b]$ luôn có giá trị lớn nhất, nhỏ nhất trên đoạn đó
+Bước 1: Tìm $x_i\in(a;b)$ để $f'(x_i)=0$ hoặc $f'(x_i)$ không tồn tại
+Bước 2: Tính $f(a)$, $f(b)$ và các $f(x_i)$
+Bước 3: Số lớn nhất là $M$, số nhỏ nhất là $m$
+## Ví dụ 2. Trên đoạn
+@do {"x":[-3,4],"y":[-6,6],"f":[{"expr":"x^3-3*x+1","from":-2,"to":2}],"legend":false}
+Tìm giá trị lớn nhất, nhỏ nhất của $f(x)=x^3-3x+1$ trên $[0;2]$.
+[giai]
+Lời giải
+$f'(x)=3x^2-3=0\Leftrightarrow x=\pm1$. Chỉ lấy $x=1\in(0;2)$.
+$f(0)=1$; $f(1)=-1$; $f(2)=3$
+Vậy $\max\limits_{[0;2]}f(x)=3$ tại $x=2$, $\min\limits_{[0;2]}f(x)=-1$ tại $x=1$.
+## Luyện tập 2
+@bai canhan 150 Lớn nhất, nhỏ nhất trên đoạn
+? Giá trị lớn nhất của $f(x)=x^3-3x^2$ trên $[-1;1]$ bằng bao nhiêu?
+= 0
+! $f(-1)=-4$, $f(0)=0$, $f(1)=-2$.
+% max(x**3-3*x*x for x in (-1,0,1))==0
+? Giá trị nhỏ nhất của $y=\dfrac{x+3}{x-1}$ trên $[2;5]$ bằng bao nhiêu?
+= 2
+! Hàm số nghịch biến trên đoạn nên nhỏ nhất tại $x=5$.
+% (5+3)/(5-1)==2
+? Giá trị lớn nhất của $y=x+\cos x$ trên $[0;\pi]$ là
+A. $1$
+B. $\pi$
+C. $\pi+1$
+*D. $\pi-1$
+! $y'=1-\sin x\ge0$ nên lớn nhất tại $x=\pi$.
+% pi+cos(pi)==pi-1
+# Bài tập trọng tâm
+## Bài tập trọng tâm
+@bai canhan 240 Bài tập trọng tâm
+? Hàm số $f$ liên tục trên $[-1;3]$, có $f(-1)=2$, $f(0)=5$ (cực đại), $f(2)=-1$ (cực tiểu), $f(3)=4$, không có cực trị khác. Giá trị $M+m$ bằng
+A. 6
+*B. 4
+C. 7
+D. 1
+! $M=5$, $m=-1$.
+% max(2,5,-1,4)+min(2,5,-1,4)==4
+? Cho $f(x)=x^4-2x^2+3$ trên $[-2;2]$. Xét các khẳng định:
++ $f'(x)=0$ tại 3 điểm
++ Giá trị nhỏ nhất bằng 2
+- Giá trị lớn nhất bằng 3
++ Giá trị lớn nhất đạt tại hai điểm
+! $f(\pm2)=11$, $f(0)=3$, $f(\pm1)=2$.
+% 16-8+3==11 and 1-2+3==2
+? Giá trị lớn nhất của $y=\sqrt{25-x^2}$ bằng bao nhiêu?
+= 5
+! Đạt tại $x=0$.
+? Giá trị nhỏ nhất của $y=xe^x$ là $-\dfrac1{e^k}$. Tìm $k$.
+= 1
+! $y'=(x+1)e^x=0\Leftrightarrow x=-1$, $y(-1)=-\dfrac1e$.
+% abs(-1*exp(-1)+1/e)<1e-12
+# Vận dụng
+## Trở lại chiếc hộp
+@do {"x":[-1,7],"y":[-30,150],"f":[{"expr":"x*(12-2*x)^2","from":0,"to":6}],"legend":false}
+Tấm bìa vuông cạnh 12 cm, cắt bốn góc cạnh $x$. Tìm $x$ để thể tích hộp lớn nhất.
+[giai]
+Lời giải
+$V(x)=x(12-2x)^2$, $0<x<6$
+$V(x)=4x^3-48x^2+144x$
+$V'(x)=12x^2-96x+144$
+$V'(x)=0\Leftrightarrow x=2$ (vì $0<x<6$)
+$V'$ đổi dấu từ $+$ sang $-$ qua $x=2$.
+Thể tích lớn nhất $V(2)=128$ cm³ khi $x=2$ cm.
+# Tổng kết
+## Ghi nhớ và dặn dò
+[nho]
+Trên đoạn: so sánh giá trị tại đầu mút và tại các điểm $f'=0$ trong đoạn
+Trên khoảng: lập bảng biến thiên
+Nhớ loại nghiệm nằm ngoài tập đang xét
+[text]
+Về nhà: làm bài tập SGK.
+=== 3
+# Khởi động
+## Chi phí trung bình
+@do {"x":[-1,20],"y":[-2,22],"f":[{"expr":"(20+5*x)/x","from":0.9},"5"],"legend":false}
+Xưởng tốn 20 triệu đồng mua khuôn, mỗi sản phẩm tốn thêm 5 nghìn đồng. Làm $x$ nghìn sản phẩm thì chi phí trung bình mỗi sản phẩm là $f(x)=\dfrac{20+5x}{x}$ (nghìn đồng).
+[hoi]
+Làm thật nhiều thì chi phí trung bình tiến gần số nào? Có bằng số đó không?
+> Tiến gần 5 nhưng luôn lớn hơn 5.
+# 1. Tiệm cận ngang
+## Đi mãi về hai phía
+[nho]
+$y=y_0$ là tiệm cận ngang của đồ thị $y=f(x)$ nếu $\lim\limits_{x\to+\infty}f(x)=y_0$ hoặc $\lim\limits_{x\to-\infty}f(x)=y_0$
+[text]
+Một đồ thị có nhiều nhất hai tiệm cận ngang.
+## Ví dụ 1. Tìm tiệm cận ngang
+Tìm tiệm cận ngang của: a) $y=\dfrac{3x-2}{x+1}$;
+b) $y=\dfrac{\sqrt{x^2+1}}{x}$.
+[giai]
+Lời giải
+a) $\lim\limits_{x\to\pm\infty}\dfrac{3x-2}{x+1}=3$. Tiệm cận ngang $y=3$.
+b) $\lim\limits_{x\to+\infty}\dfrac{\sqrt{x^2+1}}{x}=1$; $\ \lim\limits_{x\to-\infty}\dfrac{\sqrt{x^2+1}}{x}=-1$
+Có hai tiệm cận ngang $y=1$ và $y=-1$.
+## Luyện tập 1
+@bai nhom 90 Tiệm cận ngang
+? Tiệm cận ngang của $y=\dfrac{2-5x}{x+3}$ là
+A. $y=2$
+B. $y=5$
+*C. $y=-5$
+D. $x=-3$
+! Tỉ số hệ số của $x$.
+? Đồ thị $y=\dfrac{x}{x^2+1}$ có tiệm cận ngang $y=m$. Tìm $m$.
+= 0
+! Bậc tử nhỏ hơn bậc mẫu.
+# 2. Tiệm cận đứng
+## Vọt lên hoặc lao xuống
+@do {"x":[-5,7],"y":[-6,8],"f":["(2*x+1)/(x-1)","2"],"legend":false}
+[nho]
+$x=x_0$ là tiệm cận đứng nếu có ít nhất một trong các giới hạn sau:
+$\lim\limits_{x\to x_0^+}f(x)=\pm\infty$ hoặc $\lim\limits_{x\to x_0^-}f(x)=\pm\infty$
+[text]
+Thường tìm ở nghiệm của mẫu, nhưng phải kiểm tra tử.
+Hình bên: $y=\dfrac{2x+1}{x-1}$ có $x=1$ và $y=2$.
+## Ví dụ 2. Kiểm tra nghiệm của mẫu
+Tìm tiệm cận đứng của $y=\dfrac{x^2-3x+2}{x^2-1}$.
+[giai]
+Lời giải
+Mẫu bằng 0 khi $x=1$ hoặc $x=-1$.
+$x\to1$: $y=\dfrac{(x-1)(x-2)}{(x-1)(x+1)}=\dfrac{x-2}{x+1}\to-\dfrac12$, không phải tiệm cận.
+$x\to-1^+$: $\dfrac{x-2}{x+1}\to-\infty$.
+Chỉ có một tiệm cận đứng $x=-1$.
+## Luyện tập 2
+@bai canhan 120 Tiệm cận đứng
+? Đồ thị $y=\dfrac{x+4}{2x-6}$ có tiệm cận đứng $x=a$. Tìm $a$.
+= 3
+! $2x-6=0$, tử tại $x=3$ khác 0.
+? Đồ thị $y=\dfrac{x-2}{x^2-4}$ có bao nhiêu tiệm cận đứng?
+= 1
+! $x=2$ bị rút gọn, chỉ còn $x=-2$.
+# 3. Tiệm cận xiên
+## Chạy sát một đường thẳng nghiêng
+@do {"x":[-7,9],"y":[-8,10],"f":["x+1/(x-1)","x"],"legend":false}
+[nho]
+$y=ax+b$ $(a\ne0)$ là tiệm cận xiên nếu $\lim\limits_{x\to+\infty}[f(x)-(ax+b)]=0$ hoặc khi $x\to-\infty$
+$a=\lim\limits_{x\to\pm\infty}\dfrac{f(x)}{x}$
+$b=\lim\limits_{x\to\pm\infty}[f(x)-ax]$
+[text]
+Phân thức bậc hai trên bậc nhất: chia tử cho mẫu là thấy ngay.
+## Ví dụ 3. Chia để tìm tiệm cận xiên
+Tìm các tiệm cận của $y=\dfrac{x^2-3x+4}{x-1}$.
+[giai]
+Lời giải
+Chia tử cho mẫu: $y=x-2+\dfrac{2}{x-1}$.
+$\lim\limits_{x\to\pm\infty}[y-(x-2)]=\lim\limits_{x\to\pm\infty}\dfrac2{x-1}=0$
+Tiệm cận xiên $y=x-2$, tiệm cận đứng $x=1$.
+## Luyện tập 3
+@bai nhom 120 Tiệm cận xiên
+? Tiệm cận xiên của $y=2x+1-\dfrac3{x+2}$ là
+*A. $y=2x+1$
+B. $y=2x-2$
+C. $x=-2$
+D. $y=2x$
+! Phần phân thức dần tới 0.
+? Tiệm cận xiên của $y=\dfrac{x^2+x}{x-1}$ có dạng $y=x+b$. Tìm $b$.
+= 2
+! $y=x+2+\dfrac2{x-1}$.
+% abs((1e6**2+1e6)/(1e6-1)-1e6-2)<1e-4
+# Bài tập trọng tâm
+## Bài tập trọng tâm
+@bai canhan 210 Bài tập trọng tâm
+? Bảng biến thiên cho $\lim\limits_{x\to-\infty}y=1$, $\lim\limits_{x\to2^-}y=-\infty$, $\lim\limits_{x\to2^+}y=+\infty$, $\lim\limits_{x\to+\infty}y=1$. Đồ thị có
+A. 1 tiệm cận
+*B. 2 tiệm cận
+C. 3 tiệm cận
+D. 4 tiệm cận
+! Ngang $y=1$, đứng $x=2$.
+? Cho $y=\dfrac{2x-1}{x+3}$. Xét các khẳng định:
++ Tiệm cận đứng $x=-3$
++ Tiệm cận ngang $y=2$
++ Giao điểm hai tiệm cận là $(-3;2)$
+- Đồ thị cắt đường thẳng $y=2$ tại một điểm
+! $2x-1=2x+6$ vô nghiệm.
+? Đồ thị $y=\dfrac{(m-1)x+2}{x-3}$ có tiệm cận ngang $y=4$. Tìm $m$.
+= 5
+! $m-1=4$.
+? Đồ thị $y=\dfrac{x^2+1}{x^2-4}$ có tất cả bao nhiêu tiệm cận?
+= 3
+! $x=2$, $x=-2$, $y=1$.
+# Vận dụng
+## Số cá trong ao
+Thả cá vào ao, sau $t$ tháng số cá là $N(t)=\dfrac{2000(3+t)}{5+0{,}5t}$ (con). Về lâu dài ao có khoảng bao nhiêu con cá? Điều đó thể hiện gì trên đồ thị?
+[giai]
+Lời giải
+$\lim\limits_{t\to+\infty}N(t)=\dfrac{2000}{0{,}5}=4000$
+$N'(t)=\dfrac{7000}{(5+0{,}5t)^2}>0$ nên số cá luôn tăng.
+Số cá tiến gần 4000 con: đồ thị có tiệm cận ngang $y=4000$.
+Đó là sức chứa của ao.
+> $2000[(5+0{,}5t)-0{,}5(3+t)]=2000\cdot3{,}5=7000$.
+# Tổng kết
+## Ghi nhớ và dặn dò
+[nho]
+Ngang: xét $x\to\pm\infty$
+Đứng: xét nghiệm của mẫu, kiểm tra giới hạn bằng $\pm\infty$
+Xiên: chia đa thức hoặc tính $a$, $b$ bằng giới hạn
+[text]
+Về nhà: làm bài tập SGK.
+=== 4
+# Khởi động
+## Ghép đồ thị với hàm số
+@do {"x":[-5,5],"y":[-6,6],"f":["x^3-3*x","(x+1)/(x-1)"],"legend":false}
+Trên hình có đồ thị của một hàm số bậc ba và một hàm phân thức.
+[hoi]
+Đường nào của hàm nào? Dựa vào đâu? Muốn tự vẽ được các đồ thị này cần biết những gì?
+> Bậc ba liền một nét; phân thức có hai nhánh và hai tiệm cận.
+# 1. Sơ đồ khảo sát. Hàm số bậc ba
+## Ba bước cho mọi hàm số
+[nho]
+Bước 1: Tập xác định
+Bước 2: Sự biến thiên: $y'$, khoảng đơn điệu, cực trị, giới hạn, tiệm cận, bảng biến thiên
+Bước 3: Đồ thị: giao với các trục, tâm hoặc trục đối xứng, vài điểm khác
+[text]
+Bậc ba $y=ax^3+bx^2+cx+d$: không có tiệm cận, tâm đối xứng có hoành độ là nghiệm của $y''=0$.
+## Ví dụ 1. Khảo sát hàm số bậc ba
+Khảo sát sự biến thiên của $y=-x^3+3x^2-1$.
+[giai]
+Lời giải
+Tập xác định $\mathbb R$. $y'=-3x^2+6x$, $y'=0\Leftrightarrow x=0$ hoặc $x=2$.
+Đồng biến trên $(0;2)$, nghịch biến trên $(-\infty;0)$ và $(2;+\infty)$.
+@bbt -oo | 0 | 2 | +oo ; y' : - 0 + 0 - ; y : +oo | -1 | 3 | -oo
+## Vẽ đồ thị của Ví dụ 1
+@do {"x":[-3,5],"y":[-4,5],"f":["-x^3+3*x^2-1"],"legend":false}
+$y=-x^3+3x^2-1$
+[giai]
+Lời giải
+$y''=-6x+6=0\Leftrightarrow x=1$, tâm đối xứng $I(1;1)$.
+Cắt $Oy$ tại $(0;-1)$.
+Cực tiểu $(0;-1)$, cực đại $(2;3)$.
+Lấy thêm $(-1;3)$ và $(3;-1)$.
+Vẽ đường cong trơn qua các điểm.
+## Luyện tập 1
+@do {"x":[-4,4],"y":[-4,5],"f":["x^3-3*x+1"],"legend":false}
+@bai nhom 120 Nhận dạng đồ thị bậc ba
+? Đồ thị trên hình là của hàm số nào?
+A. $y=-x^3+3x+1$
+B. $y=x^3+3x+1$
+*C. $y=x^3-3x+1$
+D. $y=x^4-3x^2+1$
+! Nhánh phải đi lên, có hai cực trị, cắt $Oy$ tại 1.
+% 1-3+1==-1
+? Phương trình $x^3-3x+1=m$ có 3 nghiệm phân biệt khi $-1<m<k$. Tìm $k$.
+= 3
+! Giá trị cực đại $y(-1)=3$.
+% -1+3+1==3
+# 2. Hàm phân thức bậc nhất trên bậc nhất
+## Hai nhánh hai bên tiệm cận
+[nho]
+$y=\dfrac{ax+b}{cx+d}$ $(c\ne0,\ ad-bc\ne0)$, $\ y'=\dfrac{ad-bc}{(cx+d)^2}$
+Luôn đồng biến hoặc luôn nghịch biến trên từng khoảng xác định, không có cực trị
+Tiệm cận đứng $x=-\dfrac dc$, tiệm cận ngang $y=\dfrac ac$, tâm đối xứng là giao của chúng
+## Ví dụ 2. Khảo sát y = (x+1)/(x−2)
+@do {"x":[-5,8],"y":[-6,8],"f":["(x+1)/(x-2)","1"],"legend":false}
+$y=\dfrac{x+1}{x-2}$
+[giai]
+Lời giải
+$D=\mathbb R\setminus\{2\}$, $y'=\dfrac{-3}{(x-2)^2}<0$.
+Nghịch biến trên $(-\infty;2)$ và $(2;+\infty)$.
+Tiệm cận đứng $x=2$, tiệm cận ngang $y=1$.
+Cắt $Ox$ tại $(-1;0)$, cắt $Oy$ tại $\left(0;-\dfrac12\right)$.
+Tâm đối xứng $I(2;1)$.
+## Luyện tập 2
+@do {"x":[-6,5],"y":[-5,7],"f":["(2*x+1)/(x+1)","2"],"legend":false}
+@bai canhan 120 Đọc đồ thị phân thức
+? Hai tiệm cận của đồ thị (đường cong) trên hình là
+A. $x=1$, $y=2$
+*B. $x=-1$, $y=2$
+C. $x=-1$, $y=1$
+D. $x=2$, $y=-1$
+! Đường thẳng đứng $x=-1$ và đường ngang $y=2$.
+? Hàm số trên hình là $y=\dfrac{2x+b}{x+1}$. Tìm $b$.
+= 1
+! Đồ thị cắt $Oy$ tại $(0;1)$.
+# 3. Hàm phân thức bậc hai trên bậc nhất
+## Ví dụ 3. Có tiệm cận xiên
+Khảo sát sự biến thiên của $y=\dfrac{x^2-x+1}{x-1}=x+\dfrac1{x-1}$.
+[giai]
+Lời giải
+$y'=1-\dfrac1{(x-1)^2}$, $y'=0\Leftrightarrow x=0$ hoặc $x=2$.
+Tiệm cận đứng $x=1$, tiệm cận xiên $y=x$.
+@bbt -oo | 0 | 1 | 2 | +oo ; y' : + 0 - || - 0 + ; y : -oo | -1 | -oo / +oo | 3 | +oo
+## Luyện tập 3
+@bai nhom 120 Phân thức bậc hai
+Xét $y=x+\dfrac{4}{x}$.
+? Hàm số đạt cực đại tại $x$ bằng bao nhiêu?
+= -2
+! $y'=1-\dfrac4{x^2}$ đổi dấu từ $+$ sang $-$ qua $-2$.
+% 1-4/4==0
+? Tâm đối xứng của đồ thị là
+A. $(2;4)$
+B. $(-2;-4)$
+C. $(1;5)$
+*D. $(0;0)$
+! Giao của $x=0$ và $y=x$.
+# Bài tập trọng tâm
+## Bài tập trọng tâm
+@bai canhan 240 Bài tập trọng tâm
+? Đồ thị $y=ax^3+bx^2+cx+d$ có nhánh bên phải đi xuống. Khẳng định nào đúng?
+A. $a>0$
+*B. $a<0$
+C. $d<0$
+D. $c>0$
+! $\lim\limits_{x\to+\infty}y=-\infty$.
+? Cho $y=\dfrac{x-3}{x+1}$. Xét các khẳng định:
++ Đồng biến trên $(-1;+\infty)$
++ Tâm đối xứng $(-1;1)$
+- Cắt $Oy$ tại $(0;3)$
++ Không có cực trị
+! $y(0)=-3$; $ad-bc=1+3=4>0$.
+% (0-3)/(0+1)==-3
+? Đường thẳng $y=2$ cắt đồ thị $y=x^3-3x$ tại bao nhiêu điểm phân biệt?
+= 2
+! $x^3-3x-2=(x+1)^2(x-2)$.
+% -1+3-2==0 and 8-6-2==0
+? Tâm đối xứng của $y=x^3-6x^2+5$ có hoành độ bằng bao nhiêu?
+= 2
+! $y''=6x-12=0$.
+# Vận dụng
+## Kéo để thấy các dạng bậc ba
+@do {"x":[-5,5],"y":[-6,6],"f":["a*x^3+b*x^2+c*x"],"p":[{"name":"a","min":-1,"max":1,"value":0.5},{"name":"b","min":-3,"max":3,"value":0},{"name":"c","min":-3,"max":3,"value":-2}],"legend":false}
+Kéo $a$, $b$, $c$ của $y=ax^3+bx^2+cx$.
+[hoi]
+Khi nào đồ thị có hai cực trị, khi nào không có?
+Đổi dấu $a$ thì hai nhánh thay đổi thế nào?
+[giai]
+Lời giải
+$y'=3ax^2+2bx+c$, $\Delta'=b^2-3ac$.
+Có hai cực trị khi $b^2-3ac>0$.
+$a>0$ nhánh phải đi lên, $a<0$ nhánh phải đi xuống.
+# Tổng kết
+## Ghi nhớ và dặn dò
+[nho]
+Khảo sát đủ ba bước, bảng biến thiên là trung tâm
+Bậc ba: tâm đối xứng tại nghiệm $y''=0$
+Phân thức: vẽ tiệm cận trước, đồ thị sau; tâm đối xứng là giao hai tiệm cận
+Số nghiệm của $f(x)=m$ bằng số giao điểm với đường $y=m$
+[text]
+Về nhà: làm bài tập SGK, tự khảo sát và vẽ một hàm số mỗi loại.
+=== 5
+# Khởi động
+## Rào vườn sát tường
+@hinh -1 9 -1 6 ; A 0 4 - ; B 8 4 - ; C 1 4 - ; D 1 1 - ; E 7 1 - ; F 7 4 - ; doan A B xam ; doan C D do ; doan D E do ; doan E F do ; chu 0.4 2.5 $x$ ; chu 4 0.4 $100-2x$ ; chu 4 4.6 $\text{tường}$ xam
+Có 100 m lưới để rào một mảnh vườn hình chữ nhật, một cạnh dựa vào tường.
+[hoi]
+Chọn $x=10$, $x=20$, $x=30$ thì diện tích bằng bao nhiêu? Diện tích lớn nhất là bao nhiêu?
+> 800; 1200; 1200. Lớn nhất 1250 m² khi $x=25$.
+# 1. Tốc độ thay đổi của một đại lượng
+## Đạo hàm nói gì trong thực tế?
+[nho]
+$f'(x_0)$ là tốc độ thay đổi tức thời của $y=f(x)$ tại $x_0$
+Chuyển động $s(t)$: vận tốc $v(t)=s'(t)$, gia tốc $a(t)=v'(t)=s''(t)$
+Chi phí $C(x)$: chi phí biên $C'(x)$ xấp xỉ chi phí để sản xuất thêm một sản phẩm
+## Ví dụ 1. Chuyển động của chất điểm
+Chất điểm chuyển động $s(t)=t^3-9t^2+24t$ (mét, giây), $t\ge0$. a) Khi nào chất điểm đứng yên? b) Khi nào chất điểm chuyển động ngược chiều dương? c) Tính gia tốc lúc $t=5$.
+[giai]
+Lời giải
+$v(t)=3t^2-18t+24=3(t-2)(t-4)$
+a) $v(t)=0$ khi $t=2$ hoặc $t=4$ (giây).
+b) $v(t)<0$ khi $2<t<4$.
+c) $a(t)=6t-18$, $a(5)=12$ m/s².
+## Luyện tập 1
+@bai nhom 120 Tốc độ thay đổi
+? Chi phí sản xuất $x$ sản phẩm là $C(x)=500+20x+0{,}1x^2$ (nghìn đồng). Chi phí biên $C'(50)$ bằng bao nhiêu nghìn đồng?
+= 30
+! $C'(x)=20+0{,}2x$.
+% 20+.2*50==30
+? Dân số một xã sau $t$ năm: $P(t)=\dfrac{26t+10}{t+5}$ (nghìn người). Tốc độ tăng dân số lúc $t=5$ bằng bao nhiêu nghìn người/năm?
+= 1,2
+! $P'(t)=\dfrac{120}{(t+5)^2}$.
+% 120/100==1.2
+# 2. Bài toán tối ưu
+## Năm bước
+[nho]
+Bước 1: Chọn ẩn $x$, đặt điều kiện theo thực tế
+Bước 2: Biểu diễn các đại lượng khác theo $x$
+Bước 3: Lập hàm số cần tìm giá trị lớn nhất, nhỏ nhất
+Bước 4: Tính đạo hàm, lập bảng biến thiên
+Bước 5: Trả lời đúng câu hỏi, kèm đơn vị
+## Ví dụ 2. Rào vườn
+Có 100 m lưới rào vườn hình chữ nhật, một cạnh dựa vào tường. Tìm kích thước để diện tích lớn nhất.
+[giai]
+Lời giải
+Gọi $x$ (m) là cạnh vuông góc với tường, $0<x<50$. Cạnh kia dài $100-2x$.
+$S(x)=x(100-2x)$, $\ S'(x)=100-4x$, $\ S'(x)=0\Leftrightarrow x=25$
+Diện tích lớn nhất 1250 m² khi hai cạnh là 25 m và 50 m.
+@bbt 0 | 25 | 50 ; S' : + 0 - ; S : 0 | 1250 | 0
+## Ví dụ 3. Lon nước ít tốn vỏ nhất
+Lon hình trụ có thể tích $330$ cm³. Tìm bán kính đáy để diện tích toàn phần nhỏ nhất.
+[giai]
+Lời giải
+Gọi $r$ (cm) là bán kính đáy, $h=\dfrac{330}{\pi r^2}$.
+$S(r)=2\pi r^2+2\pi rh=2\pi r^2+\dfrac{660}{r}$, $r>0$
+$S'(r)=4\pi r-\dfrac{660}{r^2}=0\Leftrightarrow r^3=\dfrac{165}{\pi}$
+$r\approx3{,}74$ cm, khi đó $h\approx7{,}49$ cm.
+Lon tiết kiệm nhất có chiều cao bằng đường kính đáy.
+> So với lon thật: vì sao lon nước ngọt thật cao hơn? Cầm vừa tay, đáy dày hơn thân…
+## Luyện tập 2
+@bai canhan 180 Bài toán tối ưu
+? Hai số dương có tổng bằng 20. Tích lớn nhất của chúng bằng bao nhiêu?
+= 100
+! $x(20-x)$ lớn nhất khi $x=10$.
+% max(x*(20-x) for x in range(21))==100
+? Hình hộp đáy vuông cạnh $x$, không nắp, thể tích 32 dm³. Diện tích vật liệu là
+A. $x^2+\dfrac{32}{x}$
+B. $2x^2+\dfrac{128}{x}$
+C. $x^2+\dfrac{64}{x}$
+*D. $x^2+\dfrac{128}{x}$
+! $h=\dfrac{32}{x^2}$, bốn mặt bên $4xh$.
+? Với hộp ở câu trên, diện tích vật liệu nhỏ nhất khi $x$ bằng bao nhiêu dm?
+= 4
+! $2x-\dfrac{128}{x^2}=0\Leftrightarrow x^3=64$.
+% 2*4-128/16==0
+# Bài tập trọng tâm
+## Bài tập trọng tâm
+@bai canhan 300 Bài tập trọng tâm
+? Bán vé giá $p=100-x$ (nghìn đồng) thì bán được $x$ vé. Doanh thu lớn nhất khi bán được bao nhiêu vé?
+= 50
+! $R=x(100-x)$, $R'=100-2x$.
+% max(range(101),key=lambda x:x*(100-x))==50
+? Một vật được ném lên có độ cao $h(t)=2+20t-5t^2$ (m). Xét các khẳng định:
++ Vận tốc ban đầu là 20 m/s
++ Vật lên cao nhất sau 2 giây
++ Độ cao lớn nhất là 22 m
+- Lúc $t=3$ vật đang đi lên
+! $h'(t)=20-10t$; $h(2)=22$; $h'(3)=-10<0$.
+% 2+40-20==22 and 20-30<0
+? Lợi nhuận khi bán $x$ sản phẩm $(1\le x\le100)$ là $P(x)=-0{,}5x^2+60x-400$ (nghìn đồng). Lợi nhuận lớn nhất bằng bao nhiêu nghìn đồng?
+= 1400
+! Tại $x=60$: $-1800+3600-400$.
+% -.5*3600+3600-400==1400
+# Vận dụng
+## Đi thuyền rồi đi bộ
+@hinh -1 9 -1 5 ; A 0 3 l ; H 0 0 b ; M 3 0 b ; B 8 0 b ; doan A H dut ; doan A M xanh ; doan M B do ; vuong H A M
+Người ở thuyền $A$ cách bờ $AH=3$ km, muốn đến $B$ cách $H$ 8 km. Chèo thuyền 6 km/h, đi bộ 8 km/h. Cập bờ ở điểm $M$ nào để đến $B$ nhanh nhất?
+[giai]
+Lời giải
+Đặt $HM=x$, $0\le x\le8$: $\ T(x)=\dfrac{\sqrt{x^2+9}}6+\dfrac{8-x}8$
+$T'(x)=\dfrac{x}{6\sqrt{x^2+9}}-\dfrac18$
+$T'(x)=0\Leftrightarrow4x=3\sqrt{x^2+9}\Leftrightarrow x=\dfrac9{\sqrt7}\approx3{,}4$
+$T(0)=1{,}5$; $T(3{,}4)\approx1{,}33$; $T(8)\approx1{,}42$
+Cập bờ cách $H$ khoảng 3,4 km.
+# Tổng kết
+## Ghi nhớ và dặn dò
+[nho]
+Đạo hàm là tốc độ thay đổi: vận tốc, gia tốc, chi phí biên
+Tối ưu: chọn ẩn, lập hàm, khảo sát, trả lời
+Điều kiện của ẩn lấy từ thực tế; ẩn nguyên thì so sánh hai số nguyên lân cận
+[text]
+Về nhà: làm bài tập SGK và bài tập cuối chương I; đo một lon nước và so với lon tiết kiệm nhất.

@@ -10,6 +10,7 @@ import { isKnownModel, SOLID_PREFIX } from "../model-library";
 import { slideContentSchema } from "../types";
 import { SAMPLE_CHAPTERS, loadSamples } from ".";
 import { sampleContent, sampleStats } from "./build";
+import { drawFigure, readFigure } from "./figure";
 import { readSamples } from "./read";
 
 const measure = () => 10;
@@ -30,21 +31,21 @@ const check = (text: string) => {
   });
 };
 
-describe.each(SAMPLE_CHAPTERS)("$title", ({ id, from, to }) => {
+describe.each(SAMPLE_CHAPTERS)("Toán $grade $title", ({ id, grade, from, to }) => {
   it("every lesson is complete and every formula can be set", async () => {
     const lessons = await loadSamples(id);
     expect(lessons.map((l) => l.number)).toEqual(
       Array.from({ length: to - from + 1 }, (_, i) => from + i),
     );
     for (const l of lessons) {
-      const where = `Bài ${l.number}`;
+      const where = `Toán ${grade} Bài ${l.number}`;
       const names = l.parts.map((p) => p.title);
       for (const n of ["Khởi động", "Bài tập trọng tâm", "Vận dụng", "Tổng kết"])
         expect(names, where).toContain(n);
       const stats = sampleStats(l);
       expect(stats.games, where).toBeGreaterThanOrEqual(3);
       expect(stats.questions, where).toBeGreaterThanOrEqual(8);
-      const content = sampleContent(l, where, "Toán 11", measure);
+      const content = sampleContent(l, where, `Toán ${grade}`, measure);
       expect(slideContentSchema.safeParse(content).success, where).toBe(true);
       expect(JSON.stringify(stripGames(content))).not.toContain('"correct"');
       for (const s of content.activities.flatMap((a) => a.slides)) {
@@ -83,6 +84,39 @@ describe.each(SAMPLE_CHAPTERS)("$title", ({ id, from, to }) => {
       }
     }
   });
+});
+
+it("draws a plane figure as ordinary elements inside its box, one unit as long both ways", () => {
+  const box = { x: 50, y: 20, w: 40, h: 70 };
+  const parts = drawFigure(
+    readFigure(
+      "-2 4 -2 4 truc ; A 0 0 b ; B 3 0 t ; C 0 3 - ; doan A B do ; doan A C dut ; vt B C ; nua 1 1 3 la ; tron A 2 ; ham x^2 ; hypebol 1 1",
+    ),
+    box,
+  );
+  for (const p of parts) {
+    if (p.type === "text") continue;
+    expect(p.x).toBeGreaterThanOrEqual(box.x - 0.5);
+    expect(p.x + p.w).toBeLessThanOrEqual(box.x + box.w + 0.5);
+    expect(p.y + p.h).toBeLessThanOrEqual(box.y + box.h + 0.6);
+  }
+  const ab = parts.find((p) => p.stroke === "#dc2626")!;
+  const ac = parts.find((p) => p.dash)!;
+  expect(ab.w * 12.8).toBeCloseTo(ac.h * 7.2, 0);
+  expect(() => readFigure("1 2 3")).toThrow("sai khung");
+  expect(() => drawFigure(readFigure("0 1 0 1 ; doan A B"), box)).toThrow("chưa có điểm A");
+});
+
+it("reads variation and sign tables, and says when they do not fit", () => {
+  const table = (t: string) =>
+    readSamples(`=== 1\n# A\n## B\n@bbt ${t}`)[0]!.parts[0]!.slides[0]!.blocks[0]!.vartable;
+  expect(table("-oo | 1 | +oo ; y' : - || + ; y : 0 | -oo / +oo | 0")).toEqual({
+    xs: ["-oo", "1", "+oo"],
+    rows: [{ label: "y'", signs: ["-", "+"], marks: ["", "||", ""] }],
+    fn: { label: "y", values: [{ v: "0" }, { v: "-oo", r: "+oo" }, { v: "0" }] },
+  });
+  expect(table("0 | 2 ; y' : || +")!.rows[0]).toMatchObject({ signs: ["+"], marks: ["||", ""] });
+  expect(() => table("-oo | 1 | +oo ; y' : -")).toThrow("bảng dấu lệch");
 });
 
 it("says where a lesson is written wrongly", () => {

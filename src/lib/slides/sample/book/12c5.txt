@@ -1,0 +1,478 @@
+=== 14
+# Khởi động
+## Đặt cái bàn cho phẳng
+Mặt bàn đang nằm ngang. Muốn biết một viên bi ở vị trí $M(x;y;z)$ có nằm trên mặt bàn không, chỉ cần xem độ cao $z$.
+[hoi]
+Nếu mặt bàn bị nghiêng thì $x$, $y$, $z$ phải thỏa mãn điều gì? Cần biết gì để xác định một mặt phẳng nghiêng?
+> Cần một điểm và phương vuông góc với mặt phẳng (vectơ pháp tuyến).
+# 1. Vectơ pháp tuyến và tích có hướng
+## Phương vuông góc với mặt phẳng
+@3d sa-vuong-goc-day-vuong
+[nho]
+$\vec n\ne\vec0$ là vectơ pháp tuyến của $(\alpha)$ khi giá của $\vec n$ vuông góc với $(\alpha)$
+$\vec u=(a;b;c)$, $\vec v=(a';b';c')$: $[\vec u,\vec v]=(bc'-b'c;ca'-c'a;ab'-a'b)$
+$[\vec u,\vec v]$ vuông góc với cả $\vec u$ và $\vec v$
+$\vec u,\vec v$ không cùng phương, có giá song song hoặc nằm trong $(\alpha)$ thì $\vec n=[\vec u,\vec v]$
+[text]
+Trên hình: $\overrightarrow{SA}$ là vectơ pháp tuyến của $(ABCD)$.
+## Ví dụ 1. Tính tích có hướng
+Cho $A(1;0;2)$, $B(2;1;1)$, $C(0;2;3)$. Tìm một vectơ pháp tuyến của $(ABC)$.
+[giai]
+Lời giải
+$\overrightarrow{AB}=(1;1;-1)$, $\overrightarrow{AC}=(-1;2;1)$
+Thành phần 1: $1\cdot1-2\cdot(-1)=3$
+Thành phần 2: $(-1)(-1)-1\cdot1=0$
+Thành phần 3: $1\cdot2-(-1)\cdot1=3$
+$[\overrightarrow{AB},\overrightarrow{AC}]=(3;0;3)$, chọn gọn $\vec n=(1;0;1)$.
+Kiểm tra: $\vec n\cdot\overrightarrow{AB}=0$, $\vec n\cdot\overrightarrow{AC}=0$.
+## Luyện tập 1
+@bai nhom 120 Vectơ pháp tuyến
+? Mặt phẳng $2x-y+3z-1=0$ có một vectơ pháp tuyến là
+A. $(2;1;3)$
+B. $(2;3;-1)$
+*C. $(2;-1;3)$
+D. $(-1;3;-1)$
+! Lấy hệ số của $x,y,z$.
+? $\vec u=(1;0;0)$, $\vec v=(0;1;0)$. Cao độ (thành phần thứ ba) của $[\vec u,\vec v]$ bằng bao nhiêu?
+= 1
+! $1\cdot1-0\cdot0$.
+# 2. Phương trình tổng quát
+## Một điểm và một pháp tuyến
+[nho]
+$(\alpha)$ qua $M_0(x_0;y_0;z_0)$, pháp tuyến $\vec n=(A;B;C)$: $\ A(x-x_0)+B(y-y_0)+C(z-z_0)=0$
+Tổng quát: $Ax+By+Cz+D=0$ với $A,B,C$ không đồng thời bằng 0
+Đoạn chắn qua $(a;0;0)$, $(0;b;0)$, $(0;0;c)$, $abc\ne0$: $\dfrac xa+\dfrac yb+\dfrac zc=1$
+## Ví dụ 2. Lập phương trình mặt phẳng
+a) Qua ba điểm $A(1;0;2)$, $B(2;1;1)$, $C(0;2;3)$. b) Trung trực của đoạn $MN$ với $M(1;2;3)$, $N(3;0;-1)$.
+[giai]
+Lời giải
+a) $\vec n=(1;0;1)$ (Ví dụ 1), qua $A$: $1(x-1)+1(z-2)=0$
+Vậy $(ABC):\ x+z-3=0$.
+b) Qua trung điểm $I(2;1;1)$, $\overrightarrow{MN}=(2;-2;-4)$, chọn $\vec n=(1;-1;-2)$.
+$(x-2)-(y-1)-2(z-1)=0$
+Vậy $x-y-2z+1=0$.
+## Luyện tập 2
+@bai canhan 150 Viết phương trình mặt phẳng
+? Mặt phẳng qua $A(1;-1;2)$, pháp tuyến $\vec n=(2;3;1)$ là
+*A. $2x+3y+z-1=0$
+B. $2x+3y+z+1=0$
+C. $x-y+2z-1=0$
+D. $2x+3y+z-7=0$
+! $2(x-1)+3(y+1)+(z-2)=0$.
+% 2*1+3*-1+2-1==0
+? Mặt phẳng qua $(2;0;0)$, $(0;3;0)$, $(0;0;6)$ viết được dạng $3x+2y+z=m$. Tìm $m$.
+= 6
+! Nhân $\dfrac x2+\dfrac y3+\dfrac z6=1$ với 6.
+% 3*2==6 and 2*3==6
+# 3. Vị trí tương đối. Khoảng cách
+## So hai vectơ pháp tuyến
+[nho]
+Song song: $\vec n'=k\vec n$ và $D'\ne kD$. Trùng nhau: $\vec n'=k\vec n$ và $D'=kD$
+Vuông góc: $\vec n\cdot\vec n'=0$
+$d(M_0,(\alpha))=\dfrac{|Ax_0+By_0+Cz_0+D|}{\sqrt{A^2+B^2+C^2}}$
+## Ví dụ 3. Khoảng cách
+Cho $(P):\ x-2y+2z-3=0$. a) Tính khoảng cách từ $M(1;1;-1)$ đến $(P)$. b) Viết $(Q)$ song song với $(P)$ và đi qua $M$.
+[giai]
+Lời giải
+a) $d(M,(P))=\dfrac{|1-2-2-3|}{\sqrt{1+4+4}}=\dfrac63=2$
+b) $(Q):\ x-2y+2z+D=0$ với $D\ne-3$.
+Qua $M$: $1-2-2+D=0\Leftrightarrow D=3$.
+Vậy $(Q):\ x-2y+2z+3=0$.
+## Luyện tập 3
+@bai nhom 120 Vị trí, khoảng cách
+? Hai mặt phẳng $x+y-z+1=0$ và $2x+2y-2z+2=0$
+A. song song
+*B. trùng nhau
+C. vuông góc
+D. cắt nhau nhưng không vuông góc
+! Phương trình sau bằng 2 lần phương trình trước.
+? Khoảng cách từ $O$ đến $2x+2y+z-9=0$ bằng bao nhiêu?
+= 3
+! $\dfrac{9}{3}$.
+% 9/sqrt(4+4+1)==3
+? Tìm $m$ để $x+my-2z=0$ vuông góc với $4x+y+3z-1=0$.
+= 2
+! $4+m-6=0$.
+% 4+2-6==0
+# Bài tập trọng tâm
+## Bài tập trọng tâm
+@bai canhan 270 Bài tập trọng tâm
+? Điểm nào thuộc mặt phẳng $x-2y+z-5=0$?
+A. $(1;1;1)$
+B. $(0;0;-5)$
+C. $(2;-1;-1)$
+*D. $(3;0;2)$
+! $3-0+2-5=0$.
+% 3+2-5==0 and 2+2-1-5!=0
+? Cho $A(2;0;0)$, $B(0;2;0)$, $C(0;0;2)$. Xét các khẳng định:
++ $(ABC):\ x+y+z-2=0$
++ $d(O,(ABC))=\dfrac{2}{\sqrt3}$
+- $[\overrightarrow{AB},\overrightarrow{AC}]=\vec0$
++ $(ABC)$ song song với $x+y+z+1=0$
+! $\overrightarrow{AB}$, $\overrightarrow{AC}$ không cùng phương.
+? Khoảng cách giữa hai mặt phẳng song song $x+2y-2z+1=0$ và $x+2y-2z-8=0$ bằng bao nhiêu?
+= 3
+! $\dfrac{|1+8|}{3}$.
+% 9/3==3
+? $(P)$ qua $A(0;1;1)$ và chứa trục $Ox$ có dạng $y+bz=0$. Tìm $b$.
+= -1
+! $1+b=0$.
+# Vận dụng
+## Mái nhà nghiêng
+Gắn trục $Oxyz$ vào ngôi nhà (đơn vị m), một mái chứa ba điểm $A(0;0;4)$, $B(0;10;4)$, $C(3;0;6)$. Viết phương trình mặt phẳng mái. Bóng đèn ở $D(1;5;3)$ cách mái bao nhiêu mét?
+[giai]
+Lời giải
+$\overrightarrow{AB}=(0;10;0)$, $\overrightarrow{AC}=(3;0;2)$
+$[\overrightarrow{AB},\overrightarrow{AC}]=(20;0;-30)$, chọn $\vec n=(2;0;-3)$.
+Mái: $2x-3(z-4)=0\Leftrightarrow2x-3z+12=0$
+$d(D,\text{mái})=\dfrac{|2-9+12|}{\sqrt{13}}\approx1{,}39$ (m)
+# Tổng kết
+## Ghi nhớ và dặn dò
+[nho]
+Mặt phẳng: cần một điểm và một vectơ pháp tuyến
+Qua ba điểm: $\vec n=[\overrightarrow{AB},\overrightarrow{AC}]$, kiểm tra lại bằng tích vô hướng
+Khoảng cách: thay tọa độ vào vế trái, chia độ dài pháp tuyến
+[text]
+Về nhà: làm bài tập SGK.
+=== 15
+# Khởi động
+## Đường bay thẳng trong không gian
+Máy bay cất cánh từ $A(0;0;0)$, mỗi phút dịch chuyển theo $\vec u=(6;2;1)$ (km).
+[hoi]
+Sau 1, 2, 5 phút máy bay ở đâu? Sau $t$ phút thì ở đâu?
+> $(6;2;1)$, $(12;4;2)$, $(30;10;5)$, $(6t;2t;t)$: đó là phương trình tham số.
+# 1. Phương trình đường thẳng
+## Một điểm và một hướng
+[nho]
+$\vec u\ne\vec0$ là vectơ chỉ phương của $\Delta$ khi giá của $\vec u$ song song hoặc trùng với $\Delta$
+Qua $M_0(x_0;y_0;z_0)$, chỉ phương $\vec u=(a;b;c)$: $\ \begin{cases}x=x_0+at\\y=y_0+bt\\z=z_0+ct\end{cases}$
+Chính tắc (khi $abc\ne0$): $\dfrac{x-x_0}{a}=\dfrac{y-y_0}{b}=\dfrac{z-z_0}{c}$
+## Ví dụ 1. Lập phương trình
+Viết phương trình: a) $\Delta_1$ qua $A(1;2;-1)$, $B(3;5;1)$; b) $\Delta_2$ qua $C(0;1;2)$ và vuông góc với $(P):\ 2x-y+3z=0$.
+[giai]
+Lời giải
+a) $\overrightarrow{AB}=(2;3;2)$ là vectơ chỉ phương.
+$\Delta_1:\ \dfrac{x-1}2=\dfrac{y-2}3=\dfrac{z+1}2$
+b) $\Delta_2\perp(P)$ nên $\vec u=\vec n_P=(2;-1;3)$.
+$\Delta_2:\ x=2t$, $\ y=1-t$, $\ z=2+3t$
+## Luyện tập 1
+@bai nhom 120 Phương trình đường thẳng
+? Đường thẳng $\dfrac{x-1}{2}=\dfrac{y+3}{-1}=\dfrac{z}{4}$ đi qua điểm nào?
+A. $(2;-1;4)$
+B. $(-1;3;0)$
+*C. $(1;-3;0)$
+D. $(1;3;4)$
+! Cho ba tỉ số bằng 0.
+? Đường thẳng $x=2-t$, $y=1+3t$, $z=5$ có một vectơ chỉ phương là
+A. $(2;1;5)$
+*B. $(-1;3;0)$
+C. $(-1;3;5)$
+D. $(1;3;0)$
+! $z$ không chứa $t$ nên hệ số bằng 0.
+? Điểm trên $x=1+t$, $y=2t$, $z=3-t$ ứng với $t=2$ có tung độ bằng bao nhiêu?
+= 4
+! $y=2\cdot2$.
+# 2. Vị trí tương đối của hai đường thẳng
+## Song song, cắt nhau hay chéo nhau?
+@3d lap-phuong {"segments":[{"from":"A","to":"B","tone":"accent"},{"from":"C","to":"C'","tone":"second"}]}
+$\Delta_1$ qua $A_1$, chỉ phương $\vec u_1$; $\Delta_2$ qua $A_2$, chỉ phương $\vec u_2$.
+[nho]
+$\Delta_1\perp\Delta_2\Leftrightarrow\vec u_1\cdot\vec u_2=0$
+$\vec u_1,\vec u_2$ cùng phương: song song nếu $A_1\notin\Delta_2$, trùng nếu $A_1\in\Delta_2$
+Không cùng phương: cắt nhau nếu $\overrightarrow{A_1A_2}\cdot[\vec u_1,\vec u_2]=0$
+Chéo nhau nếu $\overrightarrow{A_1A_2}\cdot[\vec u_1,\vec u_2]\ne0$
+## Ví dụ 2. Hai đường bay có cắt nhau?
+Xét vị trí của $\Delta_1:\ x=1+t$, $y=2-t$, $z=t$ và $\Delta_2:\ x=2$, $y=1+s$, $z=3+s$.
+[giai]
+Lời giải
+$\vec u_1=(1;-1;1)$, $\vec u_2=(0;1;1)$ không cùng phương.
+$A_1(1;2;0)$, $A_2(2;1;3)$, $\overrightarrow{A_1A_2}=(1;-1;3)$
+$[\vec u_1,\vec u_2]=(-2;-1;1)$
+$\overrightarrow{A_1A_2}\cdot[\vec u_1,\vec u_2]=-2+1+3=2\ne0$
+Hai đường thẳng chéo nhau.
+$\vec u_1\cdot\vec u_2=0$ nên chúng còn vuông góc với nhau.
+## Luyện tập 2
+@bai canhan 150 Vị trí tương đối
+? $d_1$ có chỉ phương $(1;2;-1)$, $d_2$ có chỉ phương $(-2;-4;2)$ và hai đường không có điểm chung. Khi đó $d_1$, $d_2$
+A. chéo nhau
+*B. song song
+C. cắt nhau
+D. vuông góc
+! $\vec u_2=-2\vec u_1$.
+? Tìm $m$ để hai đường thẳng có chỉ phương $(m;2;1)$ và $(3;-1;-4)$ vuông góc với nhau.
+= 2
+! $3m-2-4=0$.
+% 3*2-2-4==0
+# 3. Đường thẳng và mặt phẳng
+## Ví dụ 3. Giao điểm và hình chiếu
+Cho $M(1;4;2)$ và $(P):\ x+y+z-1=0$. Tìm hình chiếu vuông góc $H$ của $M$ trên $(P)$.
+[giai]
+Lời giải
+Đường thẳng qua $M$ vuông góc với $(P)$: $x=1+t$, $y=4+t$, $z=2+t$.
+Thay vào $(P)$: $(1+t)+(4+t)+(2+t)-1=0$
+$\Leftrightarrow3t+6=0\Leftrightarrow t=-2$
+Vậy $H(-1;2;0)$.
+> Thay tham số được một nghiệm: cắt; vô nghiệm: song song; vô số nghiệm: đường nằm trong mặt.
+## Luyện tập 3
+@bai nhom 120 Đường thẳng và mặt phẳng
+? Đường thẳng $x=t$, $y=1-t$, $z=2t$ cắt $(P):\ x+y+z-5=0$ tại điểm có cao độ bằng bao nhiêu?
+= 4
+! $1+2t-5=0\Leftrightarrow t=2$.
+% 2+(1-2)+4-5==0
+? Đường thẳng có chỉ phương $\vec u$ song song với mặt phẳng có pháp tuyến $\vec n$ thì
+A. $\vec u=k\vec n$
+B. $\vec u\cdot\vec n\ne0$
+C. $[\vec u,\vec n]=\vec0$
+*D. $\vec u\cdot\vec n=0$
+! $\vec u$ có giá song song với mặt phẳng nên vuông góc với $\vec n$.
+# Bài tập trọng tâm
+## Bài tập trọng tâm
+@bai canhan 270 Bài tập trọng tâm
+? Đường thẳng qua $M(1;0;2)$ và song song với trục $Oy$ có phương trình tham số là
+A. $x=1+t$, $y=0$, $z=2$
+*B. $x=1$, $y=t$, $z=2$
+C. $x=1$, $y=0$, $z=2+t$
+D. $x=t$, $y=1$, $z=2t$
+! Chỉ phương $\vec j=(0;1;0)$.
+? Cho $d:\ \dfrac{x-1}{2}=\dfrac{y}{1}=\dfrac{z+2}{-2}$ và $(P):\ 2x+y-2z+3=0$. Xét các khẳng định:
++ $d$ đi qua $(1;0;-2)$
++ $d\perp(P)$
+- $d\ss(P)$
++ $d$ cắt $(P)$ tại $(-1;-1;0)$
+! $\vec u=\vec n=(2;1;-2)$; $t=-1$ cho $(-1;-1;0)$ và $-2-1+3=0$.
+% 2*-1+-1-0+3==0
+? Khoảng cách từ $M(3;4;5)$ đến trục $Oz$ bằng bao nhiêu?
+= 5
+! Hình chiếu trên $Oz$ là $(0;0;5)$: $\sqrt{9+16}$.
+% hypot(3,4)==5
+# Vận dụng
+## Hai máy bay có va chạm không?
+Máy bay I: $x=10+8t$, $y=5+6t$, $z=9$. Máy bay II: $x=50-2t$, $y=65-9t$, $z=9$ ($t$: phút, đơn vị km). Hai đường bay có cắt nhau không? Hai máy bay có va nhau không?
+[giai]
+Lời giải
+Đường bay cắt nhau khi có $t$, $s$: $10+8t=50-2s$ và $5+6t=65-9s$.
+Giải hệ được $t=4$, $s=4$.
+Cùng một thời điểm $t=4$, hai máy bay ở cùng vị trí $(42;29;9)$.
+Hai máy bay sẽ va nhau sau 4 phút nếu không đổi hướng.
+> Nếu $t\ne s$ thì đường bay cắt nhau nhưng hai máy bay không gặp nhau.
+# Tổng kết
+## Ghi nhớ và dặn dò
+[nho]
+Đường thẳng: cần một điểm và một vectơ chỉ phương
+Vuông góc với mặt phẳng: chỉ phương là pháp tuyến của mặt phẳng
+Giao với mặt phẳng: thay tham số rồi giải $t$
+Hai vật chuyển động gặp nhau: cùng vị trí và cùng thời điểm
+[text]
+Về nhà: làm bài tập SGK.
+=== 16
+# Khởi động
+## Mái nhà dốc bao nhiêu độ?
+@3d lang-tru-dung
+Một mái nhà có mặt phẳng $2x-3z+12=0$, nền nhà là mặt phẳng $z=0$.
+[hoi]
+Góc giữa mái và nền là góc giữa hai đường thẳng nào? Có thể tính góc từ hai phương trình mà không cần vẽ không?
+> Góc giữa hai pháp tuyến $(2;0;-3)$ và $(0;0;1)$: $\cos=\dfrac3{\sqrt{13}}$, khoảng $33{,}7^\circ$.
+# 1. Ba công thức góc
+## Cùng loại dùng cos, khác loại dùng sin
+[nho]
+Hai đường thẳng: $\cos(\Delta,\Delta')=\dfrac{|\vec u\cdot\vec u'|}{|\vec u|\cdot|\vec u'|}$
+Đường thẳng và mặt phẳng: $\sin(\Delta,(P))=\dfrac{|\vec u\cdot\vec n|}{|\vec u|\cdot|\vec n|}$
+Hai mặt phẳng: $\cos((P),(Q))=\dfrac{|\vec n\cdot\vec n'|}{|\vec n|\cdot|\vec n'|}$
+[text]
+Có dấu giá trị tuyệt đối vì các góc này từ $0^\circ$ đến $90^\circ$.
+## Ví dụ 1. Tính ba loại góc
+Cho $d:\ x=t$, $y=1+t$, $z=0$; $d'$ có chỉ phương $\vec u'=(0;1;1)$, $(P):\ x-y+\sqrt2z=0$. Tính góc giữa $d$ và $d'$; góc giữa $d'$ và $(P)$ (làm tròn đến độ).
+[giai]
+Lời giải
+$\vec u=(1;1;0)$, $\cos(d,d')=\dfrac{|0+1+0|}{\sqrt2\cdot\sqrt2}=\dfrac12$ nên góc bằng $60^\circ$.
+$\vec n=(1;-1;\sqrt2)$, $|\vec n|=2$
+$\sin(d',(P))=\dfrac{|0-1+\sqrt2|}{\sqrt2\cdot2}\approx0{,}146$
+Góc giữa $d'$ và $(P)$ khoảng $8^\circ$.
+## Luyện tập 1
+@bai nhom 150 Tính góc
+? Góc giữa hai đường thẳng có chỉ phương $(1;0;1)$ và $(-1;0;1)$ bằng bao nhiêu độ?
+= 90
+! Tích vô hướng $-1+0+1=0$.
+? Góc giữa trục $Oz$ và mặt phẳng $x+z-3=0$ bằng bao nhiêu độ?
+= 45
+! $\sin=\dfrac{1}{\sqrt2}$.
+? Côsin góc giữa $(P):\ x+2y-2z=0$ và $(Oxy)$ bằng
+A. $\dfrac13$
+*B. $\dfrac23$
+C. $-\dfrac23$
+D. $\dfrac{\sqrt5}3$
+! $\dfrac{|-2|}{3\cdot1}$.
+# 2. Giải hình không gian bằng tọa độ
+## Ví dụ 2. Gắn trục vào hình chóp
+@3d sa-vuong-goc-day-vuong
+$S.ABCD$ có đáy là hình vuông cạnh 1, $SA\perp(ABCD)$, $SA=1$. Tính góc giữa $SC$ và $(SBD)$ (sin), và góc giữa $(SCD)$ và $(ABCD)$.
+[giai]
+Lời giải
+Gốc $A$, tia $Ox,Oy,Oz$ chứa $B,D,S$.
+$S(0;0;1)$, $B(1;0;0)$, $D(0;1;0)$, $C(1;1;0)$
+$(SBD):\ x+y+z-1=0$, $\ \overrightarrow{SC}=(1;1;-1)$
+$\sin=\dfrac{|1+1-1|}{\sqrt3\cdot\sqrt3}=\dfrac13$, góc khoảng $19{,}5^\circ$.
+$(SCD)$ có pháp tuyến $(0;1;1)$, đáy có $(0;0;1)$: $\cos=\dfrac1{\sqrt2}$.
+Góc giữa hai mặt phẳng bằng $45^\circ$.
+## Luyện tập 2
+@3d lap-phuong
+@bai canhan 180 Góc trong hình lập phương
+Hình lập phương $ABCD.A'B'C'D'$ cạnh 1, gốc $A$, tia $Ox,Oy,Oz$ chứa $B,D,A'$.
+? Góc giữa $AC$ và $A'B$ bằng bao nhiêu độ?
+= 60
+! $(1;1;0)$ và $(1;0;-1)$: $\cos=\dfrac12$.
+% abs(degrees(acos(1/2))-60)<1e-9
+? Tang góc giữa $AC'$ và mặt phẳng $(ABCD)$ bằng
+A. $\sqrt2$
+B. $1$
+*C. $\dfrac{1}{\sqrt2}$
+D. $\dfrac1{\sqrt3}$
+! $\sin=\dfrac1{\sqrt3}$, $\cos=\dfrac{\sqrt2}{\sqrt3}$.
+% abs(tan(asin(1/sqrt(3)))-1/sqrt(2))<1e-9
+# Bài tập trọng tâm
+## Bài tập trọng tâm
+@bai canhan 240 Bài tập trọng tâm
+? Góc giữa đường thẳng $\Delta$ (chỉ phương $\vec u$) và $(P)$ (pháp tuyến $\vec n$) là $\varphi$. Công thức đúng là
+A. $\cos\varphi=\dfrac{|\vec u\cdot\vec n|}{|\vec u||\vec n|}$
+B. $\sin\varphi=\dfrac{\vec u\cdot\vec n}{|\vec u||\vec n|}$
+*C. $\sin\varphi=\dfrac{|\vec u\cdot\vec n|}{|\vec u||\vec n|}$
+D. $\tan\varphi=\dfrac{|\vec u\cdot\vec n|}{|\vec u||\vec n|}$
+! Khác loại dùng sin, có giá trị tuyệt đối.
+? Cho $(P):\ x+y=0$, $(Q):\ y+z-1=0$, $d$ có chỉ phương $(1;1;0)$. Xét các khẳng định:
++ Góc giữa $(P)$ và $(Q)$ bằng $60^\circ$
++ $d\perp(P)$
++ Góc giữa $d$ và $(Q)$ bằng $30^\circ$
+- $d\ss(Q)$
+! $\sin(d,(Q))=\dfrac12$.
+% abs(degrees(asin(1/2))-30)<1e-9
+? Góc giữa $(P):\ x-z=0$ và $(Oyz)$ bằng bao nhiêu độ?
+= 45
+! $\cos=\dfrac1{\sqrt2}$ với pháp tuyến $(1;0;-1)$, $(1;0;0)$.
+# Vận dụng
+## Máy bay cất cánh
+Máy bay cất cánh từ $A(0;0;0)$, sau 1 phút ở $B(4;3;0{,}5)$ (km), mặt đất là $z=0$. Tính góc cất cánh so với mặt đất và tốc độ trung bình trong phút đó.
+[giai]
+Lời giải
+$\overrightarrow{AB}=(4;3;0{,}5)$, $|\overrightarrow{AB}|=\sqrt{25{,}25}\approx5{,}02$
+$\sin\varphi=\dfrac{0{,}5}{5{,}02}\approx0{,}0995$ nên $\varphi\approx5{,}7^\circ$
+Tốc độ khoảng 5,02 km/phút, tức khoảng 301 km/h.
+# Tổng kết
+## Ghi nhớ và dặn dò
+[nho]
+Đường với đường, mặt với mặt: cos. Đường với mặt: sin
+Tử luôn có dấu giá trị tuyệt đối
+Hình không gian: gắn trục, tìm tọa độ, tìm $\vec u$, $\vec n$, áp công thức
+[text]
+Về nhà: làm bài tập SGK; đo góc nghiêng của cầu thang bằng tọa độ.
+=== 17
+# Khởi động
+## Vùng phủ sóng trong không gian
+Trạm phát ở $I(1;2;3)$, phủ sóng trong bán kính 5 (km).
+[hoi]
+Flycam ở $A(4;6;3)$ và $B(4;6;5)$ có nhận được sóng không? Điểm $M(x;y;z)$ nằm trên ranh giới vùng phủ sóng thỏa mãn điều gì?
+> $IA=5$: đúng trên ranh giới. $IB=\sqrt{29}>5$: không.
+# 1. Phương trình mặt cầu
+## Mọi điểm cách tâm một khoảng R
+@hinh -4 4 -4 4 ; I 0 0 bl ; tron I 3 xanh ; A 2.1 2.142 tr ; doan I A do ; ham 0.9*sqrt(1-x^2/9) -3 3 xam ; ham -0.9*sqrt(1-x^2/9) -3 3 xam ; chu 0.9 1.6 $R$ do
+[nho]
+Mặt cầu tâm $I(a;b;c)$, bán kính $R$: $(x-a)^2+(y-b)^2$ $+(z-c)^2=R^2$
+Khai triển: $x^2+y^2+z^2-2ax$ $-2by-2cz+d=0$ với $a^2+b^2+c^2-d>0$
+Khi đó $R=\sqrt{a^2+b^2+c^2-d}$
+$IM<R$: $M$ ở trong; $IM=R$: trên mặt cầu; $IM>R$: ở ngoài
+## Ví dụ 1. Tìm tâm và bán kính
+Phương trình nào là phương trình mặt cầu? a) $x^2+y^2+z^2-2x+4y-6z+5=0$; b) $x^2+y^2+z^2+2x-2y+4=0$.
+[giai]
+Lời giải
+a) $a=1$, $b=-2$, $c=3$, $d=5$: $1+4+9-5=9>0$.
+Là mặt cầu tâm $I(1;-2;3)$, $R=3$.
+b) $a=-1$, $b=1$, $c=0$, $d=4$: $1+1+0-4=-2<0$.
+Không phải phương trình mặt cầu.
+## Luyện tập 1
+@bai nhom 120 Tâm và bán kính
+? Mặt cầu $(x-2)^2+y^2+(z+1)^2=16$ có tâm là
+A. $(-2;0;1)$
+*B. $(2;0;-1)$
+C. $(2;1;-1)$
+D. $(2;0;1)$
+! $y^2=(y-0)^2$, $z+1=z-(-1)$.
+? Bán kính của $x^2+y^2+z^2-4x-2z-4=0$ bằng bao nhiêu?
+= 3
+! $\sqrt{4+0+1+4}$.
+% sqrt(4+1+4)==3
+# 2. Viết phương trình mặt cầu
+## Ví dụ 2. Ba tình huống
+Viết phương trình mặt cầu: a) tâm $I(1;0;-2)$, qua $A(3;1;0)$; b) đường kính $BC$, $B(1;2;3)$, $C(3;4;-1)$; c) tâm $K(1;1;1)$, tiếp xúc $(P):\ 2x-y+2z+3=0$.
+[giai]
+Lời giải
+a) $R=IA=\sqrt{4+1+4}=3$: $(x-1)^2+y^2+(z+2)^2=9$
+b) Tâm $(2;3;1)$, $BC=\sqrt{4+4+16}=2\sqrt6$, $R^2=6$:
+$(x-2)^2+(y-3)^2+(z-1)^2=6$
+c) $R=\dfrac{|2-1+2+3|}{3}=2$: $(x-1)^2+(y-1)^2+(z-1)^2=4$
+## Luyện tập 2
+@bai canhan 150 Lập phương trình mặt cầu
+? Mặt cầu tâm $O$, tiếp xúc với $x+2y-2z-9=0$ có bán kính bằng bao nhiêu?
+= 3
+! $\dfrac93$.
+% 9/3==3
+? Mặt cầu tâm $I(0;1;0)$ đi qua $A(2;1;0)$ là
+A. $x^2+(y+1)^2+z^2=4$
+B. $x^2+(y-1)^2+z^2=2$
+*C. $x^2+(y-1)^2+z^2=4$
+D. $(x-2)^2+(y-1)^2+z^2=4$
+! $R=IA=2$.
+# 3. Mặt phẳng và mặt cầu
+## Cắt, tiếp xúc hay không chạm?
+@hinh -4 5 -4 4 ; I 0 0 l ; tron I 3 xanh ; H 0 -1.8 b ; A 2.4 -1.8 r ; B -2.4 -1.8 l ; doan A B do ; doan I H dut ; doan I A ; vuong H I A ; chu 1.4 -0.5 $R$ ; chu -0.4 -0.9 $d$ ; chu 1.2 -2.2 $r$ do
+[nho]
+$d=d(I,(P))$
+$d>R$: không cắt. $d=R$: tiếp xúc
+$d<R$: cắt theo đường tròn bán kính $r=\sqrt{R^2-d^2}$, tâm $H$ là hình chiếu của $I$ trên $(P)$
+## Luyện tập 3
+@bai nhom 120 Mặt phẳng và mặt cầu
+Mặt cầu $(S)$ có tâm $I(1;2;2)$, bán kính 5.
+? $(S)$ cắt mặt phẳng $(Oxy)$ theo đường tròn có bán kính bằng $\sqrt k$. Tìm $k$.
+= 21
+! $d=2$, $r^2=25-4$.
+% 25-4==21
+? Mặt phẳng nào tiếp xúc với $(S)$?
+A. $z=5$
+B. $x=4$
+C. $y=2$
+*D. $y=7$
+! $d=|7-2|=5$.
+# Bài tập trọng tâm
+## Bài tập trọng tâm
+@bai canhan 240 Bài tập trọng tâm
+? Phương trình nào là phương trình mặt cầu?
+A. $x^2+y^2-z^2=4$
+B. $x^2+y^2+z^2+xy=1$
+*C. $x^2+y^2+z^2-6z=0$
+D. $x^2+y^2+z^2+2x+5=0$
+! Câu C có tâm $(0;0;3)$, $R=3$. Câu D: $1-5<0$.
+? Cho $(S):\ (x-1)^2+(y+2)^2+z^2=9$. Xét các khẳng định:
++ $A(1;1;0)$ thuộc $(S)$
++ $O$ nằm trong $(S)$
+- $(S)$ tiếp xúc với $(Oxy)$
++ $(S)$ tiếp xúc với mặt phẳng $x=4$
+! $IO=\sqrt5<3$; $(Oxy)$ đi qua tâm vì $z_I=0$.
+% 0+9+0==9 and sqrt(5)<3 and 4-1==3
+? Mặt cầu qua bốn điểm $O$, $A(2;0;0)$, $B(0;4;0)$, $C(0;0;4)$ có bán kính bằng bao nhiêu?
+= 3
+! Tâm $(1;2;2)$.
+% sqrt(1+4+4)==3
+# Vận dụng
+## Khoảng cách trên Trái Đất
+Coi Trái Đất là hình cầu tâm $O$, bán kính 6371 km. Hai điểm $A$, $B$ trên mặt đất có $\widehat{AOB}=30^\circ$. Tính độ dài đường đi ngắn nhất trên mặt đất từ $A$ đến $B$ và độ dài đoạn thẳng $AB$ (xuyên lòng đất).
+[giai]
+Lời giải
+Đường ngắn nhất là cung tròn tâm $O$: $l=6371\cdot\dfrac{\pi}6\approx3336$ (km)
+$AB=2\cdot6371\cdot\sin15^\circ\approx3298$ (km)
+Đi trên mặt đất dài hơn khoảng 38 km.
+# Tổng kết
+## Ghi nhớ và dặn dò
+[nho]
+Cần tâm và bán kính
+Dạng khai triển: $a,b,c$ bằng $-\dfrac12$ hệ số của $x,y,z$; $R=\sqrt{a^2+b^2+c^2-d}$
+Vị trí với mặt phẳng: so $d(I,(P))$ với $R$
+[text]
+Về nhà: làm bài tập SGK và bài tập cuối chương V.

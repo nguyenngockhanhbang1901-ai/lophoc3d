@@ -1,0 +1,555 @@
+=== 7
+# Khởi động
+## Đi 3 km là đến đâu?
+Từ trường học, bạn An đi thẳng 3 km, bạn Bình cũng đi thẳng 3 km.
+[hoi]
+Hai bạn có đến cùng một chỗ không? Cần biết thêm điều gì?
+Kể tên các đại lượng có cả độ lớn và hướng.
+> Cần biết hướng đi. Lực, vận tốc, độ dịch chuyển.
+# 1. Khái niệm vectơ
+## Đoạn thẳng có hướng
+@hinh 0 7 0 5 ; A 1 1 b ; B 5 3 r ; C 1.5 3 l ; D 3.5 4 r ; vt A B xanh ; vt C D do ; chu 2.2 4 $\vec{a}$ do
+[nho]
+Vectơ là một đoạn thẳng có hướng: $\overrightarrow{AB}$ có điểm đầu $A$, điểm cuối $B$
+Độ dài $|\overrightarrow{AB}|=AB$
+Còn kí hiệu $\vec a,\vec b,\vec x,\ldots$
+Vectơ-không: $\overrightarrow{AA}=\vec0$, độ dài bằng 0
+## Ví dụ 1. Đếm vectơ
+Cho ba điểm phân biệt $A,B,C$. Viết các vectơ khác $\vec0$ có điểm đầu và điểm cuối lấy trong ba điểm đó. Nếu tam giác $ABC$ đều cạnh 4 thì độ dài các vectơ là bao nhiêu?
+[giai]
+Lời giải
+Có 6 vectơ: $\overrightarrow{AB}$, $\overrightarrow{BA}$, $\overrightarrow{AC}$, $\overrightarrow{CA}$, $\overrightarrow{BC}$, $\overrightarrow{CB}$.
+Mỗi vectơ có độ dài bằng cạnh tam giác, tức bằng 4.
+## Luyện tập 1
+@bai nhom 60 Khái niệm vectơ
+? Cho 4 điểm phân biệt. Có bao nhiêu vectơ khác $\vec0$ có điểm đầu, điểm cuối lấy trong 4 điểm đó?
+= 12
+! $4\cdot3=12$.
+% 4*3==12
+? Khẳng định nào đúng?
+A. $\overrightarrow{AB}=\overrightarrow{BA}$ với mọi $A,B$
+*B. $|\overrightarrow{AB}|=|\overrightarrow{BA}|$ với mọi $A,B$
+C. $\overrightarrow{AB}=AB$
+D. Vectơ-không có độ dài bằng 1
+! Hai vectơ cùng độ dài nhưng ngược hướng.
+# 2. Cùng phương, cùng hướng, bằng nhau
+## So sánh hai vectơ
+@hinh 0 8 0 6 ; A 1 1 b ; B 4 1 b ; C 2 2.5 t ; D 5 2.5 t ; E 6.5 4 t ; F 2.5 4 t ; G 6 0.6 b ; H 7 2.6 r ; vt A B xanh ; vt C D xanh ; vt E F do ; vt G H tim
+[nho]
+Giá của vectơ: đường thẳng qua điểm đầu và điểm cuối
+Cùng phương: giá song song hoặc trùng nhau; khi đó cùng hướng hoặc ngược hướng
+$\vec a=\vec b$ khi cùng hướng và cùng độ dài
+$\vec0$ cùng phương, cùng hướng với mọi vectơ
+[text]
+Trên hình: $\overrightarrow{AB}=\overrightarrow{CD}$; $\overrightarrow{EF}$ ngược hướng với $\overrightarrow{AB}$.
+## Ví dụ 2. Trong hình bình hành
+@hinh -1 7 -1 5 ; A 0 0 b ; B 4 0 b ; C 6 3.5 t ; D 2 3.5 t ; O 3 1.75 r ; doan B C ; doan A D ; vt A B xanh ; vt D C xanh ; doan A C dut ; doan B D dut
+Hình bình hành $ABCD$ tâm $O$. Tìm các vectơ bằng $\overrightarrow{AB}$, bằng $\overrightarrow{AO}$, và vectơ ngược hướng, cùng độ dài với $\overrightarrow{OB}$.
+[giai]
+Lời giải
+$\overrightarrow{AB}=\overrightarrow{DC}$ vì $AB\ss DC$, $AB=DC$ và cùng hướng.
+$\overrightarrow{AO}=\overrightarrow{OC}$ vì $O$ là trung điểm của $AC$.
+Ngược hướng, cùng độ dài với $\overrightarrow{OB}$: $\overrightarrow{BO}$ và $\overrightarrow{OD}$.
+## Luyện tập 2
+@hinh -3 3 -3 3 ; O 0 0 b ; A 2 0 r ; B 1 1.732 t ; C -1 1.732 t ; D -2 0 l ; E -1 -1.732 b ; F 1 -1.732 b ; doan A B ; doan B C ; doan C D ; doan D E ; doan E F ; doan F A ; doan A D dut ; doan B E dut ; doan C F dut
+@bai nhom 120 Vectơ trong lục giác đều
+$ABCDEF$ là lục giác đều tâm $O$.
+? Vectơ nào bằng $\overrightarrow{AB}$?
+A. $\overrightarrow{DE}$
+B. $\overrightarrow{CO}$
+*C. $\overrightarrow{OC}$
+D. $\overrightarrow{BA}$
+! $OABC$ là hình thoi.
+? Có bao nhiêu vectơ khác $\overrightarrow{OA}$ bằng $\overrightarrow{OA}$ có điểm đầu và điểm cuối lấy trong $A,B,C,D,E,F,O$?
+= 3
+! $\overrightarrow{CB}$, $\overrightarrow{DO}$, $\overrightarrow{EF}$.
+? Vectơ nào ngược hướng với $\overrightarrow{BC}$?
+A. $\overrightarrow{AO}$
+B. $\overrightarrow{FE}$
+C. $\overrightarrow{OD}$
+*D. $\overrightarrow{EF}$
+! $BC\ss EF$, $\overrightarrow{BC}$ hướng sang trái, $\overrightarrow{EF}$ hướng sang phải.
+# Bài tập trọng tâm
+## Bài tập trọng tâm
+@bai canhan 180 Bài tập trọng tâm
+? Tứ giác $ABCD$ là hình bình hành khi và chỉ khi
+A. $\overrightarrow{AB}=\overrightarrow{CD}$
+*B. $\overrightarrow{AB}=\overrightarrow{DC}$
+C. $|\overrightarrow{AB}|=|\overrightarrow{CD}|$
+D. $\overrightarrow{AC}=\overrightarrow{BD}$
+! Viết đúng thứ tự đỉnh: $AB\ss DC$, cùng hướng.
+? Cho $M$ là trung điểm của $AB$ $(A\ne B)$. Xét các khẳng định:
++ $\overrightarrow{AM}=\overrightarrow{MB}$
+- $\overrightarrow{MA}=\overrightarrow{MB}$
++ $\overrightarrow{AB}$ và $\overrightarrow{AM}$ cùng hướng
++ $|\overrightarrow{AB}|=2|\overrightarrow{MB}|$
+! $\overrightarrow{MA}$ và $\overrightarrow{MB}$ ngược hướng.
+? Hình vuông $ABCD$ cạnh 5. Độ dài $\overrightarrow{AC}$ bằng $5\sqrt k$. Tìm $k$.
+= 2
+! Đường chéo hình vuông bằng $5\sqrt2$.
+? Ba điểm phân biệt $A,B,C$ thẳng hàng khi và chỉ khi
+A. $\overrightarrow{AB}=\overrightarrow{AC}$
+B. $|\overrightarrow{AB}|=|\overrightarrow{AC}|$
+*C. $\overrightarrow{AB}$ và $\overrightarrow{AC}$ cùng phương
+D. $\overrightarrow{AB}$ và $\overrightarrow{AC}$ cùng hướng
+! Hai vectơ có thể ngược hướng khi $A$ nằm giữa.
+# Vận dụng
+## Vận tốc của hai xe
+@hinh 0 7 0 5 ; A 1 3.6 l ; B 5 3.6 r ; C 5 1.6 r ; D 3 1.6 l ; vt A B xanh ; vt C D do ; chu 3 4.2 $\text{xe}\ \text{con}$ xanh ; chu 4 1 $\text{xe}\ \text{tải}$ do
+Hai xe chạy trên hai làn ngược chiều: xe con 80 km/h, xe tải 40 km/h. So sánh hai vectơ vận tốc về phương, hướng và độ dài.
+[giai]
+Lời giải
+Hai vectơ vận tốc cùng phương vì hai làn đường song song.
+Hai vectơ ngược hướng.
+Độ dài vectơ vận tốc của xe con gấp 2 lần của xe tải.
+# Tổng kết
+## Ghi nhớ và dặn dò
+[nho]
+Vectơ: có hướng và có độ dài
+Bằng nhau: cùng hướng và cùng độ dài
+$ABCD$ là hình bình hành $\Leftrightarrow\overrightarrow{AB}=\overrightarrow{DC}$
+Thẳng hàng $\Leftrightarrow$ hai vectơ chung điểm đầu cùng phương
+[text]
+Về nhà: làm bài tập SGK; vẽ vectơ biểu diễn quãng đường từ nhà đến trường (theo đường chim bay).
+=== 8
+# Khởi động
+## Hai người kéo một chiếc thuyền
+@hinh -1 7 -1 6 ; A 0 2.5 l ; B 4 4.5 t ; D 4 0.5 b ; vt A B xanh ; vt A D do ; chu 1.6 4 $\vec{F_1}$ xanh ; chu 1.6 1 $\vec{F_2}$ do
+Hai người đứng trên hai bờ kênh cùng kéo một chiếc thuyền.
+[hoi]
+Thuyền chuyển động theo hướng nào? Có thể thay hai lực bằng một lực không?
+> Thuyền đi giữa kênh, theo đường chéo hình bình hành dựng trên hai lực.
+# 1. Tổng của hai vectơ
+## Hai quy tắc
+@hinh -1 7 -1 5 ; A 0 0 b ; B 4 0 b ; C 6 3.5 t ; D 2 3.5 t ; vt A B xanh ; vt A D do ; doan B C dut ; doan D C dut ; vt A C tim
+[nho]
+Quy tắc ba điểm: $\overrightarrow{AB}+\overrightarrow{BC}=\overrightarrow{AC}$
+Quy tắc hình bình hành: $\overrightarrow{AB}+\overrightarrow{AD}=\overrightarrow{AC}$
+Tính chất: giao hoán, kết hợp, $\vec a+\vec0=\vec a$
+[hoi]
+Đi từ $A$ đến $B$ rồi từ $B$ đến $C$. Kết quả giống như đi thẳng từ đâu đến đâu?
+## Ví dụ 1. Rút gọn tổng
+a) Rút gọn $\overrightarrow{MN}+\overrightarrow{PQ}+\overrightarrow{NP}$. b) Hình vuông $ABCD$ cạnh $a$. Tính $|\overrightarrow{AB}+\overrightarrow{AD}|$.
+[giai]
+Lời giải
+a) $\overrightarrow{MN}+\overrightarrow{NP}+\overrightarrow{PQ}=\overrightarrow{MP}+\overrightarrow{PQ}=\overrightarrow{MQ}$
+b) Theo quy tắc hình bình hành: $\overrightarrow{AB}+\overrightarrow{AD}=\overrightarrow{AC}$.
+$|\overrightarrow{AC}|=AC=a\sqrt2$
+## Luyện tập 1
+@bai nhom 90 Cộng vectơ
+? $\overrightarrow{AB}+\overrightarrow{CA}$ bằng
+A. $\overrightarrow{BC}$
+*B. $\overrightarrow{CB}$
+C. $\overrightarrow{AC}$
+D. $\vec0$
+! $\overrightarrow{CA}+\overrightarrow{AB}=\overrightarrow{CB}$.
+? Hình chữ nhật $ABCD$ có $AB=6$, $AD=8$. Tính $|\overrightarrow{AB}+\overrightarrow{AD}|$.
+= 10
+! $AC=\sqrt{36+64}=10$.
+% sqrt(36+64)==10
+# 2. Hiệu của hai vectơ
+## Vectơ đối và quy tắc hiệu
+@hinh -1 7 -1 5 ; O 0 0.5 l ; A 5 0 r ; B 3 4 t ; vt O A xanh ; vt O B do ; vt A B tim
+[nho]
+$-\vec a$: cùng độ dài, ngược hướng với $\vec a$. $\overrightarrow{BA}=-\overrightarrow{AB}$
+$\vec a-\vec b=\vec a+(-\vec b)$
+Quy tắc hiệu: $\overrightarrow{OB}-\overrightarrow{OA}=\overrightarrow{AB}$
+$I$ là trung điểm của $AB\Leftrightarrow\overrightarrow{IA}+\overrightarrow{IB}=\vec0$
+$G$ là trọng tâm tam giác $ABC\Leftrightarrow\overrightarrow{GA}+\overrightarrow{GB}+\overrightarrow{GC}=\vec0$
+## Ví dụ 2. Chứng minh đẳng thức
+Cho bốn điểm $A,B,C,D$. Chứng minh $\overrightarrow{AB}-\overrightarrow{AD}=\overrightarrow{CB}-\overrightarrow{CD}$.
+[giai]
+Lời giải
+Vế trái: $\overrightarrow{AB}-\overrightarrow{AD}=\overrightarrow{DB}$ (quy tắc hiệu, gốc $A$).
+Vế phải: $\overrightarrow{CB}-\overrightarrow{CD}=\overrightarrow{DB}$ (quy tắc hiệu, gốc $C$).
+Hai vế bằng nhau.
+## Luyện tập 2
+@bai canhan 120 Hiệu hai vectơ
+? $\overrightarrow{OM}-\overrightarrow{ON}$ bằng
+A. $\overrightarrow{MN}$
+B. $\overrightarrow{OM}$
+*C. $\overrightarrow{NM}$
+D. $\overrightarrow{ON}$
+! Điểm cuối là $M$, điểm đầu là $N$.
+? Tam giác đều $ABC$ cạnh 3. Tính $|\overrightarrow{AB}-\overrightarrow{AC}|$.
+= 3
+! Bằng $|\overrightarrow{CB}|=3$.
+? $I$ là trung điểm của $AB$. Đẳng thức nào đúng?
+A. $\overrightarrow{IA}=\overrightarrow{IB}$
+B. $\overrightarrow{AI}+\overrightarrow{IB}=\vec0$
+C. $\overrightarrow{AB}=\overrightarrow{IB}$
+*D. $\overrightarrow{AI}=\overrightarrow{IB}$
+! Hai vectơ cùng hướng và cùng độ dài.
+# Bài tập trọng tâm
+## Bài tập trọng tâm
+@bai canhan 210 Bài tập trọng tâm
+? Tổng $\overrightarrow{AB}+\overrightarrow{BC}+\overrightarrow{CD}+\overrightarrow{DA}$ bằng
+*A. $\vec0$
+B. $\overrightarrow{AC}$
+C. $\overrightarrow{BD}$
+D. $2\overrightarrow{AC}$
+! Đi một vòng trở về $A$.
+? Cho hình bình hành $ABCD$ tâm $O$. Xét các khẳng định:
++ $\overrightarrow{OA}+\overrightarrow{OC}=\vec0$
++ $\overrightarrow{BA}+\overrightarrow{BC}=\overrightarrow{BD}$
+- $\overrightarrow{AB}+\overrightarrow{CD}=2\overrightarrow{AB}$
++ $\overrightarrow{OA}+\overrightarrow{OB}+\overrightarrow{OC}+\overrightarrow{OD}=\vec0$
+! $\overrightarrow{AB}+\overrightarrow{CD}=\vec0$ vì hai vectơ đối nhau.
+? Tam giác $ABC$ vuông tại $A$, $AB=3$, $AC=4$. Tính $|\overrightarrow{AB}+\overrightarrow{AC}|$.
+= 5
+! Đường chéo hình chữ nhật cạnh 3 và 4.
+% sqrt(9+16)==5
+? Hai lực cùng độ lớn 10 N tạo với nhau góc $60^\circ$. Độ lớn hợp lực bằng $10\sqrt k$ N. Tìm $k$.
+= 3
+! Đường chéo hình thoi có góc $60^\circ$: $2\cdot10\cos30^\circ=10\sqrt3$.
+% abs(20*cos(radians(30))-10*sqrt(3))<1e-9
+# Vận dụng
+## Chèo thuyền qua sông
+@hinh -1 7 -1 6 ; A 0 0 l ; B 0 5 l ; C 3 5 r ; D 3 0 r ; vt A B xanh ; vt A D do ; vt A C tim ; doan B C dut ; doan D C dut
+Thuyền hướng thẳng sang bờ bên kia với vận tốc 5 km/h so với nước, nước chảy 3 km/h. Vận tốc của thuyền so với bờ là bao nhiêu, theo hướng nào?
+[giai]
+Lời giải
+Vận tốc so với bờ là tổng hai vectơ vận tốc, bằng đường chéo hình chữ nhật.
+v = \sqrt{5^2+3^2}=\sqrt{34}\approx5{,}8
+Thuyền đi chếch về phía hạ lưu, lệch khoảng $31^\circ$ so với hướng chèo.
+> $\tan\varphi=\dfrac35$, $\varphi\approx31^\circ$.
+# Tổng kết
+## Ghi nhớ và dặn dò
+[nho]
+Cộng nối đuôi: $\overrightarrow{AB}+\overrightarrow{BC}=\overrightarrow{AC}$
+Cộng chung gốc: đường chéo hình bình hành
+Trừ chung gốc: $\overrightarrow{OB}-\overrightarrow{OA}=\overrightarrow{AB}$, “cuối trừ đầu”
+Nói chung $|\vec a+\vec b|\ne|\vec a|+|\vec b|$
+[text]
+Về nhà: làm bài tập SGK.
+=== 9
+# Khởi động
+## Gấp đôi, gấp ba một vectơ
+@hinh 0 8 0 5 ; A 1 4 l ; B 3 4 r ; C 1 2.6 l ; D 5 2.6 r ; E 5 1.2 r ; F 2 1.2 l ; vt A B xanh ; vt C D do ; vt E F tim
+$\overrightarrow{AB}=\vec a$ có độ dài 2.
+[hoi]
+$\vec a+\vec a$ có hướng và độ dài thế nào? Trên hình, vectơ nào bằng $\vec a+\vec a$?
+$\overrightarrow{EF}$ dài 3, ngược hướng với $\vec a$. Có thể viết $\overrightarrow{EF}$ theo $\vec a$ không?
+> $\overrightarrow{CD}=2\vec a$; $\overrightarrow{EF}=-1{,}5\vec a$.
+# 1. Tích của một vectơ với một số
+## Định nghĩa và tính chất
+[nho]
+$k\vec a$ $(k\ne0,\vec a\ne\vec0)$ có độ dài $|k|\cdot|\vec a|$
+$k>0$: cùng hướng với $\vec a$. $k<0$: ngược hướng với $\vec a$
+Quy ước $0\vec a=\vec0$, $k\vec0=\vec0$
+$k(t\vec a)=(kt)\vec a$; $\ (k+t)\vec a=k\vec a+t\vec a$; $\ k(\vec a\pm\vec b)=k\vec a\pm k\vec b$
+## Ví dụ 1. Viết theo một vectơ
+Điểm $M$ nằm trên đoạn $AB$ sao cho $AM=\dfrac25AB$. Tìm $k$ trong mỗi đẳng thức: a) $\overrightarrow{AM}=k\overrightarrow{AB}$; b) $\overrightarrow{MA}=k\overrightarrow{MB}$.
+@hinh -0.5 5.5 -1.5 1.5 ; A 0 0 b ; M 2 0 b ; B 5 0 b ; doan A B xanh
+[giai]
+Lời giải
+a) $\overrightarrow{AM}$ cùng hướng với $\overrightarrow{AB}$ nên $k=\dfrac25$.
+b) $MA=\dfrac25AB$, $MB=\dfrac35AB$ nên $MA=\dfrac23MB$.
+$\overrightarrow{MA}$ ngược hướng với $\overrightarrow{MB}$ nên $k=-\dfrac23$.
+## Luyện tập 1
+@bai nhom 90 Nhân vectơ với một số
+? Cho $|\vec a|=3$. Độ dài của $-4\vec a$ bằng bao nhiêu?
+= 12
+! $|-4|\cdot3=12$.
+? $I$ là trung điểm của $AB$. Đẳng thức nào đúng?
+A. $\overrightarrow{AB}=2\overrightarrow{IA}$
+*B. $\overrightarrow{AB}=-2\overrightarrow{IA}$
+C. $\overrightarrow{AI}=2\overrightarrow{AB}$
+D. $\overrightarrow{IB}=-\dfrac12\overrightarrow{AB}$
+! $\overrightarrow{IA}$ ngược hướng với $\overrightarrow{AB}$, độ dài bằng một nửa.
+# 2. Điều kiện cùng phương
+## Khi nào ba điểm thẳng hàng?
+[nho]
+$\vec a$ cùng phương $\vec b$ $(\vec b\ne\vec0)$ khi và chỉ khi có số $k$ để $\vec a=k\vec b$
+$A,B,C$ phân biệt thẳng hàng $\Leftrightarrow\overrightarrow{AB}=k\overrightarrow{AC}$
+Trung điểm $I$ của $AB$: $\overrightarrow{OA}+\overrightarrow{OB}=2\overrightarrow{OI}$ với mọi $O$
+Trọng tâm $G$ của tam giác $ABC$: $\overrightarrow{OA}+\overrightarrow{OB}+\overrightarrow{OC}=3\overrightarrow{OG}$ với mọi $O$
+Hai vectơ $\vec a,\vec b$ không cùng phương thì mọi $\vec c$ viết được duy nhất $\vec c=x\vec a+y\vec b$
+## Ví dụ 2. Phân tích một vectơ
+@hinh -0.5 6.5 -1 5.5 ; A 2 4.5 t ; B 0 0 b ; C 6 0 b ; M 2 0 b ; doan A B ; doan B C ; doan A C ; vt A M do
+Tam giác $ABC$ có $M$ trên cạnh $BC$ với $BM=\dfrac13BC$. Viết $\overrightarrow{AM}$ theo $\overrightarrow{AB}$, $\overrightarrow{AC}$.
+[giai]
+Lời giải
+\overrightarrow{AM} = \overrightarrow{AB}+\overrightarrow{BM}
+= \overrightarrow{AB}+\dfrac13\overrightarrow{BC}
+= \overrightarrow{AB}+\dfrac13(\overrightarrow{AC}-\overrightarrow{AB})
+= \dfrac23\overrightarrow{AB}+\dfrac13\overrightarrow{AC}
+## Luyện tập 2
+@bai nhom 120 Phân tích, thẳng hàng
+? $AM$ là trung tuyến của tam giác $ABC$. Khi đó $\overrightarrow{AM}$ bằng
+A. $\overrightarrow{AB}+\overrightarrow{AC}$
+B. $\dfrac12(\overrightarrow{AB}-\overrightarrow{AC})$
+*C. $\dfrac12(\overrightarrow{AB}+\overrightarrow{AC})$
+D. $2(\overrightarrow{AB}+\overrightarrow{AC})$
+! $\overrightarrow{AB}+\overrightarrow{AC}=2\overrightarrow{AM}$.
+? $\vec a$, $\vec b$ không cùng phương. Tìm $m$ để $\vec u=2\vec a+m\vec b$ và $\vec v=\vec a-3\vec b$ cùng phương.
+= -6
+! $\vec u=2\vec v=2\vec a-6\vec b$.
+% 2*(-3)==-6
+? $G$ là trọng tâm tam giác $ABC$, $AM$ là trung tuyến. $\overrightarrow{AG}=k\overrightarrow{GM}$. Tìm $k$.
+= 2
+! $AG=2GM$ và hai vectơ cùng hướng.
+# Bài tập trọng tâm
+## Bài tập trọng tâm
+@bai canhan 210 Bài tập trọng tâm
+? Cho $\vec a=-2\vec b$ với $\vec b\ne\vec0$. Khẳng định nào đúng?
+A. $\vec a$ cùng hướng với $\vec b$
+B. $|\vec a|=-2|\vec b|$
+C. $|\vec b|=2|\vec a|$
+*D. $\vec a$ ngược hướng với $\vec b$
+! $k=-2<0$; $|\vec a|=2|\vec b|$.
+? Hình bình hành $ABCD$ tâm $O$. Xét các khẳng định:
++ $\overrightarrow{AB}+\overrightarrow{AD}=2\overrightarrow{AO}$
+- $\overrightarrow{AC}=2\overrightarrow{CO}$
++ $\overrightarrow{BD}=-2\overrightarrow{OB}$
++ $\overrightarrow{AB}+\overrightarrow{AC}+\overrightarrow{AD}=2\overrightarrow{AC}$
+! $\overrightarrow{AC}=-2\overrightarrow{CO}$.
+? Điểm $N$ thỏa mãn $\overrightarrow{NA}+3\overrightarrow{NB}=\vec0$. Biết $AB=8$. Tính $NA$.
+= 6
+! $NA=3NB$ và $N$ nằm giữa $A$, $B$.
+% 8*3/4==6
+? $\vec a$, $\vec b$ không cùng phương, $\overrightarrow{AB}=\vec a+\vec b$, $\overrightarrow{BC}=2\vec a+m\vec b$. Tìm $m$ để $A,B,C$ thẳng hàng.
+= 2
+! $\overrightarrow{BC}=2\overrightarrow{AB}$.
+# Vận dụng
+## Đòn gánh cân bằng
+@hinh -0.5 5.5 -2 2 ; A 0 0 t ; O 3 0 t ; B 5 0 t ; doan A B ; C 0 -1 - ; D 5 -1.5 - ; vt A C xanh ; vt B D do
+Đòn gánh $AB$ dài 1,5 m. Đầu $A$ treo 20 kg, đầu $B$ treo 30 kg. Vai đặt tại $O$ thì đòn gánh cân bằng khi $20\overrightarrow{OA}+30\overrightarrow{OB}=\vec0$. Vai cách đầu $A$ bao nhiêu?
+[giai]
+Lời giải
+$\overrightarrow{OA}=-\dfrac32\overrightarrow{OB}$ nên $O$ nằm giữa $A,B$ và $OA=\dfrac32OB$.
+$OA+OB=1{,}5$ suy ra $OB=0{,}6$ và $OA=0{,}9$.
+Vai cách đầu $A$ 0,9 m, gần đầu nặng hơn.
+# Tổng kết
+## Ghi nhớ và dặn dò
+[nho]
+$k\vec a$: độ dài $|k||\vec a|$, dấu của $k$ quyết định hướng
+Cùng phương, thẳng hàng: $\vec a=k\vec b$
+$\overrightarrow{OA}+\overrightarrow{OB}=2\overrightarrow{OI}$; $\ \overrightarrow{OA}+\overrightarrow{OB}+\overrightarrow{OC}=3\overrightarrow{OG}$
+Phân tích: chèn điểm rồi đưa về hai vectơ đã chọn
+[text]
+Về nhà: làm bài tập SGK.
+=== 10
+# Khởi động
+## Dự báo đường đi của bão
+@hinh -1 8 -1 7 truc ; A 7 1 b ; B 5 2.5 t ; vt A B do
+Lúc 6 giờ tâm bão ở $A(7;1)$, lúc 9 giờ ở $B(5;2{,}5)$ (đơn vị: trăm km).
+[hoi]
+Nếu bão giữ nguyên hướng và tốc độ thì lúc 12 giờ, tâm bão ở đâu?
+> Mỗi 3 giờ hoành độ giảm 2, tung độ tăng 1,5: $C(3;4)$.
+# 1. Tọa độ của vectơ và của điểm
+## Vectơ thành cặp số
+@hinh -1 5 -1 5 truc ; O 0 0 - ; I 1 0 - ; J 0 1 - ; M 3 2 tr ; H 3 0 - ; K 0 2 - ; vt O M do ; vt O I xanh ; vt O J xanh ; doan M H dut ; doan M K dut ; chu 0.6 -0.9 $\vec{i}$ xanh ; chu -0.8 0.5 $\vec{j}$ xanh
+[nho]
+$\vec u=x\vec i+y\vec j\Leftrightarrow\vec u=(x;y)$
+$M(x;y)\Leftrightarrow\overrightarrow{OM}=(x;y)$
+$\overrightarrow{AB}=(x_B-x_A;y_B-y_A)$
+Hai vectơ bằng nhau khi hoành độ bằng nhau và tung độ bằng nhau
+## Ví dụ 1. Tìm tọa độ
+Cho $A(1;2)$, $B(4;-2)$, $C(6;1)$. a) Tìm tọa độ $\overrightarrow{AB}$. b) Tìm $D$ để $ABCD$ là hình bình hành.
+[giai]
+Lời giải
+a) $\overrightarrow{AB}=(4-1;-2-2)=(3;-4)$
+b) $ABCD$ là hình bình hành khi $\overrightarrow{AB}=\overrightarrow{DC}$.
+$\overrightarrow{DC}=(6-x;1-y)=(3;-4)$ nên $x=3$, $y=5$.
+Vậy $D(3;5)$.
+## Luyện tập 1
+@bai nhom 90 Tọa độ vectơ
+? $\vec u=2\vec i-5\vec j$ có tọa độ là
+A. $(-5;2)$
+B. $(2;5)$
+*C. $(2;-5)$
+D. $(-2;5)$
+! Hệ số của $\vec i$ là hoành độ, của $\vec j$ là tung độ.
+? Cho $A(-1;3)$, $\overrightarrow{AB}=(4;-2)$. Tổng hoành độ và tung độ của $B$ bằng bao nhiêu?
+= 4
+! $B(3;1)$.
+% (-1+4)+(3-2)==4
+# 2. Các phép toán
+## Cộng, trừ, nhân với một số
+[nho]
+Với $\vec u=(x;y)$, $\vec v=(x';y')$: $\ \vec u\pm\vec v=(x\pm x';y\pm y')$, $\ k\vec u=(kx;ky)$
+$\vec v$ cùng phương $\vec u\ne\vec0\Leftrightarrow$ có $k$ để $x'=kx$, $y'=ky$
+$|\vec u|=\sqrt{x^2+y^2}$; $\ AB=\sqrt{(x_B-x_A)^2+(y_B-y_A)^2}$
+Trung điểm $AB$: $\left(\dfrac{x_A+x_B}2;\dfrac{y_A+y_B}2\right)$
+Trọng tâm $ABC$: $\left(\dfrac{x_A+x_B+x_C}3;\dfrac{y_A+y_B+y_C}3\right)$
+## Ví dụ 2. Tam giác trên hệ trục
+@hinh -2 6 -2 6 truc ; A 0 5 r ; B -1 -1 bl ; C 5 1 tr ; doan A B ; doan B C ; doan A C
+Cho $A(0;5)$, $B(-1;-1)$, $C(5;1)$. Chứng minh $A,B,C$ không thẳng hàng. Tính $BC$ và tọa độ trọng tâm $G$.
+[giai]
+Lời giải
+$\overrightarrow{AB}=(-1;-6)$, $\overrightarrow{AC}=(5;-4)$
+$\dfrac{-1}{5}\ne\dfrac{-6}{-4}$ nên hai vectơ không cùng phương, $A,B,C$ không thẳng hàng.
+$BC=\sqrt{6^2+2^2}=2\sqrt{10}$
+$G\left(\dfrac{0-1+5}{3};\dfrac{5-1+1}{3}\right)=\left(\dfrac43;\dfrac53\right)$
+## Luyện tập 2
+@bai canhan 150 Phép toán tọa độ
+? Cho $\vec a=(1;-2)$, $\vec b=(3;4)$. Tọa độ của $2\vec a+\vec b$ là
+*A. $(5;0)$
+B. $(4;2)$
+C. $(5;8)$
+D. $(7;6)$
+! $(2+3;-4+4)$.
+% (2*1+3,2*-2+4)==(5,0)
+? Cho $A(1;1)$, $B(4;5)$. Tính $AB$.
+= 5
+! $\sqrt{9+16}=5$.
+% hypot(3,4)==5
+? Tìm $m$ để $\vec u=(2;m)$ cùng phương với $\vec v=(-1;3)$.
+= -6
+! $\vec u=-2\vec v$.
+% -2*3==-6
+# Bài tập trọng tâm
+## Bài tập trọng tâm
+@bai canhan 240 Bài tập trọng tâm
+? Trung điểm của đoạn thẳng nối $A(2;-3)$ và $B(4;7)$ là
+A. $(6;4)$
+B. $(1;5)$
+*C. $(3;2)$
+D. $(2;10)$
+! $\left(\dfrac{2+4}2;\dfrac{-3+7}2\right)$.
+? Cho $A(1;0)$, $B(3;4)$, $C(4;6)$. Xét các khẳng định:
++ $\overrightarrow{AB}=(2;4)$
++ $\overrightarrow{AC}=(3;6)$
++ $A,B,C$ thẳng hàng
+- $AB=6$
+! $\overrightarrow{AC}=1{,}5\overrightarrow{AB}$; $AB=\sqrt{20}$.
+% 3/2==6/4 and abs(hypot(2,4)-sqrt(20))<1e-9
+? Tam giác $ABC$ có $A(1;2)$, $B(3;5)$ và trọng tâm $G(2;3)$. Tung độ của $C$ bằng bao nhiêu?
+= 2
+! $3\cdot3-2-5=2$.
+% 9-2-5==2
+? Điểm $M$ trên trục $Ox$ cách đều $A(1;3)$ và $B(4;2)$ có hoành độ bằng bao nhiêu (làm tròn đến hàng phần mười)?
+= 1,7 ~0.05
+! $(x-1)^2+9=(x-4)^2+4\Leftrightarrow6x=10$.
+% abs((10/6-1)**2+9-((10/6-4)**2+4))<1e-9
+# Vận dụng
+## Tàu tuần tra
+Trên bản đồ (đơn vị km), tàu ở $A(10;20)$ đi theo $\vec v=(12;-5)$ mỗi giờ. Sau 3 giờ tàu ở đâu? Vận tốc của tàu là bao nhiêu?
+[giai]
+Lời giải
+Vị trí $B$ thỏa mãn $\overrightarrow{AB}=3\vec v=(36;-15)$ nên $B(46;5)$.
+Vận tốc: $|\vec v|=\sqrt{12^2+5^2}=13$.
+Sau 3 giờ tàu ở $B(46;5)$, vận tốc 13 km/h.
+# Tổng kết
+## Ghi nhớ và dặn dò
+[nho]
+$\overrightarrow{AB}$: tọa độ $B$ trừ tọa độ $A$
+Hình bình hành $ABCD$: $\overrightarrow{AB}=\overrightarrow{DC}$
+Thẳng hàng: tọa độ hai vectơ tỉ lệ
+Độ dài, trung điểm, trọng tâm: công thức tọa độ
+[text]
+Về nhà: làm bài tập SGK; dùng bản đồ trên điện thoại chọn hai địa điểm, tính khoảng cách theo tọa độ lưới.
+=== 11
+# Khởi động
+## Kéo va li
+@hinh -1 7 -1 5 ; A 0 0.5 b ; B 3 3.5 t ; C 5 0.5 b ; vt A B do ; vt A C xanh ; chu 1 2.4 $\vec{F}$ do ; chu 3 0 $\vec{s}$ xanh ; chu 1.3 1 $\alpha$
+Kéo va li bằng lực $\vec F$ chếch lên góc $\alpha$, va li dịch chuyển theo $\vec s$.
+[hoi]
+Cùng một lực, kéo xiên nhiều hay kéo xiên ít thì có lợi hơn? Công của lực tính thế nào?
+> $A=|\vec F|\cdot|\vec s|\cdot\cos\alpha$.
+# 1. Góc và tích vô hướng
+## Định nghĩa
+[nho]
+Vẽ $\overrightarrow{OA}=\vec u$, $\overrightarrow{OB}=\vec v$: $(\vec u,\vec v)=\widehat{AOB}$, từ $0^\circ$ đến $180^\circ$
+$\vec u\cdot\vec v=|\vec u|\cdot|\vec v|\cdot\cos(\vec u,\vec v)$, là một số
+$\vec u\perp\vec v\Leftrightarrow\vec u\cdot\vec v=0$
+$\vec u^{\,2}=|\vec u|^2$
+[text]
+Muốn tìm góc giữa hai vectơ, đưa chúng về chung điểm đầu.
+## Ví dụ 1. Trong tam giác đều
+@hinh -1 7 -1 6 ; A 0 0 b ; B 6 0 b ; C 3 5.196 t ; H 3 0 b ; doan A B ; doan B C ; doan C A ; doan C H dut ; vuong H B C
+Tam giác đều $ABC$ cạnh 4, đường cao $CH$. Tính $\overrightarrow{AB}\cdot\overrightarrow{AC}$; $\ \overrightarrow{AB}\cdot\overrightarrow{BC}$; $\ \overrightarrow{CH}\cdot\overrightarrow{AB}$.
+[giai]
+Lời giải
+$\overrightarrow{AB}\cdot\overrightarrow{AC}=4\cdot4\cdot\cos60^\circ=8$
+Góc giữa $\overrightarrow{AB}$ và $\overrightarrow{BC}$ là $120^\circ$, không phải $60^\circ$.
+$\overrightarrow{AB}\cdot\overrightarrow{BC}=4\cdot4\cdot\cos120^\circ=-8$
+$CH\perp AB$ nên $\overrightarrow{CH}\cdot\overrightarrow{AB}=0$.
+## Luyện tập 1
+@bai nhom 120 Tính tích vô hướng
+? Cho $|\vec a|=3$, $|\vec b|=4$, góc giữa hai vectơ bằng $60^\circ$. Tính $\vec a\cdot\vec b$.
+= 6
+! $3\cdot4\cdot\dfrac12$.
+% 3*4/2==6
+? Hình vuông $ABCD$ cạnh 2. Tính $\overrightarrow{AB}\cdot\overrightarrow{AC}$.
+= 4
+! $2\cdot2\sqrt2\cdot\cos45^\circ=4$.
+% abs(2*2*sqrt(2)*cos(pi/4)-4)<1e-9
+? $\vec a\cdot\vec b<0$ khi góc giữa $\vec a$ và $\vec b$ (khác $\vec0$) là
+A. góc nhọn hoặc $0^\circ$
+B. góc vuông
+C. $0^\circ$
+*D. góc tù hoặc $180^\circ$
+! Khi đó côsin âm.
+# 2. Biểu thức tọa độ
+## Tính bằng tọa độ
+[nho]
+$\vec u=(x;y)$, $\vec v=(x';y')$: $\ \vec u\cdot\vec v=xx'+yy'$
+$\vec u\perp\vec v\Leftrightarrow xx'+yy'=0$
+$\cos(\vec u,\vec v)=\dfrac{xx'+yy'}{\sqrt{x^2+y^2}\cdot\sqrt{x'^2+y'^2}}$
+Tính chất: giao hoán, phân phối, $(k\vec u)\cdot\vec v=k(\vec u\cdot\vec v)$
+## Ví dụ 2. Tam giác vuông trên hệ trục
+@hinh -1 7 -1 6 truc ; A 1 1 bl ; B 5 3 r ; C -0.5 4 t ; doan A B ; doan A C ; doan B C ; vuong A B C
+Cho $A(1;1)$, $B(5;3)$, $C(-0{,}5;4)$. Chứng minh tam giác $ABC$ vuông tại $A$ và tính diện tích.
+[giai]
+Lời giải
+$\overrightarrow{AB}=(4;2)$, $\overrightarrow{AC}=(-1{,}5;3)$
+$\overrightarrow{AB}\cdot\overrightarrow{AC}=4\cdot(-1{,}5)+2\cdot3=0$ nên $AB\perp AC$.
+$AB=2\sqrt5$, $AC=\dfrac{3\sqrt5}2$
+$S=\dfrac12\cdot2\sqrt5\cdot\dfrac{3\sqrt5}2=7{,}5$
+## Luyện tập 2
+@bai canhan 120 Tích vô hướng theo tọa độ
+? Cho $\vec a=(2;-3)$, $\vec b=(4;1)$. Tính $\vec a\cdot\vec b$.
+= 5
+! $8-3=5$.
+% 2*4-3*1==5
+? Tìm $m$ để $\vec u=(m;2)$ vuông góc với $\vec v=(3;-6)$.
+= 4
+! $3m-12=0$.
+% 3*4-12==0
+? Góc giữa $\vec a=(1;0)$ và $\vec b=(1;1)$ bằng bao nhiêu độ?
+= 45
+! $\cos=\dfrac{1}{\sqrt2}$.
+% abs(degrees(atan2(1,1))-45)<1e-9
+# Bài tập trọng tâm
+## Bài tập trọng tâm
+@bai canhan 240 Bài tập trọng tâm
+? Khẳng định nào đúng với mọi $\vec a,\vec b$?
+A. $\vec a\cdot\vec b=|\vec a|\cdot|\vec b|$
+*B. $(\vec a+\vec b)^2=\vec a^{\,2}+2\vec a\cdot\vec b+\vec b^{\,2}$
+C. $\vec a\cdot\vec b$ là một vectơ
+D. $\vec a\cdot\vec b=0$ thì $\vec a=\vec0$ hoặc $\vec b=\vec0$
+! Câu D sai vì hai vectơ có thể vuông góc.
+? Tam giác $ABC$ vuông tại $A$, $AB=3$, $AC=4$. Xét các khẳng định:
++ $\overrightarrow{AB}\cdot\overrightarrow{AC}=0$
++ $\overrightarrow{BA}\cdot\overrightarrow{BC}=9$
+- $\overrightarrow{CA}\cdot\overrightarrow{CB}=20$
++ $\cos B=\dfrac35$
+! $\overrightarrow{CA}\cdot\overrightarrow{CB}=4\cdot5\cdot\dfrac45=16$.
+% 4*5*4/5==16 and 3*5*3/5==9
+? Cho $|\vec a|=2$, $|\vec b|=3$, $\vec a\cdot\vec b=-1$. Tính $(\vec a+\vec b)^2$.
+= 11
+! $4-2+9=11$.
+% 4-2+9==11
+? $A(0;2)$, $B(4;0)$. Điểm $M(m;0)$, $m<0$ thỏa mãn $AM\perp AB$. Tìm $m$.
+= -1
+! $\overrightarrow{AM}=(m;-2)$, $\overrightarrow{AB}=(4;-2)$: $4m+4=0$.
+% 4*-1+4==0
+# Vận dụng
+## Công của lực kéo
+Kéo va li 100 m trên mặt phẳng ngang bằng lực 50 N, tay kéo tạo với phương ngang góc $60^\circ$. Tính công của lực. Nếu góc chỉ còn $30^\circ$ thì công là bao nhiêu?
+[giai]
+Lời giải
+$A_1=50\cdot100\cdot\cos60^\circ=2500$ (J)
+$A_2=50\cdot100\cdot\cos30^\circ\approx4330$ (J)
+Cùng một lực, kéo càng gần phương ngang thì công có ích càng lớn.
+# Tổng kết
+## Ghi nhớ và dặn dò
+[nho]
+$\vec u\cdot\vec v=|\vec u||\vec v|\cos(\vec u,\vec v)=xx'+yy'$
+Vuông góc $\Leftrightarrow$ tích vô hướng bằng 0
+Tính góc, chứng minh vuông góc, tính công đều dùng tích vô hướng
+Nhớ đưa hai vectơ về chung điểm đầu trước khi xác định góc
+[text]
+Về nhà: làm bài tập SGK và bài tập cuối chương IV.

@@ -1,8 +1,11 @@
-// "Kho bài giảng mẫu": how a sample lesson is written down (book/c1…c9.txt), read into plain data.
+// "Kho bài giảng mẫu": how a sample lesson is written down (book/<grade>c<chapter>.txt), read into plain data.
 //   === 16              lesson 16 of the book
 //   # Khởi động         an activity          ## Ví dụ 1   a slide
 //   [text] [hoi] [nho] [giai]   words, a question to the class, what to remember, a worked solution
 //   @3d <model> {extras}  @do {graph}  @tron {unit circle}  @video id  @ggb id  @bang a | b ; c | d
+//   @hinh a plane figure, see figure.ts
+//   @bbt -oo | 1 | +oo ; y' : - 0 + ; y : +oo | -1 | +oo   bảng biến thiên (no last row: xét dấu;
+//        at "||" the two limits are written "+oo / -oo", an "x" is an interval without values)
 //   > a note for the teacher only
 //   @bai nhom|canhan <seconds> <title>   work on the phones; @dua: AI NHANH HƠN
 //     ? question   A. … *B. …  or  + true / - false  or  = 3,5 ~0.05  or  ~ (own words)
@@ -11,19 +14,23 @@ import { z } from "zod";
 import type { GameQuestion } from "../game";
 import { graphSchema, GRAPH_COLORS, type Graph } from "../graph";
 import { trigSchema, type Trig } from "../trig";
+import { MARKS, SIGNS, varTableSchema, type Mark, type Sign, type VarTable } from "../var-table";
+import { readFigure, type PlaneFigure } from "./figure";
 import { solidExtraSchema, type SolidExtra } from "@/lib/solids/extras";
 
 /** "lam" is never written down: the "take your phone" line of an exercise */
-export type BlockKind = "text" | "hoi" | "nho" | "giai" | "bang" | "lam";
+export type BlockKind = "text" | "hoi" | "nho" | "giai" | "bang" | "bbt" | "lam";
 export interface SampleBlock {
   kind: BlockKind;
   lines: string[];
   rows?: string[][];
+  vartable?: VarTable;
 }
 export type SampleMedia =
   | { kind: "3d"; id: string; solid?: SolidExtra }
   | { kind: "graph"; graph: Graph }
   | { kind: "trig"; trig: Trig }
+  | { kind: "hinh"; figure: PlaneFigure }
   | { kind: "video"; id: string }
   | { kind: "ggb"; id: string };
 export interface SampleGame {
@@ -80,6 +87,44 @@ function readGraph(json: string): Graph {
     })),
     ...(g.p ? { params: g.p } : {}),
   });
+}
+
+function readVarTable(text: string): VarTable {
+  const [head = "", ...rows] = text.split(" ; ").map((r) => r.trim());
+  const cells = (t: string) => t.split(" | ").map((c) => c.trim());
+  const xs = cells(head);
+  const out: VarTable = { xs, rows: [] };
+  for (const row of rows) {
+    const cut = row.indexOf(" : ");
+    const label = row.slice(0, cut);
+    const rest = row.slice(cut + 3).trim();
+    const tokens = rest.split(/\s+/);
+    const isSigns = tokens.every((t) => [...SIGNS, ...MARKS].includes(t as Sign) && t !== "");
+    if (isSigns && !rest.includes(" | ")) {
+      // sign, mark, sign, mark … ; a mark at either end only when it is written
+      const signs = tokens.filter((t) => t === "+" || t === "-" || t === "x") as Sign[];
+      const marks: Mark[] = [];
+      let open = false;
+      for (const t of tokens) {
+        const sign = t === "+" || t === "-" || t === "x";
+        if (sign && !open) marks.push("");
+        if (!sign) marks.push(t as Mark);
+        open = !sign;
+      }
+      if (!open) marks.push("");
+      if (signs.length !== xs.length - 1 || marks.length !== xs.length)
+        throw new Error(`bảng dấu lệch: ${row}`);
+      out.rows.push({ label, signs, marks });
+    } else {
+      const values = cells(rest).map((c) => {
+        const [v = "", side] = c.split(" / ");
+        return side === undefined ? { v } : { v, r: side };
+      });
+      if (values.length !== xs.length) throw new Error(`bảng biến thiên lệch: ${row}`);
+      out.fn = { label, values };
+    }
+  }
+  return varTableSchema.parse(out);
 }
 
 function closeQuestion(q: Draft, id: string): GameQuestion {
@@ -189,7 +234,11 @@ export function readSamples(text: string): SampleLesson[] {
             kind: "trig",
             trig: trigSchema.parse({ rad: true, snap: true, ...JSON.parse(rest) }),
           };
-        else if (what === "video") s.media = { kind: "video", id: rest };
+        else if (what === "hinh") s.media = { kind: "hinh", figure: readFigure(rest) };
+        else if (what === "bbt") {
+          s.blocks.push({ kind: "bbt", lines: [], vartable: readVarTable(rest) });
+          block = null;
+        } else if (what === "video") s.media = { kind: "video", id: rest };
         else if (what === "ggb") s.media = { kind: "ggb", id: rest };
         else if (what === "bang") {
           const rows = rest.split(" ; ").map((r) => ` ${r}`.split(" | ").map((c) => c.trim()));

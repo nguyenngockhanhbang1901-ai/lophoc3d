@@ -1,0 +1,487 @@
+=== 15
+# Khởi động
+## Giá cước xe ôm công nghệ
+Quãng đường không quá 2 km trả 12 nghìn đồng; mỗi km tiếp theo trả thêm 5 nghìn đồng.
+@bang Quãng đường (km) | 1 | 2 | 4 | 7 ; Số tiền (nghìn đồng) | 12 | 12 | ? | ?
+[hoi]
+Điền hai ô còn thiếu. Với mỗi quãng đường, có mấy số tiền phải trả?
+> 4 km: 22; 7 km: 37. Mỗi quãng đường chỉ có một số tiền.
+# 1. Khái niệm hàm số
+## Mỗi x đúng một y
+[nho]
+Nếu mỗi giá trị $x\in D$ có đúng một giá trị $y$ tương ứng thì $y$ là hàm số của $x$, viết $y=f(x)$
+$D$ là tập xác định; $T=\{f(x)\mid x\in D\}$ là tập giá trị
+Cho bằng công thức mà không nói gì thêm: $D$ gồm mọi $x$ để $f(x)$ có nghĩa
+[text]
+$\dfrac{1}{A}$ cần $A\ne0$; $\ \sqrt A$ cần $A\ge0$; $\ \dfrac{1}{\sqrt A}$ cần $A>0$.
+## Ví dụ 1. Tìm tập xác định
+Tìm tập xác định của: a) $y=\dfrac{x+1}{x-3}$;
+b) $y=\sqrt{2x-6}+\dfrac{1}{x-5}$.
+[giai]
+Lời giải
+a) Điều kiện $x-3\ne0\Leftrightarrow x\ne3$. Vậy $D=\mathbb R\setminus\{3\}$.
+b) Điều kiện $2x-6\ge0$ và $x-5\ne0$, tức $x\ge3$ và $x\ne5$.
+Vậy $D=[3;+\infty)\setminus\{5\}$.
+## Luyện tập 1
+@bai nhom 120 Tập xác định
+? Tập xác định của $y=\sqrt{4-x}$ là
+A. $(-\infty;4)$
+*B. $(-\infty;4]$
+C. $[4;+\infty)$
+D. $\mathbb R\setminus\{4\}$
+! $4-x\ge0\Leftrightarrow x\le4$.
+? Hàm số $y=\dfrac{1}{x^2-9}$ không xác định tại bao nhiêu giá trị của $x$?
+= 2
+! $x=\pm3$.
+? Cho $f(x)=2x^2-1$. Tính $f(-3)$.
+= 17
+! $2\cdot9-1$.
+% 2*9-1==17
+# 2. Đồ thị của hàm số
+## Hình ảnh của hàm số
+@do {"x":[-3,5],"y":[-5,5],"f":["x^2-2*x-3"],"legend":false}
+[nho]
+Đồ thị của $y=f(x)$ là tập hợp các điểm $M(x;f(x))$ với $x\in D$
+Điểm $(x_0;y_0)$ thuộc đồ thị khi $y_0=f(x_0)$
+[hoi]
+Từ đồ thị của $f(x)=x^2-2x-3$, đọc $f(0)$, $f(1)$ và các $x$ để $f(x)=0$.
+Một đường thẳng đứng cắt đồ thị nhiều nhất tại mấy điểm?
+> $f(0)=-3$, $f(1)=-4$, $x=-1$ và $x=3$. Nhiều nhất một điểm.
+## Luyện tập 2
+@do {"x":[-3,5],"y":[-3,5],"f":["abs(x-1)-1"],"legend":false}
+@bai nhom 90 Đọc đồ thị
+? Đồ thị ở hình bên cắt trục hoành tại hai điểm có hoành độ là
+A. $-1$ và $1$
+B. $1$ và $2$
+C. $-1$ và $0$
+*D. $0$ và $2$
+! Đồ thị đi qua $(0;0)$ và $(2;0)$.
+? Giá trị nhỏ nhất của hàm số trên hình là bao nhiêu?
+= -1
+! Điểm thấp nhất là $(1;-1)$.
+# 3. Đồng biến, nghịch biến
+## Đi lên, đi xuống
+@do {"x":[-4,4],"y":[-3,5],"f":["x^3/3-x+1"],"legend":false}
+[nho]
+Đồng biến trên $(a;b)$: $x_1<x_2$ thì $f(x_1)<f(x_2)$; đồ thị đi lên từ trái sang phải
+Nghịch biến trên $(a;b)$: $x_1<x_2$ thì $f(x_1)>f(x_2)$; đồ thị đi xuống từ trái sang phải
+[hoi]
+Trên khoảng $(-1;1)$, hàm số trên hình đồng biến hay nghịch biến?
+## Ví dụ 2. Dùng định nghĩa
+Chứng minh $f(x)=3x-5$ đồng biến trên $\mathbb R$ và $g(x)=\dfrac2x$ nghịch biến trên $(0;+\infty)$.
+[giai]
+Lời giải
+Với $x_1<x_2$: $f(x_1)-f(x_2)=3(x_1-x_2)<0$ nên $f(x_1)<f(x_2)$.
+Với $0<x_1<x_2$: $g(x_1)-g(x_2)=\dfrac{2(x_2-x_1)}{x_1x_2}>0$ nên $g(x_1)>g(x_2)$.
+Vậy $f$ đồng biến trên $\mathbb R$, $g$ nghịch biến trên $(0;+\infty)$.
+## Luyện tập 3
+@bai canhan 90 Đồng biến, nghịch biến
+? Hàm số nào nghịch biến trên $\mathbb R$?
+A. $y=x-2$
+B. $y=x^2$
+*C. $y=4-3x$
+D. $y=5$
+! Hệ số của $x$ âm.
+? $f$ đồng biến trên $\mathbb R$. So sánh nào đúng?
+A. $f(1)>f(2)$
+*B. $f(-3)<f(0)$
+C. $f(5)=f(4)$
+D. $f(0)<f(-1)$
+! $-3<0$ nên $f(-3)<f(0)$.
+# Bài tập trọng tâm
+## Bài tập trọng tâm
+@bai canhan 240 Bài tập trọng tâm
+? Tập xác định của $y=\dfrac{1}{\sqrt{x-2}}$ là
+A. $[2;+\infty)$
+B. $\mathbb R\setminus\{2\}$
+C. $(-\infty;2)$
+*D. $(2;+\infty)$
+! Cần $x-2>0$.
+? Cho $f(x)=\begin{cases}x+2&\text{khi }x<0\\x^2-1&\text{khi }x\ge0\end{cases}$. Xét các khẳng định:
++ $f(-1)=1$
+- $f(0)=2$
++ $f(3)=8$
++ Tập xác định là $\mathbb R$
+! $x=0$ thuộc nhánh thứ hai: $f(0)=-1$.
+% -1+2==1 and 0-1==-1 and 9-1==8
+? Điểm $A(2;m)$ thuộc đồ thị $y=x^3-3x$. Tìm $m$.
+= 2
+! $8-6$.
+% 8-6==2
+? Đi xe 12 km trong tình huống mở đầu (2 km đầu 12 nghìn đồng, sau đó 5 nghìn đồng mỗi km) hết bao nhiêu nghìn đồng?
+= 62
+! $12+10\cdot5$.
+% 12+10*5==62
+# Vận dụng
+## Tiền điện theo bậc
+Bảng giá giả định: 50 kWh đầu giá 2 nghìn đồng/kWh, từ kWh thứ 51 giá 2,5 nghìn đồng/kWh. Viết hàm số tính tiền $T(x)$ theo $x$ kWh. Trả 175 nghìn đồng thì dùng bao nhiêu kWh?
+[giai]
+Lời giải
+Khi $0\le x\le50$: $T(x)=2x$.
+Khi $x>50$: $T(x)=100+2{,}5(x-50)=2{,}5x-25$.
+$175>100$ nên $x>50$: $2{,}5x-25=175\Leftrightarrow x=80$.
+Đã dùng 80 kWh.
+> Có thể thay bằng bảng giá điện thật đang áp dụng.
+# Tổng kết
+## Ghi nhớ và dặn dò
+[nho]
+Hàm số: mỗi $x\in D$ cho đúng một $y$
+Tập xác định: mẫu khác 0, biểu thức trong căn bậc hai không âm
+Đồng biến: đồ thị đi lên; nghịch biến: đồ thị đi xuống
+[text]
+Về nhà: làm bài tập SGK; mang hóa đơn điện của gia đình để kiểm tra cách tính tiền.
+=== 16
+# Khởi động
+## Đường đi của quả bóng
+@do {"x":[-1,11],"y":[-2,8],"f":[{"expr":"-0.2*x^2+2*x","from":0,"to":10}],"legend":false}
+Quả bóng được sút từ gốc tọa độ, độ cao $y=-0{,}2x^2+2x$ (mét), $x$ là khoảng cách theo phương ngang.
+[hoi]
+Bóng lên cao nhất bao nhiêu mét? Rơi xuống đất cách chỗ sút bao xa?
+Đường đi của bóng có trục đối xứng không?
+> Cao nhất 5 m khi $x=5$; rơi cách 10 m.
+# 1. Hàm số bậc hai và parabol
+## Kéo để hiểu hệ số
+@do {"x":[-6,6],"y":[-6,6],"f":["a*x^2+b*x+c"],"p":[{"name":"a","min":-2,"max":2,"value":1},{"name":"b","min":-4,"max":4,"value":-2},{"name":"c","min":-4,"max":4,"value":-3}],"legend":false}
+[nho]
+$y=ax^2+bx+c$ $(a\ne0)$, đồ thị là parabol
+Đỉnh $I\left(-\dfrac{b}{2a};-\dfrac{\Delta}{4a}\right)$, trục đối xứng $x=-\dfrac{b}{2a}$
+$a>0$: bề lõm quay lên. $a<0$: bề lõm quay xuống
+Cắt $Oy$ tại $(0;c)$
+## Ví dụ 1. Vẽ parabol
+@do {"x":[-3,5],"y":[-5,5],"f":["x^2-2*x-3"],"legend":false}
+Vẽ đồ thị $y=x^2-2x-3$.
+[giai]
+Lời giải
+Đỉnh: $x_I=1$, $y_I=1-2-3=-4$. Vậy $I(1;-4)$.
+Trục đối xứng $x=1$.
+Cắt $Oy$ tại $(0;-3)$; điểm đối xứng qua trục là $(2;-3)$.
+Cắt $Ox$ tại $(-1;0)$ và $(3;0)$.
+$a=1>0$ nên bề lõm quay lên.
+## Luyện tập 1
+@bai nhom 120 Đỉnh và trục đối xứng
+? Đỉnh của parabol $y=x^2-4x+1$ là
+A. $(4;1)$
+*B. $(2;-3)$
+C. $(-2;13)$
+D. $(2;3)$
+! $x_I=2$, $y_I=4-8+1=-3$.
+% 4-8+1==-3
+? Parabol $y=-2x^2+8x-3$ có trục đối xứng $x=m$. Tìm $m$.
+= 2
+! $-\dfrac{8}{-4}=2$.
+% -8/(2*-2)==2
+? Parabol $y=ax^2+bx+c$ có bề lõm quay xuống và cắt $Oy$ ở phía trên $O$. Khẳng định nào đúng?
+A. $a>0,c>0$
+B. $a>0,c<0$
+*C. $a<0,c>0$
+D. $a<0,c<0$
+! Bề lõm cho dấu của $a$, giao với $Oy$ cho $c$.
+# 2. Sự biến thiên, giá trị lớn nhất, nhỏ nhất
+## Từ đỉnh nhìn sang hai bên
+@bang  | $a>0$ | $a<0$ ; Bên trái đỉnh | nghịch biến | đồng biến ; Bên phải đỉnh | đồng biến | nghịch biến ; Tại đỉnh | giá trị nhỏ nhất | giá trị lớn nhất
+[nho]
+Giá trị lớn nhất hoặc nhỏ nhất bằng $-\dfrac{\Delta}{4a}$, đạt tại $x=-\dfrac{b}{2a}$
+## Ví dụ 2. Tìm hàm số bậc hai
+Tìm parabol $y=ax^2+bx+c$ có đỉnh $I(2;5)$ và đi qua $A(0;1)$. Nêu khoảng đồng biến và giá trị lớn nhất.
+[giai]
+Lời giải
+Đỉnh $I(2;5)$ nên $y=a(x-2)^2+5$.
+Qua $A(0;1)$: $4a+5=1\Leftrightarrow a=-1$.
+Vậy $y=-(x-2)^2+5=-x^2+4x+1$.
+Hàm số đồng biến trên $(-\infty;2)$, giá trị lớn nhất bằng 5 tại $x=2$.
+## Luyện tập 2
+@bai canhan 120 Biến thiên và giá trị lớn nhất
+? Hàm số $y=x^2+6x-1$ đồng biến trên khoảng nào?
+A. $(-\infty;-3)$
+B. $(-\infty;3)$
+C. $(3;+\infty)$ và không đồng biến ở đâu khác
+*D. $(-3;+\infty)$
+! $x_I=-3$, $a>0$.
+? Giá trị nhỏ nhất của $y=2x^2-4x+7$ bằng bao nhiêu?
+= 5
+! Tại $x=1$: $2-4+7=5$.
+% 2-4+7==5
+# Bài tập trọng tâm
+## Bài tập trọng tâm
+@bai canhan 240 Bài tập trọng tâm
+@do {"x":[-3,5],"y":[-3,7],"f":["-x^2+2*x+3"],"legend":false}
+? Đồ thị ở hình bên là của hàm số nào?
+A. $y=x^2-2x+3$
+*B. $y=-x^2+2x+3$
+C. $y=-x^2-2x+3$
+D. $y=-x^2+2x-3$
+! Bề lõm quay xuống, cắt $Oy$ tại 3, đỉnh $(1;4)$.
+% -1+2+3==4
+? Với hàm số trên hình, xét các khẳng định:
++ Đỉnh là $(1;4)$
++ Đồng biến trên $(-\infty;1)$
+- Giá trị nhỏ nhất bằng 4
++ $y>0$ khi $-1<x<3$
+! 4 là giá trị lớn nhất.
+? Parabol $y=x^2+bx+4$ có trục đối xứng $x=3$. Tìm $b$.
+= -6
+! $-\dfrac b2=3$.
+% -(-6)/2==3
+? Có bao nhiêu giao điểm của parabol $y=x^2-4x+4$ với trục hoành?
+= 1
+! $(x-2)^2=0$ có một nghiệm.
+# Vận dụng
+## Cổng trường hình parabol
+@do {"x":[-5,5],"y":[-1,7],"f":[{"expr":"5-0.3125*x^2","from":-4,"to":4}],"legend":false}
+Cổng hình parabol rộng 8 m ở chân, cao 5 m. Xe tải rộng 2,4 m, cao 4,4 m đi chính giữa có qua được không?
+[giai]
+Lời giải
+Đặt gốc ở giữa chân cổng: $y=ax^2+5$, qua $(4;0)$ nên $a=-\dfrac{5}{16}$.
+Mép xe cách trục $1{,}2$ m.
+$y(1{,}2)=5-\dfrac5{16}\cdot1{,}44=4{,}55$ (m)
+$4{,}55>4{,}4$ nên xe qua được, nhưng chỉ dư 15 cm.
+# Tổng kết
+## Ghi nhớ và dặn dò
+[nho]
+Đỉnh $\left(-\dfrac{b}{2a};-\dfrac{\Delta}{4a}\right)$; tung độ đỉnh tính nhanh bằng cách thay $x_I$ vào
+Dấu của $a$ quyết định bề lõm và chiều biến thiên
+Biết đỉnh: viết $y=a(x-x_I)^2+y_I$
+[text]
+Về nhà: làm bài tập SGK; tìm một hình parabol ngoài đời, đo và viết phương trình.
+=== 17
+# Khởi động
+## Bán vé lãi hay lỗ?
+@do {"x":[0,70],"y":[-300,500],"f":["-x^2+60*x-500"],"legend":false}
+Giá vé $x$ (nghìn đồng) thì lợi nhuận một buổi diễn là $f(x)=-x^2+60x-500$ (nghìn đồng).
+[hoi]
+Nhìn đồ thị: với giá vé nào thì có lãi, giá nào thì lỗ?
+> Lãi khi $10<x<50$. Phải biết khi nào $f(x)$ dương.
+# 1. Dấu của tam thức bậc hai
+## Đồ thị nằm trên hay dưới trục hoành?
+@do {"x":[-6,6],"y":[-6,6],"f":["a*x^2+b*x+c"],"p":[{"name":"a","min":-2,"max":2,"value":1},{"name":"b","min":-4,"max":4,"value":-1},{"name":"c","min":-4,"max":4,"value":-2}],"legend":false}
+[nho]
+$f(x)=ax^2+bx+c$ $(a\ne0)$, $\Delta=b^2-4ac$
+$\Delta<0$: $f(x)$ cùng dấu với $a$ với mọi $x$
+$\Delta=0$: cùng dấu với $a$ với mọi $x\ne-\dfrac{b}{2a}$
+$\Delta>0$: ngoài hai nghiệm cùng dấu $a$, giữa hai nghiệm trái dấu $a$
+[text]
+Dễ nhớ: “trong trái, ngoài cùng”.
+## Ví dụ 1. Lập bảng xét dấu
+Xét dấu $f(x)=x^2-5x+4$ và $g(x)=-2x^2+3x-5$.
+@bbt -oo | 1 | 4 | +oo ; f(x) : + 0 - 0 +
+[giai]
+Lời giải
+$f(x)$ có hai nghiệm 1 và 4, $a=1>0$.
+$f(x)>0$ trên $(-\infty;1)$ và $(4;+\infty)$; $f(x)<0$ trên $(1;4)$.
+$g(x)$ có $\Delta=9-40=-31<0$, $a=-2<0$ nên $g(x)<0$ với mọi $x$.
+## Luyện tập 1
+@bai nhom 120 Xét dấu tam thức
+? $f(x)=-x^2+4x-3$ dương khi nào?
+A. $x<1$ hoặc $x>3$
+B. $x\ne2$
+*C. $1<x<3$
+D. Với mọi $x$
+! Nghiệm 1 và 3, $a<0$: trong khoảng hai nghiệm trái dấu $a$.
+% -4+8-3>0 and -0-3<0
+? Tam thức nào luôn dương với mọi $x$?
+A. $x^2-4x+4$
+*B. $x^2+x+1$
+C. $-x^2-1$
+D. $x^2-3$
+! $\Delta=1-4=-3<0$, $a>0$. Câu A bằng 0 tại $x=2$.
+% 1-4<0
+# 2. Bất phương trình bậc hai
+## Ba bước
+[nho]
+Bước 1: Đưa về dạng $f(x)>0$ (hoặc $\ge$, $<$, $\le$) với $f(x)$ là tam thức
+Bước 2: Tìm nghiệm, xét dấu $f(x)$
+Bước 3: Chọn khoảng có dấu cần tìm; có dấu “bằng” thì lấy cả nghiệm
+## Ví dụ 2. Giải bất phương trình
+Giải: a) $x^2-x-6\le0$; b) $2x^2+3>5x$.
+[giai]
+Lời giải
+a) Nghiệm $-2$ và $3$, $a>0$. Vế trái không dương khi $-2\le x\le3$.
+Tập nghiệm $S=[-2;3]$.
+b) $2x^2-5x+3>0$ có nghiệm 1 và $\dfrac32$, $a>0$.
+Tập nghiệm $S=(-\infty;1)\cup\left(\dfrac32;+\infty\right)$.
+## Luyện tập 2
+@bai canhan 120 Giải bất phương trình bậc hai
+? Tập nghiệm của $x^2-9<0$ là
+*A. $(-3;3)$
+B. $(-\infty;3)$
+C. $(-\infty;-3)\cup(3;+\infty)$
+D. $[-3;3]$
+! Giữa hai nghiệm $\pm3$, không lấy đầu mút.
+? Bất phương trình $x^2-7x+10\le0$ có bao nhiêu nghiệm nguyên?
+= 4
+! $2\le x\le5$.
+% len([x for x in range(-20,20) if x*x-7*x+10<=0])==4
+# 3. Điều kiện đúng với mọi x
+## Ví dụ 3. Tìm tham số
+Tìm $m$ để $x^2-2mx+m+6>0$ với mọi $x\in\mathbb R$.
+[giai]
+Lời giải
+$a=1>0$ nên cần $\Delta'<0$.
+$\Delta'=m^2-(m+6)=m^2-m-6$
+$m^2-m-6<0\Leftrightarrow-2<m<3$
+Vậy $-2<m<3$.
+> Hỏi thêm: nếu hệ số của $x^2$ là $m$ thì phải xét riêng $m=0$.
+## Luyện tập 3
+@bai nhom 120 Tham số
+? $f(x)=ax^2+bx+c$ $(a\ne0)$ luôn âm khi và chỉ khi
+A. $a<0$ và $\Delta>0$
+B. $a>0$ và $\Delta<0$
+*C. $a<0$ và $\Delta<0$
+D. $a<0$ và $\Delta\le0$
+! Đồ thị nằm hẳn dưới trục hoành.
+? Có bao nhiêu số nguyên $m$ để $x^2+mx+4>0$ với mọi $x$?
+= 7
+! $m^2-16<0\Leftrightarrow-4<m<4$.
+% len([m for m in range(-9,9) if m*m-16<0])==7
+# Bài tập trọng tâm
+## Bài tập trọng tâm
+@bai canhan 240 Bài tập trọng tâm
+? Tập xác định của $y=\sqrt{x^2-4x}$ là
+A. $[0;4]$
+*B. $(-\infty;0]\cup[4;+\infty)$
+C. $[4;+\infty)$
+D. $(0;4)$
+! $x^2-4x\ge0$: ngoài hai nghiệm 0 và 4.
+? Cho $f(x)=2x^2-3x-2$. Xét các khẳng định:
++ $f(x)$ có hai nghiệm $-\dfrac12$ và $2$
+- $f(x)>0$ khi $-\dfrac12<x<2$
++ $f(1)<0$
++ $f(x)\le0$ có đúng 3 nghiệm nguyên
+! Giữa hai nghiệm $f(x)<0$; nghiệm nguyên: 0; 1; 2.
+% len([x for x in range(-9,9) if 2*x*x-3*x-2<=0])==3 and 2-3-2<0
+? Phương trình $x^2-2x+m=0$ có hai nghiệm phân biệt khi $m<k$. Tìm $k$.
+= 1
+! $\Delta'=1-m>0$.
+? Số nguyên lớn nhất thỏa mãn $x^2-3x-10<0$ là bao nhiêu?
+= 4
+! $-2<x<5$.
+% max(x for x in range(-9,20) if x*x-3*x-10<0)==4
+# Vận dụng
+## Giá vé để có lãi
+Lợi nhuận $f(x)=-x^2+60x-500$ (nghìn đồng) với giá vé $x$ nghìn đồng. a) Tìm giá vé để có lãi. b) Muốn lãi ít nhất 300 nghìn đồng thì giá vé trong khoảng nào?
+[giai]
+Lời giải
+a) $f(x)>0$: nghiệm 10 và 50, $a<0$ nên $10<x<50$.
+b) $-x^2+60x-500\ge300\Leftrightarrow x^2-60x+800\le0$
+Nghiệm 20 và 40 nên $20\le x\le40$.
+Giá vé từ 20 đến 40 nghìn đồng.
+# Tổng kết
+## Ghi nhớ và dặn dò
+[nho]
+“Trong trái, ngoài cùng” khi $\Delta>0$
+$\Delta<0$: một dấu duy nhất, theo $a$
+Bất phương trình: chuyển về một vế, tìm nghiệm, xét dấu, chọn khoảng
+Với mọi $x$: xét $a$ và $\Delta$
+[text]
+Về nhà: làm bài tập SGK.
+=== 18
+# Khởi động
+## Một bước đi nguy hiểm
+Bạn An giải $\sqrt{x+2}=x$: bình phương hai vế được $x+2=x^2$, suy ra $x=2$ hoặc $x=-1$.
+[hoi]
+Thử lại hai giá trị vào phương trình ban đầu. Có gì sai? Sai ở bước nào?
+> $x=-1$: $\sqrt1=1\ne-1$. Bình phương có thể sinh thêm nghiệm.
+# 1. Dạng căn bằng căn
+## Bình phương rồi thử lại
+[nho]
+Dạng $\sqrt{ax^2+bx+c}=\sqrt{dx^2+ex+f}$
+Bước 1: Bình phương hai vế, giải phương trình nhận được
+Bước 2: Thử lại từng giá trị vào phương trình ban đầu
+Bước 3: Kết luận nghiệm
+## Ví dụ 1. Hai căn bằng nhau
+Giải $\sqrt{2x^2-5x+1}=\sqrt{x^2-3x+4}$.
+[giai]
+Lời giải
+Bình phương hai vế: $2x^2-5x+1=x^2-3x+4$
+$\Leftrightarrow x^2-2x-3=0$
+$\Leftrightarrow x=-1$ hoặc $x=3$
+Thử lại: $x=-1$ được $\sqrt8=\sqrt8$; $x=3$ được $\sqrt4=\sqrt4$.
+Vậy $S=\{-1;3\}$.
+## Luyện tập 1
+@bai nhom 120 Hai căn bằng nhau
+? Phương trình $\sqrt{x^2-3x}=\sqrt{2x-6}$ có nghiệm là
+A. $x=2$ và $x=3$
+B. $x=2$
+*C. $x=3$
+D. Vô nghiệm
+! $x^2-5x+6=0$ cho 2 và 3; $x=2$ làm biểu thức trong căn âm.
+% 2*2-6<0 and 9-9==0
+? Tổng các nghiệm của $\sqrt{x^2+2x+3}=\sqrt{2x^2-x+3}$ bằng bao nhiêu?
+= 3
+! $x^2-3x=0$ có nghiệm 0 và 3, đều thỏa mãn.
+% 9+6+3==18-3+3
+# 2. Dạng căn bằng nhị thức
+## Vế phải không được âm
+[nho]
+Dạng $\sqrt{ax^2+bx+c}=dx+e$
+Bình phương: $ax^2+bx+c=(dx+e)^2$, giải rồi thử lại
+Hoặc đặt điều kiện $dx+e\ge0$ trước khi bình phương
+## Nhìn bằng đồ thị
+@do {"x":[-3,5],"y":[-3,5],"f":[{"expr":"sqrt(x+2)","from":-2},"x"]}
+Trở lại $\sqrt{x+2}=x$: vẽ $y=\sqrt{x+2}$ và $y=x$.
+[hoi]
+Hai đồ thị cắt nhau tại mấy điểm? Vì sao $x=-1$ không là nghiệm?
+> Chỉ cắt tại $x=2$. Tại $x=-1$ đường thẳng nằm dưới trục hoành, còn căn luôn không âm.
+## Ví dụ 2. Loại nghiệm
+Giải $\sqrt{x^2+3x-1}=2x-1$.
+[giai]
+Lời giải
+Bình phương: $x^2+3x-1=4x^2-4x+1$
+$\Leftrightarrow3x^2-7x+2=0$
+$\Leftrightarrow x=2$ hoặc $x=\dfrac13$
+$x=2$: vế trái $\sqrt9=3$, vế phải 3, thỏa mãn.
+$x=\dfrac13$: vế phải $-\dfrac13<0$, loại.
+Vậy $S=\{2\}$.
+## Luyện tập 2
+@bai canhan 120 Căn bằng nhị thức
+? Phương trình $\sqrt{2x+3}=x$ có nghiệm bằng bao nhiêu?
+= 3
+! $x^2-2x-3=0$ cho 3 và $-1$; loại $-1$.
+% sqrt(9)==3
+? Phương trình $\sqrt{x^2+1}=x-5$ có bao nhiêu nghiệm?
+= 0
+! Bình phương được $10x=24$, $x=2{,}4$, khi đó $x-5<0$, loại.
+% 2.4-5<0
+# Bài tập trọng tâm
+## Bài tập trọng tâm
+@bai canhan 240 Bài tập trọng tâm
+? Bình phương hai vế của $\sqrt{x^2-2x}=x-3$ được phương trình nào?
+A. $x^2-2x=x^2-9$
+*B. $x^2-2x=x^2-6x+9$
+C. $x^2-2x=x-3$
+D. $x^2-2x=x^2+9$
+! $(x-3)^2=x^2-6x+9$.
+? Cho phương trình $\sqrt{3x^2-9x+1}=x-2$. Xét các khẳng định:
++ Bình phương hai vế được $2x^2-5x-3=0$
++ $x=3$ là nghiệm
+- $x=-\dfrac12$ là nghiệm
++ Phương trình có đúng một nghiệm
+! $x=-\dfrac12$ làm vế phải âm.
+% 27-27+1==1 and 3*.25+4.5+1==(-2.5)**2
+? Nghiệm lớn nhất của $\sqrt{x^2-5x+7}=\sqrt{3-x}$ là bao nhiêu?
+= 2
+! $x^2-4x+4=0\Leftrightarrow x=2$, thử lại đúng.
+% 4-10+7==3-2
+? Phương trình $\sqrt{4-3x}=2-x$ có bao nhiêu nghiệm?
+= 2
+! $x^2-x=0$: $x=0$ ($2=2$), $x=1$ ($1=1$).
+% sqrt(4)==2 and sqrt(1)==1
+# Vận dụng
+## Kéo dây điện qua kênh
+@hinh -1 7 -1 5 ; A 0 3 l ; H 0 0 b ; M 2.5 0 b ; B 6 0 b ; doan H B ; doan A H ; doan A M do ; vuong H A M
+Trạm điện $A$ cách bờ kênh $AH=300$ m, nhà $B$ trên bờ kênh cách $H$ 900 m. Dây đi thẳng từ $A$ đến cột $M$ trên bờ rồi dọc bờ đến $B$. Biết $AM=MB$. Tính $HM$.
+[giai]
+Lời giải
+Đặt $HM=x$ (trăm mét), $0<x<9$. Ta có $AM=\sqrt{x^2+9}$, $MB=9-x$.
+$\sqrt{x^2+9}=9-x$
+Bình phương: $x^2+9=81-18x+x^2\Leftrightarrow x=4$
+Thử lại: $\sqrt{25}=5=9-4$, đúng.
+Vậy $HM=400$ m.
+# Tổng kết
+## Ghi nhớ và dặn dò
+[nho]
+Bình phương hai vế chỉ cho phương trình hệ quả
+Bắt buộc thử lại (hoặc đặt đủ điều kiện từ đầu)
+Căn bậc hai không bao giờ âm
+[text]
+Về nhà: làm bài tập SGK và bài tập cuối chương VI.

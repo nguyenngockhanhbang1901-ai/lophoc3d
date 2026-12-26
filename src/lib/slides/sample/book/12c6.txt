@@ -1,0 +1,223 @@
+=== 18
+# Khởi động
+## Có thêm thông tin thì xác suất đổi
+Gieo một xúc xắc, giấu kết quả. Xác suất ra mặt 6 là bao nhiêu?
+[hoi]
+Bạn được cho biết: “Số chấm là số chẵn”. Bây giờ xác suất ra mặt 6 là bao nhiêu?
+Còn nếu được cho biết: “Số chấm là số lẻ”?
+> $\dfrac16$; $\dfrac13$; 0.
+# 1. Xác suất có điều kiện
+## Thu hẹp không gian mẫu
+[nho]
+$P(A\mid B)$: xác suất của $A$ với điều kiện $B$ đã xảy ra, $P(B)>0$
+$P(A\mid B)=\dfrac{P(AB)}{P(B)}$
+Khi các kết quả đồng khả năng: $P(A\mid B)=\dfrac{n(AB)}{n(B)}$
+$A,B$ độc lập thì $P(A\mid B)=P(A)$
+$P(\overline A\mid B)=1-P(A\mid B)$
+## Ví dụ 1. Bảng khảo sát
+@bang Số học sinh | Đeo kính | Không đeo kính | Tổng ; Nam | 12 | 18 | 30 ; Nữ | 15 | 15 | 30 ; Tổng | 27 | 33 | 60
+Chọn ngẫu nhiên một học sinh. $A$: “Đeo kính”, $B$: “Là nữ”. Tính $P(A\mid B)$ và $P(B\mid A)$.
+[giai]
+Lời giải
+$P(A\mid B)=\dfrac{n(AB)}{n(B)}=\dfrac{15}{30}=0{,}5$
+Trong số học sinh nữ, một nửa đeo kính.
+$P(B\mid A)=\dfrac{n(AB)}{n(A)}=\dfrac{15}{27}=\dfrac59$
+Hai xác suất này trả lời hai câu hỏi khác nhau.
+## Luyện tập 1
+@bai nhom 120 Xác suất có điều kiện
+? Gieo hai xúc xắc. Biết tổng số chấm bằng 8. Xác suất có một con xuất hiện mặt 6 là
+A. $\dfrac{2}{36}$
+B. $\dfrac{11}{36}$
+C. $\dfrac15$
+*D. $\dfrac25$
+! Tổng 8 có 5 kết quả, trong đó $(2;6)$, $(6;2)$.
+% F(len([1 for i in range(1,7) for j in range(1,7) if i+j==8 and 6 in (i,j)]),5)==F(2,5)
+? Cho $P(AB)=0{,}12$, $P(B)=0{,}4$. Tính $P(A\mid B)$.
+= 0,3
+! $\dfrac{0{,}12}{0{,}4}$.
+% abs(.12/.4-.3)<1e-9
+? Cho $P(A\mid B)=0{,}65$. Tính $P(\overline A\mid B)$.
+= 0,35
+! $1-0{,}65$.
+# 2. Công thức nhân xác suất
+## Nhân dọc theo nhánh
+@hinh 0 9 0 7 ; O 0.5 3.5 - ; A 3.4 5.4 - ; B 3.4 1.6 - ; C 6.4 6.4 - ; D 6.4 4.4 - ; E 6.4 2.6 - ; F 6.4 0.6 - ; doan O A xanh ; doan O B do ; doan A C xanh ; doan A D xanh ; doan B E do ; doan B F do ; chu 3.4 6 $B$ xanh ; chu 3.4 1 $\overline{B}$ do ; chu 7 6.4 $A$ ; chu 7 4.4 $\overline{A}$ ; chu 7 2.6 $A$ ; chu 7 0.6 $\overline{A}$ ; chu 1.4 5 $P(B)$ xanh ; chu 4.4 6.5 $P(A\mid{B})$ xanh
+[nho]
+$P(AB)=P(B)\cdot P(A\mid B)$
+$P(AB)=P(A)\cdot P(B\mid A)$
+[text]
+Trên sơ đồ hình cây: xác suất của một đường đi bằng tích các xác suất dọc theo nhánh.
+## Ví dụ 2. Rút thẻ không hoàn lại
+Hộp có 6 thẻ xanh, 4 thẻ đỏ. Rút lần lượt hai thẻ, không trả lại. Tính xác suất: a) cả hai thẻ xanh; b) lần đầu xanh, lần sau đỏ.
+[giai]
+Lời giải
+$B$: “Lần 1 xanh”, $P(B)=\dfrac6{10}$.
+a) Sau khi rút một thẻ xanh còn 5 xanh, 4 đỏ: $P(A\mid B)=\dfrac59$.
+$P(AB)=\dfrac6{10}\cdot\dfrac59=\dfrac13$
+b) $P(\overline A\mid B)=\dfrac49$ nên xác suất là $\dfrac6{10}\cdot\dfrac49=\dfrac4{15}$.
+## Luyện tập 2
+@bai canhan 120 Công thức nhân
+? Xác suất trời mưa là 0,3. Khi trời mưa, xác suất bạn An đi trễ là 0,4. Xác suất trời mưa và An đi trễ bằng bao nhiêu?
+= 0,12
+! $0{,}3\cdot0{,}4$.
+% abs(.3*.4-.12)<1e-9
+? Hộp có 5 bóng tốt, 2 bóng hỏng. Lấy lần lượt 2 bóng không trả lại. Xác suất cả hai đều hỏng là
+A. $\dfrac{4}{49}$
+*B. $\dfrac1{21}$
+C. $\dfrac27$
+D. $\dfrac16$
+! $\dfrac27\cdot\dfrac16$.
+% F(2,7)*F(1,6)==F(1,21)
+# Bài tập trọng tâm
+## Bài tập trọng tâm
+@bai canhan 240 Bài tập trọng tâm
+? Cho $P(A)=0{,}5$, $P(B)=0{,}4$, $P(AB)=0{,}2$. Khẳng định nào đúng?
+A. $P(A\mid B)=0{,}4$
+*B. $A$ và $B$ độc lập
+C. $P(B\mid A)=0{,}5$
+D. $A$ và $B$ xung khắc
+! $P(A\mid B)=0{,}5=P(A)$.
+% .2/.4==.5
+? Lớp có 40 học sinh: 24 em giỏi Toán, 16 em giỏi Lí, 10 em giỏi cả hai. Chọn ngẫu nhiên một em. Xét các khẳng định:
++ Biết em đó giỏi Lí, xác suất giỏi Toán là $0{,}625$
++ Xác suất em đó giỏi cả hai môn là $0{,}25$
+- Biết em đó giỏi Toán, xác suất giỏi Lí là $0{,}4$
++ Xác suất em đó không giỏi môn nào là $0{,}25$
+! $\dfrac{10}{16}=0{,}625$; $\dfrac{10}{24}\approx0{,}417$; $40-30=10$ em.
+% 10/16==.625 and 24+16-10==30
+? Rút lần lượt hai lá bài từ bộ 52 lá, không trả lại. Biết lá đầu là át, xác suất lá sau là át bằng $\dfrac{1}{k}$. Tìm $k$.
+= 17
+! $\dfrac3{51}$.
+% 51/3==17
+# Vận dụng
+## Ba cánh cửa
+Trò chơi có 3 cửa, sau một cửa có xe, sau hai cửa còn lại là dê. Bạn chọn cửa 1. Người dẫn chương trình (biết xe ở đâu) mở một cửa có dê trong hai cửa còn lại rồi hỏi: “Đổi cửa không?”. Nên đổi hay giữ?
+[giai]
+Lời giải
+Giữ cửa: thắng khi xe ở cửa 1, xác suất $\dfrac13$.
+Đổi cửa: thắng khi xe không ở cửa 1, xác suất $\dfrac23$, vì người dẫn đã loại giúp cửa có dê.
+Nên đổi cửa: khả năng thắng gấp đôi.
+> Cho các cặp chơi thử 20 ván bằng ba tấm thẻ, một nửa luôn giữ, một nửa luôn đổi, rồi so sánh.
+# Tổng kết
+## Ghi nhớ và dặn dò
+[nho]
+“Biết rằng…”, “trong số những…” là dấu hiệu của xác suất có điều kiện
+$P(A\mid B)=\dfrac{P(AB)}{P(B)}$; $\ P(AB)=P(B)\cdot P(A\mid B)$
+$P(A\mid B)$ và $P(B\mid A)$ nói chung khác nhau
+[text]
+Về nhà: làm bài tập SGK.
+=== 19
+# Khởi động
+## Xét nghiệm dương tính, có chắc mắc bệnh?
+Một bệnh có 1% dân số mắc. Xét nghiệm cho kết quả dương tính với 95% người bệnh và cũng dương tính nhầm với 2% người không bệnh.
+[hoi]
+Một người có kết quả dương tính. Đoán xem khả năng người đó mắc bệnh thật là bao nhiêu: 95%, 50% hay khoảng 30%?
+> Để cả lớp giơ tay đoán. Đáp số khoảng 32%, tính ở mục 2.
+# 1. Công thức xác suất toàn phần
+## Đi đến A bằng hai con đường
+@hinh 0 9 0 7 ; O 0.5 3.5 - ; A 3.4 5.4 - ; B 3.4 1.6 - ; C 6.4 6.4 - ; D 6.4 4.4 - ; E 6.4 2.6 - ; F 6.4 0.6 - ; doan O A xanh ; doan O B do ; doan A C xanh ; doan A D xam ; doan B E do ; doan B F xam ; chu 3.4 6 $B$ xanh ; chu 3.4 1 $\overline{B}$ do ; chu 7 6.4 $A$ xanh ; chu 7 4.4 $\overline{A}$ xam ; chu 7 2.6 $A$ do ; chu 7 0.6 $\overline{A}$ xam
+[nho]
+Với $0<P(B)<1$:
+$P(A)=P(B)\cdot P(A\mid B)$ $+P(\overline B)\cdot P(A\mid\overline B)$
+[text]
+Trên sơ đồ: nhân dọc theo nhánh, rồi cộng các nhánh dẫn đến $A$.
+## Ví dụ 1. Sản phẩm của hai máy
+Máy I làm 60% sản phẩm, tỉ lệ lỗi 2%; máy II làm 40%, tỉ lệ lỗi 5%. Lấy ngẫu nhiên một sản phẩm. Tính xác suất sản phẩm bị lỗi.
+[giai]
+Lời giải
+$B$: “Sản phẩm của máy I”, $A$: “Sản phẩm lỗi”.
+$P(B)=0{,}6$; $P(\overline B)=0{,}4$; $P(A\mid B)=0{,}02$; $P(A\mid\overline B)=0{,}05$
+$P(A)=0{,}6\cdot0{,}02+0{,}4\cdot0{,}05=0{,}032$
+Tỉ lệ lỗi chung là 3,2%.
+## Luyện tập 1
+@bai nhom 150 Xác suất toàn phần
+? Trường có 45% học sinh nam. 20% nam và 30% nữ tham gia câu lạc bộ đọc sách. Chọn ngẫu nhiên một học sinh, xác suất em đó tham gia câu lạc bộ bằng bao nhiêu?
+= 0,255
+! $0{,}45\cdot0{,}2+0{,}55\cdot0{,}3$.
+% abs(.45*.2+.55*.3-.255)<1e-9
+? Cho $P(B)=0{,}3$, $P(A\mid B)=0{,}5$, $P(A\mid\overline B)=0{,}2$. Khi đó $P(A)$ bằng
+A. $0{,}7$
+B. $0{,}15$
+*C. $0{,}29$
+D. $0{,}35$
+! $0{,}15+0{,}14$.
+% abs(.3*.5+.7*.2-.29)<1e-9
+# 2. Công thức Bayes
+## Biết kết quả, tìm nguyên nhân
+[nho]
+$P(B\mid A)=\dfrac{P(B)\cdot P(A\mid B)}{P(A)}$ $(P(A)>0)$
+$P(A)$ tính bằng công thức xác suất toàn phần
+[text]
+Trên sơ đồ: lấy nhánh $B\to A$ chia cho tổng các nhánh dẫn đến $A$.
+## Ví dụ 2. Trả lời câu hỏi khởi động
+1% dân số mắc bệnh; người bệnh dương tính 95%, người không bệnh dương tính 2%. Một người dương tính. Tính xác suất người đó mắc bệnh.
+[giai]
+Lời giải
+$B$: “Mắc bệnh”, $A$: “Dương tính”.
+$P(A)=0{,}01\cdot0{,}95+0{,}99\cdot0{,}02=0{,}0293$
+$P(B\mid A)=\dfrac{0{,}01\cdot0{,}95}{0{,}0293}\approx0{,}324$
+Chỉ khoảng 32%, vì người không bệnh đông gấp 99 lần nên số dương tính nhầm nhiều.
+## Hình dung bằng 10 000 người
+@bang 10 000 người | Dương tính | Âm tính | Tổng ; Mắc bệnh | 95 | 5 | 100 ; Không mắc | 198 | 9702 | 9900 ; Tổng | 293 | 9707 | 10 000
+[hoi]
+Trong 293 người dương tính, bao nhiêu người mắc bệnh thật?
+Nếu xét nghiệm lần hai (độc lập) vẫn dương tính thì khả năng mắc bệnh tăng hay giảm?
+> $\dfrac{95}{293}\approx32\%$. Lần hai: $\dfrac{0{,}324\cdot0{,}95}{0{,}324\cdot0{,}95+0{,}676\cdot0{,}02}\approx96\%$.
+## Luyện tập 2
+@bai canhan 180 Công thức Bayes
+Máy I làm 60% sản phẩm, tỉ lệ lỗi 2%; máy II làm 40%, tỉ lệ lỗi 5%. Lấy được một sản phẩm lỗi.
+? Xác suất sản phẩm đó do máy I làm bằng bao nhiêu?
+= 0,375
+! $\dfrac{0{,}012}{0{,}032}$.
+% abs(.012/.032-.375)<1e-9
+? Xác suất sản phẩm đó do máy II làm là
+A. $0{,}4$
+B. $0{,}05$
+C. $0{,}375$
+*D. $0{,}625$
+! $1-0{,}375$.
+# Bài tập trọng tâm
+## Bài tập trọng tâm
+@bai canhan 270 Bài tập trọng tâm
+? Hộp I có 3 bi đỏ, 2 bi xanh; hộp II có 1 bi đỏ, 4 bi xanh. Tung đồng xu cân đối để chọn hộp rồi lấy một bi. Xác suất được bi đỏ bằng
+*A. $0{,}4$
+B. $0{,}5$
+C. $0{,}6$
+D. $0{,}8$
+! $\dfrac12\cdot\dfrac35+\dfrac12\cdot\dfrac15$.
+% abs(.5*.6+.5*.2-.4)<1e-9
+? Với hai hộp ở câu trên, xét các khẳng định:
++ Biết lấy được bi đỏ, xác suất bi lấy từ hộp I là $0{,}75$
++ Xác suất được bi xanh là $0{,}6$
+- Biết lấy được bi xanh, xác suất bi lấy từ hộp II là $0{,}8$
++ Xác suất chọn hộp I và lấy được bi đỏ là $0{,}3$
+! $\dfrac{0{,}3}{0{,}4}=0{,}75$; $\dfrac{0{,}5\cdot0{,}8}{0{,}6}=\dfrac23$.
+% abs(.3/.4-.75)<1e-9 and abs(.4/.6-2/3)<1e-9
+? Tỉ lệ thư rác là 40%. Từ “trúng thưởng” có trong 30% thư rác và 1% thư thường. Một thư có từ “trúng thưởng”. Xác suất là thư rác bằng bao nhiêu (làm tròn đến hàng phần trăm)?
+= 0,95 ~0.005
+! $\dfrac{0{,}12}{0{,}12+0{,}006}\approx0{,}952$.
+% abs(.12/.126-.95)<.005
+? Trong Ví dụ 2 của bài, một người có kết quả âm tính. Xác suất người đó không mắc bệnh
+A. bằng 98%
+B. bằng 95%
+C. khoảng 32%
+*D. lớn hơn 99,9%
+! $\dfrac{0{,}99\cdot0{,}98}{0{,}99\cdot0{,}98+0{,}01\cdot0{,}05}\approx0{,}9995$.
+% .99*.98/(.99*.98+.01*.05)>.999
+# Vận dụng
+## Camera nhận diện vi phạm
+Trên một đoạn đường có 5% xe vượt đèn đỏ. Camera báo đúng 98% xe vi phạm nhưng cũng báo nhầm 1% xe không vi phạm. Một xe bị camera báo. Xác suất xe đó vi phạm thật là bao nhiêu? Có nên phạt ngay không?
+[giai]
+Lời giải
+$P(A)=0{,}05\cdot0{,}98+0{,}95\cdot0{,}01=0{,}0585$
+$P(B\mid A)=\dfrac{0{,}049}{0{,}0585}\approx0{,}838$
+Khoảng 16% số xe bị báo là báo nhầm.
+Vì vậy cần có người kiểm tra lại hình ảnh trước khi phạt.
+# Tổng kết
+## Ghi nhớ và dặn dò
+[nho]
+Vẽ sơ đồ hình cây, ghi đủ xác suất trên các nhánh
+Toàn phần: cộng các nhánh dẫn đến $A$
+Bayes: một nhánh chia cho tổng các nhánh dẫn đến $A$
+[text]
+Về nhà: làm bài tập SGK và bài tập cuối chương VI.

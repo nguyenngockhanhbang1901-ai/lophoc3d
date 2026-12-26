@@ -1,0 +1,375 @@
+=== 6
+# Khởi động
+## Đèn chùm treo bằng ba sợi dây
+@3d chop-tam-giac-deu
+Một đèn chùm treo cân bằng ở trần nhà nhờ ba sợi dây không cùng nằm trong một mặt phẳng.
+[hoi]
+Ba lực căng dây có cùng nằm trong một mặt phẳng không? Tổng của ba lực đó cân bằng với lực nào?
+Quy tắc cộng vectơ đã học ở lớp 10 có dùng được không?
+> Ba lực căng cân bằng với trọng lực. Các quy tắc cộng vẫn đúng trong không gian.
+# 1. Vectơ trong không gian
+## Vẫn là đoạn thẳng có hướng
+@3d hinh-hop
+[nho]
+Vectơ trong không gian: đoạn thẳng có hướng
+Giá, độ dài, cùng phương, cùng hướng, bằng nhau, vectơ-không: như trong mặt phẳng
+[hoi]
+Trên hình hộp, tìm các vectơ bằng $\overrightarrow{AB}$ và bằng $\overrightarrow{AA'}$.
+Tìm một vectơ bằng $\overrightarrow{AC}$.
+> $\overrightarrow{AB}=\overrightarrow{DC}=\overrightarrow{A'B'}=\overrightarrow{D'C'}$; $\overrightarrow{AC}=\overrightarrow{A'C'}$.
+## Ví dụ 1. Trong tứ diện
+@3d tu-dien {"points":[{"kind":"mid","name":"M","a":"A","b":"B"},{"kind":"mid","name":"N","a":"A","b":"C"}],"segments":[{"from":"M","to":"N","tone":"accent"}]}
+Tứ diện $ABCD$ có $M$, $N$ là trung điểm của $AB$, $AC$. a) Có bao nhiêu vectơ khác $\vec0$ có điểm đầu là $A$, điểm cuối là đỉnh khác của tứ diện? b) So sánh $\overrightarrow{MN}$ và $\overrightarrow{BC}$.
+[giai]
+Lời giải
+a) Ba vectơ: $\overrightarrow{AB}$, $\overrightarrow{AC}$, $\overrightarrow{AD}$.
+b) $MN$ là đường trung bình của tam giác $ABC$.
+$\overrightarrow{MN}$ cùng hướng với $\overrightarrow{BC}$ và $\overrightarrow{MN}=\dfrac12\overrightarrow{BC}$.
+## Luyện tập 1
+@3d lap-phuong
+@bai nhom 90 Vectơ trong hình lập phương
+Hình lập phương $ABCD.A'B'C'D'$ cạnh 2.
+? Vectơ nào bằng $\overrightarrow{BC}$?
+A. $\overrightarrow{DA}$
+*B. $\overrightarrow{A'D'}$
+C. $\overrightarrow{C'B'}$
+D. $\overrightarrow{BB'}$
+! $BC\ss A'D'$, cùng hướng và cùng độ dài.
+? Độ dài của $\overrightarrow{AC'}$ bằng $2\sqrt k$. Tìm $k$.
+= 3
+! Đường chéo hình lập phương cạnh 2.
+% sqrt(12)==2*sqrt(3)
+# 2. Tổng, hiệu, tích với một số
+## Quy tắc hình hộp
+@3d hinh-hop {"segments":[{"from":"A","to":"C'","tone":"accent"},{"from":"A","to":"C","tone":"second"}]}
+[nho]
+Quy tắc ba điểm: $\overrightarrow{AB}+\overrightarrow{BC}=\overrightarrow{AC}$
+Quy tắc hiệu: $\overrightarrow{OB}-\overrightarrow{OA}=\overrightarrow{AB}$
+Quy tắc hình hộp: $\overrightarrow{AB}+\overrightarrow{AD}+\overrightarrow{AA'}=\overrightarrow{AC'}$
+$k\vec a$: độ dài $|k||\vec a|$, cùng hướng khi $k>0$, ngược hướng khi $k<0$
+$G$ là trọng tâm tứ diện $ABCD$: $\overrightarrow{GA}+\overrightarrow{GB}+\overrightarrow{GC}+\overrightarrow{GD}=\vec0$
+## Ví dụ 2. Chứng minh và rút gọn
+Tứ diện $ABCD$, $G$ là trọng tâm tam giác $BCD$. Chứng minh $\overrightarrow{AB}+\overrightarrow{AC}+\overrightarrow{AD}=3\overrightarrow{AG}$.
+@3d tu-dien {"points":[{"kind":"centroid","name":"G","of":["B","C","D"]}],"segments":[{"from":"A","to":"G","tone":"accent"}]}
+[giai]
+Lời giải
+$\overrightarrow{AB}=\overrightarrow{AG}+\overrightarrow{GB}$; tương tự với $C$, $D$.
+Cộng lại: $3\overrightarrow{AG}+(\overrightarrow{GB}+\overrightarrow{GC}+\overrightarrow{GD})$
+$G$ là trọng tâm tam giác $BCD$ nên tổng trong ngoặc bằng $\vec0$.
+Vậy $\overrightarrow{AB}+\overrightarrow{AC}+\overrightarrow{AD}=3\overrightarrow{AG}$.
+## Luyện tập 2
+@3d hinh-hop
+@bai canhan 120 Cộng vectơ trong hình hộp
+? $\overrightarrow{BA}+\overrightarrow{BC}+\overrightarrow{BB'}$ bằng
+A. $\overrightarrow{BD}$
+B. $\overrightarrow{BA'}$
+C. $\overrightarrow{BC'}$
+*D. $\overrightarrow{BD'}$
+! Quy tắc hình hộp với đỉnh $B$.
+? $\overrightarrow{AB}+\overrightarrow{B'C'}+\overrightarrow{DD'}$ bằng
+*A. $\overrightarrow{AC'}$
+B. $\overrightarrow{AC}$
+C. $\overrightarrow{AD'}$
+D. $\overrightarrow{BD'}$
+! $\overrightarrow{B'C'}=\overrightarrow{AD}$, $\overrightarrow{DD'}=\overrightarrow{AA'}$.
+# 3. Tích vô hướng
+## Góc và tích vô hướng
+[nho]
+$\vec a\cdot\vec b=|\vec a|\cdot|\vec b|\cdot\cos(\vec a,\vec b)$
+$\vec a\perp\vec b\Leftrightarrow\vec a\cdot\vec b=0$; $\ \vec a^{\,2}=|\vec a|^2$
+Dùng để tính góc giữa hai đường thẳng, chứng minh vuông góc, tính độ dài
+## Ví dụ 3. Tứ diện đều
+@3d tu-dien-deu
+Tứ diện đều $ABCD$ cạnh $a$. Chứng minh $AB\perp CD$.
+[giai]
+Lời giải
+$\overrightarrow{AB}\cdot\overrightarrow{CD}=\overrightarrow{AB}\cdot(\overrightarrow{AD}-\overrightarrow{AC})$
+$=\overrightarrow{AB}\cdot\overrightarrow{AD}-\overrightarrow{AB}\cdot\overrightarrow{AC}$
+$=a^2\cos60^\circ-a^2\cos60^\circ=0$
+Vậy $AB\perp CD$.
+## Luyện tập 3
+@3d lap-phuong
+@bai nhom 120 Tính tích vô hướng
+Hình lập phương $ABCD.A'B'C'D'$ cạnh 2.
+? $\overrightarrow{AB}\cdot\overrightarrow{AC}$ bằng bao nhiêu?
+= 4
+! $2\cdot2\sqrt2\cdot\cos45^\circ$.
+% abs(4*sqrt(2)*cos(pi/4)-4)<1e-9
+? Góc giữa $\overrightarrow{AB}$ và $\overrightarrow{B'D'}$ bằng bao nhiêu độ?
+= 135
+! $\overrightarrow{B'D'}=\overrightarrow{BD}$; góc giữa $\overrightarrow{BA}$ và $\overrightarrow{BD}$ là $45^\circ$.
+# Bài tập trọng tâm
+## Bài tập trọng tâm
+@bai canhan 210 Bài tập trọng tâm
+? Hình chóp $S.ABCD$ có đáy là hình bình hành. Đẳng thức nào đúng?
+A. $\overrightarrow{SA}+\overrightarrow{SB}=\overrightarrow{SC}+\overrightarrow{SD}$
+*B. $\overrightarrow{SA}+\overrightarrow{SC}=\overrightarrow{SB}+\overrightarrow{SD}$
+C. $\overrightarrow{SA}+\overrightarrow{SD}=\overrightarrow{SB}+\overrightarrow{SC}$
+D. $\overrightarrow{SA}+\overrightarrow{SC}=\overrightarrow{SO}$
+! Cả hai vế bằng $2\overrightarrow{SO}$ với $O$ là tâm đáy.
+? Tứ diện $OABC$ có $OA,OB,OC$ đôi một vuông góc, $OA=OB=OC=1$. Xét các khẳng định:
++ $\overrightarrow{OA}\cdot\overrightarrow{OB}=0$
++ $\overrightarrow{AB}\cdot\overrightarrow{AC}=1$
+- Góc giữa $\overrightarrow{AB}$ và $\overrightarrow{AC}$ bằng $45^\circ$
++ $|\overrightarrow{OA}+\overrightarrow{OB}+\overrightarrow{OC}|=\sqrt3$
+! Tam giác $ABC$ đều nên góc bằng $60^\circ$; $\sqrt2\cdot\sqrt2\cdot\dfrac12=1$.
+? Cho $|\vec a|=3$, $|\vec b|=5$, góc giữa hai vectơ là $120^\circ$. Tính $|\vec a+\vec b|^2$.
+= 19
+! $9+25+2\cdot3\cdot5\cdot\left(-\dfrac12\right)$.
+% 9+25-15==19
+# Vận dụng
+## Lực căng của dây treo
+@3d chop-tam-giac-deu
+Đèn chùm nặng 60 N treo bằng ba dây $SA,SB,SC$ dài bằng nhau, mỗi dây tạo với phương thẳng đứng góc $30^\circ$. Tính lực căng mỗi dây.
+[giai]
+Lời giải
+Gọi $T$ là độ lớn lực căng mỗi dây.
+Theo phương thẳng đứng, ba lực căng cân bằng với trọng lực:
+$3T\cos30^\circ=60$
+$T=\dfrac{20}{\cos30^\circ}=\dfrac{40}{\sqrt3}\approx23{,}1$
+Mỗi dây chịu lực khoảng 23,1 N.
+# Tổng kết
+## Ghi nhớ và dặn dò
+[nho]
+Mọi quy tắc của vectơ trong mặt phẳng vẫn đúng
+Thêm quy tắc hình hộp: $\overrightarrow{AB}+\overrightarrow{AD}+\overrightarrow{AA'}=\overrightarrow{AC'}$
+Tích vô hướng bằng 0 là vuông góc
+[text]
+Về nhà: làm bài tập SGK.
+=== 7
+# Khởi động
+## Flycam đang ở đâu?
+Một flycam cách điểm xuất phát 30 m về phía đông, 40 m về phía bắc và đang ở độ cao 20 m.
+[hoi]
+Cần mấy số để biết chính xác vị trí flycam? Hai số như trên bản đồ có đủ không?
+> Cần ba số: $(30;40;20)$.
+# 1. Hệ trục tọa độ Oxyz
+## Ba trục đôi một vuông góc
+@3d tam-dien-vuong
+[nho]
+Hệ trục $Oxyz$: ba trục $Ox,Oy,Oz$ đôi một vuông góc tại $O$
+Vectơ đơn vị: $\vec i$, $\vec j$, $\vec k$
+Các mặt phẳng tọa độ $(Oxy)$, $(Oyz)$, $(Ozx)$ đôi một vuông góc
+[text]
+Trên hình: coi $OB$, $OC$, $OA$ nằm trên ba tia $Ox$, $Oy$, $Oz$.
+[hoi]
+Chỉ ra ba trục và ba mặt phẳng tọa độ ở góc phòng học.
+# 2. Tọa độ của điểm, của vectơ
+## Ba số cho một điểm
+@3d hop-chu-nhat
+[nho]
+$M(x;y;z)\Leftrightarrow\overrightarrow{OM}=x\vec i+y\vec j+z\vec k$
+$\vec a=(x;y;z)\Leftrightarrow\vec a=x\vec i+y\vec j+z\vec k$
+$\overrightarrow{AB}=(x_B-x_A;y_B-y_A;z_B-z_A)$
+[text]
+Gắn trục vào hình hộp: gốc $A$, tia $Ox$ chứa $B$, $Oy$ chứa $D$, $Oz$ chứa $A'$.
+## Ví dụ 1. Gắn trục vào hình hộp chữ nhật
+@3d hop-chu-nhat {"segments":[{"from":"A","to":"C'","tone":"accent"}]}
+Hình hộp chữ nhật $ABCD.A'B'C'D'$ có $AB=4$, $AD=3$, $AA'=2$. Gốc $A$, các tia $AB,AD,AA'$ là $Ox,Oy,Oz$. Tìm tọa độ các đỉnh và $\overrightarrow{BD'}$.
+[giai]
+Lời giải
+$A(0;0;0)$, $B(4;0;0)$, $D(0;3;0)$, $A'(0;0;2)$
+$C(4;3;0)$, $B'(4;0;2)$, $D'(0;3;2)$, $C'(4;3;2)$
+$\overrightarrow{BD'}=(0-4;3-0;2-0)=(-4;3;2)$
+## Luyện tập 1
+@bai nhom 120 Tọa độ điểm, vectơ
+? $\vec a=3\vec i-\vec k$ có tọa độ là
+A. $(3;-1;0)$
+*B. $(3;0;-1)$
+C. $(0;3;-1)$
+D. $(3;1;0)$
+! Hệ số của $\vec j$ bằng 0.
+? Cho $A(1;-2;3)$, $B(4;0;1)$. Tung độ (thành phần thứ hai) của $\overrightarrow{AB}$ bằng bao nhiêu?
+= 2
+! $0-(-2)$.
+% 0+2==2
+? Điểm nào thuộc mặt phẳng $(Oxz)$?
+A. $(1;2;0)$
+B. $(0;3;5)$
+*C. $(4;0;-1)$
+D. $(1;1;1)$
+! Tung độ bằng 0.
+# 3. Hình chiếu và điểm đối xứng
+## Bỏ bớt, đổi dấu
+@bang $M(x;y;z)$ | Hình chiếu | Đối xứng ; Với $(Oxy)$ | $(x;y;0)$ | $(x;y;-z)$ ; Với $Ox$ | $(x;0;0)$ | $(x;-y;-z)$ ; Với $O$ | $(0;0;0)$ | $(-x;-y;-z)$
+[nho]
+Hình chiếu: giữ thành phần có tên trong trục hoặc mặt phẳng, các thành phần khác bằng 0
+Đối xứng: giữ thành phần có tên, đổi dấu các thành phần khác
+## Ví dụ 2. Hình chiếu, điểm đối xứng
+Cho $M(3;4;12)$. a) Tìm hình chiếu của $M$ trên $(Oxy)$ và trên $Oz$. b) Tìm điểm đối xứng với $M$ qua $(Oyz)$.
+[giai]
+Lời giải
+a) Trên $(Oxy)$: $(3;4;0)$. Trên $Oz$: $(0;0;12)$.
+b) Qua $(Oyz)$ giữ $y,z$ và đổi dấu $x$: $(-3;4;12)$.
+## Luyện tập 2
+@bai canhan 90 Hình chiếu, đối xứng
+? Hình chiếu vuông góc của $M(2;-5;7)$ trên trục $Oy$ là
+A. $(2;0;7)$
+B. $(0;5;0)$
+C. $(2;-5;0)$
+*D. $(0;-5;0)$
+! Chỉ giữ tung độ.
+? Điểm đối xứng với $A(1;2;-3)$ qua $(Oxy)$ có cao độ bằng bao nhiêu?
+= 3
+! Đổi dấu $z$.
+# Bài tập trọng tâm
+## Bài tập trọng tâm
+@bai canhan 210 Bài tập trọng tâm
+? Cho $A(2;1;0)$ và $\overrightarrow{AB}=(1;-3;4)$. Tọa độ của $B$ là
+*A. $(3;-2;4)$
+B. $(1;4;-4)$
+C. $(-1;-4;4)$
+D. $(3;4;4)$
+! Cộng từng thành phần.
+% (2+1,1-3,0+4)==(3,-2,4)
+? Hình lập phương $ABCD.A'B'C'D'$ cạnh 1, gốc $A$, tia $Ox,Oy,Oz$ chứa $B,D,A'$. Xét các khẳng định:
++ $C(1;1;0)$
++ $\overrightarrow{AC'}=\vec i+\vec j+\vec k$
+- $B'(0;1;1)$
++ Trung điểm của $CC'$ là $\left(1;1;\dfrac12\right)$
+! $B'(1;0;1)$.
+? Tứ giác $ABCD$ là hình bình hành, $A(1;0;1)$, $B(2;1;2)$, $C(4;5;-5)$. Cao độ của $D$ bằng bao nhiêu?
+= -6
+! $\overrightarrow{AB}=\overrightarrow{DC}$: $2-1=-5-z$.
+% -5-(-6)==1
+# Vận dụng
+## Vị trí của máy bay
+Gốc $O$ ở chân đài kiểm soát, trục $Ox$ hướng nam, $Oy$ hướng đông, $Oz$ thẳng đứng lên trên, đơn vị km. Máy bay ở độ cao 9 km, cách đài 300 km về phía nam và 200 km về phía đông (tính trên mặt đất). Viết tọa độ máy bay và hình chiếu của nó trên mặt đất. Nếu bay về phía bắc 50 km, giữ độ cao, tọa độ mới là gì?
+[giai]
+Lời giải
+Máy bay ở $M(300;200;9)$.
+Hình chiếu trên mặt đất: $H(300;200;0)$.
+Bay về phía bắc 50 km thì hoành độ giảm 50: $M'(250;200;9)$.
+# Tổng kết
+## Ghi nhớ và dặn dò
+[nho]
+Điểm và vectơ trong không gian có ba tọa độ
+$\overrightarrow{AB}$: tọa độ $B$ trừ tọa độ $A$
+Gắn trục: chọn gốc tại đỉnh có ba cạnh đôi một vuông góc
+[text]
+Về nhà: làm bài tập SGK; chọn một góc phòng làm gốc, đo tọa độ của bóng đèn.
+=== 8
+# Khởi động
+## Hai flycam có va nhau không?
+Hai flycam ở $A(30;40;20)$ và $B(36;48;20)$ (mét), quy định phải cách nhau ít nhất 8 m.
+[hoi]
+Khoảng cách giữa chúng là bao nhiêu? Công thức khoảng cách ở lớp 10 cần sửa thế nào?
+> $\sqrt{36+64+0}=10$ m, an toàn.
+# 1. Tổng, hiệu, tích với một số
+## Thêm một thành phần
+[nho]
+$\vec a=(x;y;z)$, $\vec b=(x';y';z')$: $\ \vec a\pm\vec b=(x\pm x';y\pm y';z\pm z')$, $\ k\vec a=(kx;ky;kz)$
+$\vec a$ cùng phương $\vec b\ne\vec0\Leftrightarrow$ có $k$ để $x=kx'$, $y=ky'$, $z=kz'$
+Trung điểm $AB$: trung bình cộng tọa độ hai điểm
+Trọng tâm tam giác $ABC$: $\left(\dfrac{x_A+x_B+x_C}{3};\dfrac{y_A+y_B+y_C}{3};\dfrac{z_A+z_B+z_C}{3}\right)$
+## Ví dụ 1. Thẳng hàng hay không?
+Cho $A(1;2;-1)$, $B(3;4;1)$, $C(6;7;4)$. a) Tính $2\overrightarrow{AB}-\overrightarrow{AC}$. b) $A,B,C$ có thẳng hàng không?
+[giai]
+Lời giải
+a) $\overrightarrow{AB}=(2;2;2)$, $\overrightarrow{AC}=(5;5;5)$
+$2\overrightarrow{AB}-\overrightarrow{AC}=(4-5;4-5;4-5)=(-1;-1;-1)$
+b) $\overrightarrow{AC}=\dfrac52\overrightarrow{AB}$ nên $A,B,C$ thẳng hàng.
+## Luyện tập 1
+@bai nhom 120 Phép toán tọa độ
+? Cho $\vec a=(1;-2;3)$, $\vec b=(0;4;-1)$. Tọa độ $\vec a+2\vec b$ là
+A. $(1;2;2)$
+B. $(2;0;5)$
+*C. $(1;6;1)$
+D. $(1;-10;5)$
+! $(1;-2+8;3-2)$.
+% (1,-2+8,3-2)==(1,6,1)
+? Tìm $m$ để $\vec u=(2;m;-4)$ cùng phương với $\vec v=(-1;3;2)$.
+= -6
+! $\vec u=-2\vec v$.
+% -2*3==-6 and -2*2==-4
+? Trọng tâm của tam giác có ba đỉnh $(1;0;2)$, $(3;2;1)$, $(2;4;6)$ có cao độ bằng bao nhiêu?
+= 3
+! $\dfrac{2+1+6}3$.
+% (2+1+6)/3==3
+# 2. Tích vô hướng
+## Độ dài, khoảng cách, góc
+[nho]
+$\vec a\cdot\vec b=xx'+yy'+zz'$; $\ \vec a\perp\vec b\Leftrightarrow xx'+yy'+zz'=0$
+$|\vec a|=\sqrt{x^2+y^2+z^2}$
+$AB=\sqrt{(x_B-x_A)^2+(y_B-y_A)^2+(z_B-z_A)^2}$
+$\cos(\vec a,\vec b)=\dfrac{\vec a\cdot\vec b}{|\vec a|\cdot|\vec b|}$
+## Ví dụ 2. Tam giác trong không gian
+Cho $A(1;0;1)$, $B(2;2;3)$, $C(3;-1;1)$. Tính $AB$, chứng minh tam giác $ABC$ vuông tại $A$.
+[giai]
+Lời giải
+$\overrightarrow{AB}=(1;2;2)$, $\overrightarrow{AC}=(2;-1;0)$
+$AB=\sqrt{1+4+4}=3$
+$\overrightarrow{AB}\cdot\overrightarrow{AC}=2-2+0=0$ nên $AB\perp AC$.
+Vậy tam giác $ABC$ vuông tại $A$.
+## Luyện tập 2
+@bai canhan 120 Độ dài, góc
+? Khoảng cách giữa $A(1;2;3)$ và $B(3;5;9)$ bằng bao nhiêu?
+= 7
+! $\sqrt{4+9+36}$.
+% sqrt(4+9+36)==7
+? Tìm $m$ để $\vec a=(m;1;2)$ vuông góc với $\vec b=(3;-1;-1)$.
+= 1
+! $3m-1-2=0$.
+% 3-1-2==0
+? Góc giữa $\vec a=(1;1;0)$ và $\vec b=(0;1;1)$ bằng bao nhiêu độ?
+= 60
+! $\cos=\dfrac12$.
+% abs(degrees(acos(1/2))-60)<1e-9
+# 3. Dùng tọa độ giải bài toán
+## Ví dụ 3. Camera trong phòng
+@3d hop-chu-nhat {"points":[{"kind":"mid","name":"M","a":"B","b":"C"}],"segments":[{"from":"A'","to":"M","tone":"accent"}]}
+Phòng hình hộp chữ nhật $AB=8$, $AD=6$, $AA'=3$ (mét). Camera ở góc trần $A'$ nhìn đến trung điểm $M$ của $BC$. Tính khoảng cách $A'M$.
+[giai]
+Lời giải
+Gốc $A$, tia $Ox,Oy,Oz$ chứa $B,D,A'$.
+$A'(0;0;3)$, $B(8;0;0)$, $C(8;6;0)$ nên $M(8;3;0)$.
+$A'M=\sqrt{64+9+9}=\sqrt{82}\approx9{,}1$
+Khoảng cách khoảng 9,1 m.
+## Luyện tập 3
+@bai nhom 120 Gắn trục để tính
+Hình lập phương $ABCD.A'B'C'D'$ cạnh 2, gốc $A$, các tia $AB,AD,AA'$ là $Ox,Oy,Oz$.
+? $\overrightarrow{A'C}\cdot\overrightarrow{BD}$ bằng bao nhiêu?
+= 0
+! $\overrightarrow{A'C}=(2;2;-2)$, $\overrightarrow{BD}=(-2;2;0)$.
+% 2*-2+2*2==0
+? $M$ là trung điểm của $CC'$. Độ dài $AM$ bằng bao nhiêu?
+= 3
+! $M(2;2;1)$.
+% sqrt(4+4+1)==3
+# Bài tập trọng tâm
+## Bài tập trọng tâm
+@bai canhan 240 Bài tập trọng tâm
+? Trung điểm của đoạn nối $A(1;4;-2)$ và $B(3;0;6)$ là
+A. $(4;4;4)$
+B. $(1;-2;4)$
+*C. $(2;2;2)$
+D. $(2;4;2)$
+! Trung bình cộng từng thành phần.
+? Cho $\vec a=(2;-1;2)$, $\vec b=(1;2;0)$. Xét các khẳng định:
++ $|\vec a|=3$
++ $\vec a\perp\vec b$
+- $\vec a+\vec b=(3;1;0)$
++ $(\vec a+\vec b)\cdot\vec a=9$
+! $\vec a+\vec b=(3;1;2)$; $6-1+4=9$.
+% 2-2==0 and 3*2-1+2*2==9
+? Điểm $M$ trên $Oz$ cách đều $A(1;2;0)$ và $B(0;1;4)$. Cao độ của $M$ bằng bao nhiêu?
+= 1,5
+! $5+z^2=1+(z-4)^2\Leftrightarrow8z=12$.
+% 5+1.5**2==1+2.5**2
+# Vận dụng
+## Hai máy bay trên ra đa
+Lúc 8 giờ, máy bay I ở $A(100;50;8)$, máy bay II ở $B(220;210;10)$ (km). Mỗi phút máy bay I dịch chuyển theo $\vec u=(9;12;0)$. Tính khoảng cách hai máy bay lúc 8 giờ và tốc độ của máy bay I.
+[giai]
+Lời giải
+$AB=\sqrt{120^2+160^2+2^2}\approx200{,}01$ (km)
+$|\vec u|=\sqrt{81+144}=15$ (km/phút)
+Máy bay I bay 15 km mỗi phút, tức 900 km/h.
+Lúc 8 giờ hai máy bay cách nhau khoảng 200 km.
+# Tổng kết
+## Ghi nhớ và dặn dò
+[nho]
+Công thức như lớp 10, thêm thành phần thứ ba
+Vuông góc: $xx'+yy'+zz'=0$; thẳng hàng: tọa độ tỉ lệ
+Hình khối có ba cạnh đôi một vuông góc: gắn trục rồi tính
+[text]
+Về nhà: làm bài tập SGK và bài tập cuối chương II.

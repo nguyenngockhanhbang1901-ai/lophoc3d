@@ -6,6 +6,25 @@ import { textSizeCqw } from "./SlideCanvas";
 const REFERENCE_HEIGHT = (REFERENCE_WIDTH * 9) / 16;
 export { mathHtml };
 
+/**
+ * Letters and signs are only as wide as they will be once their fonts are here: wait for them
+ * before many slides are laid out at once. Gives up after three seconds.
+ */
+export async function fontsForMeasure(): Promise<void> {
+  if (typeof document === "undefined" || !document.fonts?.load) return;
+  const own = getComputedStyle(document.body).fontFamily;
+  const all = [
+    ...["400", "700", "italic 400"].map((s) =>
+      document.fonts.load(`${s} 30px ${own}`, "Aaếộữđ ắằẫ 123"),
+    ),
+    ...["KaTeX_Main", "italic KaTeX_Math", "KaTeX_AMS", "KaTeX_Size1", "KaTeX_Size2"].map((f) => {
+      const [name, style = ""] = f.split(" ").reverse();
+      return document.fonts.load(`${style} 30px ${name}`);
+    }),
+  ];
+  await Promise.race([Promise.allSettled(all), new Promise((ok) => setTimeout(ok, 3000))]);
+}
+
 let probe: HTMLDivElement | null = null;
 /**
  * Measures text in a hidden box drawn at the reference slide size (1280×720). Sizes on the slide
