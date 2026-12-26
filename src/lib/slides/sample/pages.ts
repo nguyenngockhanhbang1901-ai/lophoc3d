@@ -160,12 +160,14 @@ export function cover(
   const sizes = [64, 58, 52, 48, 44, 40, 36, 32];
   const red = look.dark ? look.title : look.tones.work;
   const pic = topic[0]!;
+  // a long chapter name takes smaller words
+  const less = chapter.length > 60 ? 4 : 0;
   switch (look.turn % 5) {
     case 0: {
       const box = { x: 13, y: 36, w: 50, h: 34 };
       return [
         ...board(look, look.tones.example, { x: 9, y: 9, w: 82, h: 82 }),
-        words(chapter, { x: 13, y: 20, w: 50.5, h: 14 }, 27, {
+        words(chapter, { x: 13, y: 20, w: 50.5, h: 14 }, 27 - less, {
           align: "left",
           bold: true,
           color: red,
@@ -185,7 +187,7 @@ export function cover(
       return [
         panel({ x: -2, y: -4, w: 60, h: 108 }, { fill: look.tones.know, radius: 8 }),
         pill(n, { x: 6, y: 8, w: 17, h: 10 }, 34, look.tones.work),
-        words(chapter, { x: 5, y: 19, w: 48, h: 14 }, chapter.length > 60 ? 23 : 26, {
+        words(chapter, { x: 5, y: 19, w: 48, h: 14 }, 26 - less, {
           align: "left",
           bold: true,
           color: "#ffffff",
@@ -218,7 +220,7 @@ export function cover(
         ),
         { ...badge("", 38.5, 4, 23, "#ffffff"), stroke: look.tones.act, strokeW: 7, fontSize: 20 },
         picture(pic, 42, 10, 16),
-        words(chapter, { x: 14, y: 45, w: 72, h: 8 }, 25, { bold: true, color: red }),
+        words(chapter, { x: 14, y: 45, w: 72, h: 8 }, 25 - less, { bold: true, color: red }),
         big(upper, box, sizeFor(upper, box, sizes.slice(1), measure), { color: look.title }),
         pill(`${n} · ${about}`, { x: 26, y: 80, w: 48, h: 8.6 }, 25, look.tones.act),
         picture("pencil", 5, 24, 13, -10),
@@ -236,7 +238,7 @@ export function cover(
         panel({ x: 7.5, y: 16, w: 33, h: 62 }, { fill: "#ffffff", radius: 3, rot: -4 }),
         picture(pic, 11, 24, 26, -4),
         picture("clip", 18, 3, 10),
-        words(chapter, { x: 45, y: 19, w: 47, h: 15 }, 26, {
+        words(chapter, { x: 45, y: 19, w: 47, h: 15 }, 26 - less, {
           align: "left",
           bold: true,
           color: red,
@@ -252,7 +254,7 @@ export function cover(
       const box = { x: 9, y: 36, w: 58, h: 28 };
       return [
         sheet(look, { x: 6, y: 9, w: 88, h: 82 }, { strokeW: 6, radius: 8 }),
-        words(chapter, { x: 9, y: 16, w: 58, h: 14 }, 28, {
+        words(chapter, { x: 9, y: 16, w: 58, h: 14 }, 28 - less, {
           align: "left",
           bold: true,
           color: red,
