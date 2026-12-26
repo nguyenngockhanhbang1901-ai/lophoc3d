@@ -1,0 +1,1 @@
+so-*.ttf: tập con của Liberation Serif, đổi tên theo giấy phép SIL Open Font License 1.1 (https://openfontlicense.org).
