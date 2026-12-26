@@ -1,0 +1,651 @@
+=== 1
+# Khởi động
+## Kim đồng hồ quay bao nhiêu độ?
+Lúc 12 giờ đúng, kim phút chỉ số 12. Đến 12 giờ 15 phút rồi 13 giờ 15 phút, kim phút đều chỉ số 3.
+[hoi]
+Hai lần đó kim phút ở cùng một vị trí. Góc mà kim đã quay có bằng nhau không?
+Nếu vặn kim ngược lại thì ghi góc quay thế nào để phân biệt?
+> Gọi 2 em trả lời. Chốt: cần một loại góc có chiều quay và có thể lớn hơn 360°.
+# 1. Góc lượng giác
+## Góc lượng giác
+@tron {"deg":120,"show":[]}
+[nho]
+Tia $Om$ quay quanh gốc $O$ từ tia $Oa$ đến tia $Ob$ thì quét một góc lượng giác, kí hiệu $(Oa,Ob)$.
+Quay ngược chiều kim đồng hồ: chiều dương. Quay cùng chiều kim đồng hồ: chiều âm.
+Mỗi góc $(Oa,Ob)$ có vô số số đo, hơn kém nhau bội của $360^\circ$.
+> Kéo điểm trên đường tròn để học sinh thấy tia quay.
+## Ví dụ 1. Kim phút
+Tính góc kim phút quét được sau 1 giờ 15 phút (tính theo chiều dương quy ước).
+[giai]
+Lời giải
+Mỗi giờ kim phút quay một vòng, mỗi vòng $360^\circ$.
+1 giờ 15 phút ứng với $1{,}25$ vòng.
+Kim quay cùng chiều kim đồng hồ nên mang dấu âm.
+Góc quét được là $-1{,}25\cdot360^\circ=-450^\circ$.
+## Luyện tập 1
+@bai nhom 90 Góc lượng giác
+? Bánh xe đạp quay ngược chiều kim đồng hồ được 2 vòng rưỡi. Góc quay của một nan hoa là
+A. $450^\circ$
+*B. $900^\circ$
+C. $-900^\circ$
+D. $720^\circ$
+! Quay chiều dương $2{,}5$ vòng: $2{,}5\cdot360^\circ=900^\circ$.
+% 2.5*360==900
+? Góc nào có cùng tia đầu, tia cuối với góc $50^\circ$?
+A. $-50^\circ$
+B. $130^\circ$
+C. $230^\circ$
+*D. $-310^\circ$
+! $-310^\circ=50^\circ-360^\circ$.
+% (-310-50)%360==0
+# 2. Độ và rađian
+## Đo góc bằng độ dài cung
+Lấy sợi dây dài đúng bằng bán kính, uốn theo đường tròn. Góc ở tâm chắn cung đó gọi là góc $1$ rađian.
+[hoi]
+Cả đường tròn dài $2\pi R$. Vậy cả vòng là bao nhiêu rađian?
+[nho]
+$180^\circ=\pi$ rad
+$1^\circ=\dfrac{\pi}{180}$ rad
+$1\text{ rad}=\left(\dfrac{180}{\pi}\right)^\circ$
+Cung chắn góc $\alpha$ rad trên đường tròn bán kính $R$ dài $l=R\alpha$.
+## Ví dụ 2. Đổi đơn vị và tính cung
+a) Đổi $150^\circ$ sang rađian. b) Đổi $\dfrac{3\pi}{4}$ sang độ. c) Đu quay bán kính 20 m quay được góc $150^\circ$. Cabin đi được bao nhiêu mét?
+[giai]
+Lời giải
+a) $150^\circ=150\cdot\dfrac{\pi}{180}=\dfrac{5\pi}{6}$
+b) $\dfrac{3\pi}{4}=\dfrac{3\cdot180^\circ}{4}=135^\circ$
+c) $l=R\alpha=20\cdot\dfrac{5\pi}{6}=\dfrac{50\pi}{3}\approx52{,}4$ (m)
+## Luyện tập 2
+@bai nhom 90 Độ, rađian, độ dài cung
+? Đổi $72^\circ$ sang rađian được
+*A. $\dfrac{2\pi}{5}$
+B. $\dfrac{\pi}{5}$
+C. $\dfrac{5\pi}{2}$
+D. $\dfrac{2\pi}{3}$
+! $72\cdot\dfrac{\pi}{180}=\dfrac{2\pi}{5}$.
+% F(72,180)==F(2,5)
+? Con lắc dài 60 cm lắc qua góc $\dfrac{\pi}{3}$ rad. Đầu con lắc vạch cung dài bao nhiêu cm (làm tròn đến hàng phần mười)?
+= 62,8 ~0.05
+! $l=60\cdot\dfrac{\pi}{3}=20\pi\approx62{,}8$ cm. Lưu ý: góc phải đổi ra rađian trước.
+% abs(20*pi-62.8)<0.05
+# 3. Giá trị lượng giác
+## Đọc sin, cos trên đường tròn
+@tron {"deg":150,"show":["sin","cos"]}
+Đường tròn lượng giác: tâm $O$, bán kính 1, điểm gốc $A(1;0)$. Góc $\alpha$ ứng với điểm $M(x;y)$.
+[nho]
+$\cos\alpha=x$ (hoành độ), $\ \sin\alpha=y$ (tung độ)
+$\tan\alpha=\dfrac{\sin\alpha}{\cos\alpha}$ $(\cos\alpha\ne0)$
+$\cot\alpha=\dfrac{\cos\alpha}{\sin\alpha}$ $(\sin\alpha\ne0)$
+[hoi]
+Kéo $M$ sang góc phần tư II: dấu của $\sin$, $\cos$, $\tan$ thế nào?
+## Dấu của các giá trị lượng giác
+@tron {"deg":225,"show":["sin","cos","tan"]}
+@bang Góc phần tư | I | II | III | IV ; $\sin\alpha$ | + | + | − | − ; $\cos\alpha$ | + | − | − | + ; $\tan\alpha,\cot\alpha$ | + | − | + | −
+[nho]
+Cách nhớ: I tất cả dương, II chỉ $\sin$, III chỉ $\tan$ và $\cot$, IV chỉ $\cos$.
+## Ví dụ 3. Biết một giá trị, tính các giá trị còn lại
+Cho $\sin\alpha=\dfrac{3}{5}$ và $\dfrac{\pi}{2}<\alpha<\pi$. Tính $\cos\alpha$, $\tan\alpha$.
+[giai]
+Lời giải
+Từ $\sin^2\alpha+\cos^2\alpha=1$ suy ra:
+\cos^2\alpha = 1-\dfrac{9}{25}=\dfrac{16}{25}
+Vì $\dfrac{\pi}{2}<\alpha<\pi$ nên $\cos\alpha<0$. Vậy $\cos\alpha=-\dfrac45$.
+\tan\alpha = \dfrac{3}{5}:\left(-\dfrac45\right)=-\dfrac34
+## Luyện tập 3
+@bai canhan 120 Hệ thức cơ bản
+? Cho $\cos\alpha=-\dfrac{5}{13}$ và $\pi<\alpha<\dfrac{3\pi}{2}$. Giá trị $\sin\alpha$ là
+A. $\dfrac{12}{13}$
+B. $\dfrac{8}{13}$
+*C. $-\dfrac{12}{13}$
+D. $-\dfrac{8}{13}$
+! $\sin^2\alpha=1-\dfrac{25}{169}=\dfrac{144}{169}$, góc phần tư III nên $\sin\alpha<0$.
+% 1-F(25,169)==F(144,169)
+? Cho $\tan\alpha=2$. Tính $P=\dfrac{\sin\alpha+\cos\alpha}{\sin\alpha-\cos\alpha}$.
+= 3
+! Chia cả tử và mẫu cho $\cos\alpha$: $P=\dfrac{2+1}{2-1}=3$.
+% (2+1)/(2-1)==3
+# 4. Góc có liên quan đặc biệt
+## Các cặp góc liên quan
+@tron {"deg":30,"show":["sin","cos"]}
+[nho]
+Đối nhau: $\cos(-\alpha)=\cos\alpha$; còn lại đổi dấu
+Bù nhau: $\sin(\pi-\alpha)=\sin\alpha$; còn lại đổi dấu
+Phụ nhau: $\sin\left(\frac{\pi}{2}-\alpha\right)=\cos\alpha$; $\ \tan\left(\frac{\pi}{2}-\alpha\right)=\cot\alpha$
+Hơn kém $\pi$: $\tan(\alpha+\pi)=\tan\alpha$; $\ \sin$, $\cos$ đổi dấu
+> Kéo từ 30° sang 150°, 210°, 330° để học sinh tự nhận ra quy luật rồi mới hiện công thức.
+## Ví dụ 4. Đưa về góc nhọn
+Tính $\sin\dfrac{5\pi}{6}$, $\ \cos\left(-\dfrac{\pi}{3}\right)$, $\ \tan\dfrac{5\pi}{4}$.
+[giai]
+Lời giải
+\sin\dfrac{5\pi}{6} = \sin\left(\pi-\dfrac{\pi}{6}\right)=\sin\dfrac{\pi}{6}=\dfrac12
+\cos\left(-\dfrac{\pi}{3}\right) = \cos\dfrac{\pi}{3}=\dfrac12
+\tan\dfrac{5\pi}{4} = \tan\left(\pi+\dfrac{\pi}{4}\right)=\tan\dfrac{\pi}{4}=1
+## Luyện tập 4
+@bai nhom 90 Góc liên quan đặc biệt
+? $\sin\left(\dfrac{\pi}{2}-x\right)$ bằng
+A. $\sin x$
+B. $-\cos x$
+*C. $\cos x$
+D. $-\sin x$
+! Hai góc phụ nhau.
+% abs(sin(pi/2-.3)-cos(.3))<1e-9
+? Tính $\tan\dfrac{3\pi}{4}$.
+= -1
+! $\tan\left(\pi-\dfrac{\pi}{4}\right)=-\tan\dfrac{\pi}{4}=-1$.
+% abs(tan(3*pi/4)+1)<1e-9
+# Bài tập trọng tâm
+## Bài tập trọng tâm
+@bai canhan 120 Bài tập trọng tâm
+? Góc $\dfrac{17\pi}{4}$ có cùng điểm biểu diễn trên đường tròn lượng giác với góc nào?
+A. $\dfrac{3\pi}{4}$
+*B. $\dfrac{\pi}{4}$
+C. $-\dfrac{\pi}{4}$
+D. $\dfrac{5\pi}{4}$
+! $\dfrac{17\pi}{4}=\dfrac{\pi}{4}+2\cdot2\pi$.
+% (F(17,4)-F(1,4))%2==0
+? Cho $\dfrac{\pi}{2}<\alpha<\pi$. Xét tính đúng sai của các khẳng định:
++ $\sin\alpha>0$
+- $\cos\alpha>0$
+- $\tan\alpha>0$
++ $\sin(\pi-\alpha)>0$
+! Góc phần tư II: $\sin$ dương, $\cos$ và $\tan$ âm; $\sin(\pi-\alpha)=\sin\alpha>0$.
+? Giá trị của $\cos\dfrac{2\pi}{3}+\sin\dfrac{7\pi}{6}$ bằng bao nhiêu?
+= -1
+! $-\dfrac12+\left(-\dfrac12\right)=-1$.
+% abs(cos(2*pi/3)+sin(7*pi/6)+1)<1e-9
+? Bánh xe ô tô bán kính 0,35 m quay 10 vòng. Xe đi được bao nhiêu mét (làm tròn đến hàng đơn vị)?
+= 22
+! $l=0{,}35\cdot10\cdot2\pi=7\pi\approx22$ m.
+% round(7*pi)==22
+## AI NHANH HƠN
+@dua nhom 30 Ai nhanh hơn: góc lượng giác
+? $\dfrac{\pi}{9}$ rad bằng
+A. $18^\circ$
+B. $40^\circ$
+C. $10^\circ$
+*D. $20^\circ$
+! $180^\circ:9=20^\circ$.
+% 180/9==20
+? $\cos(\pi+\alpha)$ bằng
+*A. $-\cos\alpha$
+B. $\cos\alpha$
+C. $\sin\alpha$
+D. $-\sin\alpha$
+! Hơn kém $\pi$: $\cos$ đổi dấu.
+% abs(cos(pi+0.7)+cos(0.7))<1e-9
+? Điểm biểu diễn góc $-100^\circ$ thuộc góc phần tư nào?
+A. I
+B. II
+*C. III
+D. IV
+! $-100^\circ$ cùng điểm với $260^\circ$.
+% 180<(-100)%360<270
+# Vận dụng
+## Hải lí
+Trái Đất coi như hình cầu bán kính 6371 km. Một hải lí là độ dài cung $1'$ (tức $\dfrac{1}{60}$ độ) của kinh tuyến. Tính độ dài một hải lí theo km.
+[giai]
+Lời giải
+Đổi: $1'=\dfrac{1}{60}\cdot\dfrac{\pi}{180}=\dfrac{\pi}{10800}$ rad.
+l = 6371\cdot\dfrac{\pi}{10800}\approx1{,}853
+Một hải lí dài khoảng $1{,}853$ km.
+# Tổng kết
+## Ghi nhớ và dặn dò
+[nho]
+$180^\circ=\pi$ rad; $l=R\alpha$ (α tính bằng rađian)
+$M(\cos\alpha;\sin\alpha)$ trên đường tròn lượng giác; xét dấu theo góc phần tư
+$\sin^2\alpha+\cos^2\alpha=1$
+$1+\tan^2\alpha=\dfrac{1}{\cos^2\alpha}$
+“cos đối, sin bù, phụ chéo, khác pi tang”
+[text]
+Về nhà: làm bài tập cuối bài trong SGK; đọc trước bài Công thức lượng giác.
+=== 2
+# Khởi động
+## Tính sin 75° không dùng máy tính
+Ta đã biết giá trị lượng giác của $30^\circ$, $45^\circ$, $60^\circ$. Mà $75^\circ=45^\circ+30^\circ$.
+[hoi]
+Có phải $\sin75^\circ=\sin45^\circ+\sin30^\circ$ không? Thử bấm máy: $\sin45^\circ+\sin30^\circ\approx1{,}207$.
+Vì sao kết quả đó chắc chắn sai?
+> Học sinh nhận ra sin không vượt quá 1. Từ đó cần công thức cho góc tổng.
+# 1. Công thức cộng
+## Công thức cộng
+[nho]
+$\cos(a-b)=\cos a\cos b+\sin a\sin b$
+$\cos(a+b)=\cos a\cos b-\sin a\sin b$
+$\sin(a+b)=\sin a\cos b+\cos a\sin b$
+$\sin(a-b)=\sin a\cos b-\cos a\sin b$
+$\tan(a+b)=\dfrac{\tan a+\tan b}{1-\tan a\tan b}$
+$\tan(a-b)=\dfrac{\tan a-\tan b}{1+\tan a\tan b}$
+[text]
+Cách nhớ: “cos thì cos cos sin sin (đổi dấu), sin thì sin cos cos sin (giữ dấu)”.
+## Ví dụ 1. Trả lời câu hỏi khởi động
+Tính $\sin75^\circ$ và $\tan15^\circ$.
+[giai]
+Lời giải
+\sin75^\circ = \sin(45^\circ+30^\circ)
+ = \sin45^\circ\cos30^\circ+\cos45^\circ\sin30^\circ
+ = \dfrac{\sqrt2}{2}\cdot\dfrac{\sqrt3}{2}+\dfrac{\sqrt2}{2}\cdot\dfrac12=\dfrac{\sqrt6+\sqrt2}{4}
+\tan15^\circ = \tan(45^\circ-30^\circ)=\dfrac{1-\frac{\sqrt3}{3}}{1+\frac{\sqrt3}{3}}=2-\sqrt3
+## Luyện tập 1
+@bai nhom 120 Công thức cộng
+? Rút gọn $\cos x\cos2x-\sin x\sin2x$ được
+A. $\cos x$
+*B. $\cos3x$
+C. $\sin3x$
+D. $-\cos x$
+! Đúng dạng $\cos(a+b)$ với $a=x$, $b=2x$.
+% abs(cos(.4)*cos(.8)-sin(.4)*sin(.8)-cos(1.2))<1e-9
+? Biết $\tan a=2$, $\tan b=3$. Tính $\tan(a+b)$.
+= -1
+! $\dfrac{2+3}{1-2\cdot3}=-1$.
+% (2+3)/(1-6)==-1
+# 2. Công thức nhân đôi
+## Khi hai góc bằng nhau
+[hoi]
+Trong công thức cộng, cho $b=a$ thì $\sin2a$, $\cos2a$ bằng gì?
+[nho]
+$\sin2a=2\sin a\cos a$
+$\cos2a=\cos^2a-\sin^2a=2\cos^2a-1=1-2\sin^2a$
+$\tan2a=\dfrac{2\tan a}{1-\tan^2a}$
+Hạ bậc: $\cos^2a=\dfrac{1+\cos2a}{2}$
+$\sin^2a=\dfrac{1-\cos2a}{2}$
+## Ví dụ 2. Tính theo góc gấp đôi
+Cho $\sin a=\dfrac13$ với $0<a<\dfrac{\pi}{2}$. Tính $\cos2a$ và $\sin2a$.
+[giai]
+Lời giải
+\cos2a = 1-2\sin^2a=1-\dfrac29=\dfrac79
+Vì $0<a<\dfrac{\pi}{2}$ nên $\cos a>0$:
+\cos a = \sqrt{1-\dfrac19}=\dfrac{2\sqrt2}{3}
+\sin2a = 2\cdot\dfrac13\cdot\dfrac{2\sqrt2}{3}=\dfrac{4\sqrt2}{9}
+## Luyện tập 2
+@bai canhan 120 Nhân đôi, hạ bậc
+? Cho $\cos a=\dfrac34$. Giá trị $\cos2a$ là
+A. $\dfrac{3}{2}$
+B. $-\dfrac18$
+C. $\dfrac{7}{16}$
+*D. $\dfrac18$
+! $2\cdot\dfrac{9}{16}-1=\dfrac18$.
+% 2*F(9,16)-1==F(1,8)
+? Biết $\sin a+\cos a=\dfrac54$. Tính $\sin2a$ (viết số thập phân).
+= 0,5625
+! Bình phương: $1+\sin2a=\dfrac{25}{16}$ nên $\sin2a=\dfrac{9}{16}=0{,}5625$.
+% 25/16-1==0.5625
+# 3. Biến đổi tích và tổng
+## Tích thành tổng, tổng thành tích
+[nho]
+$\cos a\cos b=\dfrac12[\cos(a-b)+\cos(a+b)]$
+$\sin a\sin b=\dfrac12[\cos(a-b)-\cos(a+b)]$
+$\sin a\cos b=\dfrac12[\sin(a-b)+\sin(a+b)]$
+$\cos u+\cos v=2\cos\dfrac{u+v}{2}\cos\dfrac{u-v}{2}$
+$\cos u-\cos v=-2\sin\dfrac{u+v}{2}\sin\dfrac{u-v}{2}$
+$\sin u+\sin v=2\sin\dfrac{u+v}{2}\cos\dfrac{u-v}{2}$
+$\sin u-\sin v=2\cos\dfrac{u+v}{2}\sin\dfrac{u-v}{2}$
+## Ví dụ 3. Tính và rút gọn
+a) Tính $A=\cos75^\circ\cos15^\circ$. b) Rút gọn $B=\dfrac{\sin5x+\sin3x}{\cos5x+\cos3x}$.
+[giai]
+Lời giải
+A = \dfrac12(\cos60^\circ+\cos90^\circ)=\dfrac14
+B = \dfrac{2\sin4x\cos x}{2\cos4x\cos x}=\tan4x // khi biểu thức có nghĩa
+## Luyện tập 3
+@bai nhom 120 Tích và tổng
+? Biến đổi $\sin4x+\sin2x$ thành tích được
+*A. $2\sin3x\cos x$
+B. $2\cos3x\sin x$
+C. $\sin6x$
+D. $2\sin3x\sin x$
+! $\dfrac{4x+2x}{2}=3x$, $\dfrac{4x-2x}{2}=x$.
+% abs(sin(2)+sin(1)-2*sin(1.5)*cos(.5))<1e-9
+? Tính $\sin\dfrac{5\pi}{12}\cdot\cos\dfrac{\pi}{12}\cdot4$ (làm tròn đến hàng phần trăm).
+= 3,73 ~0.005
+! $4\cdot\dfrac12\left(\sin\dfrac{\pi}{3}+\sin\dfrac{\pi}{2}\right)=\sqrt3+2\approx3{,}73$.
+% abs(4*sin(5*pi/12)*cos(pi/12)-3.73)<0.005
+# Bài tập trọng tâm
+## Bài tập trọng tâm
+@bai canhan 120 Bài tập trọng tâm
+? Khẳng định nào sai?
+A. $\sin2x=2\sin x\cos x$
+B. $\cos2x=1-2\sin^2x$
+*C. $\sin(a+b)=\sin a+\sin b$
+D. $\cos(a-b)=\cos a\cos b+\sin a\sin b$
+! $\sin(a+b)=\sin a\cos b+\cos a\sin b$.
+% abs(sin(1.2)-sin(.5)-sin(.7))>0.01
+? Cho $\sin a=\dfrac45$, $\dfrac{\pi}{2}<a<\pi$. Xét các khẳng định:
++ $\cos a=-\dfrac35$
+- $\sin2a=\dfrac{24}{25}$
++ $\cos2a=-\dfrac{7}{25}$
+- $\tan\left(a+\dfrac{\pi}{4}\right)=7$
+! $\sin2a=-\dfrac{24}{25}$; $\tan a=-\dfrac43$, $\tan\left(a+\dfrac{\pi}{4}\right)=\dfrac{-\frac43+1}{1+\frac43}=-\dfrac17$.
+% (F(-4,3)+1)/(1+F(4,3))==F(-1,7) and 1-2*F(16,25)==F(-7,25)
+? Giá trị lớn nhất của biểu thức $\sin x\cos x$ bằng bao nhiêu?
+= 0,5
+! $\sin x\cos x=\dfrac12\sin2x\le\dfrac12$.
+% abs(max(sin(i/1000)*cos(i/1000) for i in range(7000))-0.5)<1e-5
+? Tính $\cos20^\circ+\cos100^\circ+\cos140^\circ$.
+= 0
+! $\cos100^\circ+\cos140^\circ=2\cos120^\circ\cos20^\circ=-\cos20^\circ$.
+% abs(cos(radians(20))+cos(radians(100))+cos(radians(140)))<1e-9
+# Vận dụng
+## Góc nhìn cột cờ
+Cột cờ cao 3 m đặt trên bục cao 2 m. Người đứng cách chân bục 5 m, mắt ngang mặt đất. Gọi $a$ là góc nhìn đỉnh cột, $b$ là góc nhìn đỉnh bục so với phương ngang. Tính $\tan$ của góc nhìn cột cờ (góc $a-b$).
+[giai]
+Lời giải
+Ta có $\tan a=\dfrac{5}{5}=1$, $\ \tan b=\dfrac25$.
+\tan(a-b) = \dfrac{1-\frac25}{1+\frac25}=\dfrac37
+Góc nhìn cột cờ khoảng $23{,}2^\circ$.
+> Mắt ngang mặt đất chỉ để phép tính gọn; có thể thay bằng số đo thật của trường.
+# Tổng kết
+## Ghi nhớ và dặn dò
+[nho]
+Công thức cộng là gốc: cho $b=a$ được nhân đôi, cộng trừ từng vế được tích thành tổng
+$\sin2a=2\sin a\cos a$; $\ \cos2a=2\cos^2a-1=1-2\sin^2a$
+Gặp tích: đổi thành tổng để tính; gặp tổng: đổi thành tích để rút gọn
+[text]
+Về nhà: học thuộc nhóm công thức cộng và nhân đôi, làm bài tập SGK.
+=== 3
+# Khởi động
+## Thủy triều lên xuống
+@do {"x":[0,24],"y":[0,5],"f":["2.5+1.5*sin(pi*x/6)"],"legend":false}
+Mực nước ở một cửa sông trong ngày được ghi lại như hình (trục ngang: giờ, trục đứng: mét).
+[hoi]
+Cứ sau bao nhiêu giờ thì hình ảnh lặp lại?
+Mực nước cao nhất, thấp nhất là bao nhiêu mét?
+> Lặp lại sau 12 giờ; cao nhất 4 m, thấp nhất 1 m. Giới thiệu từ “chu kì”.
+# 1. Hàm số chẵn, lẻ, tuần hoàn
+## Đối xứng và lặp lại
+[nho]
+Tập xác định $D$ phải thỏa mãn: $x\in D$ thì $-x\in D$
+Chẵn: $f(-x)=f(x)$, đồ thị đối xứng qua $Oy$
+Lẻ: $f(-x)=-f(x)$, đồ thị đối xứng qua gốc $O$
+Tuần hoàn: có $T\ne0$ sao cho $x\pm T\in D$ và $f(x+T)=f(x)$; $T$ dương nhỏ nhất gọi là chu kì
+[text]
+Tập xác định: $\sin x$, $\cos x$ là $\mathbb R$; $\ \tan x$ cần $x\ne\dfrac{\pi}{2}+k\pi$; $\ \cot x$ cần $x\ne k\pi$ $(k\in\mathbb Z)$.
+## Ví dụ 1. Xét tính chẵn lẻ
+Xét tính chẵn, lẻ của $f(x)=x\sin x$ và $g(x)=x+\cos x$.
+[giai]
+Lời giải
+Hai hàm số có tập xác định $\mathbb R$.
+f(-x) = (-x)\sin(-x)=x\sin x=f(x)
+Vậy $f$ là hàm số chẵn.
+g(\pi) = \pi-1
+g(-\pi) = -\pi-1
+$g(-\pi)$ khác $g(\pi)$ và khác $-g(\pi)$ nên $g$ không chẵn, không lẻ.
+## Luyện tập 1
+@bai nhom 90 Chẵn, lẻ, tập xác định
+? Hàm số nào là hàm số lẻ?
+A. $y=\cos x$
+*B. $y=\sin2x$
+C. $y=\sin^2x$
+D. $y=\cos x+1$
+! $\sin(-2x)=-\sin2x$.
+? Tập xác định của $y=\dfrac{1}{\sin x}$ là
+A. $\mathbb R$
+B. $\mathbb R\setminus\left\{\dfrac{\pi}{2}+k\pi\right\}$
+C. $\mathbb R\setminus\{k2\pi\}$
+*D. $\mathbb R\setminus\{k\pi\}$
+! $\sin x\ne0\Leftrightarrow x\ne k\pi$ $(k\in\mathbb Z)$.
+% abs(sin(3*pi))<1e-9
+# 2. Đồ thị y = sin x và y = cos x
+## Từ đường tròn đến đồ thị
+@ggb nhwzg8vd
+Xem điểm chạy trên đường tròn và vết của tung độ, hoành độ theo góc.
+[hoi]
+Điểm đi hết một vòng thì đồ thị vẽ được đoạn dài bao nhiêu?
+Trên $[0;2\pi]$, đồ thị $y=\sin x$ đi lên ở đâu, đi xuống ở đâu?
+> Bấm Start Animation trong khung GeoGebra. Cần có mạng; nếu không mở được thì dùng slide đồ thị kế tiếp.
+## Hàm số y = sin x
+@do {"x":[-6.5,6.5],"y":[-3,3],"f":["sin(x)"]}
+[nho]
+Tập xác định $\mathbb R$, tập giá trị $[-1;1]$
+Hàm số lẻ, tuần hoàn chu kì $2\pi$
+Đồng biến trên $\left(-\frac{\pi}{2}+k2\pi;\frac{\pi}{2}+k2\pi\right)$
+Nghịch biến trên $\left(\frac{\pi}{2}+k2\pi;\frac{3\pi}{2}+k2\pi\right)$
+## Hàm số y = cos x
+@do {"x":[-6.5,6.5],"y":[-3,3],"f":["cos(x)","sin(x)"]}
+[nho]
+Tập xác định $\mathbb R$, tập giá trị $[-1;1]$
+Hàm số chẵn, tuần hoàn chu kì $2\pi$
+Đồng biến trên $(-\pi+k2\pi;k2\pi)$
+Nghịch biến trên $(k2\pi;\pi+k2\pi)$
+[text]
+Đồ thị $y=\cos x$ là đồ thị $y=\sin x$ tịnh tiến sang trái $\dfrac{\pi}{2}$.
+## Ví dụ 2. Biên độ và chu kì
+@do {"x":[-6.5,6.5],"y":[-4,4],"f":["a*sin(b*x)"],"p":[{"name":"a","min":-3,"max":3,"value":1},{"name":"b","min":0.5,"max":3,"value":1}]}
+Kéo $a$ rồi kéo $b$ trong $y=a\sin bx$. Mỗi số làm đồ thị thay đổi thế nào?
+[nho]
+$|a|$ quyết định độ cao: tập giá trị $[-|a|;|a|]$
+$b$ quyết định độ dày: chu kì $T=\dfrac{2\pi}{|b|}$ (với $a\ne0$)
+## Luyện tập 2
+@bai nhom 120 Tập giá trị, chu kì
+? Tìm giá trị lớn nhất của hàm số $y=5-3\sin x$.
+= 8
+! $-1\le\sin x\le1$ nên $2\le y\le8$.
+% 5+3==8
+? Chu kì của hàm số $y=\cos4x$ là
+A. $2\pi$
+B. $4\pi$
+*C. $\dfrac{\pi}{2}$
+D. $\dfrac{\pi}{4}$
+! $T=\dfrac{2\pi}{4}=\dfrac{\pi}{2}$.
+% F(2,4)==F(1,2)
+# 3. Đồ thị y = tan x và y = cot x
+## Hàm số y = tan x
+@do {"x":[-6.5,6.5],"y":[-5,5],"f":["tan(x)"]}
+[nho]
+$D=\mathbb R\setminus\left\{\frac{\pi}{2}+k\pi\right\}$, tập giá trị $\mathbb R$
+Hàm số lẻ, tuần hoàn chu kì $\pi$
+Đồng biến trên $\left(-\frac{\pi}{2}+k\pi;\frac{\pi}{2}+k\pi\right)$
+## Hàm số y = cot x
+@do {"x":[-6.5,6.5],"y":[-5,5],"f":["cot(x)"]}
+[nho]
+$D=\mathbb R\setminus\{k\pi\}$, tập giá trị $\mathbb R$
+Hàm số lẻ, tuần hoàn chu kì $\pi$
+Nghịch biến trên $(k\pi;\pi+k\pi)$
+[hoi]
+Tìm hai điểm khác nhau của $\sin x$ và $\cot x$ về tập giá trị và chu kì.
+# Bài tập trọng tâm
+## Bài tập trọng tâm
+@bai canhan 120 Bài tập trọng tâm
+? Hàm số nào có tập giá trị là $\mathbb R$?
+A. $y=\sin x$
+B. $y=2\cos x$
+C. $y=\sin x+1$
+*D. $y=\cot x$
+! $\tan x$ và $\cot x$ có tập giá trị $\mathbb R$.
+? Xét hàm số $y=2\cos x-1$:
++ Hàm số chẵn
++ Giá trị nhỏ nhất bằng $-3$
+- Giá trị lớn nhất bằng $2$
+- Hàm số có chu kì $\pi$
+! $-3\le y\le1$, chu kì $2\pi$.
+% 2*-1-1==-3 and 2-1==1
+? Mực nước $h(t)=2{,}5+1{,}5\sin\dfrac{\pi t}{6}$ (m), $t$ tính bằng giờ. Mực nước cao nhất là bao nhiêu mét?
+= 4
+! $2{,}5+1{,}5=4$ (m), tại $t=3$, $15$, …
+% 2.5+1.5*sin(pi*3/6)==4
+? Trên khoảng $\left(0;\dfrac{\pi}{2}\right)$, hàm số nào nghịch biến?
+A. $y=\sin x$
+*B. $y=\cos x$
+C. $y=\tan x$
+D. $y=-\cot x$
+! $\cos x$ giảm từ 1 về 0.
+% cos(1)<cos(.5)
+## AI NHANH HƠN
+@dua nhom 30 Ai nhanh hơn: hàm số lượng giác
+? Chu kì của $y=\tan x$ là
+A. $2\pi$
+*B. $\pi$
+C. $\dfrac{\pi}{2}$
+D. $4\pi$
+! Hàm $\tan$, $\cot$ có chu kì $\pi$.
+? Giá trị nhỏ nhất của $y=4\sin x$ là
+A. $-1$
+B. $0$
+*C. $-4$
+D. $4$
+! $-4\le4\sin x\le4$.
+? Đồ thị hàm số nào đối xứng qua trục tung?
+*A. $y=\cos x$
+B. $y=\sin x$
+C. $y=\tan x$
+D. $y=\cot x$
+! Chỉ $\cos x$ là hàm số chẵn.
+# Vận dụng
+## Đu quay
+Chiều cao của một cabin sau $t$ phút là $h(t)=30-28\cos\dfrac{\pi t}{10}$ (m). Tính độ cao lớn nhất, nhỏ nhất và thời gian quay một vòng.
+[giai]
+Lời giải
+Vì $-1\le\cos\dfrac{\pi t}{10}\le1$ nên $2\le h(t)\le58$.
+Độ cao nhỏ nhất 2 m (lúc $t=0$), lớn nhất 58 m (lúc $t=10$).
+T = 2\pi:\dfrac{\pi}{10}=20
+Mỗi vòng quay hết 20 phút.
+# Tổng kết
+## Ghi nhớ và dặn dò
+@bang Hàm số | Tập giá trị | Chẵn/lẻ | Chu kì ; $y=\sin x$ | $[-1;1]$ | lẻ | $2\pi$ ; $y=\cos x$ | $[-1;1]$ | chẵn | $2\pi$ ; $y=\tan x$ | $\mathbb R$ | lẻ | $\pi$ ; $y=\cot x$ | $\mathbb R$ | lẻ | $\pi$
+[text]
+Về nhà: vẽ lại bốn đồ thị trên giấy kẻ ô, làm bài tập SGK, đọc trước Phương trình lượng giác cơ bản.
+=== 4
+# Khởi động
+## Quả bóng bay xa bao nhiêu?
+Bỏ qua sức cản, bóng được đá với vận tốc 20 m/s, góc $\alpha$ so với mặt đất thì bay xa $d=\dfrac{v^2\sin2\alpha}{g}$ với $g=10$ m/s².
+[hoi]
+Muốn bóng rơi cách chỗ đá 20 m thì phải đá góc nào?
+Lập phương trình của $\sin2\alpha$.
+> 400·sin2α/10 = 20, suy ra sin2α = 1/2. Bài này sẽ giải trọn ở phần Vận dụng.
+# 1. Phương trình tương đương
+## Phương trình tương đương
+[nho]
+Hai phương trình tương đương khi có cùng tập nghiệm.
+Cộng hoặc trừ hai vế với cùng một biểu thức mà không làm đổi điều kiện
+Nhân hoặc chia hai vế với cùng một số khác 0
+[hoi]
+$x^2=x$ và $x=1$ có tương đương không? Vì sao không được chia hai vế cho $x$?
+# 2. Phương trình sin x = m
+## Đường thẳng y = m cắt đồ thị sin
+@do {"x":[-7,13],"y":[-3,3],"f":["sin(x)","m"],"p":[{"name":"m","min":-2,"max":2,"value":0.5}]}
+Kéo $m$ và đếm số giao điểm.
+[hoi]
+Khi nào không có giao điểm? Khi có, các giao điểm chia thành mấy nhóm?
+[nho]
+$|m|>1$: vô nghiệm
+$|m|\le1$, $m=\sin\alpha$:
+$\sin x=\sin\alpha\Leftrightarrow x=\alpha+k2\pi$ hoặc $x=\pi-\alpha+k2\pi$ $(k\in\mathbb Z)$
+## Ví dụ 1. Giải sin x = m
+Giải các phương trình: a) $\sin x=\dfrac{\sqrt3}{2}$;
+b) $\sin3x=-1$.
+[giai]
+Lời giải
+a) $\sin x=\sin\dfrac{\pi}{3}$ => $x=\dfrac{\pi}{3}+k2\pi$ hoặc $x=\pi-\dfrac{\pi}{3}+k2\pi=\dfrac{2\pi}{3}+k2\pi$
+b) $3x=-\dfrac{\pi}{2}+k2\pi$
+Chia cả hai vế cho 3, chia luôn cả $k2\pi$:
+$x=-\dfrac{\pi}{6}+\dfrac{k2\pi}{3}$ $(k\in\mathbb Z)$
+## Luyện tập 1
+@bai nhom 120 Phương trình sin x = m
+? Nghiệm của $\sin x=\dfrac12$ là
+A. $x=\pm\dfrac{\pi}{6}+k2\pi$
+*B. $x=\dfrac{\pi}{6}+k2\pi$ hoặc $x=\dfrac{5\pi}{6}+k2\pi$
+C. $x=\dfrac{\pi}{6}+k\pi$
+D. $x=\dfrac{\pi}{3}+k2\pi$ hoặc $x=\dfrac{2\pi}{3}+k2\pi$
+! $\pi-\dfrac{\pi}{6}=\dfrac{5\pi}{6}$.
+% abs(sin(5*pi/6)-.5)<1e-9
+? Có bao nhiêu số nguyên $m$ để phương trình $\sin x=m$ có nghiệm?
+= 3
+! $m\in\{-1;0;1\}$.
+% len([m for m in range(-5,6) if abs(m)<=1])==3
+# 3. Phương trình cos x = m
+## Phương trình cos x = m
+@tron {"deg":60,"show":["cos"]}
+Hai điểm trên đường tròn có cùng hoành độ thì đối xứng nhau qua trục $Ox$.
+[nho]
+$|m|>1$: vô nghiệm
+$\cos x=\cos\alpha\Leftrightarrow x=\alpha+k2\pi$ hoặc $x=-\alpha+k2\pi$ $(k\in\mathbb Z)$
+$\cos x=0\Leftrightarrow x=\dfrac{\pi}{2}+k\pi$
+## Ví dụ 2. Giải phương trình cos
+Giải: a) $2\cos x+1=0$;
+b) $\cos2x=\cos\left(x+\dfrac{\pi}{3}\right)$.
+[giai]
+Lời giải
+a) $\cos x=-\dfrac12=\cos\dfrac{2\pi}{3}$ => $x=\pm\dfrac{2\pi}{3}+k2\pi$
+b) $2x=x+\dfrac{\pi}{3}+k2\pi$ hoặc $2x=-x-\dfrac{\pi}{3}+k2\pi$
+Vậy $x=\dfrac{\pi}{3}+k2\pi$ hoặc $x=-\dfrac{\pi}{9}+\dfrac{k2\pi}{3}$ $(k\in\mathbb Z)$
+## Luyện tập 2
+@bai canhan 120 Phương trình cos x = m
+? Nghiệm của $\cos x=\dfrac{\sqrt2}{2}$ là
+A. $x=\dfrac{\pi}{4}+k\pi$
+B. $x=\dfrac{\pi}{4}+k2\pi$ hoặc $x=\dfrac{3\pi}{4}+k2\pi$
+C. $x=\pm\dfrac{\pi}{3}+k2\pi$
+*D. $x=\pm\dfrac{\pi}{4}+k2\pi$
+! $\cos x=\cos\dfrac{\pi}{4}$.
+% abs(cos(pi/4)-sqrt(2)/2)<1e-9
+? Phương trình $\cos x=\dfrac13$ có bao nhiêu nghiệm thuộc $[0;4\pi]$?
+= 4
+! Mỗi vòng dài $2\pi$ có 2 nghiệm, đoạn $[0;4\pi]$ gồm 2 vòng.
+% sum(1 for i in range(40000) if (cos(4*pi*i/40000)-1/3)*(cos(4*pi*(i+1)/40000)-1/3)<0)==4
+# 4. Phương trình tan x = m, cot x = m
+## Phương trình tan x = m và cot x = m
+@do {"x":[-6.5,6.5],"y":[-5,5],"f":["tan(x)","m"],"p":[{"name":"m","min":-4,"max":4,"value":1}]}
+[hoi]
+Kéo $m$: có giá trị nào để đường thẳng không cắt đồ thị không?
+[nho]
+Có nghiệm với mọi $m$
+$\tan x=\tan\alpha\Leftrightarrow x=\alpha+k\pi$
+$\cot x=\cot\alpha\Leftrightarrow x=\alpha+k\pi$ $(k\in\mathbb Z)$
+## Ví dụ 3. Giải phương trình tan, cot
+Giải: a) $\tan2x=\sqrt3$; $\ $ b) $\cot x=-1$.
+[giai]
+Lời giải
+a) $\tan2x=\tan\dfrac{\pi}{3}$ => $2x=\dfrac{\pi}{3}+k\pi$
+Vậy $x=\dfrac{\pi}{6}+\dfrac{k\pi}{2}$ $(k\in\mathbb Z)$
+b) $\cot x=\cot\left(-\dfrac{\pi}{4}\right)$ => $x=-\dfrac{\pi}{4}+k\pi$ $(k\in\mathbb Z)$
+## Luyện tập 3
+@bai nhom 90 Phương trình tan, cot
+? Nghiệm của $\tan x=1$ là
+A. $x=\dfrac{\pi}{4}+k2\pi$
+*B. $x=\dfrac{\pi}{4}+k\pi$
+C. $x=\pm\dfrac{\pi}{4}+k\pi$
+D. $x=k\pi$
+! Chu kì của $\tan$ là $\pi$.
+% abs(tan(pi/4+pi)-1)<1e-9
+? Phương trình $\cot x=0$ có bao nhiêu nghiệm thuộc $[0;2\pi]$?
+= 2
+! $x=\dfrac{\pi}{2}+k\pi$: $\dfrac{\pi}{2}$ và $\dfrac{3\pi}{2}$.
+% len([k for k in range(-3,5) if 0<=.5+k<=2])==2
+# Bài tập trọng tâm
+## Bài tập trọng tâm
+@bai canhan 120 Bài tập trọng tâm
+? Phương trình nào vô nghiệm?
+A. $\sin x=0{,}9$
+B. $\tan x=5$
+*C. $2\cos x=3$
+D. $\cot x=-2$
+! $\cos x=\dfrac32>1$.
+? Xét phương trình $2\sin x-\sqrt2=0$:
++ Tương đương với $\sin x=\dfrac{\sqrt2}{2}$
++ $x=\dfrac{3\pi}{4}$ là một nghiệm
+- Có họ nghiệm $x=-\dfrac{\pi}{4}+k2\pi$
+- Có 4 nghiệm trên $[0;2\pi]$
+! Nghiệm: $x=\dfrac{\pi}{4}+k2\pi$, $x=\dfrac{3\pi}{4}+k2\pi$; trên $[0;2\pi]$ có 2 nghiệm.
+% abs(sin(3*pi/4)-sqrt(2)/2)<1e-9
+? Nghiệm dương nhỏ nhất của $\tan\left(x-\dfrac{\pi}{6}\right)=0$ có dạng $\dfrac{\pi}{a}$. Tìm $a$.
+= 6
+! $x=\dfrac{\pi}{6}+k\pi$.
+? Phương trình $\sin2x=1$ có bao nhiêu nghiệm thuộc khoảng $(0;3\pi)$?
+= 3
+! $x=\dfrac{\pi}{4}+k\pi$: $\dfrac{\pi}{4};\dfrac{5\pi}{4};\dfrac{9\pi}{4}$.
+% len([k for k in range(-5,9) if 0<0.25+k<3])==3
+# Vận dụng
+## Trở lại quả bóng
+Với $v=20$, $g=10$, tìm góc đá $\alpha$ $(0^\circ<\alpha<90^\circ)$ để bóng rơi cách 20 m.
+[giai]
+Lời giải
+\dfrac{400\sin2\alpha}{10} = 20
+\sin2\alpha = \dfrac12
+Vì $0^\circ<2\alpha<180^\circ$ nên $2\alpha=30^\circ$ hoặc $2\alpha=150^\circ$.
+Vậy $\alpha=15^\circ$ (bóng đi thấp) hoặc $\alpha=75^\circ$ (bóng bổng).
+# Tổng kết
+## Ghi nhớ và dặn dò
+[nho]
+$\sin x=\sin\alpha$: $x=\alpha+k2\pi$ hoặc $x=\pi-\alpha+k2\pi$ (bù)
+$\cos x=\cos\alpha$: $x=\pm\alpha+k2\pi$ (đối)
+$\tan x=\tan\alpha$, $\cot x=\cot\alpha$: $x=\alpha+k\pi$
+Luôn ghi $k\in\mathbb Z$; chia hệ số của $x$ thì chia cả $k2\pi$, $k\pi$
+[text]
+Về nhà: làm bài tập SGK; ôn toàn chương I.

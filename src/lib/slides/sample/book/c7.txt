@@ -1,0 +1,756 @@
+=== 22
+# Khởi động
+## Dây điện và cột điện
+Cột điện dựng thẳng đứng, dây điện căng ngang nhưng không chạm vào cột bên kia đường.
+[hoi]
+Dây và cột không cắt nhau. Có nói được chúng vuông góc với nhau không?
+Làm sao đo góc giữa hai đường không gặp nhau?
+> Ý tưởng: dời song song một đường cho hai đường cắt nhau rồi đo.
+# 1. Góc giữa hai đường thẳng
+## Góc giữa hai đường thẳng
+@3d lap-phuong-vuong-goc
+[nho]
+Lấy điểm $O$ tùy ý, kẻ $a'$, $b'$ qua $O$ lần lượt song song (hoặc trùng) với $a$, $b$. Góc giữa $a$ và $b$ là góc giữa $a'$ và $b'$, kí hiệu $(a,b)$.
+$0^\circ\le(a,b)\le90^\circ$
+Khi $a\ss b$ hoặc $a\equiv b$: góc bằng $0^\circ$
+[text]
+Mẹo: chọn $O$ nằm ngay trên một trong hai đường để chỉ phải kẻ một đường.
+## Ví dụ 1. Góc trong hình lập phương
+@3d lap-phuong {"segments":[{"from":"A","to":"C","tone":"accent"},{"from":"A'","to":"B","tone":"accent"},{"from":"A'","to":"C'","tone":"second"},{"from":"B","to":"C'","tone":"second"}]}
+Hình lập phương $ABCD.A'B'C'D'$. Tính góc giữa $A'B$ và $AC$.
+[giai]
+Lời giải
+Vì $A'C'\ss AC$ nên $(A'B,AC)=(A'B,A'C')$.
+Tam giác $A'BC'$ có ba cạnh là đường chéo của ba mặt hình vuông bằng nhau: $A'B=BC'=A'C'$.
+Tam giác $A'BC'$ đều nên $\widehat{BA'C'}=60^\circ$.
+Vậy $(A'B,AC)=60^\circ$.
+## Luyện tập 1
+@3d lap-phuong
+@bai nhom 90 Góc giữa hai đường thẳng
+? Góc giữa $AB$ và $CC'$ bằng bao nhiêu độ?
+= 90
+! $CC'\ss BB'$ và $BB'\perp AB$.
+? Góc giữa $AC$ và $A'B'$ bằng
+A. $30^\circ$
+*B. $45^\circ$
+C. $60^\circ$
+D. $90^\circ$
+! $A'B'\ss AB$, $\widehat{BAC}=45^\circ$.
+? Góc giữa $AD'$ và $BC'$ bằng bao nhiêu độ?
+= 0
+! $AD'\ss BC'$.
+# 2. Hai đường thẳng vuông góc
+## Hai đường thẳng vuông góc
+@3d tu-dien-deu
+[nho]
+$a\perp b\Leftrightarrow(a,b)=90^\circ$
+$a\perp b$ và $b\ss c$ thì $a\perp c$
+Hai đường thẳng vuông góc có thể cắt nhau hoặc chéo nhau
+[hoi]
+Trong không gian, hai đường thẳng cùng vuông góc với đường thứ ba có luôn song song không? Tìm phản ví dụ ở góc phòng học.
+## Ví dụ 2. Chứng minh vuông góc
+@3d chop-tu-giac {"points":[{"kind":"mid","name":"M","a":"S","b":"B"},{"kind":"mid","name":"N","a":"S","b":"C"}],"segments":[{"from":"M","to":"N","tone":"accent"}]}
+Hình chóp $S.ABCD$ có đáy là hình chữ nhật; $M,N$ là trung điểm của $SB,SC$. Chứng minh $MN\perp AB$.
+[giai]
+Lời giải
+$MN$ là đường trung bình của tam giác $SBC$ nên $MN\ss BC$.
+$ABCD$ là hình chữ nhật nên $BC\perp AB$.
+Vậy $MN\perp AB$.
+> Hình 3D vẽ đáy hình bình hành để thấy hình biểu diễn; nhắc học sinh đáy thật là hình chữ nhật.
+## Luyện tập 2
+@bai nhom 120 Vuông góc
+? Hình hộp chữ nhật $ABCD.A'B'C'D'$. Đường nào không vuông góc với $AA'$?
+A. $BC$
+B. $B'D'$
+*C. $BC'$
+D. $CD$
+! $AA'\ss BB'$, góc giữa $BB'$ và $BC'$ khác $90^\circ$.
+? Tứ diện $ABCD$ có $AC=BD=10$; $M,N,P$ là trung điểm của $AB,BC,CD$ và $MP=5\sqrt2$. Góc giữa $AC$ và $BD$ bằng bao nhiêu độ?
+= 90
+! $MN=NP=5$, $MP^2=50=MN^2+NP^2$ nên $\widehat{MNP}=90^\circ$.
+% 5**2+5**2==50
+# Bài tập trọng tâm
+## Bài tập trọng tâm
+@bai canhan 120 Bài tập trọng tâm
+? Mệnh đề nào đúng?
+A. Hai đường thẳng vuông góc thì cắt nhau
+B. Góc giữa hai đường thẳng có thể bằng $120^\circ$
+C. Hai đường thẳng cùng vuông góc với đường thứ ba thì song song
+*D. Nếu $a\perp b$ và $b\ss c$ thì $a\perp c$
+! Góc giữa hai đường thẳng không vượt quá $90^\circ$.
+? Hình lập phương $ABCD.A'B'C'D'$. Xét các khẳng định:
++ $AC\perp B'D'$
++ $(AB',BC')=60^\circ$
+- $AB'\perp CD$
++ $AA'\perp BD$
+! $AB'$ và $CD$ tạo góc $45^\circ$ vì $CD\ss AB$.
+? Tam giác $OBC$ có $OB=OC=6$, $BC=6\sqrt3$. $OB\ss a$, $OC\ss b$. Góc giữa $a$ và $b$ bằng bao nhiêu độ?
+= 60
+! $\cos\widehat{BOC}=\dfrac{36+36-108}{72}=-\dfrac12$ nên $\widehat{BOC}=120^\circ$, góc giữa hai đường thẳng là $60^\circ$.
+% round(180-degrees(acos((36+36-108)/72)))==60
+# Vận dụng
+## Hai chiếc cầu
+Cầu trên cao và con kênh bên dưới. Trên bản đồ (nhìn từ trên xuống), cầu theo hướng N60°Đ (lệch 60° về phía đông so với hướng bắc), kênh theo hướng N15°T (lệch 15° về phía tây). Cả hai nằm ngang. Góc giữa cầu và kênh là bao nhiêu?
+[giai]
+Lời giải
+Hai đường nằm ngang ở hai độ cao khác nhau nên chéo nhau.
+Dời song song về cùng mặt phẳng nằm ngang, góc giữa hai hướng là $60^\circ+15^\circ=75^\circ$.
+Vì $75^\circ<90^\circ$ nên góc giữa cầu và kênh là $75^\circ$.
+# Tổng kết
+## Ghi nhớ và dặn dò
+[nho]
+Tìm góc: dời song song về cùng một điểm, tính góc trong tam giác
+Ra góc tù thì lấy góc bù
+$a\perp b$, $b\ss c$ thì $a\perp c$
+[text]
+Về nhà: làm bài tập SGK.
+=== 23
+# Khởi động
+## Dựng cột cờ thẳng đứng
+Khi dựng cột cờ, thợ ngắm cột từ hai phía khác nhau. Cột thẳng đứng theo cả hai hướng ngắm thì coi như xong.
+[hoi]
+Vì sao kiểm tra hai hướng là đủ, không cần kiểm tra mọi hướng?
+> Nối thẳng tới định lí: vuông góc với hai đường cắt nhau.
+# 1. Đường thẳng vuông góc với mặt phẳng
+## Định nghĩa và điều kiện
+@3d sa-vuong-goc-day-vuong
+[nho]
+$d\perp(P)$ khi $d$ vuông góc với mọi đường thẳng nằm trong $(P)$
+Điều kiện: $d$ vuông góc với hai đường thẳng cắt nhau cùng thuộc $(P)$ thì $d\perp(P)$
+[text]
+Điều kiện này giúp chỉ phải kiểm tra hai đường thay vì vô số đường.
+## Ví dụ 1. Bài toán gốc của cả chương
+@3d sa-vuong-goc-day-vuong {"segments":[{"from":"A","to":"C","tone":"accent"},{"from":"B","to":"D","tone":"accent"}]}
+Hình chóp $S.ABCD$ có đáy là hình vuông, $SA\perp(ABCD)$. Chứng minh: a) $BC\perp(SAB)$; b) $BD\perp(SAC)$.
+[giai]
+Lời giải
+a) $BC\perp AB$ (hình vuông) và $BC\perp SA$ (vì $SA\perp(ABCD)$).
+$AB$ cắt $SA$ trong $(SAB)$ nên $BC\perp(SAB)$.
+b) $BD\perp AC$ (hai đường chéo hình vuông) và $BD\perp SA$.
+$AC$ cắt $SA$ trong $(SAC)$ nên $BD\perp(SAC)$.
+## Luyện tập 1
+@3d sa-vuong-goc-tam-giac-vuong
+$SA\perp(ABC)$, tam giác $ABC$ vuông tại $B$.
+@bai nhom 120 Đường vuông góc với mặt
+? Đường thẳng $BC$ vuông góc với mặt phẳng nào?
+A. $(SAC)$
+B. $(SBC)$
+*C. $(SAB)$
+D. $(ABC)$
+! $BC\perp AB$, $BC\perp SA$.
+? Tam giác $SBC$ là tam giác
+A. đều
+*B. vuông tại $B$
+C. vuông tại $S$
+D. vuông tại $C$
+! $BC\perp(SAB)$ nên $BC\perp SB$.
+? Hình chóp này có bao nhiêu mặt là tam giác vuông?
+= 4
+! $SAB$, $SAC$ vuông tại $A$; $ABC$, $SBC$ vuông tại $B$.
+# 2. Tính chất
+## Tính chất
+[nho]
+Có đúng một mặt phẳng đi qua một điểm và vuông góc với một đường thẳng cho trước
+Có đúng một đường thẳng đi qua một điểm và vuông góc với một mặt phẳng cho trước
+Mặt phẳng trung trực của đoạn $AB$: qua trung điểm và vuông góc với $AB$; gồm các điểm cách đều $A$ và $B$
+## Liên hệ giữa song song và vuông góc
+@3d hop-chu-nhat
+[nho]
+$a\ss b$ và $a\perp(P)$ thì $b\perp(P)$
+Hai đường thẳng phân biệt cùng vuông góc với $(P)$ thì song song
+$(P)\ss(Q)$ và $a\perp(P)$ thì $a\perp(Q)$
+Hai mặt phẳng phân biệt cùng vuông góc với $a$ thì song song
+[hoi]
+Chỉ ra trên hình hộp chữ nhật một ví dụ cho mỗi tính chất.
+## Ví dụ 2. Hai đường cùng vuông góc
+@3d sa-vuong-goc-day-vuong {"points":[{"kind":"footLine","name":"H","p":"A","a":"S","b":"B"}],"segments":[{"from":"A","to":"H","tone":"accent"}],"marks":[{"kind":"right","at":"H","a":"A","b":"S"}]}
+Với hình chóp ở Ví dụ 1, kẻ $AH\perp SB$ $(H\in SB)$. Chứng minh $AH\perp SC$.
+[giai]
+Lời giải
+Ta có $BC\perp(SAB)$ và $AH\subset(SAB)$ nên $AH\perp BC$.
+Lại có $AH\perp SB$, mà $BC$ cắt $SB$ trong $(SBC)$.
+Suy ra $AH\perp(SBC)$, do đó $AH\perp SC$.
+Cách nghĩ: muốn $a\perp b$, hãy chứng minh $a$ vuông góc với mặt phẳng chứa $b$.
+## Luyện tập 2
+@3d sa-vuong-goc-day-vuong {"points":[{"kind":"footLine","name":"K","p":"A","a":"S","b":"D"}],"segments":[{"from":"A","to":"K","tone":"accent"}],"marks":[{"kind":"right","at":"K","a":"A","b":"S"}]}
+$SA\perp(ABCD)$, đáy là hình vuông, $AK\perp SD$.
+@bai nhom 120 Dùng tính chất
+? $AK$ vuông góc với mặt phẳng nào?
+A. $(SAB)$
+B. $(SBC)$
+C. $(ABCD)$
+*D. $(SCD)$
+! $AK\perp SD$ và $AK\perp CD$ vì $CD\perp(SAD)$.
+? Góc giữa $AK$ và $SC$ bằng bao nhiêu độ?
+= 90
+! $AK\perp(SCD)$ nên $AK\perp SC$.
+# Bài tập trọng tâm
+## Bài tập trọng tâm
+@3d chop-tu-giac-deu
+Hình chóp tứ giác đều $S.ABCD$, $O$ là tâm của đáy, $SO\perp(ABCD)$.
+@bai canhan 120 Bài tập trọng tâm
+? Đường thẳng $AC$ vuông góc với mặt phẳng nào?
+A. $(SAB)$
+B. $(SCD)$
+C. $(SAD)$
+*D. $(SBD)$
+! $AC\perp BD$, $AC\perp SO$.
+? Xét hình chóp đã cho:
++ $SO\perp AB$
++ $BD\perp SC$
+- $SA\perp(ABCD)$
+- $CD\perp(SBC)$
+! $BD\perp(SAC)$ nên $BD\perp SC$; $CD$ không vuông góc với $SC$ vì tam giác $SCD$ cân tại $S$.
+? Mệnh đề nào sai?
+*A. Đường thẳng vuông góc với một đường nằm trong $(P)$ thì vuông góc với $(P)$
+B. $d\perp(P)$ thì $d$ vuông góc với mọi đường nằm trong $(P)$
+C. Hai đường thẳng phân biệt cùng vuông góc với $(P)$ thì song song
+D. $a\ss b$, $a\perp(P)$ thì $b\perp(P)$
+! Phải vuông góc với hai đường cắt nhau.
+? Cạnh đáy bằng $6\sqrt2$, $SO=8$. Tính cạnh bên $SA$.
+= 10
+! $OA=\dfrac{AC}{2}=\dfrac{12}{2}=6$, $SA=\sqrt{8^2+6^2}=10$.
+% sqrt(64+36)==10 and abs(6*sqrt(2)*sqrt(2)/2-6)<1e-9
+# Vận dụng
+## Đóng cọc lều
+Một chiếc cột cao 2,4 m được giữ thẳng đứng bằng các dây căng từ đỉnh cột xuống các cọc cách chân cột 1,8 m trên mặt đất phẳng. Mỗi dây dài bao nhiêu? Cần ít nhất hai dây căng theo hai hướng như thế nào để kiểm tra cột thẳng đứng?
+[giai]
+Lời giải
+Cột vuông góc với mặt đất nên tam giác tạo bởi cột, dây, mặt đất vuông tại chân cột.
+l = \sqrt{2{,}4^2+1{,}8^2}=3
+Mỗi dây dài 3 m.
+Đo đúng 3 m ở hai hướng không thẳng hàng với nhau qua chân cột thì cột vuông góc với hai đường cắt nhau trên mặt đất, tức cột thẳng đứng.
+# Tổng kết
+## Ghi nhớ và dặn dò
+[nho]
+Chứng minh $d\perp(P)$: $d$ vuông góc với hai đường cắt nhau trong $(P)$
+Chứng minh $a\perp b$: đưa về $a\perp$ mặt phẳng chứa $b$
+Hình chóp có $SA\perp$ đáy vuông: $BC\perp(SAB)$, $BD\perp(SAC)$
+[text]
+Về nhà: làm bài tập SGK, tự vẽ lại hình của Ví dụ 1.
+=== 24
+# Khởi động
+## Bóng của cây lúc giữa trưa
+Khi Mặt Trời ở đúng đỉnh đầu, tia nắng vuông góc với mặt đất.
+[hoi]
+Bóng của một cái cột thẳng đứng lúc đó là gì? Bóng của một cành cây chéo là gì?
+Góc giữa cành cây và mặt đất nên đo thế nào?
+> Bóng của cột là một điểm; bóng của cành cây là đoạn thẳng. Góc giữa cành và bóng của nó chính là góc cần định nghĩa.
+# 1. Phép chiếu vuông góc
+## Phép chiếu vuông góc
+@3d goc-sc-day
+[nho]
+Phép chiếu song song theo phương vuông góc với $(P)$ gọi là phép chiếu vuông góc lên $(P)$.
+Hình chiếu của $A$ trên $(P)$ là chân đường vuông góc kẻ từ $A$ đến $(P)$.
+[text]
+Trong hình chóp có $SA\perp(ABCD)$: hình chiếu của $S$ là $A$, của $SC$ là $AC$, của $SB$ là $AB$.
+## Định lí ba đường vuông góc
+@3d sa-vuong-goc-day-vuong {"segments":[{"from":"A","to":"C","tone":"second"},{"from":"B","to":"D","tone":"accent"}]}
+[nho]
+$a\subset(P)$; $b$ không nằm trong $(P)$ và không vuông góc với $(P)$; $b'$ là hình chiếu vuông góc của $b$ trên $(P)$. Khi đó: $a\perp b\Leftrightarrow a\perp b'$
+[text]
+Đáy là hình vuông: $AC$ là hình chiếu của $SC$ và $BD\perp AC$ nên $BD\perp SC$.
+## Luyện tập 1
+@3d sa-vuong-goc-day-vuong
+$SA\perp(ABCD)$, đáy là hình vuông.
+@bai nhom 60 Tìm hình chiếu
+? Hình chiếu vuông góc của $SD$ trên $(ABCD)$ là
+*A. $AD$
+B. $CD$
+C. $BD$
+D. $AC$
+! $S$ chiếu thành $A$, $D$ giữ nguyên.
+? Hình chiếu vuông góc của $SC$ trên $(SAB)$ là
+A. $SA$
+B. $AC$
+*C. $SB$
+D. $AB$
+! $CB\perp(SAB)$ nên $C$ chiếu thành $B$.
+# 2. Góc giữa đường thẳng và mặt phẳng
+## Góc giữa đường thẳng và mặt phẳng
+@3d goc-sc-day
+[nho]
+$d\perp(P)$: góc bằng $90^\circ$
+$d$ không vuông góc với $(P)$: góc giữa $d$ và hình chiếu vuông góc $d'$ của nó trên $(P)$
+$0^\circ\le(d,(P))\le90^\circ$
+Ba bước: tìm giao điểm; tìm hình chiếu của một điểm trên $d$; chỉ ra góc
+## Ví dụ 1. Góc giữa cạnh bên và đáy
+@3d goc-sc-day
+$S.ABCD$ có đáy là hình vuông cạnh $a$, $SA\perp(ABCD)$, $SA=a\sqrt2$. Tính góc giữa $SC$ và $(ABCD)$.
+[giai]
+Lời giải
+Hình chiếu của $SC$ trên $(ABCD)$ là $AC$ nên góc cần tìm là $\widehat{SCA}$.
+AC = a\sqrt2
+\tan\widehat{SCA} = \dfrac{SA}{AC}=\dfrac{a\sqrt2}{a\sqrt2}=1
+Vậy $(SC,(ABCD))=45^\circ$.
+## Ví dụ 2. Góc với mặt bên
+@3d goc-sc-day {"segments":[{"from":"S","to":"B","tone":"accent"}]}
+Với hình chóp ở Ví dụ 1, tính góc giữa $SC$ và $(SAB)$.
+[giai]
+Lời giải
+$CB\perp(SAB)$ nên hình chiếu của $SC$ trên $(SAB)$ là $SB$. Góc cần tìm là $\widehat{CSB}$.
+SB = \sqrt{SA^2+AB^2}
+= \sqrt{2a^2+a^2}=a\sqrt3
+\tan\widehat{CSB} = \dfrac{BC}{SB}=\dfrac{1}{\sqrt3}
+Vậy $(SC,(SAB))=30^\circ$.
+## Luyện tập 2
+@3d goc-duong-cheo-hop
+@bai nhom 150 Tính góc
+? Hình hộp chữ nhật $ABCD.A'B'C'D'$. Góc giữa $B'D$ và $(ABCD)$ là
+A. $\widehat{B'DA}$
+*B. $\widehat{B'DB}$
+C. $\widehat{DB'B}$
+D. $\widehat{B'DC}$
+! $B'B\perp(ABCD)$ nên hình chiếu của $B'D$ là $BD$.
+? Biết $AB=3$, $AD=4$, $AA'=5$. Góc giữa $B'D$ và $(ABCD)$ bằng bao nhiêu độ?
+= 45
+! $BD=5$, $\tan=\dfrac{5}{5}=1$.
+% sqrt(9+16)==5
+? Hình chiếu vuông góc của $A'C$ trên $(ABCD)$ trong hình hộp chữ nhật $ABCD.A'B'C'D'$ là
+*A. $AC$
+B. $BD$
+C. $BC$
+D. $A'C'$
+! $A'A\perp(ABCD)$ nên $A$ là hình chiếu của $A'$.
+# Bài tập trọng tâm
+## Bài tập trọng tâm
+@bai canhan 150 Bài tập trọng tâm
+? $S.ABC$ có $SA\perp(ABC)$. Góc giữa $SB$ và $(ABC)$ là
+A. $\widehat{SBC}$
+B. $\widehat{ASB}$
+C. $\widehat{SCB}$
+*D. $\widehat{SBA}$
+! Hình chiếu của $SB$ là $AB$.
+? $S.ABCD$ đáy hình vuông cạnh $a$, $SA\perp$ đáy, $SA=a$. Xét các khẳng định:
++ $(SB,(ABCD))=45^\circ$
+- $(SC,(ABCD))=45^\circ$
++ $BD\perp SC$
++ $(SD,(SAB))=(SD,SA)$
+! $\tan\widehat{SCA}=\dfrac{1}{\sqrt2}$; $DA\perp(SAB)$ nên hình chiếu của $SD$ trên $(SAB)$ là $SA$.
+% abs(tan(atan(1/sqrt(2)))-1)>0.1
+? Hình chóp tứ giác đều có cạnh đáy 2, cạnh bên $\sqrt8$. Góc giữa cạnh bên và đáy bằng bao nhiêu độ?
+= 60
+! $OA=\sqrt2$, $\cos=\dfrac{\sqrt2}{2\sqrt2}=\dfrac12$.
+% round(degrees(acos(sqrt(2)/sqrt(8))))==60
+# Vận dụng
+## Dốc cho xe lăn
+Lối đi cho xe lăn cần nghiêng không quá khoảng $4{,}8^\circ$ so với mặt đất (tỉ lệ cao : dài ngang là 1 : 12). Bậc thềm cao 45 cm thì đường dốc phải dài ít nhất bao nhiêu mét theo phương ngang? Mặt dốc dài bao nhiêu?
+[giai]
+Lời giải
+Theo phương ngang: $45\cdot12=540$ cm $=5{,}4$ m.
+l = \sqrt{5{,}4^2+0{,}45^2}\approx5{,}42
+Mặt dốc dài khoảng $5{,}42$ m.
+> Hỏi thêm: dốc ở cổng trường mình có đạt không? Cho học sinh đi đo.
+# Tổng kết
+## Ghi nhớ và dặn dò
+[nho]
+Hình chiếu vuông góc: chân đường vuông góc
+Góc giữa đường và mặt: góc giữa đường và hình chiếu của nó
+Hình có $SA\perp$ đáy: góc của $SB$, $SC$, $SD$ với đáy là $\widehat{SBA}$, $\widehat{SCA}$, $\widehat{SDA}$
+[text]
+Về nhà: làm bài tập SGK.
+=== 25
+# Khởi động
+## Cánh cửa quay
+Cánh cửa quay quanh bản lề thẳng đứng. Ở mọi vị trí, cánh cửa luôn “thẳng đứng” so với nền nhà.
+[hoi]
+Vì sao cánh cửa luôn vuông góc với nền dù mở ra bao nhiêu?
+Độ mở của cửa so với tường đo bằng góc nào?
+> Bản lề vuông góc với nền, cửa chứa bản lề: chính là điều kiện hai mặt phẳng vuông góc. Độ mở của cửa: góc nhị diện.
+# 1. Góc giữa hai mặt phẳng
+## Góc giữa hai mặt phẳng
+@3d hai-mat-phang-vuong-goc
+[nho]
+Góc giữa hai mặt phẳng là góc giữa hai đường thẳng lần lượt vuông góc với hai mặt phẳng đó.
+Cách tìm khi $(P)$ cắt $(Q)$ theo $\Delta$: lấy một điểm trên $\Delta$, trong mỗi mặt kẻ đường vuông góc với $\Delta$ tại điểm đó; góc giữa hai đường này là góc cần tìm.
+$(P)\perp(Q)$ khi góc bằng $90^\circ$
+# 2. Hai mặt phẳng vuông góc
+## Điều kiện và tính chất
+@3d hai-mat-phang-vuong-goc
+[nho]
+Điều kiện: $(P)$ chứa một đường thẳng vuông góc với $(Q)$ thì $(P)\perp(Q)$
+$(P)\perp(Q)$, $a\subset(P)$, $a$ vuông góc với giao tuyến thì $a\perp(Q)$
+Hai mặt phẳng cắt nhau cùng vuông góc với $(R)$ thì giao tuyến vuông góc với $(R)$
+[text]
+Cánh cửa chứa bản lề, bản lề vuông góc với nền nên cánh cửa vuông góc với nền.
+## Ví dụ 1. Chứng minh hai mặt phẳng vuông góc
+@3d sa-vuong-goc-day-vuong {"segments":[{"from":"A","to":"C","tone":"accent"},{"from":"B","to":"D","tone":"accent"}]}
+$S.ABCD$ có đáy là hình vuông, $SA\perp(ABCD)$. Chứng minh $(SBC)\perp(SAB)$ và $(SBD)\perp(SAC)$.
+[giai]
+Lời giải
+$BC\perp AB$, $BC\perp SA$ nên $BC\perp(SAB)$.
+Mà $BC\subset(SBC)$ nên $(SBC)\perp(SAB)$.
+$BD\perp AC$, $BD\perp SA$ nên $BD\perp(SAC)$.
+Mà $BD\subset(SBD)$ nên $(SBD)\perp(SAC)$.
+## Luyện tập 1
+@3d sa-vuong-goc-day-vuong
+@bai nhom 90 Hai mặt phẳng vuông góc
+? $SA\perp(ABCD)$, đáy là hình vuông. Mặt phẳng nào không vuông góc với $(ABCD)$?
+A. $(SAB)$
+B. $(SAC)$
+*C. $(SBC)$
+D. $(SAD)$
+! Ba mặt còn lại đều chứa $SA$.
+? Mặt phẳng $(SCD)$ vuông góc với mặt phẳng nào?
+*A. $(SAD)$
+B. $(SAB)$
+C. $(SBC)$
+D. $(ABCD)$
+! $CD\perp AD$, $CD\perp SA$ nên $CD\perp(SAD)$.
+# 3. Góc nhị diện
+## Góc nhị diện
+@3d goc-nhi-dien
+[nho]
+Hình gồm hai nửa mặt phẳng $(P)$, $(Q)$ chung bờ $a$ gọi là góc nhị diện, kí hiệu $[P,a,Q]$.
+Lấy $O\in a$; $Ox\subset(P)$, $Oy\subset(Q)$ cùng vuông góc với $a$: $\widehat{xOy}$ là góc phẳng nhị diện.
+Số đo từ $0^\circ$ đến $180^\circ$ (có thể là góc tù)
+[hoi]
+Màn hình laptop mở $110^\circ$: đó là góc nhị diện hay góc giữa hai mặt phẳng?
+## Ví dụ 2. Tính góc nhị diện
+@3d goc-nhi-dien
+$S.ABC$ có $SA\perp(ABC)$, tam giác $ABC$ vuông tại $B$, $SA=AB=a$. Tính số đo góc nhị diện $[S,BC,A]$.
+[giai]
+Lời giải
+$BC\perp AB$ và $BC\perp SA$ nên $BC\perp(SAB)$, suy ra $BC\perp SB$.
+$SB\perp BC$, $AB\perp BC$ nên góc phẳng nhị diện là $\widehat{SBA}$.
+\tan\widehat{SBA} = \dfrac{SA}{AB}=1
+Vậy góc nhị diện $[S,BC,A]$ bằng $45^\circ$.
+## Luyện tập góc nhị diện
+@3d lap-phuong
+Hình lập phương $ABCD.A'B'C'D'$.
+@bai nhom 90 Góc nhị diện
+? Số đo góc nhị diện $[B,AA',D]$ bằng bao nhiêu độ?
+= 90
+! Góc phẳng là $\widehat{BAD}$.
+? Số đo góc nhị diện $[A,BB',D]$ bằng bao nhiêu độ?
+= 45
+! $BA\perp BB'$, $BD\perp BB'$, góc phẳng là $\widehat{ABD}=45^\circ$.
+# 4. Một số hình đặc biệt
+## Lăng trụ đứng, hình hộp chữ nhật
+@3d lang-tru-dung
+[nho]
+Lăng trụ đứng: cạnh bên vuông góc với đáy; mặt bên là hình chữ nhật
+Lăng trụ đều: lăng trụ đứng có đáy là đa giác đều
+Hình hộp chữ nhật: sáu mặt là hình chữ nhật, đường chéo $d=\sqrt{a^2+b^2+c^2}$
+Hình lập phương: sáu mặt là hình vuông
+## Hình chóp đều
+@3d chop-tam-giac-deu
+[nho]
+Đáy là đa giác đều, các cạnh bên bằng nhau
+Chân đường cao trùng với tâm của đáy
+Cắt hình chóp đều bằng mặt phẳng song song với đáy được hình chóp cụt đều
+## Luyện tập 2
+@3d chop-tu-giac-deu
+Hình chóp tứ giác đều $S.ABCD$ tâm đáy $O$, cạnh đáy 2.
+@bai nhom 150 Nhị diện và hình đều
+? Gọi $M$ là trung điểm $CD$. Góc phẳng nhị diện $[S,CD,O]$ là
+A. $\widehat{SCO}$
+*B. $\widehat{SMO}$
+C. $\widehat{SDO}$
+D. $\widehat{OSM}$
+! $SM\perp CD$, $OM\perp CD$.
+? Biết $SO=\sqrt3$. Số đo góc nhị diện $[S,CD,O]$ bằng bao nhiêu độ?
+= 60
+! $OM=1$, $\tan\widehat{SMO}=\sqrt3$.
+% round(degrees(atan(sqrt(3)/1)))==60
+? Hình hộp chữ nhật kích thước $2;3;6$ có đường chéo bằng bao nhiêu?
+= 7
+! $\sqrt{4+9+36}=7$.
+% sqrt(49)==7
+# Bài tập trọng tâm
+## Bài tập trọng tâm
+@bai canhan 120 Bài tập trọng tâm
+? Mệnh đề nào đúng?
+A. Hai mặt phẳng vuông góc thì mọi đường của mặt này vuông góc với mặt kia
+B. Hai mặt phẳng cùng vuông góc với mặt thứ ba thì song song
+*C. $(P)$ chứa đường thẳng vuông góc với $(Q)$ thì $(P)\perp(Q)$
+D. Góc giữa hai mặt phẳng có thể bằng $120^\circ$
+! Góc giữa hai mặt phẳng không vượt quá $90^\circ$.
+? Hình lập phương $ABCD.A'B'C'D'$ cạnh 1. Xét các khẳng định:
++ $(ACC'A')\perp(BDD'B')$
++ Góc nhị diện $[B,AA',D]$ bằng $90^\circ$
+- $(A'BC)\perp(ABCD)$
++ Góc giữa $(A'BC)$ và $(ABCD)$ bằng $45^\circ$
+! $BC\perp(ABB'A')$ nên góc là $\widehat{A'BA}=45^\circ$.
+? $S.ABC$ đều có cạnh đáy 6, chiều cao $SO=3$. Tính góc nhị diện $[S,BC,A]$ theo độ (làm tròn đến hàng đơn vị).
+= 60
+! $OM=\dfrac13\cdot\dfrac{6\sqrt3}{2}=\sqrt3$, $\tan=\dfrac{3}{\sqrt3}=\sqrt3$.
+% round(degrees(atan(3/(6*sqrt(3)/2/3))))==60
+# Vận dụng
+## Độ dốc mái nhà
+Mái nhà hình chữ nhật, hai mái bằng nhau. Nhà rộng 8 m, nóc cao hơn diềm mái 3 m. Tính góc giữa mái và mặt phẳng nằm ngang, và góc nhị diện giữa hai mái (làm tròn đến độ).
+[giai]
+Lời giải
+Mặt cắt vuông góc với nóc là tam giác cân đáy 8 m, cao 3 m.
+\tan\alpha = \dfrac34
+Góc giữa mái và mặt nằm ngang là $\alpha\approx37^\circ$.
+Góc nhị diện giữa hai mái: $180^\circ-2\alpha\approx106^\circ$.
+# Tổng kết
+## Ghi nhớ và dặn dò
+[nho]
+$(P)\perp(Q)$: tìm trong $(P)$ một đường vuông góc với $(Q)$
+Góc nhị diện: hai tia cùng vuông góc với cạnh tại một điểm; từ $0^\circ$ đến $180^\circ$
+Chóp đều: chân đường cao là tâm đáy; lăng trụ đứng: cạnh bên là đường cao
+[text]
+Về nhà: làm bài tập SGK; dùng bìa làm mô hình góc nhị diện.
+=== 26
+# Khởi động
+## Đo chiều cao trần nhà
+Muốn đo khoảng cách từ trần xuống sàn, em đo theo phương nào? Đo xiên thì kết quả lớn hơn hay nhỏ hơn?
+[hoi]
+Hai đường dây điện chéo nhau ở hai độ cao: khoảng cách an toàn giữa chúng đo ở chỗ nào?
+> Khoảng cách luôn là đoạn ngắn nhất, và đoạn ngắn nhất là đoạn vuông góc.
+# 1. Khoảng cách từ một điểm
+## Đến đường thẳng, đến mặt phẳng
+@3d khoang-cach-diem-mat
+[nho]
+$d(M,a)=MH$ với $H$ là hình chiếu của $M$ trên $a$
+$d(M,(P))=MH$ với $H$ là hình chiếu của $M$ trên $(P)$
+$MH$ là đoạn ngắn nhất trong các đoạn nối $M$ với điểm thuộc $a$ (hoặc $(P)$)
+## Ví dụ 1. Bài toán quan trọng nhất
+@3d khoang-cach-diem-mat
+$S.ABC$ có $SA\perp(ABC)$, tam giác $ABC$ vuông tại $B$, $SA=2a$, $AB=a$. Tính $d(A,(SBC))$.
+[giai]
+Lời giải
+$BC\perp AB$, $BC\perp SA$ nên $BC\perp(SAB)$. Kẻ $AH\perp SB$ tại $H$.
+$AH\perp BC$ và $AH\perp SB$ nên $AH\perp(SBC)$. Vậy $d(A,(SBC))=AH$.
+\dfrac{1}{AH^2} = \dfrac{1}{SA^2}+\dfrac{1}{AB^2}=\dfrac{1}{4a^2}+\dfrac{1}{a^2}=\dfrac{5}{4a^2}
+AH = \dfrac{2a\sqrt5}{5}
+## Luyện tập 1
+@3d khoang-cach-diem-mat
+$SA\perp(ABC)$, tam giác $ABC$ vuông tại $B$.
+@bai nhom 150 Khoảng cách từ điểm đến mặt
+? Khoảng cách từ $C$ đến $(SAB)$ bằng độ dài đoạn
+A. $CA$
+B. $CS$
+*C. $CB$
+D. $CH$
+! $CB\perp(SAB)$.
+? Biết $SA=3$, $AB=4$. Tính $d(A,(SBC))$.
+= 2,4
+! $\dfrac{3\cdot4}{5}=2{,}4$.
+% 3*4/5==2.4
+# 2. Khoảng cách giữa các đối tượng song song
+## Song song thì lấy điểm nào cũng được
+@3d hop-chu-nhat
+[nho]
+$a\ss(P)$: $d(a,(P))=d(M,(P))$ với $M$ bất kì thuộc $a$
+$(P)\ss(Q)$: $d((P),(Q))=d(M,(Q))$ với $M$ bất kì thuộc $(P)$
+[text]
+Đổi điểm: $AB$ cắt $(P)$ tại $I$ thì $\dfrac{d(A,(P))}{d(B,(P))}=\dfrac{IA}{IB}$.
+## Ví dụ 2. Chọn điểm dễ tính
+@3d sa-vuong-goc-day-vuong {"points":[{"kind":"meet","name":"O","a":"A","b":"C","c":"B","d":"D"},{"kind":"footLine","name":"K","p":"A","a":"S","b":"D"}],"segments":[{"from":"A","to":"C"},{"from":"B","to":"D"},{"from":"A","to":"K","tone":"accent"}]}
+$S.ABCD$ đáy hình vuông cạnh $a$ tâm $O$, $SA\perp$ đáy, $SA=a$. Tính $d(B,(SCD))$ và $d(O,(SCD))$.
+[giai]
+Lời giải
+$AB\ss CD$ nên $AB\ss(SCD)$, do đó $d(B,(SCD))=d(A,(SCD))$.
+Kẻ $AK\perp SD$. Vì $CD\perp(SAD)$ nên $AK\perp CD$, suy ra $AK\perp(SCD)$.
+d(B,(SCD)) = AK=\dfrac{a\sqrt2}{2}
+$AO$ cắt $(SCD)$ tại $C$ và $CO=\dfrac12CA$ nên $d(O,(SCD))=\dfrac12AK=\dfrac{a\sqrt2}{4}$.
+## Luyện tập chọn điểm
+@3d hop-chu-nhat
+Hình hộp chữ nhật có $AB=6$, $AD=8$, $AA'=5$.
+@bai nhom 120 Khoảng cách khi song song
+? Khoảng cách giữa hai mặt phẳng $(ABB'A')$ và $(DCC'D')$ bằng bao nhiêu?
+= 8
+! Bằng $AD$.
+? Khoảng cách từ đường thẳng $BB'$ đến mặt phẳng $(ACC'A')$ bằng bao nhiêu?
+= 4,8
+! Bằng đường cao kẻ từ $B$ của tam giác $ABC$: $\dfrac{6\cdot8}{10}=4{,}8$.
+% 6*8/10==4.8
+# 3. Hai đường thẳng chéo nhau
+## Khoảng cách giữa hai đường thẳng chéo nhau
+@3d khoang-cach-cheo-nhau
+[nho]
+Đường vuông góc chung của $a$, $b$: cắt và vuông góc với cả $a$ và $b$
+Khoảng cách giữa $a$ và $b$ là độ dài đoạn vuông góc chung
+Cách tính: khoảng cách từ $a$ đến mặt phẳng chứa $b$ và song song với $a$
+## Luyện tập 2
+@3d khoang-cach-cheo-nhau
+Hình lập phương $ABCD.A'B'C'D'$ cạnh 4, $O$ là tâm của $ABCD$.
+@bai nhom 120 Hai đường chéo nhau
+? Đoạn vuông góc chung của $AA'$ và $BD$ là
+A. $AB$
+B. $AD$
+C. $A'O$
+*D. $AO$
+! $AO\perp AA'$ và $AO\perp BD$.
+? Khoảng cách giữa $AA'$ và $BD$ là (làm tròn đến hàng phần trăm)
+= 2,83 ~0.005
+! $AO=\dfrac{4\sqrt2}{2}=2\sqrt2\approx2{,}83$.
+% abs(2*sqrt(2)-2.83)<0.005
+? Khoảng cách giữa $AB$ và $CC'$ bằng bao nhiêu?
+= 4
+! Đoạn vuông góc chung là $BC$.
+# Bài tập trọng tâm
+## Bài tập trọng tâm
+@bai canhan 150 Bài tập trọng tâm
+? Hình lập phương cạnh $a$. Khoảng cách giữa $(ABCD)$ và $(A'B'C'D')$ là
+*A. $a$
+B. $a\sqrt2$
+C. $a\sqrt3$
+D. $\dfrac a2$
+! Bằng độ dài cạnh $AA'$.
+? $S.ABCD$ đáy hình vuông cạnh 1, $SA\perp$ đáy, $SA=\sqrt3$. Xét các khẳng định:
++ $d(S,(ABCD))=\sqrt3$
++ $d(A,(SBC))=\dfrac{\sqrt3}{2}$
+- $d(D,(SBC))=\sqrt3$
++ $d(AB,SD)=\dfrac{\sqrt3}{2}$
+! $AD\ss(SBC)$ nên $d(D,(SBC))=d(A,(SBC))$; $d(AB,SD)=d(A,(SCD))$.
+% abs(sqrt(3)*1/2-sqrt(3)/2)<1e-9
+? Tứ diện $OABC$ có $OA,OB,OC$ đôi một vuông góc, $OA=1$, $OB=2$, $OC=2$. Tính $d(O,(ABC))$ (làm tròn đến hàng phần trăm).
+= 0,82 ~0.005
+! $\dfrac{1}{h^2}=1+\dfrac14+\dfrac14=\dfrac32$, $h=\sqrt{\dfrac23}\approx0{,}82$.
+% abs(sqrt(2/3)-0.82)<0.005
+# Vận dụng
+## Đèn treo trên bàn
+Bàn hình vuông cạnh 1,2 m. Đèn treo ngay trên một góc bàn, cách mặt bàn 0,9 m. Tính khoảng cách từ góc bàn đó (dưới bóng đèn) đến mặt phẳng tạo bởi bóng đèn và một cạnh bàn không đi qua góc đó.
+[giai]
+Lời giải
+Gọi góc bàn là $A$, đèn là $S$, cạnh bàn là $BC$ với $AB=1{,}2$, $SA=0{,}9$, $SA\perp$ mặt bàn.
+$d(A,(SBC))$ là đường cao của tam giác $SAB$ vuông tại $A$.
+SB = \sqrt{1{,}2^2+0{,}9^2}=1{,}5
+d = \dfrac{1{,}2\cdot0{,}9}{1{,}5}=0{,}72
+Khoảng cách cần tìm là 0,72 m.
+# Tổng kết
+## Ghi nhớ và dặn dò
+[nho]
+Khoảng cách là độ dài đoạn vuông góc
+Chân đường cao $A$: kẻ $AK\perp BC$, $AH\perp SK$ thì $AH=d(A,(SBC))$, $\ \frac{1}{AH^2}=\frac{1}{SA^2}+\frac{1}{AK^2}$
+Điểm khác: đổi về chân đường cao bằng song song hoặc tỉ số
+[text]
+Về nhà: làm bài tập SGK.
+=== 27
+# Khởi động
+## Rót nước ba lần
+Một cái phễu hình chóp và một cái hộp hình lăng trụ có đáy bằng nhau, cao bằng nhau.
+[hoi]
+Đổ đầy nước từ phễu sang hộp mấy lần thì đầy hộp? Hãy đoán.
+> Có thể làm thí nghiệm bằng bìa cứng và gạo. Kết quả: 3 lần, dẫn đến hệ số 1/3.
+# 1. Công thức thể tích
+## Thể tích các khối
+@3d the-tich-chop
+[nho]
+Khối chóp: $V=\dfrac13S\cdot h$
+Khối lăng trụ: $V=S\cdot h$
+Khối hộp chữ nhật: $V=abc$; khối lập phương: $V=a^3$
+$S$: diện tích đáy; $h$: chiều cao (khoảng cách từ đỉnh đến đáy, hoặc giữa hai đáy)
+## Ví dụ 1. Cạnh bên vuông góc với đáy
+@3d sa-vuong-goc-day-vuong
+$S.ABCD$ đáy là hình vuông cạnh $a$, $SA\perp$ đáy, góc giữa $SC$ và đáy bằng $60^\circ$. Tính thể tích khối chóp.
+[giai]
+Lời giải
+Góc giữa $SC$ và đáy là $\widehat{SCA}=60^\circ$, $AC=a\sqrt2$.
+SA = AC\tan60^\circ=a\sqrt6
+V = \dfrac13\cdot a^2\cdot a\sqrt6=\dfrac{a^3\sqrt6}{3}
+## Luyện tập 1
+@bai nhom 120 Thể tích khối chóp, lăng trụ
+? Khối chóp có diện tích đáy 12, chiều cao 5. Thể tích bằng
+A. $60$
+*B. $20$
+C. $30$
+D. $17$
+! $\dfrac13\cdot12\cdot5=20$.
+% 12*5/3==20
+? Lăng trụ đứng có đáy là tam giác vuông với hai cạnh góc vuông 3 và 4, cạnh bên 10. Tính thể tích.
+= 60
+! $\dfrac12\cdot3\cdot4\cdot10=60$.
+% 3*4/2*10==60
+# 2. Khối chóp đều và khối chóp cụt đều
+## Ví dụ 2. Kim tự tháp
+@3d chop-tu-giac-deu
+Kim tự tháp Kheops ban đầu có dạng chóp tứ giác đều, cạnh đáy khoảng 230 m, cao khoảng 147 m. Tính thể tích.
+[giai]
+Lời giải
+V = \dfrac13\cdot230^2\cdot147=2\,592\,100
+Thể tích khoảng $2{,}6$ triệu mét khối.
+## Khối chóp cụt đều
+@3d the-tich-chop-cut
+[nho]
+$V=\dfrac13h\left(S+S'+\sqrt{S\cdot S'}\right)$
+$S,S'$: diện tích hai đáy; $h$: khoảng cách giữa hai đáy
+[text]
+Ví dụ: chậu cây hai đáy là hình vuông cạnh 4 dm và 2 dm, cao 3 dm có thể tích $\dfrac13\cdot3(16+4+8)=28$ dm³ $=28$ lít.
+## Luyện tập 2
+@3d the-tich-chop-cut
+@bai nhom 150 Chóp đều, chóp cụt
+? Chóp tứ giác đều có cạnh đáy 6, cạnh bên $\sqrt{34}$. Tính thể tích.
+= 48
+! $OA=3\sqrt2$, $h=\sqrt{34-18}=4$, $V=\dfrac13\cdot36\cdot4=48$.
+% 36*sqrt(34-18)/3==48
+? Chóp cụt đều có hai đáy là hình vuông cạnh 6 và 3, chiều cao 4. Thể tích bằng
+A. $108$
+B. $60$
+C. $252$
+*D. $84$
+! $\dfrac43(36+9+18)=84$.
+% 4/3*(36+9+18)==84
+# 3. Tỉ số thể tích và khoảng cách
+## Hai ứng dụng của thể tích
+[nho]
+Tỉ số (chóp tam giác): $A'\in SA$, $B'\in SB$, $C'\in SC$ thì $\dfrac{V_{S.A'B'C'}}{V_{S.ABC}}=\dfrac{SA'}{SA}\cdot\dfrac{SB'}{SB}\cdot\dfrac{SC'}{SC}$
+Khoảng cách: $d(S,(ABC))=\dfrac{3V_{S.ABC}}{S_{ABC}}$
+## Ví dụ 3. Tính khoảng cách nhờ thể tích
+@3d tam-dien-vuong
+Tứ diện $OABC$ có $OA,OB,OC$ đôi một vuông góc, $OA=OB=OC=a$. Tính thể tích và $d(O,(ABC))$.
+[giai]
+Lời giải
+V = \dfrac13\cdot\dfrac12a^2\cdot a=\dfrac{a^3}{6}
+Tam giác $ABC$ đều cạnh $a\sqrt2$ nên $S_{ABC}=\dfrac{(a\sqrt2)^2\sqrt3}{4}=\dfrac{a^2\sqrt3}{2}$.
+d(O,(ABC)) = \dfrac{3V}{S_{ABC}}=\dfrac{a}{\sqrt3}=\dfrac{a\sqrt3}{3}
+## Luyện tập tỉ số và khoảng cách
+@bai nhom 120 Ứng dụng của thể tích
+? $M,N$ là trung điểm của $SA,SB$ trong hình chóp $S.ABC$. Tỉ số $\dfrac{V_{S.MNC}}{V_{S.ABC}}$ bằng
+A. $\dfrac12$
+*B. $\dfrac14$
+C. $\dfrac18$
+D. $\dfrac13$
+! $\dfrac12\cdot\dfrac12\cdot1=\dfrac14$.
+% F(1,2)*F(1,2)==F(1,4)
+? Khối chóp $S.ABC$ có thể tích 20, tam giác $ABC$ có diện tích 12. Khoảng cách từ $S$ đến $(ABC)$ bằng bao nhiêu?
+= 5
+! $\dfrac{3\cdot20}{12}=5$.
+% 3*20/12==5
+# Bài tập trọng tâm
+## Bài tập trọng tâm
+@bai canhan 150 Bài tập trọng tâm
+? Khối lập phương có đường chéo của một mặt bằng $3\sqrt2$. Thể tích bằng
+A. $9$
+B. $18$
+*C. $27$
+D. $54$
+! Cạnh bằng 3.
+% 3**3==27
+? $S.ABC$ có $SA\perp(ABC)$, $SA=6$, tam giác $ABC$ đều cạnh 2. Xét các khẳng định:
++ Diện tích đáy bằng $\sqrt3$
++ Thể tích bằng $2\sqrt3$
+- Gấp đôi $SA$ thì thể tích tăng 4 lần
++ $M$ là trung điểm $SB$ thì $V_{S.AMC}=\dfrac12V_{S.ABC}$
+! Gấp đôi chiều cao thì thể tích gấp đôi.
+% abs(sqrt(3)*6/3-2*sqrt(3))<1e-9
+? Khối lăng trụ có thể tích 72. Khối chóp $A'.ABC$ của lăng trụ $ABC.A'B'C'$ có thể tích bằng bao nhiêu?
+= 24
+! Cùng đáy, cùng chiều cao: bằng $\dfrac13$ thể tích lăng trụ.
+% 72/3==24
+? Gấp ba cả cạnh đáy và chiều cao của khối chóp tứ giác đều thì thể tích gấp bao nhiêu lần?
+= 27
+! $3^2\cdot3=27$.
+% 3**3==27
+# Vận dụng
+## Đào ao nuôi tôm
+Ao dạng chóp cụt: mặt ao là hình vuông cạnh 40 m, đáy ao là hình vuông cạnh 36 m, sâu 1,5 m. Bơm nước với tốc độ 200 m³ mỗi giờ thì bao lâu đầy ao?
+[giai]
+Lời giải
+V = \dfrac13\cdot1{,}5\left(40^2+36^2+40\cdot36\right)
+ = 0{,}5\cdot4336=2168
+Thời gian bơm: $\dfrac{2168}{200}=10{,}84$ giờ, tức khoảng 10 giờ 50 phút.
+# Tổng kết
+## Ghi nhớ và dặn dò
+[nho]
+Chóp: $V=\dfrac13Sh$
+lăng trụ: $V=Sh$
+chóp cụt đều: $V=\dfrac13h(S+S'+\sqrt{SS'})$
+Tìm $h$: cạnh bên vuông góc với đáy, hoặc đoạn từ đỉnh đến tâm đáy (chóp đều)
+Biết thể tích thì tính được khoảng cách: $h=\dfrac{3V}{S}$
+[text]
+Về nhà: làm bài tập SGK và bài tập cuối chương VII.

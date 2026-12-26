@@ -1,0 +1,474 @@
+=== 5
+# Khởi động
+## Xếp que diêm
+Một dãy hình vuông liền nhau xếp bằng que diêm: 1 hình vuông cần 4 que, 2 hình cần 7 que, 3 hình cần 10 que.
+@bang Số hình vuông | 1 | 2 | 3 | 4 | 5 ; Số que | 4 | 7 | 10 | ? | ?
+[hoi]
+Điền hai ô còn thiếu. Muốn xếp 100 hình vuông cần bao nhiêu que?
+Có cách tính ngay mà không phải đếm lần lượt không?
+> 13, 16; với n hình cần 3n + 1 que, 100 hình cần 301 que.
+# 1. Định nghĩa dãy số
+## Dãy số là gì?
+[nho]
+Mỗi hàm số $u$ xác định trên $\mathbb N^*$ là một dãy số vô hạn, kí hiệu $(u_n)$.
+$u_1$: số hạng đầu; $u_n$: số hạng thứ $n$ (số hạng tổng quát)
+Hàm số xác định trên $\{1;2;\ldots;m\}$ là dãy số hữu hạn.
+[text]
+Dãy que diêm: $u_1=4$, $u_2=7$, $u_3=10$, …, $u_n=3n+1$.
+## Các cách cho dãy số
+[nho]
+Liệt kê: $1;3;5;7;9$ (dãy hữu hạn)
+Công thức số hạng tổng quát: $u_n=3n+1$
+Hệ thức truy hồi: $u_1=4$, $\ u_n=u_{n-1}+3$ với $n\ge2$
+Mô tả bằng lời: dãy các số nguyên tố theo thứ tự tăng dần
+## Ví dụ 1. Dãy số quen thuộc
+Cho $u_1=1$, $u_2=1$, $u_n=u_{n-1}+u_{n-2}$ $(n\ge3)$. Viết 7 số hạng đầu.
+[giai]
+Lời giải
+u_3 = 1+1=2
+u_4 = 2+1=3
+u_5 = 3+2=5
+u_6 = 5+3=8
+u_7 = 8+5=13
+Đây là dãy Fibonacci: 1; 1; 2; 3; 5; 8; 13; …
+## Luyện tập 1
+@bai nhom 90 Tìm số hạng của dãy
+? Cho $u_n=n^2-2n$. Số hạng $u_5$ bằng
+A. $10$
+*B. $15$
+C. $25$
+D. $5$
+! $25-10=15$.
+% 25-10==15
+? Cho $u_1=2$, $u_{n}=2u_{n-1}-1$ $(n\ge2)$. Tính $u_4$.
+= 9
+! $u_2=3$, $u_3=5$, $u_4=9$.
+% 2*(2*(2*2-1)-1)-1==9
+? Số $25$ là số hạng thứ mấy của dãy $u_n=3n+1$?
+= 8
+! $3n+1=25\Leftrightarrow n=8$.
+% 3*8+1==25
+# 2. Dãy số tăng, dãy số giảm
+## Dãy đi lên hay đi xuống?
+Tiền gửi tiết kiệm sau mỗi năm lớn dần; nhiệt độ cốc nước nóng sau mỗi phút nhỏ dần.
+[nho]
+$(u_n)$ là dãy số tăng nếu $u_{n+1}>u_n$ với mọi $n\in\mathbb N^*$
+$(u_n)$ là dãy số giảm nếu $u_{n+1}<u_n$ với mọi $n\in\mathbb N^*$
+Cách xét: tính hiệu $u_{n+1}-u_n$ rồi xét dấu
+[hoi]
+Dãy $u_n=(-1)^n$ tăng hay giảm?
+## Ví dụ 2. Xét tính tăng, giảm
+Xét tính tăng, giảm của dãy $u_n=\dfrac{n}{n+1}$.
+[giai]
+Lời giải
+u_{n+1}-u_n = \dfrac{n+1}{n+2}-\dfrac{n}{n+1}
+ = \dfrac{(n+1)^2-n(n+2)}{(n+1)(n+2)}
+ = \dfrac{1}{(n+1)(n+2)}>0
+Vậy $(u_n)$ là dãy số tăng.
+## Luyện tập tăng, giảm
+@bai nhom 90 Dãy số tăng hay giảm?
+? Với $u_n=5-2n$ thì $u_{n+1}-u_n$ bằng bao nhiêu?
+= -2
+! $[5-2(n+1)]-(5-2n)=-2<0$: dãy số giảm.
+% (5-2*4)-(5-2*3)==-2
+? Dãy số nào là dãy số tăng?
+A. $u_n=\dfrac{1}{n+1}$
+B. $u_n=3-n$
+C. $u_n=(-3)^n$
+*D. $u_n=n^2+n$
+! $u_{n+1}-u_n=2n+2>0$.
+# 3. Dãy số bị chặn
+## Không vượt qua giới hạn
+@do {"x":[0,10],"y":[-0.3,1.6],"f":["x/(x+1)","1"],"legend":true}
+Các số hạng của $u_n=\dfrac{n}{n+1}$ tăng dần nhưng luôn nằm dưới đường $y=1$.
+[nho]
+Bị chặn trên: có $M$ để $u_n\le M$ với mọi $n$
+Bị chặn dưới: có $m$ để $u_n\ge m$ với mọi $n$
+Bị chặn: vừa bị chặn trên, vừa bị chặn dưới
+## Luyện tập 2
+@bai canhan 120 Tăng, giảm, bị chặn
+? Dãy số nào là dãy số giảm?
+A. $u_n=n^2$
+B. $u_n=(-2)^n$
+*C. $u_n=\dfrac{1}{n}$
+D. $u_n=2n-5$
+! $\dfrac{1}{n+1}<\dfrac1n$.
+? Xét dãy số $u_n=\dfrac{2n+1}{n}$:
++ $u_1=3$
++ Dãy số giảm
+- Dãy số không bị chặn trên
++ $u_n>2$ với mọi $n$
+! $u_n=2+\dfrac1n$ nên giảm, $2<u_n\le3$.
+% 3==(2*1+1)/1
+# Bài tập trọng tâm
+## Bài tập trọng tâm
+@bai canhan 120 Bài tập trọng tâm
+? Dãy số $1;4;9;16;25;\ldots$ có số hạng tổng quát là
+A. $u_n=3n-2$
+B. $u_n=2^n$
+C. $u_n=n^2+1$
+*D. $u_n=n^2$
+! Đó là dãy các số chính phương.
+% [n*n for n in range(1,6)]==[1,4,9,16,25]
+? Cho $u_n=\dfrac{(-1)^n}{n}$. Dãy số này
+A. tăng
+B. giảm
+*C. không tăng, không giảm
+D. không bị chặn
+! Các số hạng đổi dấu luân phiên và $-1\le u_n\le\dfrac12$.
+? Cho $u_1=3$, $u_n=u_{n-1}+n$ $(n\ge2)$. Tính $u_5$.
+= 17
+! $3+2+3+4+5=17$.
+% 3+2+3+4+5==17
+? Dãy $u_n=-n^2+6n$ có số hạng lớn nhất bằng bao nhiêu?
+= 9
+! $-n^2+6n=9-(n-3)^2\le9$, đạt tại $n=3$.
+% max(-n*n+6*n for n in range(1,50))==9
+## AI NHANH HƠN
+@dua nhom 30 Ai nhanh hơn: dãy số
+? Số tiếp theo của dãy $2;5;8;11;\ldots$ là
+A. $13$
+*B. $14$
+C. $15$
+D. $12$
+! Mỗi số hơn số trước 3 đơn vị.
+? Số tiếp theo của dãy $1;1;2;3;5;8;\ldots$ là
+A. $11$
+B. $12$
+C. $16$
+*D. $13$
+! $5+8=13$.
+? Với $u_n=2^n$, $u_{n+1}$ bằng
+*A. $2\cdot2^n$
+B. $2^n+1$
+C. $2^n+2$
+D. $2(n+1)$
+! $2^{n+1}=2\cdot2^n$.
+# Vận dụng
+## Gửi tiết kiệm
+Cô Hoa gửi 100 triệu đồng, lãi suất 6% một năm, tiền lãi nhập vào vốn sau mỗi năm. Gọi $u_n$ là số tiền sau $n$ năm. Viết hệ thức truy hồi và tính $u_3$.
+[giai]
+Lời giải
+Sau mỗi năm số tiền gấp $1{,}06$ lần năm trước: $u_n=1{,}06\,u_{n-1}$ với $u_1=106$ (triệu đồng).
+u_2 = 1{,}06\cdot106=112{,}36
+u_3 = 1{,}06\cdot112{,}36\approx119{,}1
+Sau 3 năm cô Hoa có khoảng $119{,}1$ triệu đồng.
+# Tổng kết
+## Ghi nhớ và dặn dò
+[nho]
+Dãy số là hàm số của $n\in\mathbb N^*$; cho bằng công thức hoặc hệ thức truy hồi
+Tăng, giảm: xét dấu $u_{n+1}-u_n$
+Bị chặn: tìm $m$, $M$ sao cho $m\le u_n\le M$ với mọi $n$
+[text]
+Về nhà: làm bài tập SGK; tìm một dãy số trong đời sống mà mỗi số hơn số trước cùng một lượng.
+=== 6
+# Khởi động
+## Hàng ghế trong rạp hát
+Một rạp hát có hàng đầu 20 ghế, mỗi hàng sau nhiều hơn hàng trước 2 ghế.
+[hoi]
+Hàng thứ 2, thứ 3, thứ 4 có bao nhiêu ghế?
+Hàng thứ 15 có bao nhiêu ghế? Cả 15 hàng có bao nhiêu ghế?
+> Để học sinh thử cộng từng hàng rồi thấy lâu, từ đó cần công thức. Đáp số: hàng 15 có 48 ghế, tất cả 510 ghế.
+# 1. Định nghĩa
+## Cấp số cộng
+[nho]
+Cấp số cộng là dãy số mà kể từ số hạng thứ hai, mỗi số hạng bằng số hạng đứng trước cộng với một số không đổi $d$.
+$u_n=u_{n-1}+d$ với $n\ge2$; $\ d$ là công sai
+[text]
+Dãy ghế: $20;22;24;26;\ldots$ là cấp số cộng với $u_1=20$, $d=2$.
+Nhận xét: $u_k=\dfrac{u_{k-1}+u_{k+1}}{2}$ $(k\ge2)$.
+## Ví dụ 1. Chứng minh là cấp số cộng
+Chứng minh dãy $u_n=5n-2$ là cấp số cộng. Tìm $u_1$ và $d$.
+[giai]
+Lời giải
+u_{n+1}-u_n = [5(n+1)-2]-(5n-2)=5
+Hiệu không đổi nên $(u_n)$ là cấp số cộng với $d=5$, $u_1=3$.
+## Luyện tập 1
+@bai nhom 90 Nhận biết cấp số cộng
+? Dãy nào là cấp số cộng?
+A. $1;2;4;8$
+B. $1;4;9;16$
+*C. $7;4;1;-2$
+D. $1;-1;1;-1$
+! Mỗi số kém số trước 3: $d=-3$.
+% 4-7==1-4==-2-1
+? Tìm $x$ để $3;x;11$ theo thứ tự lập thành cấp số cộng.
+= 7
+! $x=\dfrac{3+11}{2}=7$.
+% (3+11)/2==7
+# 2. Số hạng tổng quát
+## Tính ngay hàng thứ 15
+[hoi]
+Từ $u_1$ đến $u_2$ cộng mấy lần $d$? Đến $u_3$? Đến $u_{15}$?
+[nho]
+$u_n=u_1+(n-1)d$
+[text]
+Hàng ghế thứ 15: $u_{15}=20+14\cdot2=48$ ghế.
+## Ví dụ 2. Tìm số hạng đầu và công sai
+Cấp số cộng $(u_n)$ có $u_3=7$ và $u_8=22$. Tìm $u_1$, $d$ và $u_{20}$.
+[giai]
+Lời giải
+Ta có hệ $u_1+2d=7$ và $u_1+7d=22$.
+Trừ từng vế: $5d=15$ => $d=3$
+u_1 = 7-2\cdot3=1
+u_{20} = 1+19\cdot3=58
+## Luyện tập 2
+@bai canhan 120 Số hạng tổng quát
+? Cấp số cộng có $u_1=-3$, $d=4$. Số hạng tổng quát là
+*A. $u_n=4n-7$
+B. $u_n=4n-3$
+C. $u_n=-3n+4$
+D. $u_n=4n+1$
+! $-3+(n-1)4=4n-7$.
+% all(-3+(n-1)*4==4*n-7 for n in range(1,9))
+? Cho cấp số cộng $5;8;11;\ldots$ Số $152$ là số hạng thứ mấy?
+= 50
+! $5+3(n-1)=152\Leftrightarrow n=50$.
+% 5+3*49==152
+# 3. Tổng n số hạng đầu
+## Cách tính của cậu bé Gauss
+Tính nhanh $1+2+3+\ldots+100$.
+[hoi]
+Ghép số đầu với số cuối: $1+100$, $2+99$, $3+98$… Mỗi cặp bằng bao nhiêu? Có mấy cặp?
+[nho]
+$S_n=\dfrac{n(u_1+u_n)}{2}$
+$S_n=\dfrac{n}{2}\left[2u_1+(n-1)d\right]$
+[text]
+Rạp hát 15 hàng: $S_{15}=\dfrac{15(20+48)}{2}=510$ ghế.
+## Ví dụ 3. Tìm số số hạng
+Cần lấy bao nhiêu số hạng đầu của cấp số cộng $2;5;8;\ldots$ để được tổng bằng $345$?
+[giai]
+Lời giải
+Ở đây $u_1=2$, $d=3$ nên:
+\dfrac n2[4+3(n-1)] = 345
+3n^2+n-690 = 0
+Giải được $n=15$ hoặc $n=-\dfrac{46}{3}$ (loại).
+Vậy cần lấy 15 số hạng đầu.
+## Luyện tập 3
+@bai nhom 120 Tổng của cấp số cộng
+? Tổng 10 số hạng đầu của cấp số cộng có $u_1=3$, $d=2$ là
+A. $100$
+*B. $120$
+C. $240$
+D. $105$
+! $\dfrac{10}{2}(6+18)=120$.
+% sum(3+2*i for i in range(10))==120
+? Tính tổng các số lẻ từ $1$ đến $99$.
+= 2500
+! 50 số hạng: $\dfrac{50(1+99)}{2}=2500$.
+% sum(range(1,100,2))==2500
+# Bài tập trọng tâm
+## Bài tập trọng tâm
+@bai canhan 120 Bài tập trọng tâm
+? Cấp số cộng có $u_1=2$, $u_5=14$. Công sai bằng
+A. $2{,}4$
+B. $4$
+C. $12$
+*D. $3$
+! $4d=12$.
+% (14-2)/4==3
+? Cho cấp số cộng $u_n=10-3n$:
+- Số hạng đầu là $10$
++ Công sai bằng $-3$
++ Dãy số giảm
++ Tổng 5 số hạng đầu bằng $5$
+! $u_1=7$; $7+4+1-2-5=5$.
+% sum(10-3*n for n in range(1,6))==5
+? Cấp số cộng có $S_{10}=155$, $u_1=2$. Tìm $d$.
+= 3
+! $5(4+9d)=155\Leftrightarrow d=3$.
+% 5*(4+27)==155
+? Người ta trồng cây thành hình tam giác: hàng 1 có 1 cây, hàng 2 có 2 cây, … Trồng hết 465 cây thì được bao nhiêu hàng?
+= 30
+! $\dfrac{n(n+1)}{2}=465\Leftrightarrow n=30$.
+% 30*31/2==465
+## AI NHANH HƠN
+@dua nhom 30 Ai nhanh hơn: cấp số cộng
+? Công sai của cấp số cộng $9;5;1;\ldots$ là
+A. $4$
+*B. $-4$
+C. $5$
+D. $-5$
+! $5-9=-4$.
+? $u_1=1$, $d=2$ thì $u_{10}$ bằng
+A. $20$
+B. $21$
+*C. $19$
+D. $18$
+! $1+9\cdot2=19$.
+% 1+18==19
+? Tổng $1+2+\ldots+20$ bằng
+*A. $210$
+B. $200$
+C. $190$
+D. $400$
+! $\dfrac{20\cdot21}{2}=210$.
+% sum(range(21))==210
+# Vận dụng
+## Khoan giếng
+Công ty khoan giếng tính: mét đầu 100 nghìn đồng, mỗi mét sau đắt hơn mét trước 5 nghìn đồng. Khoan giếng sâu 40 m hết bao nhiêu tiền?
+[giai]
+Lời giải
+Giá từng mét là cấp số cộng $u_1=100$, $d=5$ (nghìn đồng).
+S_{40} = \dfrac{40}{2}(2\cdot100+39\cdot5)=7900
+Khoan giếng 40 m hết $7{,}9$ triệu đồng.
+> Có thể hỏi thêm: công ty khác lấy giá đều 180 nghìn/m thì bên nào rẻ hơn? (7,2 triệu, rẻ hơn).
+# Tổng kết
+## Ghi nhớ và dặn dò
+[nho]
+$u_n=u_{n-1}+d$
+$u_n=u_1+(n-1)d$
+$u_k=\dfrac{u_{k-1}+u_{k+1}}{2}$
+$S_n=\dfrac{n(u_1+u_n)}{2}=\dfrac n2[2u_1+(n-1)d]$
+Mọi bài toán: đưa về $u_1$ và $d$
+[text]
+Về nhà: làm bài tập SGK; gấp đôi một tờ giấy 10 lần liên tiếp và đếm số lớp giấy.
+=== 7
+# Khởi động
+## Hạt thóc trên bàn cờ
+Truyện kể: người phát minh cờ vua xin vua thưởng thóc, ô thứ nhất 1 hạt, mỗi ô sau gấp đôi ô trước, đủ 64 ô.
+@bang Ô | 1 | 2 | 3 | 4 | … | 64 ; Số hạt | 1 | 2 | 4 | 8 | … | ?
+[hoi]
+Đoán xem số thóc đó nhiều cỡ nào: một bao, một xe tải hay hơn nữa?
+> Ô 64 có 2^63 hạt. Tổng khoảng 1,8.10^19 hạt, hàng trăm tỉ tấn, nhiều hơn sản lượng lúa thế giới trong nhiều năm.
+# 1. Định nghĩa
+## Cấp số nhân
+[nho]
+Cấp số nhân là dãy số mà kể từ số hạng thứ hai, mỗi số hạng bằng số hạng đứng trước nhân với một số không đổi $q$.
+$u_n=u_{n-1}\cdot q$ với $n\ge2$; $\ q$ là công bội
+[text]
+Dãy hạt thóc: $1;2;4;8;\ldots$ có $u_1=1$, $q=2$.
+Nhận xét: $u_k^2=u_{k-1}\cdot u_{k+1}$ $(k\ge2)$.
+## Ví dụ 1. Nhận biết cấp số nhân
+Dãy $u_n=3\cdot2^{n}$ có là cấp số nhân không? Tìm $u_1$, $q$.
+[giai]
+Lời giải
+\dfrac{u_{n+1}}{u_n} = \dfrac{3\cdot2^{n+1}}{3\cdot2^n}=2
+Tỉ số không đổi nên $(u_n)$ là cấp số nhân với $q=2$, $u_1=6$.
+## Luyện tập 1
+@bai nhom 90 Nhận biết cấp số nhân
+? Dãy nào là cấp số nhân?
+A. $2;4;6;8$
+B. $1;4;9;16$
+C. $1;2;6;24$
+*D. $8;-4;2;-1$
+! Mỗi số bằng số trước nhân $-\dfrac12$.
+% -4/8==2/-4==-1/2
+? Tìm số dương $x$ để $4;x;9$ theo thứ tự lập thành cấp số nhân.
+= 6
+! $x^2=36$.
+% 4*9==36
+# 2. Số hạng tổng quát
+## Số hạng tổng quát
+[hoi]
+Từ $u_1$ đến $u_4$ nhân với $q$ mấy lần?
+[nho]
+$u_n=u_1\cdot q^{n-1}$
+[text]
+Ô thứ 64 có $1\cdot2^{63}\approx9{,}2\cdot10^{18}$ hạt thóc.
+## Ví dụ 2. Tìm số hạng đầu và công bội
+Cấp số nhân $(u_n)$ có $u_2=6$, $u_5=162$. Tìm $u_1$, $q$, $u_7$.
+[giai]
+Lời giải
+\dfrac{u_5}{u_2} = q^3=\dfrac{162}{6}=27
+Suy ra $q=3$, $u_1=\dfrac63=2$.
+u_7 = 2\cdot3^6=1458
+## Luyện tập 2
+@bai canhan 120 Số hạng tổng quát
+? Cấp số nhân có $u_1=5$, $q=-2$. Số hạng $u_4$ là
+A. $40$
+*B. $-40$
+C. $-80$
+D. $-1$
+! $5\cdot(-2)^3=-40$.
+% 5*(-2)**3==-40
+? Cho cấp số nhân $3;6;12;\ldots$ Số $768$ là số hạng thứ mấy?
+= 9
+! $3\cdot2^{n-1}=768\Leftrightarrow2^{n-1}=256\Leftrightarrow n=9$.
+% 3*2**8==768
+# 3. Tổng n số hạng đầu
+## Tổng của cấp số nhân
+[nho]
+$q\ne1$: $\ S_n=\dfrac{u_1(1-q^n)}{1-q}$
+$q=1$: $\ S_n=n\cdot u_1$
+[text]
+Ý tưởng: viết $S_n$ và $q\cdot S_n$ rồi trừ nhau, các số hạng ở giữa mất hết.
+Cả bàn cờ: $S_{64}=\dfrac{1-2^{64}}{1-2}=2^{64}-1\approx1{,}8\cdot10^{19}$ hạt.
+## Ví dụ 3. Hai cách trả lương
+Làm việc 15 ngày. Cách A: mỗi ngày 1 triệu đồng. Cách B: ngày đầu 1 nghìn đồng, mỗi ngày sau gấp đôi ngày trước. Chọn cách nào?
+[giai]
+Lời giải
+Cách A được $15$ triệu đồng.
+Cách B là cấp số nhân $u_1=1$, $q=2$ (nghìn đồng):
+S_{15} = \dfrac{1-2^{15}}{1-2}=2^{15}-1=32\,767
+Cách B được khoảng $32{,}8$ triệu đồng, nhiều hơn cách A.
+## Luyện tập 3
+@bai nhom 120 Tổng của cấp số nhân
+? Tổng 6 số hạng đầu của cấp số nhân $2;6;18;\ldots$ là
+A. $486$
+B. $364$
+*C. $728$
+D. $242$
+! $\dfrac{2(1-3^6)}{1-3}=728$.
+% sum(2*3**i for i in range(6))==728
+? Tính $1+\dfrac12+\dfrac14+\dfrac18+\dfrac1{16}$ (số thập phân).
+= 1,9375
+! $\dfrac{1-\left(\frac12\right)^5}{1-\frac12}=\dfrac{31}{16}=1{,}9375$.
+% 31/16==1.9375
+# Bài tập trọng tâm
+## Bài tập trọng tâm
+@bai canhan 120 Bài tập trọng tâm
+? Cấp số nhân có $u_1=3$, $u_2=-6$. Công bội là
+A. $2$
+B. $-9$
+C. $-\dfrac12$
+*D. $-2$
+! $-6:3=-2$.
+? Cho cấp số nhân $u_n=5\cdot3^{n-1}$:
++ $u_1=5$
++ Công bội bằng $3$
+- $u_3=135$
++ $S_4=200$
+! $u_3=45$; $5+15+45+135=200$.
+% 5*9==45 and 5+15+45+135==200
+? Tế bào cứ 20 phút phân đôi một lần. Từ 1 tế bào, sau 3 giờ có bao nhiêu tế bào?
+= 512
+! 3 giờ có 9 lần phân đôi: $2^9=512$.
+% 2**9==512
+? Cấp số nhân dương có $u_1=4$, $u_3=36$. Tính $S_3$.
+= 52
+! $q^2=9$, $q=3$: $4+12+36=52$.
+% 4+12+36==52
+## AI NHANH HƠN
+@dua nhom 30 Ai nhanh hơn: cộng hay nhân?
+? Dãy $3;3;3;3;\ldots$ là
+A. chỉ là cấp số cộng
+B. chỉ là cấp số nhân
+*C. vừa là cấp số cộng, vừa là cấp số nhân
+D. không phải cả hai
+! $d=0$ và $q=1$.
+? Số tiếp theo của cấp số nhân $16;8;4;\ldots$ là
+*A. $2$
+B. $0$
+C. $1$
+D. $-2$
+! $q=\dfrac12$.
+? $u_1=2$, $q=3$ thì $u_3$ bằng
+A. $8$
+*B. $18$
+C. $54$
+D. $12$
+! $2\cdot3^2=18$.
+# Vận dụng
+## Quả bóng nảy
+Thả bóng từ độ cao 10 m, mỗi lần chạm đất bóng nảy lên cao bằng $\dfrac35$ độ cao trước đó. Sau lần chạm đất thứ 4, bóng nảy cao bao nhiêu mét?
+[giai]
+Lời giải
+Độ cao sau mỗi lần nảy là cấp số nhân $u_1=10\cdot\dfrac35=6$, $q=\dfrac35$.
+u_4 = 6\cdot\left(\dfrac35\right)^3=1{,}296
+Sau lần chạm đất thứ 4, bóng nảy cao khoảng $1{,}3$ m.
+# Tổng kết
+## So sánh hai loại cấp số
+@bang | Cấp số cộng | Cấp số nhân ; Quy luật | cộng thêm $d$ | nhân với $q$ ; Số hạng tổng quát | $u_1+(n-1)d$ | $u_1q^{n-1}$ ; Tính chất | $2u_k=u_{k-1}+u_{k+1}$ | $u_k^2=u_{k-1}u_{k+1}$ ; Tổng | $\frac{n(u_1+u_n)}{2}$ | $\frac{u_1(1-q^n)}{1-q}$
+[text]
+Về nhà: làm bài tập SGK và bài tập cuối chương II.

@@ -1,0 +1,425 @@
+=== 31
+# Khởi động
+## Đồng hồ tốc độ chỉ gì?
+Xe chạy 120 km hết 2 giờ, vận tốc trung bình là 60 km/h. Nhưng đồng hồ xe lúc chỉ 40, lúc chỉ 80.
+[hoi]
+Con số trên đồng hồ tại một thời điểm là vận tốc gì? Tính nó thế nào khi thời gian là “một khoảnh khắc”?
+> Ý tưởng: lấy vận tốc trung bình trên khoảng thời gian ngày càng ngắn.
+# 1. Vận tốc tức thời và đạo hàm
+## Rút ngắn dần khoảng thời gian
+Vật rơi tự do: $s(t)=5t^2$ (m), $t$ tính bằng giây. Vận tốc trung bình từ $t=2$ đến $t=2+h$:
+@bang $h$ | 1 | 0,1 | 0,01 | 0,001 ; $\dfrac{s(2+h)-s(2)}{h}$ | 25 | 20,5 | 20,05 | 20,005
+[hoi]
+Khi $h$ dần tới 0, vận tốc trung bình dần tới bao nhiêu?
+[nho]
+Đạo hàm của $y=f(x)$ tại $x_0$: $\ f'(x_0)=\lim\limits_{x\to x_0}\dfrac{f(x)-f(x_0)}{x-x_0}$ (nếu giới hạn tồn tại hữu hạn)
+Đặt $h=x-x_0$: $\ f'(x_0)=\lim\limits_{h\to0}\dfrac{f(x_0+h)-f(x_0)}{h}$
+## Ví dụ 1. Tính đạo hàm bằng định nghĩa
+Tính đạo hàm của $f(x)=x^2+2x$ tại $x_0=1$.
+[giai]
+Lời giải
+f(x)-f(1) = x^2+2x-3=(x-1)(x+3)
+\dfrac{f(x)-f(1)}{x-1} = x+3 // với $x\ne1$
+f'(1) = \lim\limits_{x\to1}(x+3)=4
+## Luyện tập 1
+@bai nhom 120 Tính bằng định nghĩa
+? Đạo hàm của $f(x)=3x-5$ tại $x_0=2$ bằng bao nhiêu?
+= 3
+! $\dfrac{3x-6}{x-2}=3$.
+? Đạo hàm của $f(x)=x^2$ tại $x_0=-3$ là
+A. $9$
+B. $6$
+*C. $-6$
+D. $-9$
+! $\lim\limits_{x\to-3}(x-3)=-6$.
+% round(((-3+1e-6)**2-9)/1e-6)==-6
+# 2. Đạo hàm trên một khoảng
+## Đạo hàm là một hàm số
+[nho]
+$f$ có đạo hàm tại mọi điểm $x\in(a;b)$ thì $f'(x)$ là một hàm số trên $(a;b)$, kí hiệu $f'(x)$ hoặc $y'$.
+Bước 1: với $x_0$ bất kì, lập và rút gọn $\dfrac{f(x)-f(x_0)}{x-x_0}$. Bước 2: tìm giới hạn khi $x\to x_0$.
+[text]
+Kết quả quen thuộc: $(c)'=0$; $\ (x)'=1$; $\ (x^2)'=2x$; $\ (x^3)'=3x^2$.
+# 3. Ý nghĩa hình học
+## Từ cát tuyến đến tiếp tuyến
+@do {"x":[-3,5],"y":[-2,8],"f":["x^2","(2+h)(x-1)+1"],"p":[{"name":"h","min":-1,"max":2,"value":2}]}
+Đường đỏ đi qua hai điểm của parabol có hoành độ $1$ và $1+h$. Kéo $h$ dần về 0.
+[hoi]
+Khi $h=0$, đường thẳng đỏ có gì đặc biệt? Hệ số góc của nó bằng bao nhiêu?
+[nho]
+$f'(x_0)$ là hệ số góc của tiếp tuyến với đồ thị tại $M(x_0;f(x_0))$.
+Phương trình tiếp tuyến: $\ y=f'(x_0)(x-x_0)+f(x_0)$
+## Ví dụ 2. Viết phương trình tiếp tuyến
+@do {"x":[-3,5],"y":[-3,7],"f":["x^2-2x","2x-4"]}
+Viết phương trình tiếp tuyến của $(P):\ y=x^2-2x$ tại điểm có hoành độ $x_0=2$. Biết $f'(x)=2x-2$.
+[giai]
+Lời giải
+f(2) = 0
+f'(2) = 2\cdot2-2=2
+y = 2(x-2)+0=2x-4
+Phương trình tiếp tuyến: $y=2x-4$.
+## Luyện tập 2
+@bai canhan 120 Tiếp tuyến
+? Hệ số góc của tiếp tuyến với đồ thị $y=x^2$ tại điểm có hoành độ $5$ bằng bao nhiêu?
+= 10
+! $f'(5)=2\cdot5$.
+% 2*5==10
+? Tiếp tuyến của $y=x^3$ tại điểm $(1;1)$ có phương trình
+A. $y=3x$
+*B. $y=3x-2$
+C. $y=x$
+D. $y=3x+1$
+! $f'(1)=3$, $y=3(x-1)+1$.
+% 3*(0-1)+1==-2
+# 4. Ý nghĩa vật lí
+## Tốc độ thay đổi
+[nho]
+Chuyển động $s=s(t)$: vận tốc tức thời $v(t_0)=s'(t_0)$
+Điện lượng $Q=Q(t)$: cường độ dòng điện tức thời $I(t_0)=Q'(t_0)$
+Tổng quát: $f'(x_0)$ cho biết $y$ thay đổi nhanh hay chậm theo $x$ tại $x_0$
+# Bài tập trọng tâm
+## Bài tập trọng tâm
+@bai canhan 120 Bài tập trọng tâm
+? $f'(x_0)$ bằng giới hạn nào?
+A. $\lim\limits_{x\to x_0}\dfrac{f(x)-f(x_0)}{x}$
+B. $\lim\limits_{x\to x_0}\dfrac{f(x)+f(x_0)}{x-x_0}$
+C. $\lim\limits_{x\to0}\dfrac{f(x)-f(x_0)}{x-x_0}$
+*D. $\lim\limits_{x\to x_0}\dfrac{f(x)-f(x_0)}{x-x_0}$
+! Định nghĩa đạo hàm.
+? Chuyển động $s(t)=t^2+3t$ (m), $t$ (s). Vận tốc tức thời lúc $t=4$ là bao nhiêu m/s?
+= 11
+! $s'(t)=2t+3$.
+% 2*4+3==11
+? Xét parabol $y=x^2$:
++ Tiếp tuyến tại gốc tọa độ là trục hoành
++ Tiếp tuyến tại $x_0=1$ có hệ số góc 2
+- Tiếp tuyến tại $x_0=-1$ song song với tiếp tuyến tại $x_0=1$
++ Tiếp tuyến song song với $y=6x$ có tiếp điểm $(3;9)$
+! Hệ số góc tại $-1$ là $-2$.
+% 2*3==6 and 3**2==9
+? Tiếp tuyến của $y=x^2$ tại điểm có hoành độ 3 cắt trục tung tại điểm có tung độ bao nhiêu?
+= -9
+! $y=6(x-3)+9=6x-9$.
+% 6*(0-3)+9==-9
+# Vận dụng
+## Cầu và đường dẫn trơn
+Mặt cầu có dạng parabol $y=-0{,}01x^2+4$ ($x$, $y$ tính bằng mét). Đường dẫn là đoạn thẳng tiếp xúc với mặt cầu tại điểm có hoành độ $x_0=10$ để xe chạy êm. Biết $y'=-0{,}02x$. Viết phương trình đường dẫn và tìm chỗ nó chạm mặt đất $(y=0)$.
+[giai]
+Lời giải
+y(10) = -1+4=3
+y'(10) = -0{,}2
+Đường dẫn: $y=-0{,}2(x-10)+3=-0{,}2x+5$.
+Chạm mặt đất khi $-0{,}2x+5=0\Leftrightarrow x=25$: cách tim cầu 25 m.
+# Tổng kết
+## Ghi nhớ và dặn dò
+[nho]
+$f'(x_0)=\lim\limits_{x\to x_0}\dfrac{f(x)-f(x_0)}{x-x_0}$
+Hình học: hệ số góc của tiếp tuyến; $\ y=f'(x_0)(x-x_0)+f(x_0)$
+Vật lí: vận tốc tức thời $v=s'(t)$
+[text]
+Về nhà: làm bài tập SGK; tính đạo hàm của $y=x^3$ bằng định nghĩa.
+=== 32
+# Khởi động
+## Có cách nào nhanh hơn?
+Tính đạo hàm của $y=x^5-3x^2+\sqrt x$ bằng định nghĩa mất rất nhiều dòng.
+@bang $f(x)$ | $x$ | $x^2$ | $x^3$ | $x^4$ ; $f'(x)$ | $1$ | $2x$ | $3x^2$ | ?
+[hoi]
+Đoán $(x^4)'$ và $(x^n)'$ từ quy luật trong bảng.
+# 1. Đạo hàm của hàm lũy thừa, tổng, hiệu
+## Hàm lũy thừa, tổng, hiệu
+[nho]
+$(x^n)'=nx^{n-1}$ ($n$ nguyên dương)
+$(\sqrt x)'=\dfrac{1}{2\sqrt x}$ $(x>0)$
+$\left(\dfrac1x\right)'=-\dfrac{1}{x^2}$
+$(u\pm v)'=u'\pm v'$; $\ (ku)'=ku'$
+## Ví dụ 1. Trả lời khởi động
+Tính đạo hàm của $y=x^5-3x^2+\sqrt x$ và $y=2x^4+\dfrac3x-7$.
+[giai]
+Lời giải
+y' = 5x^4-6x+\dfrac{1}{2\sqrt x}
+y' = 8x^3-\dfrac{3}{x^2}
+## Luyện tập 1
+@bai nhom 90 Lũy thừa, tổng, hiệu
+? Đạo hàm của $y=x^3-4x+2$ là
+A. $3x^2-2$
+B. $3x^2-4x$
+*C. $3x^2-4$
+D. $x^2-4$
+! $(2)'=0$.
+? Cho $f(x)=2x^3-x^2$. Tính $f'(1)$.
+= 4
+! $f'(x)=6x^2-2x$.
+% 6-2==4
+? Cho $f(x)=6\sqrt x$. Tính $f'(9)$.
+= 1
+! $f'(x)=\dfrac{3}{\sqrt x}$.
+% 3/sqrt(9)==1
+# 2. Đạo hàm của tích, thương
+## Tích và thương
+[hoi]
+Thử với $u=x$, $v=x^2$: $(uv)'=(x^3)'=3x^2$ nhưng $u'v'=1\cdot2x=2x$. Vậy có $(uv)'=u'v'$ không?
+[nho]
+$(uv)'=u'v+uv'$
+$\left(\dfrac uv\right)'=\dfrac{u'v-uv'}{v^2}$
+$\left(\dfrac1v\right)'=-\dfrac{v'}{v^2}$ $(v\ne0)$
+## Ví dụ 2. Tích và thương
+Tính đạo hàm của: a) $y=(x^2+1)(2x-3)$;
+b) $y=\dfrac{2x+1}{x-3}$.
+[giai]
+Lời giải
+a) $y'=2x(2x-3)+(x^2+1)\cdot2=6x^2-6x+2$
+b) $y'=\dfrac{2(x-3)-(2x+1)}{(x-3)^2}=\dfrac{-7}{(x-3)^2}$
+Mẹo: $\left(\dfrac{ax+b}{cx+d}\right)'=\dfrac{ad-bc}{(cx+d)^2}$
+## Luyện tập tích, thương
+@bai nhom 90 Tích và thương
+? Đạo hàm của $y=x^2(x+1)$ là
+A. $2x$
+B. $2x(x+1)$
+*C. $3x^2+2x$
+D. $3x^2+1$
+! $y=x^3+x^2$.
+% abs(((1.000001**2)*2.000001-2)/1e-6-5)<1e-3
+? Cho $f(x)=\dfrac{x}{x+2}$. Tính $f'(0)$ (số thập phân).
+= 0,5
+! $f'(x)=\dfrac{2}{(x+2)^2}$.
+% 2/4==.5
+# 3. Đạo hàm của hàm hợp
+## Hàm nằm trong hàm
+$y=(2x+1)^{10}$: đặt $u=2x+1$ thì $y=u^{10}$.
+[nho]
+$y=f(u)$, $u=g(x)$ thì $y'_x=y'_u\cdot u'_x$
+$(u^n)'=nu^{n-1}\cdot u'$
+$(\sqrt u)'=\dfrac{u'}{2\sqrt u}$
+$\left(\dfrac1u\right)'=-\dfrac{u'}{u^2}$
+[text]
+$y'=10(2x+1)^9\cdot2=20(2x+1)^9$. Lỗi hay gặp: quên nhân $u'$.
+## Luyện tập 2
+@bai canhan 120 Tích, thương, hàm hợp
+? Đạo hàm của $y=\dfrac{x+2}{x-1}$ là
+A. $\dfrac{3}{(x-1)^2}$
+*B. $\dfrac{-3}{(x-1)^2}$
+C. $\dfrac{1}{(x-1)^2}$
+D. $1$
+! $1\cdot(-1)-2\cdot1=-3$.
+% -1-2==-3
+? Cho $f(x)=(3x-2)^4$. Tính $f'(1)$.
+= 12
+! $4(3x-2)^3\cdot3$, tại $x=1$ bằng 12.
+% 4*1*3==12
+? Cho $f(x)=\sqrt{x^2+5}$. Tính $f'(2)$ (làm tròn đến hàng phần trăm).
+= 0,67 ~0.005
+! $\dfrac{x}{\sqrt{x^2+5}}=\dfrac23$.
+% abs(2/sqrt(9)-.67)<.005
+# 4. Đạo hàm của hàm lượng giác
+## Hàm lượng giác
+@do {"x":[-6.5,6.5],"y":[-2.5,2.5],"f":["sin(x)","cos(x)"]}
+Đường xanh là $y=\sin x$, đường đỏ là $y=\cos x$. Tại $x=0$ đường xanh dốc lên với hệ số góc 1; tại đỉnh, hệ số góc bằng 0.
+[nho]
+$(\sin x)'=\cos x$; $\ (\cos x)'=-\sin x$
+$(\tan x)'=\dfrac{1}{\cos^2x}$
+$(\cot x)'=-\dfrac{1}{\sin^2x}$
+Hàm hợp: nhân thêm $u'$, ví dụ $(\sin u)'=u'\cos u$
+# 5. Đạo hàm của hàm mũ, hàm lôgarit
+## Hàm mũ và hàm lôgarit
+[nho]
+$(e^x)'=e^x$; $\ (a^x)'=a^x\ln a$; $\ (e^u)'=u'e^u$
+$(\ln x)'=\dfrac1x$
+$(\log_ax)'=\dfrac{1}{x\ln a}$
+$(\ln u)'=\dfrac{u'}{u}$
+[text]
+$y=e^x$ đặc biệt: tại mọi điểm, tốc độ tăng đúng bằng giá trị của nó.
+## Ví dụ 3. Kết hợp nhiều quy tắc
+Tính đạo hàm của: a) $y=\sin(3x+1)$; $\ $ b) $y=xe^{2x}$; $\ $ c) $y=\ln(x^2+1)$.
+[giai]
+Lời giải
+a) $y'=3\cos(3x+1)$
+b) $y'=1\cdot e^{2x}+x\cdot2e^{2x}=(1+2x)e^{2x}$
+c) $y'=\dfrac{2x}{x^2+1}$
+## Luyện tập 3
+@bai nhom 120 Lượng giác, mũ, lôgarit
+? Đạo hàm của $y=\cos2x$ là
+A. $-\sin2x$
+B. $2\sin2x$
+*C. $-2\sin2x$
+D. $2\cos2x$
+! Nhân thêm $u'=2$.
+% abs((cos(1.000002)-cos(1))/1e-6+2*sin(1))<1e-4
+? Cho $f(x)=e^{3x}$. Tính $f'(0)$.
+= 3
+! $3e^{3x}$ tại 0.
+? Cho $f(x)=\ln(2x-1)$. Tính $f'(1)$.
+= 2
+! $\dfrac{2}{2x-1}$ tại 1.
+% 2/(2-1)==2
+# Bài tập trọng tâm
+## Bài tập trọng tâm
+@bai canhan 120 Bài tập trọng tâm
+? Đạo hàm của $y=x\sin x$ là
+A. $\cos x$
+*B. $\sin x+x\cos x$
+C. $\sin x-x\cos x$
+D. $x\cos x$
+! Quy tắc tích.
+? Xét các khẳng định:
++ $(x^4)'=4x^3$
+- $(e^{-x})'=e^{-x}$
++ $(2^x)'=2^x\ln2$
++ $(\tan x)'=1+\tan^2x$
+! $(e^{-x})'=-e^{-x}$.
+% abs(1/cos(.5)**2-1-tan(.5)**2)<1e-9
+? Cho $f(x)=\dfrac{x^2}{x+1}$. Tính $f'(1)$ (số thập phân).
+= 0,75
+! $\dfrac{2x(x+1)-x^2}{(x+1)^2}=\dfrac34$ tại $x=1$.
+% (2*2-1)/4==.75
+? Phương trình $f'(x)=0$ với $f(x)=x^3-3x^2-9x$ có tổng hai nghiệm bằng bao nhiêu?
+= 2
+! $3x^2-6x-9=0$: $x=-1$, $x=3$.
+% 3-6*(-1)-9==0 and 27-18-9==0
+## AI NHANH HƠN
+@dua nhom 30 Ai nhanh hơn: đạo hàm
+? $(x^6)'$ bằng
+A. $x^5$
+B. $6x^6$
+C. $5x^6$
+*D. $6x^5$
+! $nx^{n-1}$.
+? $(\sin x)'$ bằng
+*A. $\cos x$
+B. $-\cos x$
+C. $-\sin x$
+D. $\tan x$
+! Công thức cơ bản.
+? $(\ln x)'$ bằng
+A. $e^x$
+*B. $\dfrac1x$
+C. $\ln x$
+D. $x$
+! Với $x>0$.
+? $(5x+7)'$ bằng
+A. $5x$
+B. $7$
+*C. $5$
+D. $12$
+! Hằng số có đạo hàm bằng 0.
+# Vận dụng
+## Thổi bong bóng
+Bong bóng hình cầu bán kính $r$ có thể tích $V=\dfrac43\pi r^3$. Tính tốc độ thay đổi của thể tích theo bán kính khi $r=5$ cm. So sánh với diện tích mặt cầu $4\pi r^2$.
+[giai]
+Lời giải
+V'(r) = \dfrac43\pi\cdot3r^2=4\pi r^2
+V'(5) = 100\pi\approx314
+Khi $r=5$ cm, thể tích đang tăng khoảng 314 cm³ trên mỗi cm bán kính.
+Tốc độ đó đúng bằng diện tích mặt cầu.
+# Tổng kết
+## Bảng đạo hàm cần nhớ
+@bang Hàm số | Đạo hàm | Hàm hợp | Đạo hàm ; $x^n$ | $nx^{n-1}$ | $u^n$ | $nu^{n-1}u'$ ; $\sqrt x$ | $\frac{1}{2\sqrt x}$ | $\sqrt u$ | $\frac{u'}{2\sqrt u}$ ; $\sin x$ | $\cos x$ | $\sin u$ | $u'\cos u$ ; $\cos x$ | $-\sin x$ | $\cos u$ | $-u'\sin u$ ; $e^x$ | $e^x$ | $e^u$ | $u'e^u$ ; $\ln x$ | $\frac1x$ | $\ln u$ | $\frac{u'}{u}$
+[text]
+Về nhà: học thuộc bảng đạo hàm, làm bài tập SGK.
+=== 33
+# Khởi động
+## Cảm giác khi xe tăng tốc
+Xe đang chạy đều thì em ngồi yên; xe tăng tốc thì lưng ép vào ghế; xe phanh thì người chúi về trước.
+[hoi]
+Đại lượng nào gây ra cảm giác đó: vận tốc hay sự thay đổi của vận tốc?
+Vận tốc là đạo hàm của quãng đường. Vậy gia tốc là đạo hàm của đại lượng nào?
+# 1. Khái niệm đạo hàm cấp hai
+## Đạo hàm của đạo hàm
+[nho]
+$y=f(x)$ có đạo hàm $y'=f'(x)$. Đạo hàm của $f'(x)$ (nếu có) gọi là đạo hàm cấp hai của $f(x)$, kí hiệu $y''$ hoặc $f''(x)$.
+[text]
+Ví dụ: $y=x^3$ thì $y'=3x^2$, $y''=6x$.
+## Ví dụ 1. Tính đạo hàm cấp hai
+Tính đạo hàm cấp hai của: a) $y=x^4-3x^2+5$; $\ $ b) $y=\sin2x$; $\ $ c) $y=xe^x$.
+[giai]
+Lời giải
+a) $y'=4x^3-6x$ => $y''=12x^2-6$
+b) $y'=2\cos2x$ => $y''=-4\sin2x$
+c) $y'=e^x+xe^x$ => $y''=e^x+e^x+xe^x=(x+2)e^x$
+## Luyện tập 1
+@bai nhom 120 Đạo hàm cấp hai
+? Đạo hàm cấp hai của $y=x^3-2x^2+1$ là
+A. $3x^2-4x$
+*B. $6x-4$
+C. $6x$
+D. $6x-2$
+! $y'=3x^2-4x$.
+? Cho $f(x)=\ln x$. Tính $f''(1)$.
+= -1
+! $f'(x)=\dfrac1x$, $f''(x)=-\dfrac{1}{x^2}$.
+? Cho $f(x)=e^{2x}$. Tính $f''(0)$.
+= 4
+! $f''(x)=4e^{2x}$.
+% 2*2==4
+# 2. Ý nghĩa cơ học
+## Gia tốc
+@do {"x":[-1,6],"y":[-14,16],"f":["x^3-6x^2+9x","3x^2-12x+9","6x-12"]}
+Chuyển động $s(t)=t^3-6t^2+9t$: xanh dương là $s$, đỏ là $v=s'$, xanh lá là $a=s''$.
+[nho]
+Gia tốc tức thời: $\ a(t)=v'(t)=s''(t)$
+[hoi]
+Khi nào gia tốc bằng 0? Lúc đó vận tốc có gì đặc biệt?
+## Ví dụ 2. Quãng đường, vận tốc, gia tốc
+Chất điểm chuyển động $s(t)=t^3-6t^2+9t$ ($s$: mét, $t\ge0$: giây). a) Tính gia tốc lúc $t=3$. b) Tính vận tốc tại thời điểm gia tốc bằng 0.
+[giai]
+Lời giải
+v(t) = 3t^2-12t+9
+a(t) = 6t-12
+a) $a(3)=6$ m/s².
+b) $a(t)=0\Leftrightarrow t=2$, khi đó $v(2)=12-24+9=-3$ m/s.
+Dấu trừ cho biết chất điểm đang chạy ngược chiều dương.
+## Luyện tập 2
+@bai canhan 120 Vận tốc và gia tốc
+? $s(t)=2t^3-t$ (m). Gia tốc lúc $t=2$ s là bao nhiêu m/s²?
+= 24
+! $s''(t)=12t$.
+% 12*2==24
+? Vật rơi tự do $s(t)=\dfrac12gt^2$. Gia tốc của vật
+A. tăng theo thời gian
+B. bằng $gt$
+*C. luôn bằng $g$
+D. bằng 0
+! $s''=g$.
+? $v(t)=t^2-4t+10$ (m/s). Tính vận tốc lúc gia tốc bằng 0.
+= 6
+! $a=2t-4=0$ khi $t=2$, $v(2)=6$.
+% 4-8+10==6
+# Bài tập trọng tâm
+## Bài tập trọng tâm
+@bai canhan 120 Bài tập trọng tâm
+? Đạo hàm cấp hai của $y=\cos x$ là
+A. $\cos x$
+B. $-\sin x$
+C. $\sin x$
+*D. $-\cos x$
+! $y'=-\sin x$.
+? Cho $f(x)=x^3-3x^2+2$. Xét các khẳng định:
++ $f''(x)=6x-6$
++ $f''(1)=0$
+- $f''(x)>0$ với mọi $x$
++ $f'(1)=-3$
+! $f''(x)>0$ khi $x>1$.
+% 3-6==-3 and 6-6==0
+? Cho $y=\sin x$. Biểu thức $y''+y$ bằng bao nhiêu?
+= 0
+! $y''=-\sin x$.
+? Cho $f(x)=(2x+1)^4$. Tính $f''(0)$.
+= 48
+! $f'(x)=8(2x+1)^3$, $f''(x)=48(2x+1)^2$.
+% 8*3*2==48
+# Vận dụng
+## Con lắc lò xo
+Vật dao động theo $x(t)=4\cos2t$ (cm), $t$ tính bằng giây. Tìm vận tốc, gia tốc và chứng tỏ $a=-4x$. Gia tốc lớn nhất là bao nhiêu?
+[giai]
+Lời giải
+v(t) = -8\sin2t
+a(t) = -16\cos2t
+Suy ra $a=-4\cdot4\cos2t=-4x$.
+Vì $-1\le\cos2t\le1$ nên gia tốc lớn nhất là 16 cm/s², khi vật ở $x=-4$ cm.
+# Tổng kết
+## Ghi nhớ và dặn dò
+[nho]
+$f''(x)=[f'(x)]'$
+Gia tốc: $a(t)=v'(t)=s''(t)$
+Tính $y'$ và rút gọn trước, rồi mới tính $y''$
+[text]
+Về nhà: làm bài tập SGK và bài tập cuối chương IX.
