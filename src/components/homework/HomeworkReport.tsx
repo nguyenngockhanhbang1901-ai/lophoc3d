@@ -82,6 +82,50 @@ function tomorrow(): string {
   return t.toISOString();
 }
 const vn = (n: number) => String(n).replace(".", ",");
+const clock = new Intl.DateTimeFormat("vi-VN", {
+  timeZone: "Asia/Ho_Chi_Minh",
+  hour: "2-digit",
+  minute: "2-digit",
+});
+const hm = (iso: string) => clock.format(new Date(iso));
+
+/** How far marking has gone, and whether the web is at it now. */
+function MarkBar({
+  done,
+  total,
+  label,
+  active,
+}: {
+  done: number;
+  total: number;
+  label: string;
+  active: boolean;
+}) {
+  const pct = total > 0 ? Math.min(100, Math.round((done / total) * 100)) : 0;
+  return (
+    <div className="grid gap-1">
+      <div className="flex items-center justify-between text-xs text-muted-foreground">
+        <span>{label}</span>
+        <span className="tabular-nums">
+          {done}/{total} · {pct}%
+        </span>
+      </div>
+      <div
+        className="h-2.5 overflow-hidden rounded-full bg-muted"
+        role="progressbar"
+        aria-label={label}
+        aria-valuemin={0}
+        aria-valuemax={total}
+        aria-valuenow={done}
+      >
+        <div
+          className={`h-full rounded-full bg-primary transition-[width] duration-700 ${active ? "animate-pulse" : ""}`}
+          style={{ width: `${Math.max(pct, active && pct === 0 ? 2 : 0)}%` }}
+        />
+      </div>
+    </div>
+  );
+}
 
 async function jpeg(blob: Blob, long: number): Promise<{ data: string; img: ImageBitmap }> {
   const img = await createImageBitmap(blob, { imageOrientation: "from-image" });
@@ -307,9 +351,11 @@ export function HomeworkReport({
   const switchAuto = (on: boolean) =>
     act("auto", async () => {
       if (on) await inAccount();
-      await saveAuto({ data: { on } });
+      await saveAuto({ data: { id, on } });
       await look();
-      return on ? "Đã bật. Bài nào khóa là web tự chấm bài đó." : "Đã tắt tự chấm.";
+      return on
+        ? "Đã bật tự chấm cho bài này. Bài khóa rồi thì web chấm trong vài phút."
+        : "Đã tắt tự chấm cho bài này.";
     });
   const markOnWeb = () =>
     act("web", async () => {
@@ -411,6 +457,14 @@ export function HomeworkReport({
                   : `Đã chấm hết ${rep.judged} câu gửi bằng ảnh.${fresh ? ` Còn ${fresh} ảnh chưa so trùng.` : ""}`}
               </p>
             </div>
+            {rep.sent > 0 && (
+              <MarkBar
+                done={left > 0 ? rep.judged : d.photos.length - fresh}
+                total={left > 0 ? rep.sent : d.photos.length}
+                label={left > 0 ? "Câu đã chấm" : "Ảnh đã so trùng"}
+                active={running || auto?.job?.state === "running"}
+              />
+            )}
             <AiKeyField />
             <label className="flex items-start gap-2 text-sm">
               <input
@@ -421,9 +475,10 @@ export function HomeworkReport({
                 onChange={(e) => void switchAuto(e.target.checked)}
               />
               <span>
-                <b>Tự chấm sau khi khóa bài</b> (áp dụng cho mọi bài tập)
+                <b>Tự chấm AI bài này khi khóa bài</b>
                 <span className="block text-xs text-muted-foreground">
-                  Web tự chấm bằng khóa Gemini trong tài khoản, thầy cô không cần mở máy.
+                  Chỉ bài được tích mới tự chấm. Web chấm bằng khóa Gemini trong tài khoản, thầy cô
+                  không cần mở máy. Câu đã chấm không chấm lại.
                 </span>
               </span>
             </label>
@@ -433,12 +488,16 @@ export function HomeworkReport({
                   {running
                     ? `${status} Giữ trang này mở.`
                     : auto?.job?.state === "running"
-                      ? `${auto.job.text}: ${rep.judged}/${rep.sent} câu. Thầy cô có thể đóng trang này.`
+                      ? Date.now() - new Date(auto.job.at).getTime() < 8 * 60_000
+                        ? `${auto.job.text}, cập nhật lúc ${hm(auto.job.at)}. Thầy cô có thể đóng trang này.`
+                        : `Web chưa chấm thêm từ ${hm(auto.job.at)}, sẽ chạy tiếp trong vài phút.`
                       : auto?.job?.state === "waiting" || auto?.job?.state === "error"
-                        ? auto.job.text
-                        : auto?.alive
-                          ? "Đang chờ web bắt đầu, thường trong vài phút."
-                          : "Bộ hẹn giờ trên web chưa hoạt động nên chưa chấm được. Thầy cô dùng “Chấm bằng máy này”."}
+                        ? `${auto.job.text}${auto.job.hold && new Date(auto.job.hold).getTime() > Date.now() ? ` Web thử lại lúc ${hm(auto.job.hold)}.` : ""}`
+                        : auto?.busy
+                          ? `Web đang chấm bài “${auto.busy.title}”${auto.busy.className ? ` lớp ${auto.busy.className}` : ""} (${auto.busy.done}/${auto.busy.total} câu). Bài này được chấm xen kẽ, bắt đầu trong vài phút.`
+                          : auto?.alive
+                            ? "Đang chờ web bắt đầu, thường trong vài phút."
+                            : "Bộ hẹn giờ trên web chưa hoạt động nên chưa chấm được. Thầy cô dùng “Chấm bằng máy này”."}
                 </p>
                 <Button
                   variant="outline"

@@ -3,6 +3,10 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 
 vi.mock("@/lib/phrases/phrases.functions", () => ({ getPhrases: vi.fn(), setPhrases: vi.fn() }));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
+vi.mock("@/components/homework/AutoMarkTick", () => ({
+  AutoMarkTick: () => null,
+  useAutoPicks: () => ({ picked: new Set(), set: async () => {}, error: "", reload: () => {} }),
+}));
 const fns = vi.hoisted(() => ({
   myHomework: vi.fn(),
   openMyHomework: vi.fn(),

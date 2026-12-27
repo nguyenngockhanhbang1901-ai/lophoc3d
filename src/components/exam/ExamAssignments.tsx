@@ -40,6 +40,7 @@ import { WordExams } from "./WordExams";
 import { StudentPicker, type PickedStudent } from "./StudentPicker";
 import { listClassStudents } from "@/lib/exam/classes.functions";
 import { deleteHomework, saveCorrection } from "@/lib/homework/homework.functions";
+import { AutoMarkTick, useAutoPicks } from "@/components/homework/AutoMarkTick";
 // the print view and the camera scanner (QR reader) load only when a paper exam needs them
 const HomeworkResults = lazy(() =>
   import("@/components/homework/TeacherHomework").then((m) => ({ default: m.HomeworkResults })),
@@ -196,6 +197,7 @@ export function ExamAssignments({ userId }: { userId: string }) {
   const [corrections, setCorrections] = useState<AssignmentSummary | null>(null);
   const correctFn = useServerFn(saveCorrection);
   const correctOff = useServerFn(deleteHomework);
+  const picks = useAutoPicks();
 
   const load = useCallback(async () => {
     try {
@@ -300,9 +302,9 @@ export function ExamAssignments({ userId }: { userId: string }) {
           </span>
         )}
       </div>
-      {error && (
+      {(error || picks.error) && (
         <p className="error-note" role="alert">
-          {error}
+          {error || picks.error}
         </p>
       )}
       {notice && (
@@ -442,6 +444,7 @@ export function ExamAssignments({ userId }: { userId: string }) {
                         </button>
                       </div>
                     )}
+                    {a.correction && <AutoMarkTick id={a.id} picks={picks} />}
                   </td>
                   <td className="p-2">
                     {a.className}
@@ -675,6 +678,7 @@ export function ExamAssignments({ userId }: { userId: string }) {
             }}
             onClose={() => {
               setCorrections(null);
+              picks.reload();
               void load();
             }}
           />

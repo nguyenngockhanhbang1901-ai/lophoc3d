@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeDb } from "@/test/fake-supabase";
 import type { AiData } from "./ai-mark";
-import { EMPTY } from "./ai-mark";
+import { applyPatch, EMPTY, type Patch } from "./ai-mark";
 import { NOTHING_SAID } from "./ai-review";
 
 const OWNER = "aaaaaaaa-0000-4000-8000-000000000000";
@@ -86,7 +86,7 @@ beforeEach(async () => {
     url.startsWith("https://x/") ? new Response(jpeg) : gemini(),
   );
   await k.writeAiKeys(OWNER, ["AIzaSECRET", "AIzaSPARE"]);
-  await m.setAuto(OWNER, true);
+  await m.setAuto(OWNER, HW, true);
 });
 const state = async () => (await m.autoState(OWNER, HW, null)).auto;
 const later = () => Date.now() + 5000;
@@ -134,6 +134,82 @@ describe("marking on the web", () => {
     expect(sent.slice(1)).toEqual([2]);
     expect((await state()).job).toMatchObject({ state: "running", done: 1, total: 2 });
     expect(kept.has(`${OWNER}/hw-lease.json`)).toBe(false);
+  });
+  it("one call cut off (a new version published) does not shorten the calls after it", async () => {
+    data.photos = [...data.photos, ...data.photos.map((p) => ({ ...p, id: `${p.id}b` }))];
+    const sent: number[] = [];
+    vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+      if (url.startsWith("https://x/")) return new Response(jpeg);
+      sent.push(String(init!.body).split("inlineData").length - 1);
+      return verdicts(String(init!.body).split("bài làm ở hình").length - 1);
+    });
+    const at = Date.now();
+    kept.set(`${OWNER}/hw-lease.json`, {
+      until: at - 1,
+      start: at - 60_000,
+      beat: at - 30_000,
+      asking: true,
+    });
+    kept.set(`${OWNER}/hw-pace.json`, { ms: null, size: 4, quick: false, cuts: 0, at });
+    let t = Date.now() + 10_000;
+    expect(await m.tick(() => (t += 1000))).toBe("da-cham");
+    // 4 photos → 2 a request, but not one request only: both students in the same call
+    expect(sent).toEqual([2, 2]);
+    expect((await state()).job).toMatchObject({ state: "done", done: 2, total: 2 });
+  });
+  it("tells which other homework the web is marking while this one waits", async () => {
+    const OTHER = "eeeeeeee-0000-4000-8000-000000000000";
+    const CLASS = "ffffffff-0000-4000-8000-000000000000";
+    db.rows("hw_assignments").push({
+      id: OTHER,
+      owner_id: OWNER,
+      title: "Bài khác",
+      class_id: CLASS,
+    });
+    db.rows("exam_classes").push({ id: CLASS, name: "11A1" });
+    const at = new Date().toISOString();
+    kept.set(`${OWNER}/hw-jobs.json`, {
+      [OTHER]: {
+        state: "running",
+        end: at,
+        at,
+        text: "Đang chấm trên web",
+        done: 3,
+        total: 10,
+        review: 0,
+        finished: null,
+        hold: null,
+      },
+    });
+    expect((await state()).busy).toEqual({
+      title: "Bài khác",
+      className: "11A1",
+      done: 3,
+      total: 10,
+    });
+  });
+  it("only a ticked homework is marked by itself", async () => {
+    await m.setAuto(OWNER, HW, false);
+    expect(await m.autoPicks(OWNER)).toEqual([]);
+    expect(await m.tick(later)).toBe("ok");
+    expect(patches).toHaveLength(0);
+    expect((await state()).auto).toBe(false);
+  });
+  it("a homework already marked is not gone over again", async () => {
+    let asked = 0;
+    gemini = () => {
+      asked++;
+      return verdicts(2);
+    };
+    expect(await m.tick(later)).toBe("da-cham");
+    expect(asked).toBe(1);
+    data.record = (patches as Patch[]).reduce<typeof EMPTY>((r, p) => applyPatch(r, p), EMPTY);
+    // asked for again (or opened again) with everything judged: done at once, nothing sent
+    const asks = { now: { [HW]: new Date(Date.now() + 10_000).toISOString() }, stop: {}, redo: {} };
+    kept.set(`${OWNER}/hw-asks.json`, asks);
+    expect(await m.tick(() => Date.now() + 20_000)).toBe("da-cham");
+    expect(asked).toBe(1);
+    expect((await state()).job).toMatchObject({ state: "done", text: "Đã chấm xong" });
   });
   it("one at a time", async () => {
     kept.set(`${OWNER}/hw-lease.json`, { until: Date.now() + 60_000 });

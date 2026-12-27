@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { applyPatch, EMPTY, openTasks, reportOf, type AiData, type Judged } from "./ai-mark";
-import { isDue, NO_ASKS, type Job } from "./ai-job";
+import { isDue, nextDue, NO_ASKS, type Job } from "./ai-job";
 import { applySay, decided, markOld, NOTHING_SAID, readyOf, withSay } from "./ai-review";
 
 const A = "a0000000-0000-4000-8000-000000000000";
@@ -117,5 +117,32 @@ describe("when the web marks by itself", () => {
     expect(isDue(hw, held, now, on, t("2026-12-10T12:01:00Z"))).toBe(true);
     const stop = { ...now, stop: { [A]: "2026-12-10T12:05:00.000Z" } };
     expect(isDue(hw, held, stop, on, t("2026-12-11T09:00:00Z"))).toBe(false);
+  });
+  it("two homework asked for together both go on: the one worked on least lately first", () => {
+    const two = [
+      { id: A, closesAt: "2026-12-10T10:00:00.000Z" },
+      { id: B, closesAt: "2026-12-10T10:00:00.000Z" },
+    ];
+    const asks = {
+      ...NO_ASKS,
+      now: { [A]: "2026-12-10T11:00:00.000Z", [B]: "2026-12-10T11:00:00.000Z" },
+    };
+    const busy = job({ state: "running", finished: null, at: "2026-12-10T11:30:00.000Z" });
+    const at = t("2026-12-10T11:31:00Z");
+    expect(nextDue(two, {}, asks, () => on, at)?.id).toBe(A);
+    expect(nextDue(two, { [A]: busy }, asks, () => on, at)?.id).toBe(B);
+    const later = { ...busy, at: "2026-12-10T11:31:00.000Z" };
+    expect(nextDue(two, { [A]: busy, [B]: later }, asks, () => on, at)?.id).toBe(A);
+  });
+  it("by itself only the homework that is ticked", () => {
+    const two = [
+      { id: A, closesAt: "2026-12-10T10:00:00.000Z" },
+      { id: B, closesAt: "2026-12-10T10:00:00.000Z" },
+    ];
+    const picked = (id: string) => ({ on: id === B, since: "" });
+    expect(nextDue(two, {}, NO_ASKS, picked, t("2026-12-10T11:00:00Z"))?.id).toBe(B);
+    expect(
+      nextDue(two, {}, NO_ASKS, () => ({ on: false, since: "" }), t("2026-12-10T11:00:00Z")),
+    ).toBe(null);
   });
 });

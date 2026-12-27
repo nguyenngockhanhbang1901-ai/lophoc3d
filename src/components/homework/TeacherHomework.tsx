@@ -59,6 +59,7 @@ import { ImportWord } from "@/components/exam/ImportWord";
 import { QuestionEditor } from "@/components/exam/QuestionEditor";
 import { ReviewQuestionCard } from "@/components/exam/ExamReview";
 import { VERDICT_LABEL } from "@/lib/homework/ai-mark";
+import { AutoMarkTick, useAutoPicks } from "./AutoMarkTick";
 import { fromLocalInput, toLocalInput } from "./local-time";
 
 const HomeworkReport = lazy(() =>
@@ -131,6 +132,7 @@ export function TeacherHomework({ userId }: { userId: string }) {
   const [editing, setEditing] = useState<Draft | null>(null);
   const [results, setResults] = useState<HwSummary | null>(null);
   const [report, setReport] = useState<string | null>(null);
+  const picks = useAutoPicks();
   // /bai-tap-ve-nha?bai=… (Tổng quan) opens what students sent
   const [link, setLink] = useState(() =>
     typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("bai"),
@@ -169,7 +171,7 @@ export function TeacherHomework({ userId }: { userId: string }) {
           <Plus /> Giao bài tập mới
         </Button>
       </div>
-      {error && <p className="text-sm text-destructive">{error}</p>}
+      {(error || picks.error) && <p className="text-sm text-destructive">{error || picks.error}</p>}
       {!list ? (
         <p className="text-muted-foreground">Đang tải…</p>
       ) : !list.length ? (
@@ -204,6 +206,9 @@ export function TeacherHomework({ userId }: { userId: string }) {
                         chưa nộp {Math.max(0, h.assigned - h.started)}
                       </span>
                     </p>
+                  )}
+                  {h.questions.some((q) => q.data.kind === "essay") && (
+                    <AutoMarkTick id={h.id} picks={picks} className="mt-1" />
                   )}
                 </div>
                 <div className="flex flex-wrap gap-1">
@@ -289,7 +294,10 @@ export function TeacherHomework({ userId }: { userId: string }) {
         <Suspense fallback={null}>
           <HomeworkReport
             id={report}
-            onClose={() => setReport(null)}
+            onClose={() => {
+              setReport(null);
+              picks.reload();
+            }}
             onMarked={() => void refresh()}
           />
         </Suspense>

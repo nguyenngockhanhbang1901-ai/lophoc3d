@@ -174,14 +174,22 @@ export const homeworkAuto = createServerFn({ method: "POST" })
     return m.autoState(context.userId, data.id, data.seen);
   });
 
-/** Marks by itself when a homework closes, with the keys of the account. */
+/** Ticks one homework: marked by itself when it closes, with the keys of the account. */
 export const setHomeworkAuto = createServerFn({ method: "POST" })
   .middleware([requireOwner])
-  .inputValidator(z.object({ on: z.boolean() }))
+  .inputValidator(z.object({ id: uuid, on: z.boolean() }))
   .handler(async ({ data, context }): Promise<{ ok: true }> => {
     const m = await import("./ai-job.server");
-    await m.setAuto(context.userId, data.on);
+    await m.setAuto(context.userId, data.id, data.on);
     return { ok: true };
+  });
+
+/** The homework ticked to be marked by themselves. */
+export const homeworkAutoPicks = createServerFn({ method: "POST" })
+  .middleware([requireOwner])
+  .handler(async ({ context }): Promise<string[]> => {
+    const m = await import("./ai-job.server");
+    return m.autoPicks(context.userId);
   });
 
 export const askHomeworkAuto = createServerFn({ method: "POST" })

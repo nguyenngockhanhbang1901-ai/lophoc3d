@@ -34,10 +34,20 @@ export async function writeAiKeys(owner: string, keys: readonly string[]): Promi
       secret: await encryptSecret(JSON.stringify(list), passwordKey()),
     });
   else await dropKept([file(owner)]);
-  const old = (await readKept(before(owner))) as { secret?: string | null; auto?: boolean } | null;
+  const old = (await readKept(before(owner))) as {
+    secret?: string | null;
+    auto?: boolean;
+    picked?: Record<string, boolean>;
+  } | null;
   // without a key nothing can be marked by itself
-  if (old && (old.secret || (!list.length && old.auto)))
-    await writeKept(before(owner), { ...old, secret: null, auto: !!old.auto && list.length > 0 });
+  const ticked = !!old?.auto || Object.values(old?.picked ?? {}).some(Boolean);
+  if (old && (old.secret || (!list.length && ticked)))
+    await writeKept(before(owner), {
+      ...old,
+      secret: null,
+      auto: !!old.auto && list.length > 0,
+      ...(list.length ? {} : { picked: {} }),
+    });
   const all = await keyOwners();
   if (list.length > 0 !== all.includes(owner))
     await writeKept(OWNERS, list.length ? [...all, owner] : all.filter((x) => x !== owner));

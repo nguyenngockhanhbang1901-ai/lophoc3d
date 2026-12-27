@@ -14,6 +14,10 @@ vi.mock("@/lib/homework/homework.functions", () => ({
   saveCorrection: vi.fn(),
 }));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (f: unknown) => f }));
+vi.mock("@/components/homework/AutoMarkTick", () => ({
+  AutoMarkTick: () => null,
+  useAutoPicks: () => ({ picked: new Set(), set: async () => {}, error: "", reload: () => {} }),
+}));
 vi.mock("@/lib/exam/assignments.functions", () => ({
   ...fns,
   assignmentReport: vi.fn(),

@@ -35,9 +35,12 @@ export const asksSchema = z.object({
 export type Asks = z.infer<typeof asksSchema>;
 export const NO_ASKS: Asks = { now: {}, stop: {}, redo: {} };
 
+/** When a homework is worked on by itself: only those the teacher ticked. */
+export type AutoOf = (id: string) => { on: boolean; since: string };
+
 /** What the teacher's screen gets. */
 export interface AutoState {
-  /** marks by itself when a homework closes */
+  /** this homework is ticked: marked by itself when it closes */
   auto: boolean;
   /** a key is kept on the web */
   key: boolean;
@@ -48,6 +51,8 @@ export interface AutoState {
   counted: string | null;
   /** asked for and not begun yet */
   asked: boolean;
+  /** another homework the web is marking right now (this one waits its turn) */
+  busy: { title: string; className: string; done: number; total: number } | null;
 }
 
 const ms = (s: string | undefined | null) => (s ? new Date(s).getTime() : 0);
@@ -80,20 +85,24 @@ export function isDue(
     !(job?.finished && ms(job.end) >= ms(end) && ms(job.finished) >= ms(end))
   );
 }
-/** Those asked for first, then those closed first. */
+/**
+ * Those asked for first; then the one worked on least lately, so that two homework waiting
+ * together both go on instead of one waiting for the other to end; then those closed first.
+ */
 export function nextDue<T extends { id: string; closesAt: string }>(
   list: readonly T[],
   jobs: Readonly<Record<string, Job>>,
   a: Asks,
-  auto: { on: boolean; since: string },
+  auto: AutoOf,
   now: number,
 ): T | null {
   return (
     list
-      .filter((h) => isDue(h, jobs[h.id], a, auto, now))
+      .filter((h) => isDue(h, jobs[h.id], a, auto(h.id), now))
       .sort(
         (x, y) =>
           Number(asked(y.id, jobs[y.id], a)) - Number(asked(x.id, jobs[x.id], a)) ||
+          ms(jobs[x.id]?.at) - ms(jobs[y.id]?.at) ||
           ms(x.closesAt) - ms(y.closesAt),
       )[0] ?? null
   );

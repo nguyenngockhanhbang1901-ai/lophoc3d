@@ -46,11 +46,20 @@ const BEAT_MS = 5000;
 /** What a request to Gemini usually takes: none is begun with less time left. */
 const REQUEST_MS = 22_000;
 const DAY = 86_400_000;
+/**
+ * What was learned from calls cut off is forgotten after an hour. One cut-off alone (a new version
+ * of the web being published kills the call that runs) only makes requests smaller; calls are kept
+ * short only when it happened twice, or the clock would ask for one request every two minutes.
+ */
+const PACE_MS = 60 * 60_000;
+const CUTS_TO_SHORTEN = 2;
 
 const settingsSchema = z.object({
+  /** the first version: every homework by itself; no longer followed */
   auto: z.boolean(),
-  /** homework closed before then is left alone */
   since: z.string(),
+  /** the homework the teacher ticked: only those are marked by themselves when they close */
+  picked: z.record(z.string().uuid(), z.boolean()).optional(),
   /** the keys, before they belonged to the account (ai/keys.server) */
   secret: z.string().nullish(),
 });
@@ -87,6 +96,8 @@ const paceSchema = z.object({
   size: z.number().int().min(1),
   /** even one photo took too long: the fast models */
   quick: z.boolean(),
+  /** calls cut off since it was learned */
+  cuts: z.number().int().min(0).default(1),
   /** learned then; forgotten after a day */
   at: z.number(),
 });
@@ -94,15 +105,16 @@ type Pace = z.infer<typeof paceSchema>;
 async function paceOf(o: string, now: number): Promise<Pace> {
   const v = paceSchema.safeParse(await readKept(files(o).pace).catch(() => null));
   const pace: Pace =
-    v.success && now - v.data.at < DAY
+    v.success && now - v.data.at < PACE_MS
       ? v.data
-      : { ms: null, size: PHOTOS_A_REQUEST, quick: false, at: now };
+      : { ms: null, size: PHOTOS_A_REQUEST, quick: false, cuts: 0, at: now };
   const left = leaseSchema.safeParse(await readKept(files(o).lease).catch(() => null));
   if (!left.success || left.data.until > now) return pace;
   const next: Pace = {
     ms: Math.max(BEAT_MS, left.data.beat - left.data.start),
     size: left.data.asking ? Math.max(1, Math.floor(pace.size / 2)) : pace.size,
     quick: pace.quick || (left.data.asking && pace.size === 1),
+    cuts: pace.cuts + 1,
     at: pace.ms === null ? now : pace.at,
   };
   await writeKept(files(o).pace, next);
@@ -118,15 +130,30 @@ async function readAsks(o: string): Promise<Asks> {
 }
 // ---------- the teacher ----------
 
-export async function setAuto(owner: string, on: boolean): Promise<void> {
+const pickedOf = (s: Settings) =>
+  Object.entries(s.picked ?? {}).flatMap(([id, on]) => (on ? [id] : []));
+
+/** Ticks one homework (or takes the tick off): marked by itself on the web once it closes. */
+export async function setAuto(owner: string, id: string, on: boolean): Promise<void> {
   if (on && !(await readAiKeys(owner)).length)
     throw new Error("Chưa có khóa Gemini trong tài khoản");
+  const { data } = await examDb()
+    .from("hw_assignments")
+    .select("id")
+    .eq("id", id)
+    .eq("owner_id", owner)
+    .maybeSingle();
+  if (!data) throw new Error("Không tìm thấy bài tập");
   const had = await readSettings(owner);
+  const { [id]: _, ...others } = had.picked ?? {};
   await writeKept(files(owner).settings, {
     ...had,
-    auto: on,
-    since: on && had.auto ? had.since : new Date().toISOString(),
+    picked: on ? { ...others, [id]: true } : others,
   } satisfies Settings);
+}
+/** The homework ticked to be marked by themselves. */
+export async function autoPicks(owner: string): Promise<string[]> {
+  return pickedOf(await readSettings(owner));
 }
 
 async function ask(owner: string, id: string, change: (a: Asks, at: string) => Asks) {
@@ -183,14 +210,51 @@ export async function autoState(
   const record = seen !== null && job && job.at !== seen ? await readRecord(owner, id) : null;
   return {
     auto: {
-      auto: s.auto,
+      auto: !!s.picked?.[id],
       key: keys.length > 0,
       alive: Date.now() - at < 20 * 60_000,
       job,
       counted: (quota as { text?: string } | null)?.text ?? null,
       asked: asked(id, job ?? undefined, asks),
+      busy: await busyWith(owner, id, jobs),
     },
     record,
+  };
+}
+
+/** Another homework of the teacher's that the web works on now: this one comes after it. */
+async function busyWith(
+  owner: string,
+  id: string,
+  jobs: Record<string, Job>,
+): Promise<AutoState["busy"]> {
+  const other = Object.entries(jobs)
+    .filter(
+      ([k, j]) =>
+        k !== id && j.state === "running" && Date.now() - new Date(j.at).getTime() < 10 * 60_000,
+    )
+    .sort(([, a], [, b]) => b.at.localeCompare(a.at))[0];
+  if (!other) return null;
+  const [hwId, j] = other;
+  const db = examDb();
+  const { data: hw } = await db
+    .from("hw_assignments")
+    .select("title,class_id")
+    .eq("id", hwId)
+    .eq("owner_id", owner)
+    .maybeSingle();
+  if (!hw) return null;
+  const row = hw as { title: string; class_id: string };
+  const { data: cls } = await db
+    .from("exam_classes")
+    .select("name")
+    .eq("id", row.class_id)
+    .maybeSingle();
+  return {
+    title: row.title,
+    className: (cls as { name: string } | null)?.name ?? "",
+    done: j.done,
+    total: j.total,
   };
 }
 
@@ -237,7 +301,7 @@ async function workFor(owner: string, start: number, now: () => number): Promise
       id: h.id,
       closesAt: h.closes_at,
     }));
-    const auto = { on: settings.auto, since: settings.since };
+    const auto = (id: string) => ({ on: !!settings.picked?.[id], since: "" });
     return { hw: nextDue(list, jobs, asks, auto, now()), jobs, asks };
   };
   if (!(await pick()).hw) return "";
@@ -314,7 +378,7 @@ async function workOn(
   let counted = ((await readKept(f.quota)) as { text?: string } | null)?.text ?? null;
   let halted = false;
   let requests = 0;
-  const short = pace.ms !== null && pace.ms < WORK_MS;
+  const short = pace.ms !== null && pace.cuts >= CUTS_TO_SHORTEN && pace.ms < WORK_MS;
   const last = short ? Math.max(0, pace.ms! - REQUEST_MS) : WORK_MS;
   // one request is always tried, or a slow start would mean that nothing is ever done
   const over = () => halted || (requests > 0 && now() - start > last);
@@ -332,6 +396,14 @@ async function workOn(
     review: reportOf(d, withSay(d, r, d.say!)).review,
   });
   if (!d.photos.length) return say({ ...end(), text: "Không có ảnh nào để chấm" });
+  // Nothing left to judge: the work is not gone over again. Comparing photos goes on only for a
+  // marking already on its way, and never once the results were given back.
+  const going =
+    before?.state === "running" &&
+    before.end === endOf(hw.closesAt, asks.redo[hw.id]) &&
+    !Object.keys(d.backs ?? {}).length;
+  if (!openTasks(d, withSay(d, r, d.say!)).length && !going)
+    return say({ ...end(), text: "Đã chấm xong" });
   await say({ text: "Đang chấm trên web" });
 
   const tools: Tools = {
