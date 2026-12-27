@@ -96,7 +96,7 @@ describe("marking on the web", () => {
     expect(JSON.stringify([...kept])).not.toMatch(/AIzaSECRET|AIzaSPARE/);
     expect(await m.tick()).toBe("ok");
     expect(patches).toHaveLength(0);
-    expect(await m.tick(later)).toBe("da-cham");
+    expect(await m.tick(later)).toMatch(/^da-cham/);
     expect(JSON.stringify(patches)).toContain('"verdict":"wrong"');
     expect(await state()).toMatchObject({
       auto: true,
@@ -122,6 +122,8 @@ describe("marking on the web", () => {
         beat: at - 30_000,
         asking: true,
       });
+    // cut off once before already: the third cut-off keeps calls short
+    kept.set(`${OWNER}/hw-pace.json`, { ms: null, size: 8, quick: false, cuts: 1, at });
     cut();
     await m.tick(later);
     // 8 photos → 4: both students still fit
@@ -130,7 +132,7 @@ describe("marking on the web", () => {
     kept.delete(`${OWNER}/hw-jobs.json`);
     let t = Date.now() + 10_000;
     // every look at the clock is ten seconds later: time for one request only
-    expect(await m.tick(() => (t += 10_000))).toBe("da-cham");
+    expect(await m.tick(() => (t += 10_000))).toMatch(/^da-cham/);
     expect(sent.slice(1)).toEqual([2]);
     expect((await state()).job).toMatchObject({ state: "running", done: 1, total: 2 });
     expect(kept.has(`${OWNER}/hw-lease.json`)).toBe(false);
@@ -152,7 +154,7 @@ describe("marking on the web", () => {
     });
     kept.set(`${OWNER}/hw-pace.json`, { ms: null, size: 4, quick: false, cuts: 0, at });
     let t = Date.now() + 10_000;
-    expect(await m.tick(() => (t += 1000))).toBe("da-cham");
+    expect(await m.tick(() => (t += 1000))).toMatch(/^da-cham/);
     // 4 photos → 2 a request, but not one request only: both students in the same call
     expect(sent).toEqual([2, 2]);
     expect((await state()).job).toMatchObject({ state: "done", done: 2, total: 2 });
@@ -201,13 +203,13 @@ describe("marking on the web", () => {
       asked++;
       return verdicts(2);
     };
-    expect(await m.tick(later)).toBe("da-cham");
+    expect(await m.tick(later)).toMatch(/^da-cham/);
     expect(asked).toBe(1);
     data.record = (patches as Patch[]).reduce<typeof EMPTY>((r, p) => applyPatch(r, p), EMPTY);
     // asked for again (or opened again) with everything judged: done at once, nothing sent
     const asks = { now: { [HW]: new Date(Date.now() + 10_000).toISOString() }, stop: {}, redo: {} };
     kept.set(`${OWNER}/hw-asks.json`, asks);
-    expect(await m.tick(() => Date.now() + 20_000)).toBe("da-cham");
+    expect(await m.tick(() => Date.now() + 20_000)).toMatch(/^da-cham/);
     expect(asked).toBe(1);
     expect((await state()).job).toMatchObject({ state: "done", text: "Đã chấm xong" });
   });

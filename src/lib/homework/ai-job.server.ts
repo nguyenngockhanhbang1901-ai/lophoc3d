@@ -47,12 +47,12 @@ const BEAT_MS = 5000;
 const REQUEST_MS = 22_000;
 const DAY = 86_400_000;
 /**
- * What was learned from calls cut off is forgotten after an hour. One cut-off alone (a new version
+ * What was learned from calls cut off is forgotten after half an hour. One cut-off alone (a new version
  * of the web being published kills the call that runs) only makes requests smaller; calls are kept
- * short only when it happened twice, or the clock would ask for one request every two minutes.
+ * short only when it happened three times, or the clock would ask for one request every two minutes.
  */
-const PACE_MS = 60 * 60_000;
-const CUTS_TO_SHORTEN = 2;
+const PACE_MS = 30 * 60_000;
+const CUTS_TO_SHORTEN = 3;
 
 const settingsSchema = z.object({
   /** the first version: every homework by itself; no longer followed */
@@ -322,16 +322,28 @@ async function workFor(owner: string, start: number, now: () => number): Promise
     // another call may have finished it a moment ago
     const { hw, jobs, asks } = await pick();
     if (!hw) return "";
-    await workOn(owner, hw, jobs[hw.id], asks, start, now, pace, (asking) => {
+    const told: Told = { requests: 0, open: -1, left: -1, why: "" };
+    await workOn(owner, hw, jobs[hw.id], asks, start, now, pace, told, (asking) => {
       state.asking = asking;
       return live();
     });
-    return "da-cham";
+    // only numbers: anybody may call this
+    const pc = pace.cuts >= CUTS_TO_SHORTEN && pace.ms !== null ? "ngan" : "dai";
+    return `da-cham ${told.why} y${told.requests} c${told.open}-${told.left} ${Math.round((now() - start) / 1000)}s ${pc}${pace.size}`;
   } finally {
     clearInterval(pulse);
     await writing;
     await dropKept([f.lease]).catch(() => undefined);
   }
+}
+
+/** How a call went, told back to the clock as numbers. */
+interface Told {
+  requests: number;
+  /** questions still to judge when it began, and when it ended */
+  open: number;
+  left: number;
+  why: string;
 }
 
 async function workOn(
@@ -342,6 +354,7 @@ async function workOn(
   start: number,
   now: () => number,
   pace: Pace,
+  told: Told,
   asking: (on: boolean) => Promise<void>,
 ): Promise<void> {
   const f = files(owner);
@@ -361,6 +374,9 @@ async function workOn(
   const iso = () => new Date(now()).toISOString();
   const say = async (over: Partial<Job>) => {
     const view = withSay(d, r, d.say!);
+    told.left = openTasks(d, view).length;
+    told.requests = requests;
+    if (over.text) told.why = over.state ?? "running";
     const job: Job = {
       state: "running",
       end: endOf(hw.closesAt, asks.redo[hw.id]),
@@ -402,8 +418,8 @@ async function workOn(
     before?.state === "running" &&
     before.end === endOf(hw.closesAt, asks.redo[hw.id]) &&
     !Object.keys(d.backs ?? {}).length;
-  if (!openTasks(d, withSay(d, r, d.say!)).length && !going)
-    return say({ ...end(), text: "Đã chấm xong" });
+  told.open = openTasks(d, withSay(d, r, d.say!)).length;
+  if (!told.open && !going) return say({ ...end(), text: "Đã chấm xong" });
   await say({ text: "Đang chấm trên web" });
 
   const tools: Tools = {
