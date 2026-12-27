@@ -140,8 +140,14 @@ export function StudentHomeworkList({
               <Clock className="mr-1 inline size-3.5" />
               Hạn nộp {fmtWhen(h.closesAt)} · {h.correction ? "Đã sửa" : "Đã làm"} {h.done}/
               {h.total} câu
+              {h.back ? ` · Đã chấm: đúng ${h.back.right}/${h.back.total} câu` : ""}
               {h.objectiveScore !== null ? ` · Trắc nghiệm ${fmtMark(h.objectiveScore)} điểm` : ""}
             </p>
+            {h.back?.redo && (
+              <p className="mt-1 text-sm font-semibold text-amber-700">
+                Em được gửi lại câu sai đến {fmtWhen(h.back.redo)}
+              </p>
+            )}
           </button>
         );
       })}
@@ -175,8 +181,9 @@ function StudentHomeworkView({
 
   // the page notices the closing time by itself
   useEffect(() => {
-    if (!view || view.state !== "open") return;
-    const ms = new Date(view.closesAt).getTime() - Date.now();
+    const until = view?.state === "open" ? view.closesAt : view?.back?.redo;
+    if (!until) return;
+    const ms = new Date(until).getTime() - Date.now();
     if (ms <= 0 || ms > 2 ** 31 - 1) return;
     const t = window.setTimeout(() => void refresh(), ms + 500);
     return () => window.clearTimeout(t);
@@ -200,8 +207,22 @@ function StudentHomeworkView({
                 ? view.correction
                   ? `Đây là ${view.items.length} câu em làm sai trong bài thi. Em làm lại từng câu ra vở, viết đủ lời giải, rồi bấm “Gửi bài” ở câu đó để chụp ảnh. Hạn nộp ${fmtWhen(view.closesAt)}.`
                   : `Hạn nộp ${fmtWhen(view.closesAt)}. Câu trắc nghiệm được lưu ngay khi chọn; câu tự luận bấm “Gửi bài” để chụp ảnh bài làm của câu đó.`
-                : `Đã đóng bài lúc ${fmtWhen(view.closesAt)}, không gửi thêm được.`}
+                : view.back?.redo
+                  ? `Đã đóng bài lúc ${fmtWhen(view.closesAt)}. Chỉ gửi lại được các câu chưa đúng.`
+                  : `Đã đóng bài lúc ${fmtWhen(view.closesAt)}, không gửi thêm được.`}
             </p>
+            {view.back && (
+              <p className="mt-2 rounded bg-amber-50 px-3 py-2 text-sm text-amber-950">
+                <b>
+                  Thầy cô đã chấm: đúng {view.back.right}/{view.back.total} câu.
+                </b>{" "}
+                {view.back.redo
+                  ? `Em xem nhận xét ở từng câu, làm lại các câu chưa đúng rồi gửi ảnh mới trước ${fmtWhen(view.back.redo)}.`
+                  : view.back.right < view.back.total
+                    ? "Em xem nhận xét ở từng câu để sửa lại."
+                    : ""}
+              </p>
+            )}
             {view.note && <p className="mt-1 text-sm">Lời nhắn của thầy cô: {view.note}</p>}
             {(view.teacherScore !== null || view.teacherNote || view.objectiveScore !== null) && (
               <div className="mt-2 rounded bg-primary/10 px-3 py-2 text-sm">
@@ -223,7 +244,7 @@ function StudentHomeworkView({
                 hwId={view.id}
                 n={i + 1}
                 item={it}
-                open={open}
+                open={open || !!it.back?.redo}
                 onChanged={refresh}
               />
             ))}
@@ -233,6 +254,23 @@ function StudentHomeworkView({
     </div>
   );
 }
+
+const BACK: Record<NonNullable<MyHwQuestion["back"]>["verdict"], string> = {
+  right: "Đúng",
+  partly: "Đúng một phần",
+  wrong: "Chưa đúng",
+  unclear: "Thầy cô chưa đọc được bài, em gửi lại",
+  other: "Ảnh không phải bài làm của câu này",
+  missing: "Em chưa gửi câu này",
+};
+const BACK_TONE: typeof BACK = {
+  right: "border-emerald-400",
+  partly: "border-amber-400",
+  wrong: "border-red-400",
+  unclear: "border-violet-400",
+  other: "border-violet-400",
+  missing: "",
+};
 
 function HomeworkQuestion({
   token,
@@ -278,7 +316,10 @@ function HomeworkQuestion({
   }
 
   async function upload(files: FileList | null) {
-    const list = Array.from(files ?? []).slice(0, MAX_PHOTOS_PER_QUESTION - photos.length);
+    const list = Array.from(files ?? []).slice(
+      0,
+      MAX_PHOTOS_PER_QUESTION - photos.filter((p) => !p.old).length,
+    );
     if (!list.length) return;
     setBusy(true);
     setError("");
@@ -297,15 +338,18 @@ function HomeworkQuestion({
     }
   }
 
+  const kept = photos.filter((p) => !p.old);
   const tone =
     item.share === null
-      ? ""
+      ? item.back
+        ? BACK_TONE[item.back.verdict]
+        : ""
       : item.share === 1
         ? "border-emerald-400"
         : item.share > 0
           ? "border-amber-400"
           : "border-red-400";
-  const done = q.kind === "essay" ? photos.length > 0 : !!answer;
+  const done = q.kind === "essay" ? kept.length > 0 : !!answer;
 
   return (
     <li className={`rounded-lg border-2 bg-card p-3 ${tone}`}>
@@ -335,6 +379,13 @@ function HomeworkQuestion({
             ))}
           </div>
           <p className="mt-2 rounded bg-amber-50 px-2 py-1 text-amber-900">{item.fix.mistake}</p>
+        </div>
+      )}
+
+      {item.back && (
+        <div className="mt-2 rounded bg-muted/50 px-2 py-1.5 text-sm">
+          <b>{BACK[item.back.verdict]}</b>
+          {item.back.note && <ExamMath text={item.back.note} />}
         </div>
       )}
 
@@ -438,10 +489,11 @@ function HomeworkQuestion({
                     <img
                       src={p.url}
                       alt="Ảnh bài làm"
-                      className="h-28 w-auto rounded border object-cover"
+                      className={`h-28 w-auto rounded border object-cover ${p.old ? "opacity-50" : ""}`}
                     />
                   </a>
-                  {open && (
+                  {p.old && <span className="block text-xs text-muted-foreground">Bài cũ</span>}
+                  {open && !p.old && (
                     <button
                       type="button"
                       aria-label="Xóa ảnh"
@@ -464,7 +516,7 @@ function HomeworkQuestion({
             </div>
           )}
           {open ? (
-            photos.length < MAX_PHOTOS_PER_QUESTION ? (
+            kept.length < MAX_PHOTOS_PER_QUESTION ? (
               <div className="flex flex-wrap items-center gap-2">
                 <input
                   ref={camera}
@@ -484,11 +536,13 @@ function HomeworkQuestion({
                 />
                 <Button disabled={busy} onClick={() => camera.current?.click()}>
                   {busy ? <Loader2 className="animate-spin" /> : <Camera />}
-                  {photos.length
-                    ? "Gửi thêm ảnh câu này"
-                    : item.fix
-                      ? "Gửi bài câu này"
-                      : `Gửi bài câu ${n}`}
+                  {item.back?.redo && !kept.length
+                    ? "Gửi bài làm lại"
+                    : photos.length
+                      ? "Gửi thêm ảnh câu này"
+                      : item.fix
+                        ? "Gửi bài câu này"
+                        : `Gửi bài câu ${n}`}
                 </Button>
                 <Button
                   variant="outline"

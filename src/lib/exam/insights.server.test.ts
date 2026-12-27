@@ -2,6 +2,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeDb } from "@/test/fake-supabase";
 
 let db: FakeDb;
+const kept = new Map<string, unknown>();
+vi.mock("@/lib/kept/kept.server", () => ({
+  readKept: async (p: string) => kept.get(p) ?? null,
+  writeKept: async (p: string, v: unknown) => void kept.set(p, v),
+  dropKept: async (l: string[]) => l.forEach((p) => kept.delete(p)),
+  namesKept: async () => [],
+}));
 vi.mock("./db.server", () => ({ examDb: () => db }));
 const m = await import("./insights.server");
 const { practiceList, practiceQuestion, practiceCheck } = await import("./practice.server");

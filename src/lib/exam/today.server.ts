@@ -32,6 +32,8 @@ export interface TodayHomework {
   sent: number;
   /** students whose photos have no mark and no comment yet */
   waiting: number;
+  /** marked on the web by itself and not given back yet */
+  judged: boolean;
 }
 export interface Today {
   exams: TodayExam[];
@@ -142,6 +144,22 @@ export async function teacherToday(ownerId: string, now = Date.now()): Promise<T
     ),
   ]);
 
+  // given back without a mark is done too
+  const { readJobs } = await import("@/lib/homework/ai-job.server");
+  const { readBacks } = await import("@/lib/homework/ai-mark.server");
+  const { namesKept } = await import("@/lib/kept/kept.server");
+  const [jobs, names] = await Promise.all([
+    readJobs(ownerId).catch(() => ({}) as Awaited<ReturnType<typeof readJobs>>),
+    namesKept(`${ownerId}/hw-back`).catch(() => [] as string[]),
+  ]);
+  const backs = new Map(
+    await Promise.all(
+      hwIds
+        .filter((id) => names.includes(`${id}.json`))
+        .map(async (id) => [id, await readBacks(ownerId, id).catch(() => ({}))] as const),
+    ),
+  );
+
   const { openAppeals } = await import("@/lib/appeals/appeals.server");
   const waiting = await openAppeals(ownerId).catch(() => new Map<string, number>());
   const asked = waiting.size
@@ -199,14 +217,15 @@ export async function teacherToday(ownerId: string, now = Date.now()): Promise<T
       .sort((a, b) => a.closesAt.localeCompare(b.closesAt)),
     homework: homework
       .map((h): TodayHomework => {
-        const marked = new Set(
-          submissions
+        const marked = new Set([
+          ...Object.keys(backs.get(h.id) ?? {}),
+          ...submissions
             .filter(
               (s) =>
                 s.assignment_id === h.id && (s.teacher_score !== null || !!s.teacher_note?.trim()),
             )
             .map((s) => s.student_id),
-        );
+        ]);
         const withPhotos = new Set(
           photos.filter((p) => p.assignment_id === h.id).map((p) => p.student_id),
         );
@@ -226,6 +245,7 @@ export async function teacherToday(ownerId: string, now = Date.now()): Promise<T
             : targets.filter((t) => t.assignment_id === h.id).length,
           sent: sent.size,
           waiting: [...withPhotos].filter((id) => !marked.has(id)).length,
+          judged: jobs[h.id]?.state === "done",
         };
       })
       .filter((h) => h.open || h.waiting > 0)

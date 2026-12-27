@@ -5,7 +5,12 @@
 // between them, another model when one is used up, and never a request that is sure to be refused.
 // Requests go from the teacher's own browser to Google: writing half an exam can take minutes,
 // longer than a server function may run. The key is only sent to Google.
-import { geminiAnswer, geminiErrorMessage, geminiErrorReason } from "@/lib/lesson-ai";
+import {
+  geminiAnswer,
+  geminiErrorMessage,
+  geminiErrorReason,
+  isLocationBlocked,
+} from "@/lib/lesson-ai";
 
 export const FREE = {
   "gemini-3.8-flash": { name: "3.8 Flash", perMinute: 5, perDay: 20, strong: true },
@@ -135,6 +140,8 @@ function mark(key: string): string {
   return h.toString(36);
 }
 
+/** Google does not serve the place the request came from: the key itself may be right. */
+export class PlaceError extends Error {}
 /** Every model asked has nothing left today. */
 export class QuotaError extends Error {
   constructor(readonly resetAt: number) {
@@ -175,6 +182,14 @@ export interface FreeAnswer {
   text: string;
   model: FreeModel;
 }
+
+/** By the first bytes: pictures shrunk here are JPEG, those read on the server may not be. */
+const mimeOf = (base64: string) =>
+  base64.startsWith("iVBOR")
+    ? "image/png"
+    : base64.startsWith("UklGR")
+      ? "image/webp"
+      : "image/jpeg";
 
 /** A model that says nothing for this long will not answer; another one takes over. */
 const TIMEOUT_MS = 150_000;
@@ -236,7 +251,7 @@ export function freeGemini(apiKey: string, tools: Tools = BROWSER) {
                   { text: q.prompt },
                   ...(q.images ?? []).flatMap((data, i) => [
                     { text: `Hình ${i + 1}:` },
-                    { inlineData: { mimeType: "image/jpeg", data } },
+                    { inlineData: { mimeType: mimeOf(data), data } },
                   ]),
                 ],
               },
@@ -318,6 +333,8 @@ export function freeGemini(apiKey: string, tools: Tools = BROWSER) {
         continue;
       }
       const refusal = readRefusal(response.status, payload);
+      if (isLocationBlocked(payload))
+        throw new PlaceError(geminiErrorMessage(response.status, payload));
       if (refusal.kind === "fatal") throw new Error(refusal.message);
       last = geminiErrorMessage(response.status, payload);
       if (refusal.kind === "day") change(model, (u) => ({ ...u, out: true, limit: refusal.limit }));

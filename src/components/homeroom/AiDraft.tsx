@@ -54,7 +54,7 @@ export function useHomeroomAi() {
 
 export type HomeroomAi = ReturnType<typeof useHomeroomAi>;
 
-export function AiKeyField({ ai }: { ai: HomeroomAi }) {
+export function AiKeyField({ ai, note }: { ai: HomeroomAi; note?: string }) {
   if (ai.saved) return null;
   return (
     <div className="grid gap-1 rounded-lg border border-dashed p-2 text-sm">
@@ -77,8 +77,8 @@ export function AiKeyField({ ai }: { ai: HomeroomAi }) {
         </Button>
       </label>
       <p className="text-xs text-muted-foreground">
-        Dùng cùng khóa với “Gửi AI” trong bài giảng. Khóa chỉ lưu trong trình duyệt này, không lưu
-        lên máy chủ.
+        {note ??
+          "Dùng cùng khóa với “Gửi AI” trong bài giảng. Khóa chỉ lưu trong trình duyệt này, không lưu lên máy chủ."}
       </p>
     </div>
   );

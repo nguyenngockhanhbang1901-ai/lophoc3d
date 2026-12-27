@@ -828,6 +828,11 @@ export function HomeworkResults({
                     <td className="p-2 text-muted-foreground">{i + 1}</td>
                     <td className="p-2 font-medium text-primary underline-offset-2 hover:underline">
                       {r.fullName}
+                      {r.back && (
+                        <span className="block text-xs font-normal text-emerald-700">
+                          đã gửi kết quả: đúng {r.back.right}/{r.back.total} câu
+                        </span>
+                      )}
                     </td>
                     <td
                       className={`p-2 ${r.nothing ? "text-muted-foreground" : r.done === 0 ? "text-destructive" : r.done < r.total ? "text-amber-700" : "text-emerald-700"}`}
@@ -1019,7 +1024,9 @@ function StudentWork({
                   )}
                   {it.ai && (
                     <div className="mt-2 rounded bg-muted/40 p-2 text-sm">
-                      <b>AI: {VERDICT_LABEL[it.ai.verdict]}</b>
+                      <b>
+                        {it.ai.ok ? "Thầy cô" : "AI"}: {VERDICT_LABEL[it.ai.verdict]}
+                      </b>
                       {(it.ai.note || it.ai.unclear) && (
                         <ExamMath text={[it.ai.note, it.ai.unclear].filter(Boolean).join("\n")} />
                       )}

@@ -176,7 +176,10 @@ export function TodayPanel() {
                       <span className="min-w-0 flex-1">
                         <b className="block truncate">{h.title}</b>
                         <span className="text-xs text-muted-foreground">
-                          Lớp {h.className} · {h.waiting} em đã gửi ảnh, chưa có điểm hay nhận xét
+                          Lớp {h.className} ·{" "}
+                          {h.judged
+                            ? `AI đã chấm xong, chờ thầy cô duyệt và gửi kết quả cho ${h.waiting} em`
+                            : `${h.waiting} em đã gửi ảnh, chưa có điểm hay nhận xét`}
                         </span>
                       </span>
                       <ArrowRight size={16} className="shrink-0 text-muted-foreground" />

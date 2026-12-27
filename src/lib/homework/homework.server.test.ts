@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeDb } from "@/test/fake-supabase";
 import type { GameQuestion } from "@/lib/slides/game";
+import { openTasks } from "./ai-mark";
+import { decided, withSay } from "./ai-review";
 
 let db: FakeDb;
 const stored = new Map<string, Uint8Array>();
@@ -32,6 +34,10 @@ vi.mock("@/lib/kept/kept.server", () => ({
   readKept: async (p: string) => kept.get(p) ?? null,
   writeKept: async (p: string, v: unknown) => void kept.set(p, v),
   dropKept: async (l: string[]) => l.forEach((p) => kept.delete(p)),
+  namesKept: async (folder: string) =>
+    [...kept.keys()].flatMap((k) =>
+      k.startsWith(`${folder}/`) ? [k.slice(folder.length + 1)] : [],
+    ),
 }));
 
 const m = await import("./homework.server");
@@ -209,16 +215,83 @@ describe("homework", () => {
       from: "1",
       by: "gemini-3.6-flash" as const,
     };
-    await m.saveAiRecord(OWNER, id, { ...d.record, judged: { [S1.id]: { q3: judged } } });
+    await m.saveAiPatch(OWNER, id, { judged: { [S1.id]: { q3: judged } } });
     expect((await m.homeworkWork(OWNER, id, S1.id)).items[2]!.ai).toEqual(judged);
     expect(JSON.stringify(await m.openMyHomework(S1, id))).not.toContain("BÍ MẬT");
     await expect(m.homeworkForAi(OTHER, id)).rejects.toThrow();
-    await expect(m.saveAiRecord(OTHER, id, d.record)).rejects.toThrow();
+    await expect(m.saveAiPatch(OTHER, id, {})).rejects.toThrow();
     // whole = everything answered
     expect((await m.listHomework(OWNER))[0]).toMatchObject({ started: 1, finished: 0 });
     await m.saveMyAnswer(S1, { id, questionId: "q2", answer: "DDSS" });
     expect((await m.listHomework(OWNER))[0]).toMatchObject({ started: 1, finished: 1 });
     await m.deleteHomework(OWNER, id);
     expect(kept.size).toBe(0);
+  });
+
+  it("gives back only what the teacher has seen, without a mark, and lets wrong questions be sent again", async () => {
+    const id = await m.saveHomework(OWNER, input({ questions: [questions[0]!, questions[2]!] }));
+    await m.saveMyAnswer(S1, { id, questionId: "q1", answer: "B" });
+    await m.addMyPhoto(S1, { id, questionId: "q3", dataUrl: PHOTO });
+    await m.addMyPhoto(S2, { id, questionId: "q3", dataUrl: PHOTO });
+    await m.closeHomeworkNow(OWNER, id);
+    await m.markHomework(OWNER, { id, studentId: S1.id, score: 9, note: "" });
+    const answer = { answer: "x", solution: "", by: "ai" as const, sure: true, note: "" };
+    await m.saveAiPatch(OWNER, id, { answers: { q3: answer } });
+    const d = await m.homeworkForAi(OWNER, id);
+    const judged = Object.fromEntries(
+      openTasks(d, d.record).map((t) => [
+        t.studentId,
+        {
+          q3: {
+            verdict: "wrong" as const,
+            share: 0,
+            read: "x",
+            result: "",
+            note: "Sai dấu",
+            unclear: "",
+            from: t.from,
+            by: "gemini-3.6-flash" as const,
+          },
+        },
+      ]),
+    );
+    await m.saveAiPatch(OWNER, id, { judged });
+    const until = new Date(Date.now() + hour).toISOString();
+    const both = { id, studentIds: [S1.id, S2.id], mode: "tell" as const, until };
+    // the AI alone decides nothing
+    expect(await m.giveBack(OWNER, both)).toEqual({ sent: 0 });
+    const now = await m.homeworkForAi(OWNER, id);
+    await m.saveSayPatch(
+      OWNER,
+      id,
+      decided(now, now.record, S1.id, "q3", { verdict: "wrong", share: 0, note: "Xem lại dấu" }),
+    );
+    expect(await m.giveBack(OWNER, both)).toEqual({ sent: 1 });
+    expect(await m.giveBack(OWNER, both)).toEqual({ sent: 0 });
+    const v = await m.openMyHomework(S1, id);
+    expect(v.teacherScore).toBeNull();
+    expect(v.back).toMatchObject({ right: 1, total: 2, mode: "tell", redo: until });
+    expect(v.items[1]).toMatchObject({
+      back: { verdict: "wrong", note: "Xem lại dấu", redo: true },
+      key: null,
+    });
+    // the question that was right shows its key as before
+    expect(v.items[0]!.key).toContain("B");
+    expect((await m.openMyHomework(S2, id)).back).toBeNull();
+    // closed for the other student, open again for this question of this one
+    await expect(m.addMyPhoto(S2, { id, questionId: "q3", dataUrl: PHOTO })).rejects.toThrow();
+    await expect(m.removeMyPhoto(S1, { id, photoId: v.items[1]!.photos[0]!.id })).rejects.toThrow(
+      "đã được chấm",
+    );
+    await new Promise((r) => setTimeout(r, 5));
+    await m.addMyPhoto(S1, { id, questionId: "q3", dataUrl: PHOTO });
+    const after = await m.homeworkForAi(OWNER, id);
+    expect(after.photos.filter((p) => p.studentId === S1.id).map((p) => !!p.old)).toEqual([
+      true,
+      false,
+    ]);
+    // only the new photo is judged; what was settled stays
+    const open = openTasks(after, withSay(after, after.record, after.say!));
+    expect(open.map((t) => [t.studentId, t.photos.length])).toEqual([[S1.id, 1]]);
   });
 });

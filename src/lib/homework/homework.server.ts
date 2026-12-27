@@ -32,10 +32,42 @@ import {
   isCorrection,
   wrongAsHomework,
   wrongInFull,
+  wrongLabels,
 } from "./correction.server";
 
-import { asAiQuestion, asFixQuestion, dropRecord, readRecord, writeRecord } from "./ai-mark.server";
-import type { AiData, AiQuestion, AiStudent, Judged, Record_ } from "./ai-mark";
+import {
+  asAiQuestion,
+  asFixQuestion,
+  dropRecord,
+  readBacks,
+  readRecord,
+  readSay,
+  writeBacks,
+  writeRecord,
+  writeSay,
+} from "./ai-mark.server";
+import {
+  applyPatch,
+  reportOf,
+  type AiData,
+  type AiQuestion,
+  type AiStudent,
+  type Judged,
+  type Patch,
+} from "./ai-mark";
+import {
+  applySay,
+  backOf,
+  canRedo,
+  markOld,
+  readyOf,
+  redoing,
+  withSay,
+  type Back,
+  type Mode,
+  type SayPatch,
+} from "./ai-review";
+import { namesKept } from "@/lib/kept/kept.server";
 
 const BUCKET = "homework-photos";
 const LINK_SECONDS = 3600;
@@ -409,6 +441,8 @@ export interface HwResultRow {
   updatedAt: string | null;
   /** "Sửa bài": why there is nothing to correct */
   nothing?: "no_exam" | "all_right";
+  /** given back from the report: how many of its questions are right */
+  back?: { at: string; right: number; total: number };
 }
 
 export async function homeworkResults(
@@ -429,9 +463,10 @@ export async function homeworkResults(
       ? roster
       : roster.filter((s) => targets.has(s.id));
   const db = examDb();
-  const [{ data: subs }, { data: photos }] = await Promise.all([
+  const [{ data: subs }, { data: photos }, backs] = await Promise.all([
     db.from("hw_submissions").select("*").eq("assignment_id", id),
     db.from("hw_photos").select("student_id,question_id,created_at").eq("assignment_id", id),
+    readBacks(ownerId, id),
   ]);
   const subOf = new Map(((subs ?? []) as unknown as SubmissionRow[]).map((s) => [s.student_id, s]));
   const photoCounts = new Map<string, Record<string, number>>();
@@ -467,12 +502,18 @@ export async function homeworkResults(
       teacherNote: sub?.teacher_note ?? "",
       photos: Object.values(counts).reduce((a, b) => a + b, 0),
       updatedAt: times.sort().pop() ?? null,
+      ...(backs[s.id] ? { back: { at: backs[s.id]!.at, ...rightOf(backs[s.id]!) } } : {}),
       ...(exam && !wrong ? { nothing: "no_exam" as const } : {}),
       ...(exam && wrong && !total ? { nothing: "all_right" as const } : {}),
     };
   });
   return { homework, rows };
 }
+
+const rightOf = (b: Back) => {
+  const all = Object.values(b.q);
+  return { right: all.filter((q) => q.verdict === "right").length, total: all.length };
+};
 
 /** A correction as the teacher's results screen names it. */
 function correctionSummary(r: HwRow, cls: { id: string; name: string }): HwSummary {
@@ -513,10 +554,12 @@ export async function homeworkForAi(ownerId: string, id: string): Promise<AiData
   const hw = await ownedHomework(ownerId, id);
   const { homework, rows } = await homeworkResults(ownerId, id);
   const db = examDb();
-  const [{ data: subs }, photos, record] = await Promise.all([
+  const [{ data: subs }, photos, record, say, backs] = await Promise.all([
     db.from("hw_submissions").select("student_id,answers").eq("assignment_id", id),
     everyRow<PhotoRow>(() => db.from("hw_photos").select("*").eq("assignment_id", id), "id"),
     readRecord(ownerId, id),
+    readSay(ownerId, id),
+    readBacks(ownerId, id),
   ]);
   if (!photos) throw new Error("Không đọc được ảnh bài làm");
   const answers = new Map(
@@ -544,9 +587,11 @@ export async function homeworkForAi(ownerId: string, id: string): Promise<AiData
       const full = sent ? await wrongInFull(exam, wrong) : null;
       for (const [q, f] of full ?? [])
         questions[`${r.studentId}:${q}`] = asFixQuestion(f.label, f.review);
+      const labels = wrong ? wrongLabels(wrong) : null;
       students.push({
         ...base,
         items: (wrong ? wrongAsHomework(wrong) : []).map((q) => ({
+          label: labels?.get(q.id) ?? "",
           questionId: q.id,
           ref: `${r.studentId}:${q.id}`,
           share: null,
@@ -577,22 +622,97 @@ export async function homeworkForAi(ownerId: string, id: string): Promise<AiData
     closed: homework.state === "closed",
     questions,
     students,
-    photos: list
-      .filter((p) => links.has(p.path))
-      .map((p) => ({
-        id: p.id,
-        studentId: p.student_id,
-        questionId: p.question_id,
-        url: links.get(p.path)!,
-        at: p.created_at,
-      }))
-      .sort((a, b) => a.at.localeCompare(b.at)),
+    photos: markOld(
+      list
+        .filter((p) => links.has(p.path))
+        .map((p) => ({
+          id: p.id,
+          studentId: p.student_id,
+          questionId: p.question_id,
+          url: links.get(p.path)!,
+          at: new Date(p.created_at).toISOString(),
+        })),
+      backs,
+    ).sort((a, b) => a.at.localeCompare(b.at)),
     record,
+    say,
+    backs,
   };
 }
-export async function saveAiRecord(ownerId: string, id: string, record: Record_): Promise<void> {
+/** Only what is new is written, over what is there now: a result is never lost to an older copy. */
+export async function saveAiPatch(ownerId: string, id: string, patch: Patch): Promise<void> {
   await ownedHomework(ownerId, id);
-  await writeRecord(ownerId, id, record);
+  await writeRecord(ownerId, id, applyPatch(await readRecord(ownerId, id), patch));
+}
+export async function saveSayPatch(ownerId: string, id: string, patch: SayPatch): Promise<void> {
+  await ownedHomework(ownerId, id);
+  await writeSay(ownerId, id, applySay(await readSay(ownerId, id), patch));
+}
+
+/**
+ * What was judged goes to these students: question by question, with the mark or without one.
+ * Worked out here again; those with something still waiting for the teacher are left out.
+ */
+export async function giveBack(
+  ownerId: string,
+  input: { id: string; studentIds: string[]; mode: Mode; until: string | null },
+): Promise<{ sent: number }> {
+  if (input.until && new Date(input.until).getTime() <= Date.now())
+    throw new Error("Hạn sửa lại phải sau bây giờ");
+  const d = await homeworkForAi(ownerId, input.id);
+  if (d.say?.mode !== input.mode) await saveSayPatch(ownerId, input.id, { mode: input.mode });
+  const r = withSay(d, d.record, d.say!);
+  const wanted = new Set(input.studentIds);
+  const lines = readyOf(d, r, reportOf(d, r), input.mode, input.until).send.filter((l) =>
+    wanted.has(l.id),
+  );
+  if (!lines.length) return { sent: 0 };
+  const at = new Date().toISOString();
+  const given = new Map(lines.map((l) => [l.id, backOf(d, r, l, input.mode, input.until, at)]));
+  const db = examDb();
+  const { data } = await db
+    .from("hw_submissions")
+    .select("id,student_id,teacher_score")
+    .eq("assignment_id", input.id);
+  const had = new Map(
+    ((data ?? []) as { id: string; student_id: string; teacher_score: unknown }[]).map((s) => [
+      s.student_id,
+      s,
+    ]),
+  );
+  const { inParallel } = await import("@/lib/offline/offline");
+  await inParallel([...given], 8, async ([studentId, b]) => {
+    const row = had.get(studentId);
+    if (num(row?.teacher_score) === b.score) return;
+    const values = { teacher_score: b.score, updated_at: at };
+    const { error } = row
+      ? await db.from("hw_submissions").update(values).eq("id", row.id)
+      : await db.from("hw_submissions").insert({
+          ...values,
+          assignment_id: input.id,
+          student_id: studentId,
+          owner_id: ownerId,
+          answers: {},
+        });
+    if (error) throw new Error("Không ghi được điểm, hãy thử lại");
+  });
+  await writeBacks(ownerId, input.id, {
+    ...(await readBacks(ownerId, input.id)),
+    ...Object.fromEntries(given),
+  });
+  if (input.until) {
+    const { askRedo } = await import("./ai-job.server");
+    await askRedo(ownerId, input.id, input.until);
+  }
+  const { notifyQuietly } = await import("@/lib/push/push.server");
+  const { noticeTime } = await import("@/lib/exam/retakes.server");
+  await notifyQuietly(ownerId, [...given.keys()], {
+    title: "Bài tập đã được chấm",
+    body: `"${d.title}" đã có kết quả từng câu.${input.until ? ` Câu sai được sửa lại đến ${noticeTime(input.until)}.` : ""}`,
+    tag: `hw-back-${input.id}`,
+    tab: "homework",
+  });
+  return { sent: given.size };
 }
 
 /** One student's work, question by question, with photo links (teacher). */
@@ -632,7 +752,11 @@ export async function homeworkWork(
   const exam = isCorrection(hw) ? (await correctionExams([id], studentId)).get(id) : undefined;
   const wrong = exam?.students.get(studentId);
   const full = exam && wrong ? await wrongInFull(exam, wrong) : null;
-  const judged = (await readRecord(ownerId, id).catch(() => null))?.judged[studentId] ?? {};
+  const [record, say] = await Promise.all([
+    readRecord(ownerId, id).catch(() => null),
+    readSay(ownerId, id).catch(() => null),
+  ]);
+  const judged = { ...record?.judged[studentId], ...say?.judged[studentId] };
   return {
     fullName: student.full_name,
     teacherScore: num(s?.teacher_score),
@@ -743,6 +867,26 @@ async function studentHomework(student: StudentLike, id: string): Promise<HwRow>
   return hw;
 }
 
+/** What the student was given back, by homework; homework never given back is not in it. */
+async function myBacks(
+  rows: readonly { id: string; owner_id: string }[],
+  studentId: string,
+): Promise<Map<string, Back>> {
+  const out = new Map<string, Back>();
+  for (const owner of new Set(rows.map((r) => r.owner_id))) {
+    const there = new Set(await namesKept(`${owner}/hw-back`));
+    await Promise.all(
+      rows
+        .filter((r) => r.owner_id === owner && there.has(`${r.id}.json`))
+        .map(async (r) => {
+          const b = (await readBacks(owner, r.id))[studentId];
+          if (b) out.set(r.id, b);
+        }),
+    );
+  }
+  return out;
+}
+
 export interface MyHwItem {
   id: string;
   /** "Sửa bài" of the exam with this id */
@@ -755,6 +899,8 @@ export interface MyHwItem {
   total: number;
   teacherScore: number | null;
   objectiveScore: number | null;
+  /** given back: questions right, and until when the wrong ones may be sent again */
+  back: { right: number; total: number; redo: string | null } | null;
 }
 
 export async function myHomework(student: StudentLike): Promise<MyHwItem[]> {
@@ -762,7 +908,8 @@ export async function myHomework(student: StudentLike): Promise<MyHwItem[]> {
   if (!rows.length) return [];
   const db = examDb();
   const ids = rows.map((r) => r.id);
-  const [{ data: subs }, { data: photos }] = await Promise.all([
+  const [backs, { data: subs }, { data: photos }] = await Promise.all([
+    myBacks(rows, student.id),
     db.from("hw_submissions").select("*").eq("student_id", student.id).in("assignment_id", ids),
     db
       .from("hw_photos")
@@ -779,8 +926,10 @@ export async function myHomework(student: StudentLike): Promise<MyHwItem[]> {
       if (p.assignment_id === r.id) counts[p.question_id] = (counts[p.question_id] ?? 0) + 1;
     const sub = subOf.get(r.id);
     const state = hwState(r.opens_at, r.closes_at);
+    const back = backs.get(r.id);
     return {
       id: r.id,
+      back: back ? { ...rightOf(back), redo: redoing(back) } : null,
       correction: !!r.correction,
       title: r.title,
       opensAt: r.opens_at,
@@ -798,7 +947,9 @@ export async function myHomework(student: StudentLike): Promise<MyHwItem[]> {
 export interface MyHwQuestion {
   question: HwPublicQuestion;
   answer: string | null;
-  photos: { id: string; url: string }[];
+  photos: { id: string; url: string; old?: boolean }[];
+  /** given back: right or not, and what the teacher says; "redo" = may be sent again now */
+  back: { verdict: Back["q"][string]["verdict"]; note: string; redo: boolean } | null;
   /** after closing (when the teacher allows): the key, the worked solution and the result */
   key: string | null;
   explanation: string | null;
@@ -825,6 +976,8 @@ export interface MyHwView {
   teacherScore: number | null;
   teacherNote: string;
   objectiveScore: number | null;
+  /** given back, and until when the wrong questions may be sent again */
+  back: { right: number; total: number; mode: Mode; redo: string | null } | null;
   items: MyHwQuestion[];
 }
 
@@ -852,8 +1005,28 @@ export async function openMyHomework(student: StudentLike, id: string): Promise<
   const reveal = state === "closed" && hw.show_key === "after_close";
   const exam = hw.correction ? (await correctionExams([id], student.id)).get(id) : undefined;
   const wrong = exam?.students.get(student.id);
-  const full = exam && wrong ? await wrongInFull(exam, wrong) : null;
+  const [full, back] = await Promise.all([
+    exam && wrong ? wrongInFull(exam, wrong) : null,
+    myBacks([hw], student.id).then((m) => m.get(id)),
+  ]);
+  // what is being done again is not told yet
+  const mayRead = (questionId: string) => reveal && !canRedo(back, questionId);
+  const minePhotos = (questionId: string) =>
+    list
+      .filter((p) => p.question_id === questionId)
+      .map((p) => ({
+        id: p.id,
+        url: links.get(p.path) ?? "",
+        ...(canRedo(back, questionId) && new Date(p.created_at) <= new Date(back!.at)
+          ? { old: true }
+          : {}),
+      }));
+  const mineBack = (questionId: string, essay: boolean) => {
+    const q = back?.q[questionId];
+    return q ? { ...q, redo: essay && canRedo(back, questionId) } : null;
+  };
   return {
+    back: back ? { ...rightOf(back), mode: back.mode, redo: redoing(back) } : null,
     correction: !!hw.correction,
     id: hw.id,
     title: hw.title,
@@ -873,11 +1046,10 @@ export async function openMyHomework(student: StudentLike, id: string): Promise<
         return {
           question: { id: q.id, kind: "essay" as const, stem: r.stem, media: r.media },
           answer: null,
-          photos: list
-            .filter((p) => p.question_id === q.id)
-            .map((p) => ({ id: p.id, url: links.get(p.path) ?? "" })),
-          key: reveal ? correctText(r.correct) || null : null,
-          explanation: reveal ? r.explanation || null : null,
+          photos: minePhotos(q.id),
+          back: mineBack(q.id, true),
+          key: mayRead(q.id) ? correctText(r.correct) || null : null,
+          explanation: mayRead(q.id) ? r.explanation || null : null,
           share: null,
           fix: {
             label: fix.label,
@@ -892,15 +1064,21 @@ export async function openMyHomework(student: StudentLike, id: string): Promise<
         fix: null,
         question: hwPublicQuestion(q),
         answer,
-        photos: list
-          .filter((p) => p.question_id === q.id)
-          .map((p) => ({ id: p.id, url: links.get(p.path) ?? "" })),
-        key: reveal ? keyText(q) : null,
-        explanation: reveal ? q.explanation || null : null,
+        photos: minePhotos(q.id),
+        back: mineBack(q.id, q.data.kind === "essay"),
+        key: mayRead(q.id) ? keyText(q) : null,
+        explanation: mayRead(q.id) ? q.explanation || null : null,
         share: reveal ? questionShare(q, answer ?? undefined) : null,
       };
     }),
   };
+}
+
+/** When the work was given back, if this question may be sent again now. */
+async function redoSince(hw: HwRow, studentId: string, questionId: string) {
+  if (hwState(hw.opens_at, hw.closes_at) !== "closed") return null;
+  const b = (await myBacks([hw], studentId)).get(hw.id);
+  return canRedo(b, questionId) ? b!.at : null;
 }
 
 function requireOpen(hw: HwRow) {
@@ -957,7 +1135,8 @@ export async function addMyPhoto(
   input: { id: string; questionId: string; dataUrl: string },
 ): Promise<{ id: string; url: string }> {
   const hw = await studentHomework(student, input.id);
-  requireOpen(hw);
+  const redo = await redoSince(hw, student.id, input.questionId);
+  if (!redo) requireOpen(hw);
   const q = hw.questions.find((x) => x.id === input.questionId);
   if (!q || q.data.kind !== "essay") throw new Error("Câu này không nộp bằng ảnh");
   const m = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/.exec(input.dataUrl);
@@ -965,12 +1144,14 @@ export async function addMyPhoto(
   const bytes = Buffer.from(m[2]!, "base64");
   if (!bytes.length || bytes.length > MAX_PHOTO_BYTES) throw new Error("Ảnh quá lớn");
   const db = examDb();
-  const { count } = await db
+  const sent = db
     .from("hw_photos")
     .select("id", { count: "exact", head: true })
     .eq("assignment_id", hw.id)
     .eq("student_id", student.id)
     .eq("question_id", q.id);
+  // those already judged do not count against the new ones
+  const { count } = await (redo ? sent.gt("created_at", redo) : sent);
   if ((count ?? 0) >= MAX_PHOTOS_PER_QUESTION)
     throw new Error(`Mỗi câu gửi tối đa ${MAX_PHOTOS_PER_QUESTION} ảnh`);
   await ensureBucket();
@@ -1005,16 +1186,20 @@ export async function removeMyPhoto(
   input: { id: string; photoId: string },
 ): Promise<void> {
   const hw = await studentHomework(student, input.id);
-  requireOpen(hw);
   const db = examDb();
   const { data } = await db
     .from("hw_photos")
-    .select("id,path")
+    .select("id,path,question_id,created_at")
     .eq("id", input.photoId)
     .eq("assignment_id", hw.id)
     .eq("student_id", student.id)
     .maybeSingle();
   if (!data) throw new Error("Không tìm thấy ảnh");
+  const photo = data as PhotoRow;
+  const redo = await redoSince(hw, student.id, photo.question_id);
+  if (!redo) requireOpen(hw);
+  else if (new Date(photo.created_at) <= new Date(redo))
+    throw new Error("Ảnh này đã được chấm, không xóa được");
   await db.from("hw_photos").delete().eq("id", input.photoId);
   const s = await storage();
   await s.from(BUCKET).remove([(data as { path: string }).path]);

@@ -1,10 +1,12 @@
 // What "Báo cáo bài tập" needs from the database, and its own record (JSON in "app-data", one file
-// a homework, written by the teacher's browser only; students never get any of it).
+// a homework). Three files, each with one writer: hw-ai what the AI wrote, hw-say what the teacher
+// decided, hw-back what students were given back (the only one of which a student gets their part).
 import { keyText } from "@/lib/slides/game-run";
 import { STATEMENT_LETTERS, OPTION_LETTERS } from "@/lib/exam/questions";
 import type { ReviewQuestion } from "@/lib/exam/review";
 import type { GameQuestion } from "@/lib/slides/game";
 import { dropKept, readKept, writeKept } from "@/lib/kept/kept.server";
+import { backsSchema, NOTHING_SAID, saySchema, type Backs, type Say } from "./ai-review";
 import { EMPTY, recordSchema, type AiQuestion, type Record_ } from "./ai-mark";
 
 const file = (owner: string, id: string) => `${owner}/hw-ai/${id}.json`;
@@ -14,7 +16,29 @@ export async function readRecord(owner: string, id: string): Promise<Record_> {
   return v.success ? v.data : EMPTY;
 }
 export const writeRecord = (owner: string, id: string, r: Record_) => writeKept(file(owner, id), r);
-export const dropRecord = (owner: string, id: string) => dropKept([file(owner, id)]);
+
+const sayFile = (owner: string, id: string) => `${owner}/hw-say/${id}.json`;
+export async function readSay(owner: string, id: string): Promise<Say> {
+  const v = saySchema.safeParse(await readKept(sayFile(owner, id)));
+  return v.success ? v.data : NOTHING_SAID;
+}
+export const writeSay = (owner: string, id: string, s: Say) => writeKept(sayFile(owner, id), s);
+
+const backFile = (owner: string, id: string) => `${owner}/hw-back/${id}.json`;
+export async function readBacks(owner: string, id: string): Promise<Backs> {
+  const v = backsSchema.safeParse(await readKept(backFile(owner, id)));
+  return v.success ? v.data : {};
+}
+export const writeBacks = (owner: string, id: string, b: Backs) =>
+  writeKept(backFile(owner, id), b);
+
+export const dropRecord = (owner: string, id: string) =>
+  dropKept([
+    file(owner, id),
+    sayFile(owner, id),
+    backFile(owner, id),
+    `${owner}/hw-prints/${id}.json`,
+  ]);
 
 const image = (m: { kind: string; src?: string | undefined } | null | undefined) =>
   m?.kind === "image" ? (m.src ?? null) : null;

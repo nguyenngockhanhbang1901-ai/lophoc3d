@@ -3,7 +3,9 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireOwner } from "@/lib/owner-middleware";
 import { gameQuestionSchema } from "@/lib/slides/game";
-import { recordSchema, type AiData } from "./ai-mark";
+import type { AutoState } from "./ai-job";
+import { patchSchema, type AiData, type Record_ } from "./ai-mark";
+import { MODES, sayPatchSchema } from "./ai-review";
 import { MAX_HW_QUESTIONS, MAX_PHOTO_BYTES, SHOW_KEY } from "./homework";
 import type {
   HwResultRow,
@@ -126,12 +128,69 @@ export const homeworkForAi = createServerFn({ method: "POST" })
     return m.homeworkForAi(context.userId, data.id);
   });
 
+/** What one request brought: written at once, over what is there. */
 export const saveHomeworkAi = createServerFn({ method: "POST" })
   .middleware([requireOwner])
-  .inputValidator(z.object({ id: uuid, record: recordSchema }))
+  .inputValidator(z.object({ id: uuid, patch: patchSchema }))
   .handler(async ({ data, context }): Promise<{ ok: true }> => {
     const m = await import("./homework.server");
-    await m.saveAiRecord(context.userId, data.id, data.record);
+    await m.saveAiPatch(context.userId, data.id, data.patch);
+    return { ok: true };
+  });
+
+/** What the teacher decided about it. */
+export const sayHomeworkAi = createServerFn({ method: "POST" })
+  .middleware([requireOwner])
+  .inputValidator(z.object({ id: uuid, patch: sayPatchSchema }))
+  .handler(async ({ data, context }): Promise<{ ok: true }> => {
+    const m = await import("./homework.server");
+    await m.saveSayPatch(context.userId, data.id, data.patch);
+    return { ok: true };
+  });
+
+/** Results to the students, question by question, with a mark or without. */
+export const giveBackHomework = createServerFn({ method: "POST" })
+  .middleware([requireOwner])
+  .inputValidator(
+    z.object({
+      id: uuid,
+      studentIds: z.array(uuid).min(1).max(200),
+      mode: z.enum(MODES),
+      until: iso.nullable(),
+    }),
+  )
+  .handler(async ({ data, context }): Promise<{ sent: number }> => {
+    const m = await import("./homework.server");
+    return m.giveBack(context.userId, data);
+  });
+
+/** Marking on the web while the phone is put away: how it stands, with the record when it moved. */
+export const homeworkAuto = createServerFn({ method: "POST" })
+  .middleware([requireOwner])
+  .inputValidator(z.object({ id: uuid, seen: z.string().max(40).nullable() }))
+  .handler(async ({ data, context }): Promise<{ auto: AutoState; record: Record_ | null }> => {
+    const m = await import("./ai-job.server");
+    return m.autoState(context.userId, data.id, data.seen);
+  });
+
+/** On (with the key, kept encrypted), or off (the key is removed). */
+export const setHomeworkAuto = createServerFn({ method: "POST" })
+  .middleware([requireOwner])
+  .inputValidator(
+    z.object({ on: z.boolean(), apiKey: z.string().trim().max(256), keep: z.boolean() }),
+  )
+  .handler(async ({ data, context }): Promise<{ ok: true }> => {
+    const m = await import("./ai-job.server");
+    await m.setAuto(context.userId, data);
+    return { ok: true };
+  });
+
+export const askHomeworkAuto = createServerFn({ method: "POST" })
+  .middleware([requireOwner])
+  .inputValidator(z.object({ id: uuid, what: z.enum(["now", "stop"]) }))
+  .handler(async ({ data, context }): Promise<{ ok: true }> => {
+    const m = await import("./ai-job.server");
+    await m.askJob(context.userId, data.id, data.what);
     return { ok: true };
   });
 
@@ -144,6 +203,7 @@ export const saveCorrection = createServerFn({ method: "POST" })
       closesAt: iso,
       note: z.string().max(2000),
       showKey: z.enum(SHOW_KEY),
+      mode: z.enum(MODES),
     }),
   )
   .handler(async ({ data, context }): Promise<{ ok: true }> => {

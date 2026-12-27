@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import type { AssignmentSummary } from "@/lib/exam/assignments.functions";
 import { SHOW_KEY, SHOW_KEY_LABEL, type ShowKey } from "@/lib/homework/homework";
+import { MODE_LABEL, MODES, type Mode } from "@/lib/homework/ai-review";
 import { fromLocalInput, toLocalInput } from "./local-time";
 
 /** 21:00 (Việt Nam) two days after the exam closes, or after today when it is already over. */
@@ -25,11 +26,12 @@ export function CorrectionDialog({
   busy: boolean;
   error: string;
   onClose: () => void;
-  onSave: (v: { closesAt: string; note: string; showKey: ShowKey }) => void;
+  onSave: (v: { closesAt: string; note: string; showKey: ShowKey; mode: Mode }) => void;
 }) {
   const [closesAt, setClosesAt] = useState(a.correction?.closesAt ?? defaultDeadline(a.closesAt));
   const [note, setNote] = useState(a.correction?.note ?? "");
   const [showKey, setShowKey] = useState<ShowKey>(a.correction?.showKey ?? "after_close");
+  const [mode, setMode] = useState<Mode>(a.correction?.mode ?? "score");
   return (
     <Dialog open onOpenChange={(o) => !o && !busy && onClose()}>
       <DialogContent className="max-h-[92vh] max-w-lg overflow-y-auto">
@@ -51,6 +53,21 @@ export function CorrectionDialog({
               onChange={(e) => e.target.value && setClosesAt(fromLocalInput(e.target.value))}
             />
           </label>
+          <fieldset className="grid gap-2 text-sm">
+            <legend className="mb-1">Chấm bài sửa</legend>
+            {MODES.map((m) => (
+              <label key={m} className="flex items-center gap-2">
+                <input
+                  type="radio"
+                  name="fix-mode"
+                  className="size-4"
+                  checked={mode === m}
+                  onChange={() => setMode(m)}
+                />
+                {MODE_LABEL[m]}
+              </label>
+            ))}
+          </fieldset>
           <label className="grid gap-1 text-sm">
             Đáp án, lời giải ở phần sửa bài
             <select
@@ -77,7 +94,7 @@ export function CorrectionDialog({
             <Button variant="outline" disabled={busy} onClick={onClose}>
               Hủy
             </Button>
-            <Button disabled={busy} onClick={() => onSave({ closesAt, note, showKey })}>
+            <Button disabled={busy} onClick={() => onSave({ closesAt, note, showKey, mode })}>
               {busy ? "Đang lưu…" : a.correction ? "Lưu" : "Bật sửa bài tập"}
             </Button>
           </div>

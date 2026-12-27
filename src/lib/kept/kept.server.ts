@@ -58,3 +58,26 @@ export async function readMany(
   });
   return new Map(read.filter(([, v]) => v !== null));
 }
+
+/**
+ * Takes a document as a lock: made only when it is not there, so of two at once one gets it. One
+ * whose time is over is taken away first. The holder writes a later time while it works.
+ */
+export async function claim(path: string, until: number, now = Date.now()): Promise<boolean> {
+  const bucket = (await storage()).from(BUCKET);
+  const put = async () => {
+    const { error } = await bucket.upload(path, new Blob([JSON.stringify({ until })]), {
+      contentType: "application/json",
+      upsert: false,
+      cacheControl: "0",
+    });
+    return !error;
+  };
+  if (await put()) return true;
+  const held = (await readKept(path).catch(() => ({ until: Infinity }))) as {
+    until?: number;
+  } | null;
+  if (held && (held.until ?? 0) > now) return false;
+  await bucket.remove([path]);
+  return put();
+}

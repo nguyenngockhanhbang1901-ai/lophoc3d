@@ -506,10 +506,13 @@ export async function studentReview(
   // while wrong questions are being redone ("Sửa bài") the key waits until that is over
   const { data: fix } = await db
     .from("hw_assignments")
-    .select("closes_at")
+    .select("id,owner_id,closes_at")
     .eq("id", attempt.assignment_id)
     .maybeSingle();
-  const fixUntil = (fix as { closes_at: string } | null)?.closes_at ?? null;
+  const row = fix as { id: string; owner_id: string; closes_at: string } | null;
+  const { redoOf } = await import("@/lib/homework/correction.server");
+  const again = row ? (await redoOf([row], attempt.student_id)).get(row.id) : undefined;
+  const fixUntil = again ?? row?.closes_at ?? null;
   const fixing = fixUntil !== null && now < new Date(fixUntil).getTime();
   const showKey = !fixing && reviewShowsKey(s.review, m.closes_at, now);
   return {

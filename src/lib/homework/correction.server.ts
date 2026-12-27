@@ -16,6 +16,8 @@ import { everyRow } from "@/lib/exam/rows";
 import { itemLabels, type ReviewQuestion } from "@/lib/exam/review";
 import type { GameQuestion } from "@/lib/slides/game";
 import type { ShowKey } from "./homework";
+import { applySay, NOTHING_SAID, redoing, type Mode } from "./ai-review";
+import { readBacks, readSay, writeSay } from "./ai-mark.server";
 
 export function isCorrection(hw: { questions: readonly unknown[] }): boolean {
   return hw.questions.length === 0;
@@ -110,6 +112,12 @@ export function wrongAsHomework(w: WrongList): GameQuestion[] {
   }));
 }
 
+/** What they are called on the student's paper, by question id. */
+export function wrongLabels(w: WrongList): Map<string, string> {
+  const labels = itemLabels(w.attempt.items.map((i) => i.kind));
+  return new Map(w.indexes.map((i) => [w.attempt.items[i]!.questionId, labels[i]!]));
+}
+
 /** The same questions with everything the student saw and answered, by question id. */
 export async function wrongInFull(
   exam: CorrectionExam,
@@ -135,6 +143,7 @@ export interface CorrectionInput {
   closesAt: string;
   note: string;
   showKey: ShowKey;
+  mode: Mode;
 }
 
 /** Turn "Sửa bài tập" on for an exam, or change its deadline and note. */
@@ -176,12 +185,16 @@ export async function saveCorrection(ownerId: string, input: CorrectionInput): P
         target_all: true,
       });
   if (error) throw new Error("Không lưu được phần sửa bài");
+  const say = await readSay(ownerId, exam.id);
+  if (say.mode !== input.mode)
+    await writeSay(ownerId, exam.id, applySay(say, { mode: input.mode }));
 }
 
 export interface CorrectionState {
   closesAt: string;
   note: string;
   showKey: ShowKey;
+  mode: Mode;
   /** students who have sent at least one photo */
   sent: number;
 }
@@ -193,23 +206,51 @@ export async function correctionStates(ids: string[]): Promise<Map<string, Corre
   const db = examDb();
   const { data } = await db
     .from("hw_assignments")
-    .select("id,closes_at,note,show_key")
+    .select("id,owner_id,closes_at,note,show_key")
     .in("id", ids);
   await Promise.all(
-    ((data ?? []) as { id: string; closes_at: string; note: string; show_key: ShowKey }[]).map(
-      async (r) => {
-        const { data: photos } = await db
-          .from("hw_photos")
-          .select("student_id")
-          .eq("assignment_id", r.id);
-        out.set(r.id, {
-          closesAt: r.closes_at,
-          note: r.note,
-          showKey: r.show_key,
-          sent: new Set(((photos ?? []) as { student_id: string }[]).map((p) => p.student_id)).size,
-        });
-      },
-    ),
+    (
+      (data ?? []) as {
+        id: string;
+        owner_id: string;
+        closes_at: string;
+        note: string;
+        show_key: ShowKey;
+      }[]
+    ).map(async (r) => {
+      const [{ data: photos }, say] = await Promise.all([
+        db.from("hw_photos").select("student_id").eq("assignment_id", r.id),
+        readSay(r.owner_id, r.id).catch(() => NOTHING_SAID),
+      ]);
+      out.set(r.id, {
+        closesAt: r.closes_at,
+        note: r.note,
+        showKey: r.show_key,
+        mode: say.mode,
+        sent: new Set(((photos ?? []) as { student_id: string }[]).map((p) => p.student_id)).size,
+      });
+    }),
   );
+  return out;
+}
+
+/** Of these exams, those whose "Sửa bài" this student is doing again now, and until when. */
+export async function redoOf(
+  rows: readonly { id: string; owner_id: string }[],
+  studentId: string,
+): Promise<Map<string, string>> {
+  const { namesKept } = await import("@/lib/kept/kept.server");
+  const out = new Map<string, string>();
+  for (const owner of new Set(rows.map((r) => r.owner_id))) {
+    const there = new Set(await namesKept(`${owner}/hw-back`));
+    await Promise.all(
+      rows
+        .filter((r) => r.owner_id === owner && there.has(`${r.id}.json`))
+        .map(async (r) => {
+          const until = redoing((await readBacks(owner, r.id))[studentId]);
+          if (until) out.set(r.id, until);
+        }),
+    );
+  }
   return out;
 }

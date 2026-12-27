@@ -7,17 +7,22 @@ import { fromLatex } from "@/lib/latex/site-text";
 import { COMPARE_SYSTEM, comparePrompt, readSolved, solveSystem } from "@/lib/solve/solve";
 import {
   ALIKE,
+  applyPatch,
   JUDGE_SYSTEM,
   judgePrompt,
   likeness,
   needAnswer,
   openTasks,
+  pairOf,
   readJudged,
   readSeen,
   sameWords,
   taskBatches,
   TWIN_SYSTEM,
+  unseen,
   type AiData,
+  type AiPhoto,
+  type Patch,
   type Print,
   type Record_,
   type Twin,
@@ -27,8 +32,8 @@ export interface LoadedPhoto {
   /** base64 JPEG */
   data: string;
   /** of the file as sent */
-  hash: string;
-  print: Print;
+  hash?: string;
+  print?: Print;
 }
 export interface RunOptions {
   ask: FreeGemini["ask"];
@@ -36,10 +41,15 @@ export interface RunOptions {
   photo: (id: string) => Promise<LoadedPhoto | null>;
   /** the figure of a question */
   figure: (src: string) => Promise<string | null>;
-  onRecord: (r: Record_) => Promise<void> | void;
+  /** after every request: what is new, and all there is */
+  onPatch: (p: Patch, r: Record_) => Promise<void> | void;
   onStatus: (text: string) => void;
   stopped: () => boolean;
   model: FreeModel | null;
+  /** false: the photos are compared elsewhere */
+  compare?: boolean;
+  /** false: pairs that are alike are not shown to an AI this time */
+  pairs?: boolean;
   /** gives the page a moment to breathe */
   rest?: () => Promise<void>;
 }
@@ -47,39 +57,76 @@ export interface RunOptions {
 const ANSWERS_A_REQUEST = 6;
 const PAIRS_A_REQUEST = 4;
 const MAX_PAIRS = 24;
-const pairOf = (a: string, b: string) => [a, b].sort().join(" ");
+/** With this many photos only those of the same question are held against each other. */
+export const MANY = 60;
+
+export interface Known {
+  hash: string;
+  print: Print;
+}
+/** Photos of other students that look like this one; `known` pairs are left out and grow. */
+export function pairsOf(
+  p: AiPhoto,
+  all: readonly AiPhoto[],
+  got: ReadonlyMap<string, Known>,
+  known: Set<string>,
+): Twin[] {
+  const mine = got.get(p.id);
+  if (!mine) return [];
+  const out: Twin[] = [];
+  for (const q of all) {
+    const other = got.get(q.id);
+    const pair = pairOf(p.id, q.id);
+    if (!other || q.studentId === p.studentId || known.has(pair)) continue;
+    const file = !!mine.hash && mine.hash === other.hash;
+    if (!file && q.questionId !== p.questionId && all.length > MANY) continue;
+    const like = file ? 1 : likeness(mine.print, other.print);
+    if (like < ALIKE) continue;
+    known.add(pair);
+    // the one sent first stands first
+    const [a, b] = p.at <= q.at ? [p.id, q.id] : [q.id, p.id];
+    out.push({ a, b, how: file ? "file" : "photo", like, seen: null, fine: false });
+  }
+  return out.sort((x, y) => y.like - x.like);
+}
 
 export async function runHomeworkAi(d: AiData, o: RunOptions): Promise<Record_> {
   let r: Record_ = d.record;
-  const set = async (next: Partial<Record_>) => {
-    r = { ...r, ...next, at: new Date().toISOString() };
-    await o.onRecord(r);
+  const set = async (next: Patch) => {
+    r = applyPatch(r, next);
+    await o.onPatch(next, r);
   };
   const check = () => {
     if (o.stopped()) throw new StoppedError();
   };
   const owner = new Map(d.photos.map((p) => [p.id, p.studentId]));
 
-  await comparePhotos();
+  if (o.compare !== false) await comparePhotos();
   await answers();
   await judge();
-  await lookTwice();
+  if (o.pairs !== false) await lookTwice();
   return r;
 
   async function comparePhotos() {
     const old = new Set(r.compared);
     const fresh = d.photos.filter((p) => !old.has(p.id));
     if (!fresh.length) return;
-    const got = new Map<string, LoadedPhoto>();
+    const got = new Map<string, Known>();
     let at = 0;
-    const list = [...d.photos];
+    // a few new photos among hundreds: the others of those questions are enough
+    const asked = new Set(fresh.map((p) => p.questionId));
+    const need =
+      old.size && d.photos.length > MANY
+        ? d.photos.filter((p) => asked.has(p.questionId))
+        : d.photos;
+    const list = [...need];
     await Promise.all(
       Array.from({ length: 5 }, async () => {
         for (let p = list.shift(); p; p = list.shift()) {
           check();
           const l = await o.photo(p.id);
-          if (l) got.set(p.id, l);
-          o.onStatus(`Đang tải ảnh bài làm ${++at}/${d.photos.length}…`);
+          if (l?.print) got.set(p.id, { hash: l.hash ?? "", print: l.print });
+          o.onStatus(`Đang tải ảnh bài làm ${++at}/${need.length}…`);
         }
       }),
     );
@@ -89,29 +136,10 @@ export async function runHomeworkAi(d: AiData, o: RunOptions): Promise<Record_> 
     for (const p of fresh) {
       check();
       o.onStatus(`Đang so ảnh giữa các học sinh ${++n}/${fresh.length}…`);
-      const mine = got.get(p.id);
-      if (mine)
-        for (const q of d.photos) {
-          const other = got.get(q.id);
-          const pair = pairOf(p.id, q.id);
-          if (!other || q.studentId === p.studentId || known.has(pair)) continue;
-          const file = mine.hash === other.hash;
-          // hundreds of photos: only those of the same question are held against each other
-          if (!file && q.questionId !== p.questionId && d.photos.length > 60) continue;
-          const like = file ? 1 : likeness(mine.print, other.print);
-          if (like < ALIKE) continue;
-          known.add(pair);
-          // the one sent first stands first
-          const [a, b] = p.at <= q.at ? [p.id, q.id] : [q.id, p.id];
-          twins.push({ a, b, how: file ? "file" : "photo", like, seen: null, fine: false });
-        }
+      twins.push(...pairsOf(p, d.photos, got, known));
       await o.rest?.();
     }
-    twins.sort((a, b) => b.like - a.like);
-    await set({
-      twins: [...r.twins, ...twins].slice(0, 500),
-      compared: d.photos.filter((p) => old.has(p.id) || got.has(p.id)).map((p) => p.id),
-    });
+    await set({ twins, compared: fresh.filter((p) => got.has(p.id)).map((p) => p.id) });
   }
 
   async function answers() {
@@ -158,7 +186,6 @@ export async function runHomeworkAi(d: AiData, o: RunOptions): Promise<Record_> 
       );
       await set({
         answers: {
-          ...r.answers,
           ...Object.fromEntries(
             solved.map((s) => {
               const c = seen.get(s.no);
@@ -218,7 +245,7 @@ export async function runHomeworkAi(d: AiData, o: RunOptions): Promise<Record_> 
           stopped: o.stopped,
         });
         const got = readJudged(reply.text, sent, reply.model);
-        const judged = { ...r.judged };
+        const judged: Record_["judged"] = {};
         sent.forEach((t, i) => {
           if (got[i]) judged[t.studentId] = { ...judged[t.studentId], [t.questionId]: got[i]! };
         });
@@ -250,7 +277,7 @@ export async function runHomeworkAi(d: AiData, o: RunOptions): Promise<Record_> 
       }),
     );
     words.sort((a, b) => b.like - a.like);
-    const open = [...r.twins.filter((t) => t.how !== "file" && !t.seen && !t.fine), ...words]
+    const open = [...r.twins.filter(unseen).sort((a, b) => b.like - a.like), ...words]
       .filter((t) => owner.has(t.a) && owner.has(t.b))
       .slice(0, MAX_PAIRS);
     for (let i = 0; i < open.length; i += PAIRS_A_REQUEST) {
@@ -281,12 +308,7 @@ export async function runHomeworkAi(d: AiData, o: RunOptions): Promise<Record_> 
         pairs.flatMap((t, k) => (seen[k] ? [[pairOf(t.a, t.b), { ...t, seen: seen[k]! }]] : [])),
       );
       await set({
-        twins: [
-          ...r.twins.map((t) => told.get(pairOf(t.a, t.b)) ?? t),
-          ...pairs.flatMap((t) =>
-            t.how === "words" && told.has(pairOf(t.a, t.b)) ? [told.get(pairOf(t.a, t.b))!] : [],
-          ),
-        ].slice(0, 500),
+        twins: pairs.flatMap((t) => told.get(pairOf(t.a, t.b)) ?? []),
       });
     }
   }

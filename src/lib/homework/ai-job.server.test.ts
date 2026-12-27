@@ -1,0 +1,124 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { FakeDb } from "@/test/fake-supabase";
+import type { AiData } from "./ai-mark";
+import { EMPTY } from "./ai-mark";
+import { NOTHING_SAID } from "./ai-review";
+
+const OWNER = "aaaaaaaa-0000-4000-8000-000000000000";
+const HW = "dddddddd-0000-4000-8000-000000000000";
+const S = ["c1c1c1c1-0000-4000-8000-000000000000", "c2c2c2c2-0000-4000-8000-000000000000"];
+let db: FakeDb;
+vi.mock("@/lib/exam/db.server", () => ({ examDb: () => db, passwordKey: () => "server" }));
+const kept = new Map<string, unknown>();
+vi.mock("@/lib/kept/kept.server", () => ({
+  readKept: async (p: string) => structuredClone(kept.get(p) ?? null),
+  writeKept: async (p: string, v: unknown) => void kept.set(p, structuredClone(v)),
+  dropKept: async (l: string[]) => l.forEach((p) => kept.delete(p)),
+  claim: async (p: string, until: number, now: number) => {
+    const held = kept.get(p) as { until: number } | undefined;
+    if (held && held.until > now) return false;
+    kept.set(p, { until });
+    return true;
+  },
+}));
+let data: AiData;
+const patches: unknown[] = [];
+vi.mock("./homework.server", () => ({
+  homeworkForAi: async () => data,
+  saveAiPatch: async (_: string, __: string, p: unknown) => void patches.push(p),
+}));
+const m = await import("./ai-job.server");
+
+const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xd9]);
+let gemini: () => Response;
+const verdicts = (n: number) =>
+  Response.json({
+    candidates: [
+      {
+        content: {
+          parts: [
+            {
+              text: JSON.stringify({
+                cau: Array.from({ length: n }, (_, i) => ({ so: i + 1, muc: "sai", doc: "x=1" })),
+              }),
+            },
+          ],
+        },
+      },
+    ],
+  });
+
+beforeEach(async () => {
+  db = new FakeDb();
+  kept.clear();
+  patches.length = 0;
+  db.rows("hw_assignments").push({
+    id: HW,
+    owner_id: OWNER,
+    closes_at: new Date(Date.now() + 1000).toISOString(),
+  });
+  const item = { questionId: "q", ref: "q", share: null, answered: true };
+  data = {
+    title: "",
+    className: "",
+    closesAt: "",
+    closed: true,
+    questions: { q: { label: "Câu 1", text: "", key: "2", solution: "", image: null } },
+    students: S.map((id) => ({ id, name: "", teacherScore: null, items: [item] })),
+    photos: S.map((id, i) => ({
+      id: `p${i}`,
+      studentId: id,
+      questionId: "q",
+      url: `https://x/${i}`,
+      at: "t",
+    })),
+    record: EMPTY,
+    say: NOTHING_SAID,
+  };
+  gemini = () => verdicts(2);
+  vi.stubGlobal("fetch", async (url: string) =>
+    url.startsWith("https://x/") ? new Response(jpeg) : gemini(),
+  );
+  await m.setAuto(OWNER, { on: true, apiKey: "AIzaSECRET", keep: false });
+});
+const state = async () => (await m.autoState(OWNER, HW, null)).auto;
+const later = () => Date.now() + 5000;
+
+describe("marking on the web", () => {
+  it("keeps the key unreadable, starts only after closing, writes what it finds, then rests", async () => {
+    expect(JSON.stringify([...kept])).not.toContain("AIzaSECRET");
+    expect(await m.tick()).toBe("ok");
+    expect(patches).toHaveLength(0);
+    expect(await m.tick(later)).toBe("da-cham");
+    expect(JSON.stringify(patches)).toContain('"verdict":"wrong"');
+    expect(await state()).toMatchObject({
+      auto: true,
+      alive: true,
+      job: { state: "done", done: 2, total: 2, review: 2 },
+    });
+    expect([...kept.keys()].some((k) => k.endsWith("hw-lease.json"))).toBe(false);
+    expect(await m.tick(later)).toBe("ok");
+  });
+  it("one at a time", async () => {
+    kept.set(`${OWNER}/hw-lease.json`, { until: Date.now() + 60_000 });
+    expect(await m.tick(later)).toBe("dang-cham");
+    expect(patches).toHaveLength(0);
+  });
+  it("a refused key is told and not tried again and again", async () => {
+    gemini = () =>
+      Response.json(
+        { error: { status: "INVALID_ARGUMENT", details: [{ reason: "API_KEY_INVALID" }] } },
+        { status: 400 },
+      );
+    await m.tick(later);
+    expect((await state()).job).toMatchObject({ state: "error" });
+    expect((await state()).job!.text).toContain("khóa Gemini không đúng");
+    expect(await m.tick(later)).toBe("ok");
+  });
+  it("off removes the key and nothing is done any more", async () => {
+    await m.setAuto(OWNER, { on: false, apiKey: "", keep: false });
+    expect(await state()).toMatchObject({ auto: false, key: false });
+    expect(await m.tick(later)).toBe("ok");
+    expect(patches).toHaveLength(0);
+  });
+});

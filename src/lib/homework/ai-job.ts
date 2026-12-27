@@ -1,0 +1,95 @@
+// Marking on the web itself, with the teacher's phone put away (pure): which homework is due, and
+// what is told about it. The work is done by ai-job.server.ts whenever the clock calls.
+import { z } from "zod";
+
+const iso = z.string().max(40);
+export const jobSchema = z.object({
+  state: z.enum(["running", "waiting", "error", "done"]),
+  /** the closing time this was for: open again and closed again = marked again */
+  end: iso,
+  /** last sign of life */
+  at: iso,
+  text: z.string().max(400),
+  /** photo questions judged, of all sent */
+  done: z.number(),
+  total: z.number(),
+  /** waiting for the teacher when it ended */
+  review: z.number(),
+  /** when it last came to its end */
+  finished: iso.nullable(),
+  /** not before then: the free requests of the day are used up, or something is wrong */
+  hold: iso.nullable(),
+});
+export type Job = z.infer<typeof jobSchema>;
+export const jobsSchema = z.record(z.string().uuid(), jobSchema);
+export const asksSchema = z.object({
+  /** "Chấm trên web ngay" and "Dừng", by homework */
+  now: z.record(z.string().uuid(), iso),
+  stop: z.record(z.string().uuid(), iso),
+  /** wrong questions may be sent again until then */
+  redo: z.record(z.string().uuid(), iso),
+});
+export type Asks = z.infer<typeof asksSchema>;
+export const NO_ASKS: Asks = { now: {}, stop: {}, redo: {} };
+
+/** What the teacher's screen gets. */
+export interface AutoState {
+  /** marks by itself when a homework closes */
+  auto: boolean;
+  /** a key is kept on the web */
+  key: boolean;
+  /** the clock has called lately */
+  alive: boolean;
+  job: Job | null;
+  /** asked for and not begun yet */
+  asked: boolean;
+}
+
+const ms = (s: string | undefined | null) => (s ? new Date(s).getTime() : 0);
+export const endOf = (closesAt: string, redo: string | undefined) =>
+  ms(redo) > ms(closesAt) ? redo! : closesAt;
+
+/** The teacher asked for this one, and it has not been finished or stopped since. */
+export function asked(id: string, job: Job | undefined, a: Asks): boolean {
+  const at = ms(a.now[id]);
+  return at > 0 && at > ms(job?.finished) && at > ms(a.stop[id]);
+}
+/** Is this homework to be worked on now? */
+export function isDue(
+  hw: { id: string; closesAt: string },
+  job: Job | undefined,
+  a: Asks,
+  auto: { on: boolean; since: string },
+  now: number,
+): boolean {
+  const mine = asked(hw.id, job, a);
+  // pressing the button again tries at once
+  if (job && ms(job.hold) > now && ms(a.now[hw.id]) <= ms(job.at)) return false;
+  if (mine) return true;
+  const end = endOf(hw.closesAt, a.redo[hw.id]);
+  return (
+    auto.on &&
+    ms(end) <= now &&
+    ms(end) >= ms(auto.since) &&
+    ms(a.stop[hw.id]) < ms(end) &&
+    !(job?.finished && ms(job.end) >= ms(end) && ms(job.finished) >= ms(end))
+  );
+}
+/** Those asked for first, then those closed first. */
+export function nextDue<T extends { id: string; closesAt: string }>(
+  list: readonly T[],
+  jobs: Readonly<Record<string, Job>>,
+  a: Asks,
+  auto: { on: boolean; since: string },
+  now: number,
+): T | null {
+  return (
+    list
+      .filter((h) => isDue(h, jobs[h.id], a, auto, now))
+      .sort(
+        (x, y) =>
+          Number(asked(y.id, jobs[y.id], a)) - Number(asked(x.id, jobs[x.id], a)) ||
+          ms(x.closesAt) - ms(y.closesAt),
+      )[0] ?? null
+  );
+}

@@ -4,6 +4,13 @@ import type { QuestionBody } from "@/lib/exam/questions";
 
 let db: FakeDb;
 const stored = new Set<string>();
+const kept = new Map<string, unknown>();
+vi.mock("@/lib/kept/kept.server", () => ({
+  readKept: async (p: string) => kept.get(p) ?? null,
+  writeKept: async (p: string, v: unknown) => void kept.set(p, v),
+  dropKept: async (l: string[]) => l.forEach((p) => kept.delete(p)),
+  namesKept: async () => [],
+}));
 vi.mock("@/lib/exam/db.server", () => ({ examDb: () => db }));
 vi.mock("@/integrations/supabase/client.server", () => ({
   supabaseAdmin: {
@@ -124,6 +131,7 @@ const on = (over = {}) =>
     closesAt: at(48 * hour),
     note: "Trình bày rõ",
     showKey: "after_close",
+    mode: "score" as const,
     ...over,
   });
 const endNow = () => Object.assign(db.rows("hw_assignments")[0]!, { closes_at: at(-1000) });
@@ -208,6 +216,7 @@ describe("Sửa bài tập", () => {
         closesAt: at(hour),
         note: "",
         showKey: "never",
+        mode: "score" as const,
       }),
     ).rejects.toThrow("Không tìm thấy bài thi");
     await on();

@@ -39,11 +39,13 @@ export async function practiceList(studentId: string, now = Date.now()): Promise
   const ids = [...new Set(rows.map((r) => r.assignment_id))];
   const [{ data: exams }, { data: fixes }] = await Promise.all([
     db.from("exam_assignments").select("id,title,closes_at,settings").in("id", ids),
-    db.from("hw_assignments").select("id,closes_at").in("id", ids),
+    db.from("hw_assignments").select("id,owner_id,closes_at").in("id", ids),
   ]);
+  const { redoOf } = await import("@/lib/homework/correction.server");
+  const again = await redoOf((fixes ?? []) as { id: string; owner_id: string }[], studentId);
   const fixing = new Set(
     ((fixes ?? []) as { id: string; closes_at: string }[])
-      .filter((f) => new Date(f.closes_at).getTime() > now)
+      .filter((f) => new Date(f.closes_at).getTime() > now || again.has(f.id))
       .map((f) => f.id),
   );
   const working = await openAttempts(studentId);

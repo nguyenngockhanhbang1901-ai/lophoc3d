@@ -211,7 +211,7 @@ function run(
         },
         photo: async (id) => photos[id] ?? null,
         figure: async () => null,
-        onRecord: (r) => void saved.push(r),
+        onPatch: (_, r) => void saved.push(r),
         onStatus: () => undefined,
         stopped: () => false,
         model: null,
@@ -239,8 +239,9 @@ describe("a whole report", () => {
     ]);
     expect(rep.lines.map((l) => l.suggested)).toEqual([10, 0, null]);
     expect(rep.questions[1]).toMatchObject({ label: "Câu 2", sent: 2, right: 1, wrong: 1 });
-    expect(rep.unclear).toMatchObject([{ student: "Bình", why: "dòng cuối mờ" }]);
-    expect(rep.lines[1]!.look).toEqual(["có chỗ chưa rõ"]);
+    // found wrong: waits for the teacher
+    expect(rep.review).toBe(1);
+    expect(rep.lines.map((l) => l.look)).toEqual([[], ["1 câu chờ duyệt"], []]);
     expect(reportText(d, rep)).toContain("Chưa nộp: Chi.");
     // nothing new: nothing is asked again
     const again = run({ ...d, record: r }, {}, () => both);

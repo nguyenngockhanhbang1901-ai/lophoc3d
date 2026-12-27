@@ -1,9 +1,19 @@
-// "Báo cáo bài tập": who has done what, and, when the teacher asks for it, photos judged by AI,
-// photos sent by two students, and what could not be read. Everything is a suggestion until the
-// teacher takes it over.
+// "Báo cáo bài tập": who has done what; photos judged by AI, on the web by itself after closing or
+// from this page; what waits for the teacher; photos sent by two students; and the results given
+// back, with a mark or only telling what is wrong.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { Check, CheckCircle2, Copy, Pause, Pencil, Sparkles, TriangleAlert } from "lucide-react";
+import {
+  Check,
+  CheckCircle2,
+  ClipboardCheck,
+  Copy,
+  Pause,
+  Pencil,
+  Send,
+  Sparkles,
+  TriangleAlert,
+} from "lucide-react";
 import { AiKeyField, useHomeroomAi } from "@/components/homeroom/AiDraft";
 import { ExamMath } from "@/components/exam/ExamMath";
 import { ModelPick } from "@/components/gen/ModelPick";
@@ -13,23 +23,46 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { freeGemini, StoppedError, type FreeModel } from "@/lib/ai/gemini-free";
 import {
+  applyPatch,
   DRAW,
+  EMPTY,
+  pairOf,
   printOf,
-  reportAnswer,
   reportOf,
   reportText,
   twinText,
-  VERDICT_LABEL,
   type AiData,
   type AiPhoto,
-  type Judged,
   type Record_,
-  type StudentLine,
   type Twin,
-  type Verdict,
 } from "@/lib/homework/ai-mark";
+import type { AutoState } from "@/lib/homework/ai-job";
+import {
+  applySay,
+  decided,
+  MODE_LABEL,
+  MODES,
+  NOTHING_SAID,
+  readyOf,
+  withSay,
+  type Mode,
+  type Say,
+  type SayPatch,
+} from "@/lib/homework/ai-review";
 import { requestsLeft, runHomeworkAi, type LoadedPhoto } from "@/lib/homework/ai-run";
-import { homeworkForAi, markHomework, saveHomeworkAi } from "@/lib/homework/homework.functions";
+import {
+  askHomeworkAuto,
+  giveBackHomework,
+  homeworkAuto,
+  homeworkForAi,
+  saveHomeworkAi,
+  sayHomeworkAi,
+  setHomeworkAuto,
+} from "@/lib/homework/homework.functions";
+import { fromLocalInput, toLocalInput } from "./local-time";
+import { ReviewWork, type Filter } from "./ReviewWork";
+import { useKeeper } from "./use-keeper";
+import { SHORT, TONE } from "./verdicts";
 
 const message = (e: unknown) => (e instanceof Error ? e.message : "Có lỗi, hãy thử lại");
 const time = new Intl.DateTimeFormat("vi-VN", {
@@ -40,6 +73,12 @@ const time = new Intl.DateTimeFormat("vi-VN", {
   day: "2-digit",
   month: "2-digit",
 });
+/** 21:00 (Việt Nam) tomorrow */
+function tomorrow(): string {
+  const t = new Date(Date.now() + 86_400_000 + 7 * 3_600_000);
+  t.setUTCHours(21 - 7, 0, 0, 0);
+  return t.toISOString();
+}
 const vn = (n: number) => String(n).replace(".", ",");
 
 async function jpeg(blob: Blob, long: number): Promise<{ data: string; img: ImageBitmap }> {
@@ -78,25 +117,6 @@ async function loadPhoto(url: string): Promise<LoadedPhoto | null> {
   }
 }
 
-const TONE: Record<Verdict | "missing" | "waiting", string> = {
-  right: "border-emerald-300 bg-emerald-50 text-emerald-800",
-  partly: "border-amber-300 bg-amber-50 text-amber-900",
-  wrong: "border-red-300 bg-red-50 text-red-800",
-  unclear: "border-violet-300 bg-violet-50 text-violet-900",
-  other: "border-violet-300 bg-violet-50 text-violet-900",
-  missing: "border-dashed text-muted-foreground",
-  waiting: "border-slate-300 bg-slate-50 text-slate-700",
-};
-const SHORT: Record<Verdict | "missing" | "waiting", string> = {
-  right: "Đúng",
-  partly: "Một phần",
-  wrong: "Sai",
-  unclear: "Chưa rõ",
-  other: "Khác đề",
-  missing: "Chưa làm",
-  waiting: "Chưa chấm",
-};
-
 export function HomeworkReport({
   id,
   onClose,
@@ -108,19 +128,31 @@ export function HomeworkReport({
   onMarked: () => void;
 }) {
   const load = useServerFn(homeworkForAi);
-  const keep = useServerFn(saveHomeworkAi);
-  const mark = useServerFn(markHomework);
+  const keepAi = useServerFn(saveHomeworkAi);
+  const keepSay = useServerFn(sayHomeworkAi);
+  const give = useServerFn(giveBackHomework);
+  const loadAuto = useServerFn(homeworkAuto);
+  const saveAuto = useServerFn(setHomeworkAuto);
+  const askAuto = useServerFn(askHomeworkAuto);
   const ai = useHomeroomAi();
+  const keeper = useKeeper();
   const [data, setData] = useState<AiData | null>(null);
-  const [record, setRecord] = useState<Record_ | null>(null);
+  /** what the AI wrote, and what the teacher decided: never one over the other */
+  const [record, setRecord] = useState<Record_>(EMPTY);
+  const [said, setSaid] = useState<Say>(NOTHING_SAID);
+  const [auto, setAuto] = useState<AutoState | null>(null);
   const [error, setError] = useState("");
   const [status, setStatus] = useState("");
   const [running, setRunning] = useState(false);
   const [model, setModel] = useState<FreeModel | null>(null);
   const [copied, setCopied] = useState(false);
-  const [taking, setTaking] = useState(false);
-  const [said, setSaid] = useState("");
-  const [look, setLook] = useState<{ student: string; questionId: string } | null>(null);
+  const [busy, setBusy] = useState("");
+  const [done, setDone] = useState("");
+  const [review, setReview] = useState<{
+    filter: Filter;
+    at?: { studentId: string; questionId: string };
+  } | null>(null);
+  const [redo, setRedo] = useState<string | null>(null);
   const stop = useRef(false);
   const photos = useRef(new Map<string, Promise<LoadedPhoto | null>>());
 
@@ -129,6 +161,12 @@ export function HomeworkReport({
       const d = await load({ data: { id } });
       setData(d);
       setRecord(d.record);
+      setSaid(d.say ?? NOTHING_SAID);
+      const until = Object.values(d.backs ?? {})
+        .flatMap((b) => (b.until && new Date(b.until).getTime() > Date.now() ? [b.until] : []))
+        .sort()
+        .pop();
+      setRedo(until ?? null);
     } catch (e) {
       setError(message(e));
     }
@@ -140,33 +178,43 @@ export function HomeworkReport({
     };
   }, [refresh]);
 
-  // one save at a time, always the newest
-  const newest = useRef<Record_ | null>(null);
-  const saving = useRef<Promise<void> | null>(null);
-  const save = useCallback(
-    (r: Record_) => {
-      setRecord(r);
-      newest.current = r;
-      saving.current ??= (async () => {
-        try {
-          while (newest.current) {
-            const next = newest.current;
-            newest.current = null;
-            await keep({ data: { id, record: next } });
-          }
-        } catch {
-          setError("Chưa lưu được kết quả lên web. Kết quả vẫn còn trên trang này, đừng đóng vội.");
-        } finally {
-          saving.current = null;
-        }
-      })();
-      return saving.current;
+  // marking on the web goes on without this page; while it is open, it shows how far that is
+  const seen = useRef<string | null>(null);
+  const look = useCallback(async () => {
+    try {
+      const x = await loadAuto({ data: { id, seen: seen.current } });
+      seen.current = x.auto.job?.at ?? "";
+      setAuto(x.auto);
+      if (x.record) setRecord(x.record);
+    } catch {
+      /* the next look tells */
+    }
+  }, [loadAuto, id]);
+  useEffect(() => {
+    void look();
+  }, [look]);
+  const onWeb = !!auto && (auto.asked || auto.job?.state === "running");
+  useEffect(() => {
+    if (!onWeb) return;
+    const t = window.setInterval(() => void look(), 15_000);
+    return () => window.clearInterval(t);
+  }, [onWeb, look]);
+
+  const say = useCallback(
+    (patch: SayPatch) => {
+      setSaid((x) => applySay(x, patch));
+      void keeper.keep(() => keepSay({ data: { id, patch } }));
     },
-    [keep, id],
+    [keeper, keepSay, id],
   );
 
-  const rep = useMemo(() => (data && record ? reportOf(data, record) : null), [data, record]);
-  if (!data || !record || !rep)
+  const view = useMemo(() => (data ? withSay(data, record, said) : null), [data, record, said]);
+  const rep = useMemo(() => (data && view ? reportOf(data, view) : null), [data, view]);
+  const ready = useMemo(
+    () => (data && view && rep ? readyOf(data, view, rep, said.mode, redo) : null),
+    [data, view, rep, said.mode, redo],
+  );
+  if (!data || !view || !rep || !ready)
     return (
       <Dialog open onOpenChange={(o) => !o && onClose()}>
         <DialogContent>
@@ -176,13 +224,12 @@ export function HomeworkReport({
       </Dialog>
     );
   const d = data;
-  const r = record;
+  const r = view;
   const byPhoto = new Map(d.photos.map((p) => [p.id, p]));
   const name = new Map(d.students.map((s) => [s.id, s.name]));
   const fresh = d.photos.filter((p) => !r.compared.includes(p.id)).length;
   const left = rep.sent - rep.judged;
-  const ready = rep.lines.filter((l) => l.suggested !== null && !l.look.length);
-  const takeOver = ready.filter((l) => l.teacherScore === null);
+  const sentKeys = new Set(d.photos.map((p) => `${p.studentId} ${p.questionId}`));
   const answers = [
     ...new Set(
       rep.lines.flatMap((l) =>
@@ -196,7 +243,7 @@ export function HomeworkReport({
     stop.current = false;
     setRunning(true);
     setError("");
-    setSaid("");
+    setDone("");
     try {
       await runHomeworkAi(
         { ...d, record: r },
@@ -218,7 +265,10 @@ export function HomeworkReport({
               return null;
             }
           },
-          onRecord: (x) => void save(x),
+          onPatch: (patch) => {
+            setRecord((x) => applyPatch(x, patch));
+            void keeper.keep(() => keepAi({ data: { id, patch } }));
+          },
           onStatus: setStatus,
           stopped: () => stop.current,
           model,
@@ -234,38 +284,72 @@ export function HomeworkReport({
     }
   }
 
-  /** The suggested marks nobody has to look at again. */
-  async function take(lines: StudentLine[]) {
-    setTaking(true);
+  async function act(what: string, fn: () => Promise<string>) {
+    setBusy(what);
     setError("");
-    let n = 0;
+    setDone("");
     try {
-      for (const l of lines) {
-        await mark({
-          data: { id, studentId: l.id, score: l.suggested, note: noteFor(d, r, l) },
-        });
-        n++;
-      }
-      setSaid(`Đã ghi điểm cho ${n} em.`);
+      setDone(await fn());
     } catch (e) {
-      setError(`Mới ghi được ${n} em. ${message(e)}`);
+      setError(message(e));
     } finally {
-      setTaking(false);
-      await refresh();
-      onMarked();
+      setBusy("");
     }
   }
-  const setTwin = (t: Twin, fine: boolean) =>
-    void save({
-      ...r,
-      twins: r.twins.map((x) => (x.a === t.a && x.b === t.b ? { ...x, fine } : x)),
+  const switchAuto = (on: boolean) =>
+    act("auto", async () => {
+      const apiKey = ai.apiKey.trim();
+      if (on && !apiKey && !auto?.key) throw new Error("Hãy nhập API key Gemini trước.");
+      await saveAuto({ data: { on, apiKey: on ? apiKey : "", keep: false } });
+      await look();
+      return on ? "Đã bật. Bài nào khóa là web tự chấm bài đó." : "Đã tắt và xóa khóa trên web.";
     });
+  const markOnWeb = () =>
+    act("web", async () => {
+      const apiKey = ai.apiKey.trim();
+      if (!apiKey && !auto?.key) throw new Error("Hãy nhập API key Gemini trước.");
+      if (!auto?.key) await saveAuto({ data: { on: false, apiKey, keep: true } });
+      await askAuto({ data: { id, what: "now" } });
+      await look();
+      return "Web sẽ bắt đầu chấm trong vài phút. Thầy cô có thể tắt máy.";
+    });
+  const stopWeb = () =>
+    act("web", async () => {
+      await askAuto({ data: { id, what: "stop" } });
+      await look();
+      return "Web dừng sau câu đang chấm.";
+    });
+  const giveBack = () => {
+    const undone = said.mode === "tell" ? ready!.send.filter((l) => l.teacherScore !== null) : [];
+    if (
+      undone.length &&
+      !window.confirm(
+        `Không lấy điểm: điểm đã ghi cho bài này của ${undone.length} em sẽ được bỏ. Gửi kết quả?`,
+      )
+    )
+      return;
+    void act("give", async () => {
+      if (!(await keeper.flush()))
+        throw new Error("Còn kết quả chưa lưu lên web, hãy kiểm tra mạng rồi bấm lại.");
+      const { sent } = await give({
+        data: { id, studentIds: ready!.send.map((l) => l.id), mode: said.mode, until: redo },
+      });
+      await refresh();
+      onMarked();
+      return `Đã gửi kết quả cho ${sent} em.`;
+    });
+  };
 
   return (
     <Dialog
       open
       onOpenChange={(o) => {
-        if (o || taking) return;
+        if (o || busy) return;
+        if (
+          running &&
+          !window.confirm("Máy này đang chấm dở. Đóng thì dừng, phần đã chấm vẫn giữ. Đóng?")
+        )
+          return;
         stop.current = true;
         onClose();
       }}
@@ -314,20 +398,54 @@ export function HomeworkReport({
             className="grid gap-3 rounded-xl border bg-muted/20 p-3"
             aria-label="Chấm bằng AI"
           >
-            <div className="flex flex-wrap items-end gap-3">
-              <div className="min-w-0 flex-1 text-sm">
-                <p className="font-semibold">Chấm ảnh bằng AI</p>
-                <p className="text-muted-foreground">
-                  {left > 0 || fresh > 0
-                    ? `Còn ${left} câu chưa chấm${fresh ? `, ${fresh} ảnh chưa so trùng` : ""}, cần khoảng ${requestsLeft(d, r)} lượt Gemini.`
-                    : `Đã chấm hết ${rep.judged} câu gửi bằng ảnh.`}
+            <div className="text-sm">
+              <p className="font-semibold">Chấm ảnh bằng AI</p>
+              <p className="text-muted-foreground">
+                {left > 0
+                  ? `Đã chấm ${rep.judged}/${rep.sent} câu gửi bằng ảnh, còn ${left} câu chưa chấm. Câu đã chấm không chấm lại.`
+                  : `Đã chấm hết ${rep.judged} câu gửi bằng ảnh.${fresh ? ` Còn ${fresh} ảnh chưa so trùng.` : ""}`}
+              </p>
+            </div>
+            {!auto?.key && (
+              <AiKeyField
+                ai={ai}
+                note="Dùng cùng khóa với “Gửi AI” trong bài giảng. Bấm chấm trên web thì khóa được mã hóa và lưu trên web, chỉ dùng để chấm bài."
+              />
+            )}
+            <label className="flex items-start gap-2 text-sm">
+              <input
+                type="checkbox"
+                className="mt-1 size-4"
+                checked={!!auto?.auto}
+                disabled={!auto || !!busy}
+                onChange={(e) => void switchAuto(e.target.checked)}
+              />
+              <span>
+                <b>Tự chấm sau khi khóa bài</b> (áp dụng cho mọi bài tập)
+                <span className="block text-xs text-muted-foreground">
+                  Web tự chấm, thầy cô không cần mở máy. Khóa Gemini được mã hóa và lưu trên web để
+                  làm việc này; bỏ chọn là xóa khóa.
+                </span>
+              </span>
+            </label>
+            {onWeb || running ? (
+              <div className="flex flex-wrap items-center gap-3">
+                <p role="status" className="min-w-0 flex-1 text-sm text-primary">
+                  {running
+                    ? `${status} Giữ trang này mở.`
+                    : auto?.job?.state === "running"
+                      ? `${auto.job.text}: ${rep.judged}/${rep.sent} câu. Thầy cô có thể đóng trang này.`
+                      : auto?.job?.state === "waiting" || auto?.job?.state === "error"
+                        ? auto.job.text
+                        : auto?.alive
+                          ? "Đang chờ web bắt đầu, thường trong vài phút."
+                          : "Bộ hẹn giờ trên web chưa hoạt động nên chưa chấm được. Thầy cô dùng “Chấm bằng máy này”."}
                 </p>
-              </div>
-              <ModelPick label="Bản AI" value={model} disabled={running} onChange={setModel} />
-              {running ? (
                 <Button
                   variant="outline"
+                  disabled={busy === "web"}
                   onClick={() => {
+                    if (!running) return void stopWeb();
                     stop.current = true;
                     setStatus("Đang dừng sau yêu cầu này…");
                   }}
@@ -335,36 +453,152 @@ export function HomeworkReport({
                   <Pause />
                   Dừng
                 </Button>
-              ) : (
-                (left > 0 || fresh > 0) && (
-                  <Button onClick={() => void run()}>
-                    <Sparkles />
-                    {rep.judged ? "Chấm tiếp" : "Chấm và kiểm tra trùng ảnh"}
-                  </Button>
-                )
-              )}
-            </div>
-            {status && (
-              <p role="status" className="text-sm text-muted-foreground">
-                {status} Giữ trang này mở.
-              </p>
+              </div>
+            ) : (
+              (left > 0 || fresh > 0) && (
+                <>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button disabled={!auto || !!busy} onClick={() => void markOnWeb()}>
+                      <Sparkles />
+                      {rep.judged ? `Chấm tiếp ${left || ""} câu trên web` : "Chấm trên web ngay"}
+                    </Button>
+                    <span className="text-xs text-muted-foreground">Bấm xong có thể tắt máy.</span>
+                  </div>
+                  {auto?.job && (auto.job.state === "waiting" || auto.job.state === "error") && (
+                    <p className="text-sm text-amber-800">{auto.job.text}</p>
+                  )}
+                  <details className="text-sm">
+                    <summary className="cursor-pointer text-muted-foreground">
+                      Chấm bằng máy này (phải giữ trang mở)
+                    </summary>
+                    <div className="mt-2 flex flex-wrap items-end gap-3">
+                      <ModelPick
+                        label="Bản AI"
+                        value={model}
+                        disabled={running}
+                        onChange={setModel}
+                      />
+                      <Button variant="outline" onClick={() => void run()}>
+                        <Sparkles />
+                        Chấm, khoảng {requestsLeft(d, r)} lượt Gemini
+                      </Button>
+                      {auto?.key && <AiKeyField ai={ai} />}
+                    </div>
+                  </details>
+                </>
+              )
             )}
-            <AiKeyField ai={ai} />
             <p className="text-xs text-muted-foreground">
-              Ảnh bài làm được gửi tới Gemini, tên học sinh trong danh sách thì không. AI chỉ gợi ý,
-              học sinh chưa thấy gì cho đến khi thầy cô ghi điểm.
+              Ảnh bài làm được gửi tới Gemini, tên học sinh trong danh sách thì không. Học sinh chưa
+              thấy gì cho đến khi thầy cô gửi kết quả.
             </p>
           </section>
         )}
+        {keeper.failed ? (
+          <p className="error-note" role="alert">
+            Mạng đang trục trặc, còn {keeper.left} kết quả chưa lưu lên web. Đừng đóng trang.{" "}
+            <button type="button" className="underline" onClick={() => void keeper.flush()}>
+              Lưu lại
+            </button>
+          </p>
+        ) : null}
         {error && (
           <p className="error-note" role="alert">
             {error}
           </p>
         )}
-        {said && (
+        {done && (
           <p role="status" className="text-sm text-emerald-700">
-            {said}
+            {done}
           </p>
+        )}
+
+        {rep.judged > 0 && (
+          <section
+            className={`flex flex-wrap items-center gap-3 rounded-xl border p-3 ${rep.review ? "border-amber-300 bg-amber-50" : ""}`}
+            aria-label="Duyệt bài AI chấm"
+          >
+            <p className="min-w-0 flex-1 basis-60 text-sm">
+              <b className="block">
+                {rep.review
+                  ? `${rep.review} câu chờ thầy cô duyệt`
+                  : "Thầy cô đã duyệt hết câu sai"}
+              </b>
+              <span className="text-muted-foreground">
+                Câu AI cho là sai, sai một phần hoặc chưa rõ chỉ được gửi cho học sinh sau khi thầy
+                cô duyệt.
+              </span>
+            </p>
+            {rep.review > 0 && (
+              <Button onClick={() => setReview({ filter: "review" })}>
+                <ClipboardCheck />
+                Duyệt
+              </Button>
+            )}
+            <Button variant="outline" onClick={() => setReview({ filter: "all" })}>
+              Xem lại bài AI đã chấm
+            </Button>
+          </section>
+        )}
+
+        {rep.lines.some((l) => l.done > 0) && (
+          <section className="grid gap-3 rounded-xl border p-3" aria-label="Trả kết quả">
+            <h3 className="font-semibold">Trả kết quả cho học sinh</h3>
+            <div
+              className="flex flex-wrap gap-x-5 gap-y-2 text-sm"
+              role="radiogroup"
+              aria-label="Lấy điểm"
+            >
+              {MODES.map((m) => (
+                <label key={m} className="flex items-center gap-2">
+                  <input
+                    type="radio"
+                    name="hw-mode"
+                    className="size-4"
+                    checked={said.mode === m}
+                    disabled={!!busy}
+                    onChange={() => say({ mode: m satisfies Mode })}
+                  />
+                  {MODE_LABEL[m]}
+                </label>
+              ))}
+            </div>
+            <div className="flex flex-wrap items-center gap-2 text-sm">
+              <label className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  className="size-4"
+                  checked={redo !== null}
+                  disabled={!!busy}
+                  onChange={(e) => setRedo(e.target.checked ? tomorrow() : null)}
+                />
+                Cho các em gửi lại câu sai đến
+              </label>
+              <Input
+                type="datetime-local"
+                className="w-auto"
+                aria-label="Hạn gửi lại câu sai"
+                disabled={redo === null || !!busy}
+                value={toLocalInput(redo ?? tomorrow())}
+                onChange={(e) => e.target.value && setRedo(fromLocalInput(e.target.value))}
+              />
+            </div>
+            <div className="flex flex-wrap items-center gap-3">
+              <Button disabled={!!busy || running || !ready.send.length} onClick={giveBack}>
+                <Send />
+                {busy === "give" ? "Đang gửi…" : `Gửi kết quả cho ${ready.send.length} em`}
+              </Button>
+              <p className="min-w-0 flex-1 basis-56 text-sm text-muted-foreground">
+                {[
+                  ready.sent.length && `Đã gửi ${ready.sent.length} em.`,
+                  ready.held.length &&
+                    `${ready.held.length} em chưa gửi được vì còn câu chưa chấm, chờ duyệt hoặc nghi trùng ảnh.`,
+                ]
+                  .filter(Boolean)
+                  .join(" ")}
+              </p>
+            </div>
+          </section>
         )}
 
         {rep.twins.length > 0 && (
@@ -373,7 +607,8 @@ export function HomeworkReport({
               <TriangleAlert className="h-5 w-5" /> Nghi trùng ảnh ({rep.twins.length})
             </h3>
             <p className="text-xs text-muted-foreground">
-              Thầy cô xem hai ảnh cạnh nhau rồi kết luận. Người gửi trước chưa chắc là người tự làm.
+              AI đã xem kỹ từng cặp ở đây. Thầy cô kết luận, web nhớ và không hỏi lại. Người gửi
+              trước chưa chắc là người tự làm.
             </p>
             {rep.twins.map((t) => (
               <TwinCard
@@ -387,34 +622,41 @@ export function HomeworkReport({
                     .find((l) => l.id === p.studentId)
                     ?.marks.find((m) => m.questionId === p.questionId)?.label ?? ""
                 }
-                onFine={() => setTwin(t, true)}
+                onSay={(x) => say({ twins: { [pairOf(t.a, t.b)]: x } })}
               />
             ))}
           </section>
         )}
 
-        {rep.unclear.length > 0 && (
-          <section className="grid gap-2" aria-label="Chưa rõ">
-            <h3 className="font-semibold text-violet-900">
-              Phần chưa rõ, cần thầy cô xem ({rep.unclear.length})
-            </h3>
-            <ul className="divide-y rounded-lg border text-sm">
-              {rep.unclear.map((u) => (
-                <li key={`${u.studentId} ${u.questionId}`}>
-                  <button
-                    type="button"
-                    className="flex w-full flex-wrap gap-x-2 p-2 text-left hover:bg-muted/40"
-                    onClick={() => setLook({ student: u.studentId, questionId: u.questionId })}
+        {(rep.settled.length > 0 || rep.unseen > 0) && (
+          <details className="text-sm">
+            <summary className="cursor-pointer text-muted-foreground">
+              {[
+                rep.settled.length && `${rep.settled.length} cặp ảnh thầy cô đã kết luận`,
+                rep.unseen && `${rep.unseen} cặp hơi giống nhau, AI chưa xem kỹ nên không tính`,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </summary>
+            <ul className="mt-2 divide-y rounded-lg border">
+              {rep.settled.map((t) => (
+                <li key={`${t.a} ${t.b}`} className="flex flex-wrap items-center gap-2 p-2">
+                  <span className="min-w-0 flex-1">
+                    {name.get(byPhoto.get(t.a)!.studentId)} và{" "}
+                    {name.get(byPhoto.get(t.b)!.studentId)}:{" "}
+                    <b>{t.copy ? "trùng bài" : "không trùng"}</b>
+                  </span>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => say({ twins: { [pairOf(t.a, t.b)]: "ask" } })}
                   >
-                    <b>{u.student}</b> <span>{u.label}:</span>
-                    <span className="min-w-0 flex-1 text-muted-foreground">
-                      <ExamMath text={u.why} />
-                    </span>
-                  </button>
+                    Xem lại
+                  </Button>
                 </li>
               ))}
             </ul>
-          </section>
+          </details>
         )}
 
         {rep.questions.some((q) => q.sent) && (
@@ -452,12 +694,6 @@ export function HomeworkReport({
         <section aria-label="Theo học sinh">
           <div className="mb-2 flex flex-wrap items-center gap-2">
             <h3 className="mr-auto font-semibold">Theo học sinh</h3>
-            {takeOver.length > 0 && !running && (
-              <Button size="sm" disabled={taking} onClick={() => void take(takeOver)}>
-                <Check />
-                {taking ? "Đang ghi…" : `Ghi điểm gợi ý cho ${takeOver.length} em đã rõ`}
-              </Button>
-            )}
             <Button
               size="sm"
               variant="outline"
@@ -483,8 +719,8 @@ export function HomeworkReport({
                   <th className="p-2">Học sinh</th>
                   <th className="p-2">Đã làm</th>
                   <th className="p-2">Từng câu</th>
-                  <th className="p-2">Gợi ý</th>
-                  <th className="p-2">Điểm GV</th>
+                  {said.mode === "score" && <th className="p-2">Gợi ý</th>}
+                  {said.mode === "score" && <th className="p-2">Điểm GV</th>}
                 </tr>
               </thead>
               <tbody>
@@ -496,6 +732,11 @@ export function HomeworkReport({
                       {l.look.length > 0 && (
                         <span className="block text-xs text-red-700">{l.look.join(", ")}</span>
                       )}
+                      {d.backs?.[l.id] && (
+                        <span className="block text-xs text-emerald-700">
+                          đã gửi {time.format(new Date(d.backs[l.id]!.at))}
+                        </span>
+                      )}
                     </td>
                     <td className="whitespace-nowrap p-2 tabular-nums">
                       {l.done}/{l.total}
@@ -506,21 +747,31 @@ export function HomeworkReport({
                           <button
                             key={m.questionId}
                             type="button"
-                            disabled={m.verdict === "missing"}
-                            className={`rounded border px-1.5 py-0.5 text-xs ${TONE[m.verdict]}`}
-                            onClick={() => setLook({ student: l.id, questionId: m.questionId })}
+                            disabled={!sentKeys.has(`${l.id} ${m.questionId}`)}
+                            className={`rounded border px-1.5 py-0.5 text-left text-xs ${TONE[m.verdict]}`}
+                            onClick={() =>
+                              setReview({
+                                filter: "all",
+                                at: { studentId: l.id, questionId: m.questionId },
+                              })
+                            }
                           >
-                            {m.label.replace(/^Câu /, "C")}: {SHORT[m.verdict]}
+                            {m.label.replace(/^Câu (\S+).*$/, "C$1")}: {SHORT[m.verdict]}
+                            {m.review ? "?" : ""}
                           </button>
                         ))}
                       </span>
                     </td>
-                    <td className="p-2 tabular-nums">
-                      {l.suggested === null ? "—" : vn(l.suggested)}
-                    </td>
-                    <td className="p-2 tabular-nums">
-                      {l.teacherScore === null ? "—" : vn(l.teacherScore)}
-                    </td>
+                    {said.mode === "score" && (
+                      <>
+                        <td className="p-2 tabular-nums">
+                          {l.suggested === null ? "—" : vn(l.suggested)}
+                        </td>
+                        <td className="p-2 tabular-nums">
+                          {l.teacherScore === null ? "—" : vn(l.teacherScore)}
+                        </td>
+                      </>
+                    )}
                   </tr>
                 ))}
               </tbody>
@@ -544,12 +795,10 @@ export function HomeworkReport({
                   label={d.questions[ref]!.label}
                   text={d.questions[ref]!.text}
                   a={r.answers[ref]!}
-                  disabled={running}
+                  disabled={running || onWeb}
                   onSave={(answer, solution) =>
-                    void save({
-                      ...r,
+                    say({
                       answers: {
-                        ...r.answers,
                         [ref]: { answer, solution, by: "teacher", sure: true, note: "" },
                       },
                     })
@@ -560,21 +809,15 @@ export function HomeworkReport({
           </details>
         )}
 
-        {look && (
-          <LookDialog
+        {review && (
+          <ReviewWork
             d={d}
             r={r}
-            student={look.student}
-            questionId={look.questionId}
-            onClose={() => setLook(null)}
-            onJudge={(j) =>
-              void save({
-                ...r,
-                judged: {
-                  ...r.judged,
-                  [look.student]: { ...r.judged[look.student], [look.questionId]: j },
-                },
-              })
+            rep={rep}
+            start={review}
+            onClose={() => setReview(null)}
+            onDecide={(studentId, questionId, what) =>
+              say(decided(d, r, studentId, questionId, what))
             }
           />
         )}
@@ -583,34 +826,20 @@ export function HomeworkReport({
   );
 }
 
-/** What a student reads with the mark: only where something was wrong. */
-function noteFor(d: AiData, r: Record_, l: StudentLine): string {
-  const own = d.students.find((s) => s.id === l.id)?.teacherNote;
-  if (own) return own;
-  return l.marks
-    .flatMap((m) => {
-      const j = r.judged[l.id]?.[m.questionId];
-      if (m.verdict === "missing") return [`${d.questions[m.ref]?.label ?? ""}: chưa làm.`];
-      return j?.note && j.verdict !== "right" ? [`${m.label}: ${j.note}`] : [];
-    })
-    .join(" ")
-    .slice(0, 2000);
-}
-
 function TwinCard({
   t,
   a,
   b,
   name,
   label,
-  onFine,
+  onSay,
 }: {
   t: Twin;
   a: AiPhoto;
   b: AiPhoto;
   name: Map<string, string>;
   label: (p: AiPhoto) => string;
-  onFine: () => void;
+  onSay: (x: "fine" | "copy") => void;
 }) {
   return (
     <article className="grid gap-2 rounded-lg border border-red-200 bg-red-50/40 p-3">
@@ -636,9 +865,12 @@ function TwinCard({
           </figure>
         ))}
       </div>
-      <div className="flex justify-end">
-        <Button size="sm" variant="outline" onClick={onFine}>
-          Không trùng, bỏ khỏi báo cáo
+      <div className="flex flex-wrap justify-end gap-2">
+        <Button size="sm" variant="outline" onClick={() => onSay("fine")}>
+          Không trùng
+        </Button>
+        <Button size="sm" variant="outline" onClick={() => onSay("copy")}>
+          Đúng là trùng bài
         </Button>
       </div>
     </article>
@@ -674,11 +906,22 @@ function AnswerCard({
             <TriangleAlert className="h-4 w-4" /> Cần thầy cô kiểm tra
           </span>
         )}
+        {!edit && a.by === "ai" && !a.sure && (
+          <Button
+            size="sm"
+            className="ml-auto h-7"
+            disabled={disabled}
+            onClick={() => onSave(a.answer, a.solution)}
+          >
+            <Check />
+            Đáp án này đúng
+          </Button>
+        )}
         {!edit && (
           <Button
             size="sm"
             variant="outline"
-            className="ml-auto h-7"
+            className={`h-7 ${a.by === "ai" && !a.sure ? "" : "ml-auto"}`}
             disabled={disabled}
             onClick={() => setEdit({ answer: a.answer, solution: a.solution })}
           >
@@ -731,106 +974,5 @@ function AnswerCard({
         </>
       )}
     </article>
-  );
-}
-
-const CHOICES: [Verdict, number][] = [
-  ["right", 1],
-  ["partly", 0.5],
-  ["wrong", 0],
-];
-function LookDialog({
-  d,
-  r,
-  student,
-  questionId,
-  onClose,
-  onJudge,
-}: {
-  d: AiData;
-  r: Record_;
-  student: string;
-  questionId: string;
-  onClose: () => void;
-  onJudge: (j: Judged) => void;
-}) {
-  const s = d.students.find((x) => x.id === student)!;
-  const ref = s.items.find((x) => x.questionId === questionId)!.ref;
-  const q = d.questions[ref]!;
-  const photos = d.photos.filter((p) => p.studentId === student && p.questionId === questionId);
-  const j = r.judged[student]?.[questionId];
-  const a = reportAnswer(d, r, ref);
-  return (
-    <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-h-[94vh] max-w-4xl overflow-y-auto">
-        <DialogTitle>
-          {s.name} · {q.label}
-        </DialogTitle>
-        <DialogDescription className="sr-only">Ảnh bài làm và nhận xét của AI</DialogDescription>
-        <ExamMath text={q.text} className="text-sm" />
-        <div className="grid gap-3 md:grid-cols-2">
-          <div className="grid content-start gap-2">
-            {photos.map((p) => (
-              <a key={p.id} href={p.url} target="_blank" rel="noreferrer">
-                <img src={p.url} alt="Ảnh bài làm" className="w-full rounded border bg-white" />
-              </a>
-            ))}
-            {!photos.length && (
-              <p className="text-sm text-muted-foreground">Câu này làm trên web, máy đã chấm.</p>
-            )}
-          </div>
-          <div className="grid content-start gap-3 text-sm">
-            {j && (
-              <>
-                <p>
-                  <span className={`rounded border px-2 py-1 font-semibold ${TONE[j.verdict]}`}>
-                    {VERDICT_LABEL[j.verdict]}
-                  </span>
-                </p>
-                {j.unclear && (
-                  <div className="text-violet-900">
-                    <b>Chưa rõ:</b> <ExamMath text={j.unclear} />
-                  </div>
-                )}
-                {j.note && (
-                  <div>
-                    <b>Nhận xét:</b> <ExamMath text={j.note} />
-                  </div>
-                )}
-                {j.read && (
-                  <div>
-                    <b>AI đọc được:</b>
-                    <ExamMath text={j.read} className="text-muted-foreground" />
-                  </div>
-                )}
-              </>
-            )}
-            {a && (a.answer || a.solution) && (
-              <details>
-                <summary className="cursor-pointer font-semibold">Đáp án chuẩn</summary>
-                <ExamMath text={[a.answer, a.solution].filter(Boolean).join("\n")} />
-              </details>
-            )}
-            {j && (
-              <div className="grid gap-1">
-                <b>Thầy cô kết luận</b>
-                <span className="flex flex-wrap gap-2">
-                  {CHOICES.map(([v, share]) => (
-                    <Button
-                      key={v}
-                      size="sm"
-                      variant={j.verdict === v && !j.unclear ? "default" : "outline"}
-                      onClick={() => onJudge({ ...j, verdict: v, share, unclear: "" })}
-                    >
-                      {VERDICT_LABEL[v]}
-                    </Button>
-                  ))}
-                </span>
-              </div>
-            )}
-          </div>
-        </div>
-      </DialogContent>
-    </Dialog>
   );
 }

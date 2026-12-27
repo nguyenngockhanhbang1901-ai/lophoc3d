@@ -29,7 +29,10 @@ const judgedSchema = z.object({
   unclear: z.string().max(500),
   /** the photos and the answer this was judged from: another photo or answer, judged again */
   from: z.string().max(400),
-  by: model,
+  /** null: the teacher judged it without an AI */
+  by: model.nullable(),
+  /** the teacher has looked at it and agrees, or decided otherwise */
+  ok: z.boolean().optional(),
 });
 export type Judged = z.infer<typeof judgedSchema>;
 const answerSchema = z.object({
@@ -52,6 +55,8 @@ const twinSchema = z.object({
   seen: z.object({ photo: z.boolean(), hand: z.boolean(), why: z.string().max(500) }).nullable(),
   /** the teacher has looked: nothing wrong with it */
   fine: z.boolean(),
+  /** the teacher has looked: it is a copy */
+  copy: z.boolean().optional(),
 });
 export type Twin = z.infer<typeof twinSchema>;
 export const recordSchema = z.object({
@@ -64,6 +69,23 @@ export const recordSchema = z.object({
   at: z.string().max(40),
 });
 export type Record_ = z.infer<typeof recordSchema>;
+/** What came of one request: only this is sent and written, so nothing else can be undone by it. */
+export const patchSchema = recordSchema.omit({ at: true }).partial();
+export type Patch = z.infer<typeof patchSchema>;
+export const pairOf = (a: string, b: string) => [a, b].sort().join(" ");
+export function applyPatch(r: Record_, p: Patch, at = new Date().toISOString()): Record_ {
+  const judged = { ...r.judged };
+  for (const [s, list] of Object.entries(p.judged ?? {})) judged[s] = { ...judged[s], ...list };
+  const twins = new Map(r.twins.map((t) => [pairOf(t.a, t.b), t]));
+  for (const t of p.twins ?? []) twins.set(pairOf(t.a, t.b), t);
+  return {
+    answers: { ...r.answers, ...p.answers },
+    judged,
+    twins: [...twins.values()].slice(0, 500),
+    compared: p.compared ? [...new Set([...r.compared, ...p.compared])].slice(-12_000) : r.compared,
+    at,
+  };
+}
 export const EMPTY: Record_ = { answers: {}, judged: {}, twins: [], compared: [], at: "" };
 
 // ---------- what is judged ----------
@@ -83,6 +105,8 @@ export interface AiPhoto {
   questionId: string;
   url: string;
   at: string;
+  /** sent before the work was given back, and sent again since: shown, not judged */
+  old?: boolean;
 }
 export interface AiStudent {
   id: string;
@@ -94,6 +118,8 @@ export interface AiStudent {
     /** answered on the web: share earned, null when it is a photo question */
     share: number | null;
     answered: boolean;
+    /** "Câu 3" where the text was not read because nothing was sent */
+    label?: string;
   }[];
   teacherScore: number | null;
   /** already written by the teacher: never replaced */
@@ -107,7 +133,11 @@ export interface AiData {
   questions: Record<string, AiQuestion>;
   students: AiStudent[];
   photos: AiPhoto[];
+  /** what the AI wrote; the teacher's decisions are in `say` */
   record: Record_;
+  say?: import("./ai-review").Say;
+  /** what each student was given back */
+  backs?: import("./ai-review").Backs;
 }
 
 const answerOf = (d: AiData, r: Record_, ref: string) => {
@@ -152,6 +182,7 @@ export interface Task {
 export function openTasks(d: AiData, r: Record_): Task[] {
   const by = new Map<string, AiPhoto[]>();
   for (const p of d.photos) {
+    if (p.old) continue;
     const k = `${p.studentId} ${p.questionId}`;
     by.set(k, [...(by.get(k) ?? []), p]);
   }
@@ -461,13 +492,14 @@ export function readSeen(text: string, count: number): (Twin["seen"] | null)[] {
       : null;
   });
 }
-/** What the teacher is shown: clear cases, and those an AI confirmed. */
-export const suspicious = (t: Twin): boolean =>
-  !t.fine &&
-  (t.how === "file" ||
-    !!t.seen?.photo ||
-    !!t.seen?.hand ||
-    (t.how === "photo" && !t.seen && t.like >= SAME));
+/**
+ * What the teacher is shown: the same file, and pairs an AI confirmed after seeing both. Being
+ * alike is not enough: two pages of squared paper are alike whatever is written on them.
+ */
+const caught = (t: Twin) => t.how === "file" || !!t.seen?.photo || !!t.seen?.hand;
+export const suspicious = (t: Twin): boolean => !t.fine && !t.copy && caught(t);
+/** Alike, but no AI has seen them yet. */
+export const unseen = (t: Twin): boolean => !t.fine && !t.copy && !t.seen && t.how !== "file";
 export function twinText(t: Twin): string {
   if (t.how === "file") return "Hai ảnh là cùng một file";
   if (t.seen?.photo) return "Hai ảnh chụp cùng một trang giấy";
@@ -489,6 +521,8 @@ export interface StudentLine {
     label: string;
     verdict: Verdict | "missing" | "waiting";
     share: number | null;
+    /** the AI found it wrong or unclear and the teacher has not looked yet */
+    review: boolean;
   }[];
   /** out of 10, null while something is not judged or not clear */
   suggested: number | null;
@@ -510,8 +544,13 @@ export interface Report {
     wrong: number;
     unclear: number;
   }[];
-  unclear: { student: string; studentId: string; questionId: string; label: string; why: string }[];
+  /** what waits for the teacher: all that is not simply right */
+  review: number;
   twins: Twin[];
+  /** pairs the teacher has decided on */
+  settled: Twin[];
+  /** pairs alike but not looked at by an AI */
+  unseen: number;
   /** photo questions sent, and judged */
   sent: number;
   judged: number;
@@ -526,12 +565,11 @@ export function reportOf(d: AiData, r: Record_): Report {
   const inTwin = new Set(
     twins.flatMap((t) => [owner.get(t.a)!.studentId, owner.get(t.b)!.studentId]),
   );
-  const unclear: Report["unclear"] = [];
   const byQuestion = new Map<string, Report["questions"][number]>();
   let [nSent, nJudged] = [0, 0];
   const lines = d.students.map((s): StudentLine => {
     const marks = s.items.map((i): StudentLine["marks"][number] => {
-      const label = d.questions[i.ref]?.label ?? "";
+      const label = d.questions[i.ref]?.label ?? i.label ?? "";
       const key = `${s.id} ${i.questionId}`;
       const q = byQuestion.get(label) ?? {
         label,
@@ -542,7 +580,7 @@ export function reportOf(d: AiData, r: Record_): Report {
         unclear: 0,
       };
       byQuestion.set(label, q);
-      const base = { ref: i.ref, questionId: i.questionId, label };
+      const base = { ref: i.ref, questionId: i.questionId, label, review: false };
       const count = (v: Verdict) => {
         q.sent++;
         if (v === "other") q.unclear++;
@@ -561,31 +599,23 @@ export function reportOf(d: AiData, r: Record_): Report {
       if (!j) return { ...base, verdict: "waiting", share: null };
       nJudged++;
       count(j.verdict);
-      if (j.verdict === "unclear" || j.verdict === "other" || j.unclear)
-        unclear.push({
-          student: s.name,
-          studentId: s.id,
-          questionId: i.questionId,
-          label,
-          why: j.unclear || VERDICT_LABEL[j.verdict],
-        });
-      const known = j.verdict !== "unclear" && j.verdict !== "other";
-      return { ...base, verdict: j.verdict, share: known ? j.share : null };
+      // the answer it was judged by is itself in doubt
+      const a = r.answers[i.ref];
+      const doubt = a?.by === "ai" && !a.sure;
+      const known = j.ok || (j.verdict !== "unclear" && j.verdict !== "other");
+      return {
+        ...base,
+        verdict: j.verdict,
+        share: known ? j.share : null,
+        review: !j.ok && (j.verdict !== "right" || !!j.unclear || doubt),
+      };
     });
     const total = marks.length;
     const done = marks.filter((m) => m.verdict !== "missing").length;
+    const reviews = marks.filter((m) => m.review).length;
     const look = [
-      ...(marks.some((m) => m.verdict === "unclear" || m.verdict === "other") ||
-      unclear.some((u) => u.studentId === s.id)
-        ? ["có chỗ chưa rõ"]
-        : []),
+      ...(reviews ? [`${reviews} câu chờ duyệt`] : []),
       ...(inTwin.has(s.id) ? ["nghi trùng ảnh"] : []),
-      ...(s.items.some((i) => {
-        const a = r.answers[i.ref];
-        return a?.by === "ai" && !a.sure && sent.has(`${s.id} ${i.questionId}`);
-      })
-        ? ["đáp án AI chưa chắc"]
-        : []),
     ];
     return {
       id: s.id,
@@ -610,8 +640,12 @@ export function reportOf(d: AiData, r: Record_): Report {
     questions: [...byQuestion.values()].sort((a, b) =>
       a.label.localeCompare(b.label, "vi", { numeric: true }),
     ),
-    unclear,
+    review: asked.reduce((n, l) => n + l.marks.filter((m) => m.review).length, 0),
     twins,
+    settled: r.twins.filter(
+      (t) => (t.fine || t.copy) && caught(t) && owner.has(t.a) && owner.has(t.b),
+    ),
+    unseen: r.twins.filter((t) => unseen(t) && owner.has(t.a) && owner.has(t.b)).length,
     sent: nSent,
     judged: nJudged,
   };
@@ -635,8 +669,7 @@ export function reportText(d: AiData, rep: Report): string {
             `${q.label}: ${q.sent} em làm, ${q.right} đúng, ${q.partly} đúng một phần, ${q.wrong} sai${q.unclear ? `, ${q.unclear} chưa rõ` : ""}.`,
         )
       : []),
-    rep.unclear.length &&
-      `Cần xem lại: ${rep.unclear.map((u) => `${u.student} ${u.label.toLowerCase()} (${u.why})`).join("; ")}.`,
+    rep.review && `Còn ${rep.review} câu AI thấy sai hoặc chưa rõ, chờ giáo viên duyệt.`,
     rep.twins.length &&
       `Nghi trùng ảnh, cần giáo viên xác nhận: ${rep.twins
         .map((t) => `${name.get(owner.get(t.a)!)} và ${name.get(owner.get(t.b)!)}`)
