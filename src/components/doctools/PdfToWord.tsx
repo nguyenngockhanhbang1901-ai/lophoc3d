@@ -15,7 +15,8 @@ import {
   TriangleAlert,
 } from "lucide-react";
 import { ModelPick } from "@/components/gen/ModelPick";
-import { AiKeyField, useHomeroomAi } from "@/components/homeroom/AiDraft";
+import { AiKeyField } from "@/components/ai/KeyManager";
+import { useHomeroomAi } from "@/components/homeroom/AiDraft";
 import { FREE, freeGemini, StoppedError, type FreeModel } from "@/lib/ai/gemini-free";
 import type { Drawn } from "@/lib/latex/docx";
 import { figuresIn, parseLatex, type Block, type Figure } from "@/lib/latex/parse";
@@ -485,7 +486,7 @@ export function PdfToWord() {
               Cho bản AI khác so lại từng trang với bản gốc và sửa chỗ sai (nên bật; mỗi trang tốn
               thêm 1 lượt)
             </label>
-            <AiKeyField ai={ai} />
+            <AiKeyField />
           </>
         )}
         {error && (

@@ -14,6 +14,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { KeyManager } from "@/components/ai/KeyManager";
 import { uploadTeacherAvatar } from "@/lib/teacher-profile.functions";
 import {
   AVATAR_KEY,
@@ -99,7 +100,7 @@ async function squareAvatar(file: File): Promise<string> {
 type AvatarChoice =
   { kind: "keep" } | { kind: "upload"; dataUrl: string } | { kind: "google" } | { kind: "none" };
 
-/** "Thông tin tài khoản": the teacher's own display name and avatar. */
+/** "Thông tin tài khoản": the teacher's own display name and avatar, and the Gemini keys. */
 export function ProfileDialog({
   user,
   open,
@@ -173,7 +174,7 @@ export function ProfileDialog({
 
   return (
     <Dialog open={open} onOpenChange={(o) => !busy && onOpenChange(o)}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Thông tin tài khoản</DialogTitle>
           <DialogDescription>
@@ -250,9 +251,12 @@ export function ProfileDialog({
             Hủy
           </Button>
           <Button type="button" disabled={busy || !!problem} onClick={() => void save()}>
-            {busy && <Loader2 className="animate-spin" />} Lưu
+            {busy && <Loader2 className="animate-spin" />} Lưu tên và ảnh
           </Button>
         </DialogFooter>
+        <div className="border-t pt-4">
+          <KeyManager />
+        </div>
       </DialogContent>
     </Dialog>
   );

@@ -4,7 +4,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Check, Sparkles, Trash2 } from "lucide-react";
-import { AiKeyField, useHomeroomAi } from "@/components/homeroom/AiDraft";
+import { AiKeyField } from "@/components/ai/KeyManager";
+import { useGeminiKeys } from "@/components/ai/use-keys";
+import { useHomeroomAi } from "@/components/homeroom/AiDraft";
 import { QuestionView } from "@/components/exam/ExamMath";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -136,6 +138,7 @@ function BatchCard({
   onChange: (what?: string) => Promise<void>;
 }) {
   const ai = useHomeroomAi();
+  const { ready: keysReady } = useGeminiKeys();
   const save = useServerFn(saveDraftLabels);
   const accept = useServerFn(acceptDrafts);
   const drop = useServerFn(removeDrafts);
@@ -223,7 +226,8 @@ function BatchCard({
   // a new batch sorts itself once: by the AI when there is a key, else by its words
   const started = useRef(false);
   useEffect(() => {
-    if (!auto || started.current) return;
+    // the keys of the account come a moment after the page
+    if (!auto || started.current || !keysReady) return;
     started.current = true;
     onAuto();
     if (ai.apiKey.trim()) void sort();
@@ -278,7 +282,7 @@ function BatchCard({
           AI phân loại
         </Button>
       </header>
-      <AiKeyField ai={ai} />
+      <AiKeyField />
       {busy && (
         <p role="status" className="text-sm text-muted-foreground">
           {busy}

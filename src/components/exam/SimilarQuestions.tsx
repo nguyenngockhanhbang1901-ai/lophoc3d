@@ -2,7 +2,8 @@
 // ticked by the teacher, then saved into the same dạng toán.
 import { useRef, useState } from "react";
 import { CheckCircle2, Sparkles, TriangleAlert } from "lucide-react";
-import { AiKeyField, useHomeroomAi } from "@/components/homeroom/AiDraft";
+import { AiKeyField } from "@/components/ai/KeyManager";
+import { useHomeroomAi } from "@/components/homeroom/AiDraft";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -142,7 +143,7 @@ export function SimilarQuestions({
           Cùng dạng, cùng cách giải, cùng mức độ với câu mẫu; số liệu và cách diễn đạt mới. Thầy cô
           đọc lại rồi chọn câu muốn lưu.
         </DialogDescription>
-        <AiKeyField ai={ai} />
+        <AiKeyField />
         <details className="rounded-lg border p-3 text-sm" open={!list.length}>
           <summary className="cursor-pointer font-semibold">Câu mẫu</summary>
           <div className="mt-2">

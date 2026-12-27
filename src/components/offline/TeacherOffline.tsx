@@ -60,7 +60,8 @@ import type { TestAppeals } from "@/lib/appeals/appeals.server";
 import { formatScore, parseScore } from "@/lib/gradebook/scores";
 import { bookData, listBooks, type BookData } from "@/lib/gradebook/gradebook.functions";
 import { BulkEntryDialog } from "@/components/gradebook/BulkEntryDialog";
-import { AiKeyField, useHomeroomAi } from "@/components/homeroom/AiDraft";
+import { AiKeyField } from "@/components/ai/KeyManager";
+import { useHomeroomAi } from "@/components/homeroom/AiDraft";
 import { readHandwrittenMarks } from "@/lib/offline/handwriting.functions";
 import {
   batches,
@@ -763,7 +764,7 @@ function NewOfflineTest({
                   đầu mỗi trang. Chỉ ảnh phần đầu trang được gửi đi, không gửi tên học sinh.
                 </span>
               </div>
-              <AiKeyField ai={ai} />
+              <AiKeyField />
               {handNote && <p className="text-sm text-violet-800">{handNote}</p>}
             </div>
             <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">

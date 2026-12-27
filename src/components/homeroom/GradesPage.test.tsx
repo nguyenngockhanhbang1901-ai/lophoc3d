@@ -1,6 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 
+vi.mock("@/lib/ai/keys.functions", () => ({
+  myAiKeys: async () => [],
+  saveMyAiKeys: async () => ({}),
+}));
 vi.mock("@/lib/phrases/phrases.functions", () => ({ getPhrases: vi.fn(), setPhrases: vi.fn() }));
 vi.mock("@/components/site/GlobalSearch", () => ({ GlobalSearch: () => null }));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));

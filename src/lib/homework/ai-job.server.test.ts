@@ -28,6 +28,7 @@ vi.mock("./homework.server", () => ({
   saveAiPatch: async (_: string, __: string, p: unknown) => void patches.push(p),
 }));
 const m = await import("./ai-job.server");
+const k = await import("@/lib/ai/keys.server");
 
 const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xd9]);
 let gemini: () => Response;
@@ -84,7 +85,8 @@ beforeEach(async () => {
   vi.stubGlobal("fetch", async (url: string) =>
     url.startsWith("https://x/") ? new Response(jpeg) : gemini(),
   );
-  await m.setAuto(OWNER, { on: true, apiKey: "AIzaSECRET", spare: ["AIzaSPARE"], keep: false });
+  await k.writeAiKeys(OWNER, ["AIzaSECRET", "AIzaSPARE"]);
+  await m.setAuto(OWNER, true);
 });
 const state = async () => (await m.autoState(OWNER, HW, null)).auto;
 const later = () => Date.now() + 5000;
@@ -166,8 +168,22 @@ describe("marking on the web", () => {
     expect(used).toEqual(["AIzaSECRET", "AIzaSPARE"]);
     expect((await state()).job).toMatchObject({ state: "done", done: 2 });
   });
-  it("off removes the key and nothing is done any more", async () => {
-    await m.setAuto(OWNER, { on: false, apiKey: "", spare: [], keep: false });
+  it("keys kept by the first version go on, and move when new ones are saved", async () => {
+    const secret = (kept.get(`${OWNER}/ai-keys.json`) as { secret: string }).secret;
+    kept.delete(`${OWNER}/ai-keys.json`);
+    kept.set(`${OWNER}/hw-auto.json`, { auto: true, since: "2026-01-01", secret });
+    expect(await k.readAiKeys(OWNER)).toEqual(["AIzaSECRET", "AIzaSPARE"]);
+    await k.writeAiKeys(OWNER, ["AIzaNEW", " AIzaNEW ", ""]);
+    expect(await k.readAiKeys(OWNER)).toEqual(["AIzaNEW"]);
+    expect(kept.get(`${OWNER}/hw-auto.json`)).toEqual({
+      auto: true,
+      since: "2026-01-01",
+      secret: null,
+    });
+    expect(await k.keyOwners()).toEqual([OWNER]);
+  });
+  it("removing the last key also turns it off, and nothing is done any more", async () => {
+    await k.writeAiKeys(OWNER, []);
     expect(await state()).toMatchObject({ auto: false, key: false });
     expect(await m.tick(later)).toBe("ok");
     expect(patches).toHaveLength(0);

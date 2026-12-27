@@ -174,20 +174,13 @@ export const homeworkAuto = createServerFn({ method: "POST" })
     return m.autoState(context.userId, data.id, data.seen);
   });
 
-/** On (with the key, kept encrypted), or off (the key is removed). */
+/** Marks by itself when a homework closes, with the keys of the account. */
 export const setHomeworkAuto = createServerFn({ method: "POST" })
   .middleware([requireOwner])
-  .inputValidator(
-    z.object({
-      on: z.boolean(),
-      apiKey: z.string().trim().max(256),
-      spare: z.array(z.string().trim().min(1).max(256)).max(2),
-      keep: z.boolean(),
-    }),
-  )
+  .inputValidator(z.object({ on: z.boolean() }))
   .handler(async ({ data, context }): Promise<{ ok: true }> => {
     const m = await import("./ai-job.server");
-    await m.setAuto(context.userId, data);
+    await m.setAuto(context.userId, data.on);
     return { ok: true };
   });
 

@@ -1,7 +1,8 @@
-// The teacher's spare Gemini keys, kept in this browser like the main one. Used in turn when the
-// one before has nothing left today or is refused. Google counts per project: two keys of the same
-// project share one allowance.
-export const MAX_SPARE = 2;
+// The teacher's Gemini keys: the main one and up to two spare ones, used in turn when the one before
+// has nothing left today or is refused. They belong to the account (Thông tin tài khoản) and are
+// held in this page only while it is open; keys saved in a browser before that still work there.
+// Google counts per project: two keys of the same project share one allowance.
+export const MAX_KEYS = 3;
 const SPARE_STORAGE = "gemini-spare-keys";
 /** the same as AI_KEY_STORAGE of LessonAiKey */
 const MAIN_STORAGE = "lesson-ai-gemini-key";
@@ -10,34 +11,54 @@ export const COUNTED = "gemini-counted";
 export const tellCounted = () => {
   if (typeof window !== "undefined") window.dispatchEvent(new Event(COUNTED));
 };
-export function mainKey(): string {
-  try {
-    return localStorage.getItem(MAIN_STORAGE)?.trim() ?? "";
-  } catch {
-    return "";
-  }
-}
 
+export const cleanKeyList = (list: readonly string[]): string[] =>
+  [...new Set(list.map((k) => k.trim()).filter(Boolean))].slice(0, MAX_KEYS);
+/** Spare keys beside this main one. */
 export const cleanKeys = (list: readonly string[], main = ""): string[] =>
-  [...new Set(list.map((k) => k.trim()).filter((k) => k && k !== main.trim()))].slice(0, MAX_SPARE);
+  cleanKeyList(list)
+    .filter((k) => k !== main.trim())
+    .slice(0, MAX_KEYS - 1);
 
-export function spareKeys(): string[] {
+function deviceKeys(): string[] {
   try {
+    const main = localStorage.getItem(MAIN_STORAGE) ?? "";
     const v = JSON.parse(localStorage.getItem(SPARE_STORAGE) ?? "[]") as unknown;
-    return Array.isArray(v) ? cleanKeys(v.filter((x) => typeof x === "string")) : [];
+    const spare = Array.isArray(v) ? v.filter((x) => typeof x === "string") : [];
+    return main.trim() ? cleanKeyList([main, ...spare]) : [];
   } catch {
     return [];
   }
 }
-export function saveSpareKeys(list: readonly string[]): void {
+export function forgetDeviceKeys(): void {
   try {
-    if (list.length) localStorage.setItem(SPARE_STORAGE, JSON.stringify(cleanKeys(list)));
-    else localStorage.removeItem(SPARE_STORAGE);
+    localStorage.removeItem(MAIN_STORAGE);
+    localStorage.removeItem(SPARE_STORAGE);
   } catch {
     /* storage blocked */
   }
   tellCounted();
 }
+
+/** null = not asked yet, or signed out */
+let account: string[] | null = null;
+export function setAccountKeys(keys: readonly string[] | null): void {
+  account = keys && cleanKeyList(keys);
+  tellCounted();
+}
+export interface Keys {
+  /** the main one first */
+  keys: string[];
+  /** "device": only in this browser, from before keys belonged to the account */
+  where: "account" | "device" | null;
+}
+export function currentKeys(): Keys {
+  if (account?.length) return { keys: account, where: "account" };
+  const keys = deviceKeys();
+  return { keys, where: keys.length ? "device" : null };
+}
+export const mainKey = (): string => currentKeys().keys[0] ?? "";
+export const spareKeys = (): string[] => currentKeys().keys.slice(1);
 
 /** The words of geminiErrorMessage for a key with nothing left, or one Google does not take. */
 const NEXT = /hết hạn mức|khóa Gemini không đúng|từ chối khóa|chưa bật Gemini API|đang bị giới hạn/;

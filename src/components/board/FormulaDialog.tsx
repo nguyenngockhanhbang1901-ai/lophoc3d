@@ -9,7 +9,8 @@ import { mend, plainOf, readLines } from "@/lib/board/formula";
 import { boxOf } from "@/lib/board/shapes";
 import { askMarking } from "@/lib/marking/ai";
 import { askMarkingAi } from "@/lib/marking/marking.functions";
-import { AiKeyField, useHomeroomAi } from "../homeroom/AiDraft";
+import { AiKeyField } from "@/components/ai/KeyManager";
+import { useHomeroomAi } from "../homeroom/AiDraft";
 import { mathHtml } from "../slides/rich";
 import { Button } from "../ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../ui/dialog";
@@ -112,7 +113,7 @@ export function FormulaDialog({
               alt="Phần chữ viết tay đã chọn"
               className="max-h-52 w-full rounded border bg-white object-contain"
             />
-            <AiKeyField ai={ai} />
+            <AiKeyField />
             <Button
               className="justify-self-start"
               variant={text ? "outline" : "default"}

@@ -1,6 +1,6 @@
 // Marks homework on the web when the clock calls (routes/api/public/cham-bai.ts): a few minutes at
-// a time, every request's result written at once, going on at the next call. Uses the teacher's own
-// Gemini key, which is kept only while the teacher wants this, encrypted with the server's secret.
+// a time, every request's result written at once, going on at the next call. Uses the
+// Gemini keys of the teacher's account (ai/keys.server.ts).
 import { z } from "zod";
 import {
   freeGemini,
@@ -10,8 +10,8 @@ import {
   StoppedError,
   type Tools,
 } from "@/lib/ai/gemini-free";
-import { examDb, passwordKey } from "@/lib/exam/db.server";
-import { decryptSecret, encryptSecret } from "@/lib/exam/secrets";
+import { examDb } from "@/lib/exam/db.server";
+import { keyOwners, readAiKeys } from "@/lib/ai/keys.server";
 import { claim, dropKept, readKept, writeKept } from "@/lib/kept/kept.server";
 import {
   PHOTOS_A_REQUEST,
@@ -37,7 +37,6 @@ import { withSay } from "./ai-review";
 import { runHomeworkAi } from "./ai-run";
 import { compareSome } from "./prints.server";
 
-const OWNERS = "hw-auto-owners.json";
 const BEAT = "hw-auto-beat.json";
 /** One call works this long; a request on its way is still waited for. */
 const WORK_MS = 200_000;
@@ -52,10 +51,11 @@ const settingsSchema = z.object({
   auto: z.boolean(),
   /** homework closed before then is left alone */
   since: z.string(),
-  secret: z.string().nullable(),
+  /** the keys, before they belonged to the account (ai/keys.server) */
+  secret: z.string().nullish(),
 });
 type Settings = z.infer<typeof settingsSchema>;
-const OFF: Settings = { auto: false, since: "", secret: null };
+const OFF: Settings = { auto: false, since: "" };
 
 const files = (o: string) => ({
   settings: `${o}/hw-auto.json`,
@@ -116,38 +116,17 @@ async function readAsks(o: string): Promise<Asks> {
   const v = asksSchema.safeParse(await readKept(files(o).asks));
   return v.success ? v.data : NO_ASKS;
 }
-const owners = async () => {
-  const v = z.array(z.string().uuid()).safeParse(await readKept(OWNERS));
-  return v.success ? v.data : [];
-};
-
 // ---------- the teacher ----------
 
-export async function setAuto(
-  owner: string,
-  input: { on: boolean; apiKey: string; spare: string[]; keep: boolean },
-): Promise<void> {
+export async function setAuto(owner: string, on: boolean): Promise<void> {
+  if (on && !(await readAiKeys(owner)).length)
+    throw new Error("Chưa có khóa Gemini trong tài khoản");
   const had = await readSettings(owner);
-  // "keep": not by itself, but the key stays for "Chấm trên web ngay"
-  const secret =
-    input.on || input.keep
-      ? input.apiKey
-        ? await encryptSecret(JSON.stringify([input.apiKey, ...input.spare]), passwordKey())
-        : had.secret
-      : null;
-  if ((input.on || input.keep) && !secret) throw new Error("Hãy nhập API key Gemini trước");
   await writeKept(files(owner).settings, {
-    auto: input.on,
-    since: input.on && had.auto ? had.since : new Date().toISOString(),
-    secret,
+    ...had,
+    auto: on,
+    since: on && had.auto ? had.since : new Date().toISOString(),
   } satisfies Settings);
-  const all = await owners();
-  if (secret && !all.includes(owner)) await writeKept(OWNERS, [...all, owner]);
-  if (!secret && all.includes(owner))
-    await writeKept(
-      OWNERS,
-      all.filter((x) => x !== owner),
-    );
 }
 
 async function ask(owner: string, id: string, change: (a: Asks, at: string) => Asks) {
@@ -191,8 +170,9 @@ export async function autoState(
   id: string,
   seen: string | null,
 ): Promise<{ auto: AutoState; record: Record_ | null }> {
-  const [s, jobs, asks, beat, quota] = await Promise.all([
+  const [s, keys, jobs, asks, beat, quota] = await Promise.all([
     readSettings(owner),
+    readAiKeys(owner),
     readJobs(owner),
     readAsks(owner),
     readKept(BEAT).catch(() => null),
@@ -204,7 +184,7 @@ export async function autoState(
   return {
     auto: {
       auto: s.auto,
-      key: !!s.secret,
+      key: keys.length > 0,
       alive: Date.now() - at < 20 * 60_000,
       job,
       counted: (quota as { text?: string } | null)?.text ?? null,
@@ -230,22 +210,19 @@ const picture = (b: Uint8Array | null): string | null =>
     ? Buffer.from(b).toString("base64")
     : null;
 
-const opened = (secret: string) => decryptSecret(secret, passwordKey()).catch(() => null);
-
 /** One call of the clock. */
 export async function tick(now = () => Date.now()): Promise<string> {
   const start = now();
   const beat = (await readKept(BEAT).catch(() => null)) as { at?: number } | null;
   if (start - (beat?.at ?? 0) > 8 * 60_000) await writeKept(BEAT, { at: start });
   let did = "";
-  for (const owner of await owners()) did ||= await workFor(owner, start, now);
+  for (const owner of await keyOwners()) did ||= await workFor(owner, start, now);
   return did || "ok";
 }
 
 async function workFor(owner: string, start: number, now: () => number): Promise<string> {
   const f = files(owner);
   const settings = await readSettings(owner);
-  if (!settings.secret) return "";
   const pick = async () => {
     const [jobs, asks, { data }] = await Promise.all([
       readJobs(owner),
@@ -281,7 +258,7 @@ async function workFor(owner: string, start: number, now: () => number): Promise
     // another call may have finished it a moment ago
     const { hw, jobs, asks } = await pick();
     if (!hw) return "";
-    await workOn(owner, hw, jobs[hw.id], asks, settings.secret, start, now, pace, (asking) => {
+    await workOn(owner, hw, jobs[hw.id], asks, start, now, pace, (asking) => {
       state.asking = asking;
       return live();
     });
@@ -298,7 +275,6 @@ async function workOn(
   hw: { id: string; closesAt: string },
   before: Job | undefined,
   asks: Asks,
-  secret: string,
   start: number,
   now: () => number,
   pace: Pace,
@@ -366,9 +342,8 @@ async function workOn(
     write: (t) => void (counted = t),
   };
   try {
-    const kept = z.array(z.string()).safeParse(JSON.parse((await opened(secret)) ?? "null"));
-    const [key, ...spare] = kept.success ? kept.data : [];
-    if (!key) throw new Error("Khóa Gemini đã lưu không đọc được nữa, hãy nhập lại khóa.");
+    const [key, ...spare] = await readAiKeys(owner);
+    if (!key) throw new Error("Khóa Gemini trong tài khoản không đọc được, hãy nhập lại khóa.");
     const gemini = freeGemini(key, { ...tools, spare: () => spare });
     const compare = () => compareSome(owner, hw.id, d, r, bytesOf, save, short ? 15 : 40);
     // with little time, judging goes first and comparing has calls of its own

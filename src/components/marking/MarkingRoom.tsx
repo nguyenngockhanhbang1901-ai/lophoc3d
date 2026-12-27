@@ -55,7 +55,8 @@ import {
 } from "@/lib/offline/offline.functions";
 import { inParallel } from "@/lib/offline/offline";
 import { paperFileNames, safeFileName, saveBlob, zipPapers } from "@/lib/offline/download";
-import { AiKeyField, useHomeroomAi } from "../homeroom/AiDraft";
+import { AiKeyField } from "@/components/ai/KeyManager";
+import { useHomeroomAi } from "../homeroom/AiDraft";
 import { Button } from "../ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../ui/dialog";
 import { CameraCapture, MOST_PAGES, type Frame } from "./CameraCapture";
@@ -911,7 +912,7 @@ export function MarkingRoom({
           </button>
         ))}
       </div>
-      <AiKeyField ai={ai} />
+      <AiKeyField />
       {error && (
         <p className="error-note" role="alert">
           {error}

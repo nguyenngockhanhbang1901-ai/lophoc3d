@@ -2,7 +2,8 @@
 // get a worked solution, checked by a second Gemini. Nothing is stored.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CheckCircle2, Copy, Download, ImagePlus, Sparkles, TriangleAlert, X } from "lucide-react";
-import { AiKeyField, useHomeroomAi } from "@/components/homeroom/AiDraft";
+import { AiKeyField } from "@/components/ai/KeyManager";
+import { useHomeroomAi } from "@/components/homeroom/AiDraft";
 import { ExamMath } from "@/components/exam/ExamMath";
 import { ModelPick } from "@/components/gen/ModelPick";
 import { photosFrom, type Photo } from "@/components/marking/photos";
@@ -295,7 +296,7 @@ export function SolveRoom() {
             Cho bản AI khác giải lại để đối chiếu kết quả
           </label>
         )}
-        <AiKeyField ai={ai} />
+        <AiKeyField />
         {error && (
           <p className="error-note" role="alert">
             {error}

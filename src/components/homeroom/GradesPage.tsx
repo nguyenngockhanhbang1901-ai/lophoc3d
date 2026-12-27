@@ -40,7 +40,8 @@ import {
 import { isGood } from "@/lib/gradebook/scores";
 import { commentPrompt, type StudentFacts } from "@/lib/homeroom/ai";
 import type { AbsenceRecord } from "@/lib/homeroom/attendance";
-import { AiKeyField, useHomeroomAi } from "./AiDraft";
+import { AiKeyField } from "@/components/ai/KeyManager";
+import { useHomeroomAi } from "./AiDraft";
 import { periodRange, vnToday } from "@/lib/homeroom/periods";
 import { byGivenName, isActive } from "@/lib/homeroom/profiles";
 import { errorText, type HomeroomContext } from "./HomeroomFrame";
@@ -555,7 +556,7 @@ function CommentDialog({
         />
         <PhrasePicker value={text} maxLength={2000} onChange={setText} />
         <div className="grid gap-2 rounded-lg border p-2 text-sm">
-          <AiKeyField ai={ai} />
+          <AiKeyField />
           <div className="flex flex-wrap items-center gap-2">
             <select
               className="h-8 rounded-md border bg-background px-2"
@@ -664,7 +665,7 @@ function BatchCommentDialog({
           {students.length} học sinh chưa có nhận xét. AI viết lần lượt từng em; thầy/cô sửa, bỏ
           chọn em chưa ưng rồi lưu.
         </DialogDescription>
-        <AiKeyField ai={ai} />
+        <AiKeyField />
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <select
             className="h-9 rounded-md border bg-background px-2"

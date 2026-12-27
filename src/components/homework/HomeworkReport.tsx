@@ -14,10 +14,11 @@ import {
   Sparkles,
   TriangleAlert,
 } from "lucide-react";
-import { AiKeyField, useHomeroomAi } from "@/components/homeroom/AiDraft";
+import { AiKeyField } from "@/components/ai/KeyManager";
+import { useHomeroomAi } from "@/components/homeroom/AiDraft";
 import { ExamMath } from "@/components/exam/ExamMath";
 import { ModelPick } from "@/components/gen/ModelPick";
-import { spareKeys } from "@/lib/ai/keys";
+import { useGeminiKeys } from "@/components/ai/use-keys";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -136,6 +137,7 @@ export function HomeworkReport({
   const saveAuto = useServerFn(setHomeworkAuto);
   const askAuto = useServerFn(askHomeworkAuto);
   const ai = useHomeroomAi();
+  const account = useGeminiKeys();
   const keeper = useKeeper();
   const [data, setData] = useState<AiData | null>(null);
   /** what the AI wrote, and what the teacher decided: never one over the other */
@@ -240,7 +242,7 @@ export function HomeworkReport({
   ];
 
   async function run() {
-    if (!ai.apiKey.trim()) return setError("Hãy nhập API key Gemini trước.");
+    if (!ai.apiKey.trim()) return setError("Chưa có khóa Gemini. Hãy bấm “Nhập khóa” trước.");
     stop.current = false;
     setRunning(true);
     setError("");
@@ -297,22 +299,21 @@ export function HomeworkReport({
       setBusy("");
     }
   }
+  /** the web marks with the keys of the account, not with those of this browser */
+  const inAccount = async () => {
+    if (!account.keys.length) throw new Error("Chưa có khóa Gemini. Hãy bấm “Nhập khóa” trước.");
+    if (account.where === "device") await account.save(account.keys);
+  };
   const switchAuto = (on: boolean) =>
     act("auto", async () => {
-      const apiKey = ai.apiKey.trim();
-      if (on && !apiKey && !auto?.key) throw new Error("Hãy nhập API key Gemini trước.");
-      await saveAuto({
-        data: { on, apiKey: on ? apiKey : "", spare: on ? spareKeys() : [], keep: false },
-      });
+      if (on) await inAccount();
+      await saveAuto({ data: { on } });
       await look();
-      return on ? "Đã bật. Bài nào khóa là web tự chấm bài đó." : "Đã tắt và xóa khóa trên web.";
+      return on ? "Đã bật. Bài nào khóa là web tự chấm bài đó." : "Đã tắt tự chấm.";
     });
   const markOnWeb = () =>
     act("web", async () => {
-      const apiKey = ai.apiKey.trim();
-      if (!apiKey && !auto?.key) throw new Error("Hãy nhập API key Gemini trước.");
-      if (!auto?.key)
-        await saveAuto({ data: { on: false, apiKey, spare: spareKeys(), keep: true } });
+      await inAccount();
       await askAuto({ data: { id, what: "now", model } });
       await look();
       return "Web sẽ bắt đầu chấm trong vài phút. Thầy cô có thể tắt máy.";
@@ -410,21 +411,7 @@ export function HomeworkReport({
                   : `Đã chấm hết ${rep.judged} câu gửi bằng ảnh.${fresh ? ` Còn ${fresh} ảnh chưa so trùng.` : ""}`}
               </p>
             </div>
-            {auto && (
-              <AiKeyField
-                ai={ai}
-                onSaved={(apiKey, spare) => {
-                  // the web goes on with the new ones too
-                  if (auto.key)
-                    void act("auto", async () => {
-                      await saveAuto({ data: { on: auto.auto, apiKey, spare, keep: true } });
-                      await look();
-                      return "Đã lưu khóa, web cũng dùng khóa mới.";
-                    });
-                }}
-                note="Dùng cùng khóa với “Gửi AI” trong bài giảng. Bấm chấm trên web thì khóa được mã hóa và lưu trên web, chỉ dùng để chấm bài."
-              />
-            )}
+            <AiKeyField />
             <label className="flex items-start gap-2 text-sm">
               <input
                 type="checkbox"
@@ -436,8 +423,7 @@ export function HomeworkReport({
               <span>
                 <b>Tự chấm sau khi khóa bài</b> (áp dụng cho mọi bài tập)
                 <span className="block text-xs text-muted-foreground">
-                  Web tự chấm, thầy cô không cần mở máy. Khóa Gemini được mã hóa và lưu trên web để
-                  làm việc này; bỏ chọn là xóa khóa.
+                  Web tự chấm bằng khóa Gemini trong tài khoản, thầy cô không cần mở máy.
                 </span>
               </span>
             </label>

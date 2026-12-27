@@ -18,7 +18,8 @@ import {
   Trash2,
   TriangleAlert,
 } from "lucide-react";
-import { AiKeyField, useHomeroomAi } from "@/components/homeroom/AiDraft";
+import { AiKeyField } from "@/components/ai/KeyManager";
+import { useHomeroomAi } from "@/components/homeroom/AiDraft";
 import { ExamMath, QuestionView } from "@/components/exam/ExamMath";
 import { QuestionEditor } from "@/components/exam/QuestionEditor";
 import { pictureOf } from "@/components/exam/SimilarQuestions";
@@ -378,7 +379,7 @@ function JobRoom({
           </p>
         )}
         {saveError && <p className="error-note">{saveError}</p>}
-        <AiKeyField ai={ai} />
+        <AiKeyField />
         {pending.length > 0 && (
           <div className="flex flex-wrap items-end gap-4">
             <ModelPick
