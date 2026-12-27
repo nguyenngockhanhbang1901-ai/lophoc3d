@@ -313,13 +313,13 @@ export function HomeworkReport({
       if (!apiKey && !auto?.key) throw new Error("Hãy nhập API key Gemini trước.");
       if (!auto?.key)
         await saveAuto({ data: { on: false, apiKey, spare: spareKeys(), keep: true } });
-      await askAuto({ data: { id, what: "now" } });
+      await askAuto({ data: { id, what: "now", model } });
       await look();
       return "Web sẽ bắt đầu chấm trong vài phút. Thầy cô có thể tắt máy.";
     });
   const stopWeb = () =>
     act("web", async () => {
-      await askAuto({ data: { id, what: "stop" } });
+      await askAuto({ data: { id, what: "stop", model: null } });
       await look();
       return "Web dừng sau câu đang chấm.";
     });
@@ -470,6 +470,14 @@ export function HomeworkReport({
             ) : (
               (left > 0 || fresh > 0) && (
                 <>
+                  <ModelPick
+                    label={`Bản AI (còn phải chấm cần khoảng ${requestsLeft(d, r)} lượt)`}
+                    value={model}
+                    onChange={setModel}
+                    apiKey={ai.apiKey}
+                    also={auto?.counted ?? null}
+                    need={requestsLeft(d, r)}
+                  />
                   <div className="flex flex-wrap items-center gap-2">
                     <Button disabled={!auto || !!busy} onClick={() => void markOnWeb()}>
                       <Sparkles />
@@ -485,12 +493,6 @@ export function HomeworkReport({
                       Chấm bằng máy này (phải giữ trang mở)
                     </summary>
                     <div className="mt-2 flex flex-wrap items-end gap-3">
-                      <ModelPick
-                        label="Bản AI"
-                        value={model}
-                        disabled={running}
-                        onChange={setModel}
-                      />
                       <Button variant="outline" onClick={() => void run()}>
                         <Sparkles />
                         Chấm, khoảng {requestsLeft(d, r)} lượt Gemini

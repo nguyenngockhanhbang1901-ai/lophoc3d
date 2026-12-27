@@ -277,7 +277,13 @@ export function SolveRoom() {
               onChange={(e) => setWish(e.target.value)}
             />
           </label>
-          <ModelPick label="Bản AI" value={model} disabled={!!busy} onChange={setModel} />
+          <ModelPick
+            label="Bản AI"
+            apiKey={ai.apiKey}
+            value={model}
+            disabled={!!busy}
+            onChange={setModel}
+          />
         </div>
         {how !== "hint" && (
           <label className="flex items-center gap-2 text-sm">

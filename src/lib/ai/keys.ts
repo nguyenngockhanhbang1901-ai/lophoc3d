@@ -3,6 +3,20 @@
 // project share one allowance.
 export const MAX_SPARE = 2;
 const SPARE_STORAGE = "gemini-spare-keys";
+/** the same as AI_KEY_STORAGE of LessonAiKey */
+const MAIN_STORAGE = "lesson-ai-gemini-key";
+/** told to the page when a request was counted or the keys were changed */
+export const COUNTED = "gemini-counted";
+export const tellCounted = () => {
+  if (typeof window !== "undefined") window.dispatchEvent(new Event(COUNTED));
+};
+export function mainKey(): string {
+  try {
+    return localStorage.getItem(MAIN_STORAGE)?.trim() ?? "";
+  } catch {
+    return "";
+  }
+}
 
 export const cleanKeys = (list: readonly string[], main = ""): string[] =>
   [...new Set(list.map((k) => k.trim()).filter((k) => k && k !== main.trim()))].slice(0, MAX_SPARE);
@@ -22,6 +36,7 @@ export function saveSpareKeys(list: readonly string[]): void {
   } catch {
     /* storage blocked */
   }
+  tellCounted();
 }
 
 /** The words of geminiErrorMessage for a key with nothing left, or one Google does not take. */

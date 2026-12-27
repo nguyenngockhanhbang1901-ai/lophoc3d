@@ -1,6 +1,7 @@
 // Server functions of Bài tập về nhà: the teacher's (requireOwner) and the student's (exam token).
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { FREE_MODELS, type FreeModel } from "@/lib/ai/gemini-free";
 import { requireOwner } from "@/lib/owner-middleware";
 import { gameQuestionSchema } from "@/lib/slides/game";
 import type { AutoState } from "./ai-job";
@@ -192,10 +193,16 @@ export const setHomeworkAuto = createServerFn({ method: "POST" })
 
 export const askHomeworkAuto = createServerFn({ method: "POST" })
   .middleware([requireOwner])
-  .inputValidator(z.object({ id: uuid, what: z.enum(["now", "stop"]) }))
+  .inputValidator(
+    z.object({
+      id: uuid,
+      what: z.enum(["now", "stop"]),
+      model: z.enum(FREE_MODELS as [FreeModel, ...FreeModel[]]).nullable(),
+    }),
+  )
   .handler(async ({ data, context }): Promise<{ ok: true }> => {
     const m = await import("./ai-job.server");
-    await m.askJob(context.userId, data.id, data.what);
+    await m.askJob(context.userId, data.id, data.what, data.model);
     return { ok: true };
   });
 

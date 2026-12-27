@@ -1,6 +1,7 @@
 // Marking on the web itself, with the teacher's phone put away (pure): which homework is due, and
 // what is told about it. The work is done by ai-job.server.ts whenever the clock calls.
 import { z } from "zod";
+import { FREE_MODELS, type FreeModel } from "@/lib/ai/gemini-free";
 
 const iso = z.string().max(40);
 export const jobSchema = z.object({
@@ -28,6 +29,8 @@ export const asksSchema = z.object({
   stop: z.record(z.string().uuid(), iso),
   /** wrong questions may be sent again until then */
   redo: z.record(z.string().uuid(), iso),
+  /** the model chosen with "Chấm trên web ngay"; none = the best there is */
+  model: z.record(z.string().uuid(), z.enum(FREE_MODELS as [FreeModel, ...FreeModel[]])).optional(),
 });
 export type Asks = z.infer<typeof asksSchema>;
 export const NO_ASKS: Asks = { now: {}, stop: {}, redo: {} };
@@ -41,6 +44,8 @@ export interface AutoState {
   /** the clock has called lately */
   alive: boolean;
   job: Job | null;
+  /** what the web has sent to Gemini today, as gemini-free keeps it (no keys in it) */
+  counted: string | null;
   /** asked for and not begun yet */
   asked: boolean;
 }

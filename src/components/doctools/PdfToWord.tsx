@@ -464,6 +464,7 @@ export function PdfToWord() {
             {way === "ai" && (
               <ModelPick
                 label="Bản AI đọc trang"
+                apiKey={ai.apiKey}
                 value={model}
                 disabled={busy}
                 onChange={setModel}

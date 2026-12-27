@@ -383,12 +383,15 @@ function JobRoom({
           <div className="flex flex-wrap items-end gap-4">
             <ModelPick
               label="Bản AI soạn câu"
+              apiKey={ai.apiKey}
               value={job.writer}
               disabled={running}
               onChange={(writer) => setModels({ writer })}
             />
             <ModelPick
               label="Bản AI giải lại"
+              apiKey={ai.apiKey}
+              detail={false}
               value={job.checker}
               disabled={running}
               onChange={(checker) => setModels({ checker })}
@@ -411,7 +414,6 @@ function JobRoom({
             Còn cần khoảng {need.write} lượt soạn và {Math.max(1, need.check)} lượt giải lại.
           </p>
         )}
-        <Usage usage={gemini.usage()} />
       </section>
 
       {unsure.length > 0 && !running && (
@@ -619,33 +621,6 @@ function CheckLine({ item }: { item: Item }) {
         </span>
       )}
     </div>
-  );
-}
-
-function Usage({ usage }: { usage: ReturnType<ReturnType<typeof freeGemini>["usage"]> }) {
-  const reset = new Date(quotaReset(Date.now())).toLocaleTimeString("vi-VN", {
-    timeZone: "Asia/Ho_Chi_Minh",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-  return (
-    <details className="text-xs text-muted-foreground">
-      <summary className="cursor-pointer">
-        Lượt Gemini hôm nay trên máy này (mở lại lúc {reset})
-      </summary>
-      <ul className="mt-2 grid gap-1 sm:grid-cols-2">
-        {usage.map((u) => (
-          <li key={u.model}>
-            {u.name}: {u.out ? <b className="text-amber-800">hết lượt</b> : `đã gửi ${u.used}`}, mức
-            miễn phí khoảng {u.limit}/ngày
-          </li>
-        ))}
-      </ul>
-      <p className="mt-2">
-        Mức này do Google đặt cho mỗi dự án và có thể thay đổi. Hết lượt model này, web tự chuyển
-        model khác. Web không gửi tên học sinh cho Gemini.
-      </p>
-    </details>
   );
 }
 

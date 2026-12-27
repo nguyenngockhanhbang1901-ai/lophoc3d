@@ -6,7 +6,7 @@
 // Requests go from the teacher's own browser to Google: writing half an exam can take minutes,
 // longer than a server function may run. The keys are only sent to Google; a spare one goes on where
 // the one before has nothing left.
-import { cleanKeys, spareKeys } from "./keys";
+import { cleanKeys, spareKeys, tellCounted } from "./keys";
 import {
   geminiAnswer,
   geminiErrorMessage,
@@ -101,6 +101,17 @@ interface Use {
   coolUntil: number;
 }
 type Models = Partial<Record<FreeModel, Use>>;
+/** What is kept, whoever wrote it; null when it is of another day or none. */
+function readSaved(text: string | null, day: string): Saved | null {
+  try {
+    const v = JSON.parse(text ?? "null") as (Saved & { key?: string; models?: Models }) | null;
+    // written before there were spare keys
+    const s = v?.key && v.models ? { day: v.day, keys: { [v.key]: v.models } } : v;
+    return s && s.day === day && s.keys && typeof s.keys === "object" ? s : null;
+  } catch {
+    return null;
+  }
+}
 interface Saved {
   day: string;
   /** by the mark of a key */
@@ -135,6 +146,7 @@ const BROWSER: Tools = {
     } catch {
       /* private mode: counted in this page only */
     }
+    tellCounted();
   },
   spare: spareKeys,
 };
@@ -212,18 +224,9 @@ export function freeGemini(apiKey: string, tools: Tools = BROWSER) {
   let memory: Saved | null = null;
   function load(): Saved {
     const day = quotaDay(tools.now());
-    let s: Saved | null = null;
-    try {
-      const v = JSON.parse(tools.read() ?? "null") as
-        (Saved & { key?: string; models?: Models }) | null;
-      // written before there were spare keys
-      s = v?.key && v.models ? { day: v.day, keys: { [v.key]: v.models } } : v;
-    } catch {
-      s = null;
-    }
-    s ??= memory;
-    if (!s || s.day !== day || !s.keys || typeof s.keys !== "object") s = { day, keys: {} };
-    return s;
+    return (
+      readSaved(tools.read(), day) ?? (memory?.day === day ? memory : null) ?? { day, keys: {} }
+    );
   }
   function change(key: string, model: FreeModel, fn: (u: Use) => Use) {
     const s = load();
@@ -408,3 +411,44 @@ export function freeGemini(apiKey: string, tools: Tools = BROWSER) {
   return { ask, usage };
 }
 export type FreeGemini = ReturnType<typeof freeGemini>;
+
+export interface Left {
+  model: FreeModel;
+  name: string;
+  strong: boolean;
+  /** of all keys together */
+  left: number;
+  limit: number;
+  /** key by key, the main one first */
+  each: number[];
+}
+/**
+ * About how many requests each model still takes today. Google tells nobody: this is its usual
+ * allowance less what this browser and the web itself (`also`) have sent, and 0 once it refused.
+ */
+export function leftToday(
+  keys: readonly string[],
+  also: string | null = null,
+  read: () => string | null = BROWSER.read,
+  now = Date.now(),
+): Left[] {
+  const day = quotaDay(now);
+  const books = [readSaved(read(), day), readSaved(also, day)];
+  const have = keys.length ? keys : [""];
+  return FREE_MODELS.map((m) => {
+    const each = have.map((k) => {
+      const uses = books.flatMap((b) => b?.keys[mark(k)]?.[m] ?? []);
+      const limit = uses.find((u) => u.limit !== null)?.limit ?? FREE[m].perDay;
+      const left = uses.some((u) => u.out) ? 0 : limit - uses.reduce((n, u) => n + u.used, 0);
+      return { limit, left: Math.max(0, left) };
+    });
+    return {
+      model: m,
+      name: FREE[m].name,
+      strong: FREE[m].strong,
+      left: each.reduce((n, x) => n + x.left, 0),
+      limit: each.reduce((n, x) => n + x.limit, 0),
+      each: each.map((x) => x.left),
+    };
+  });
+}

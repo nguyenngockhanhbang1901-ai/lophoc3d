@@ -167,7 +167,12 @@ export function NewJob({
       </label>
       <div className="flex flex-wrap gap-4">
         <ModelPick label="Bản AI soạn câu" value={writer} onChange={setWriter} />
-        <ModelPick label="Bản AI giải lại để kiểm tra" value={checker} onChange={setChecker} />
+        <ModelPick
+          label="Bản AI giải lại để kiểm tra"
+          value={checker}
+          onChange={setChecker}
+          detail={false}
+        />
       </div>
       {(writer || checker) && (
         <label className="flex items-start gap-2 text-sm">

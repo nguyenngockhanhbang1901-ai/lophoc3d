@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { freeGemini, quotaDay, quotaReset, readRefusal, type FreeQuestion } from "./gemini-free";
+import {
+  freeGemini,
+  leftToday,
+  quotaDay,
+  quotaReset,
+  readRefusal,
+  type FreeQuestion,
+} from "./gemini-free";
 
 const NOON = Date.parse("2026-12-25T05:00:00Z");
 const ok = (text = '{"cau":[]}') => ({
@@ -190,5 +197,18 @@ describe("Gemini on the free tier", () => {
     const [key, models] = Object.entries(now.keys)[0]!;
     w.store = JSON.stringify({ day: now.day, key, models });
     expect(freeGemini("AIza-test", tools).usage()[0]!.used).toBe(1);
+  });
+  it("tells what is left, by key, with what the web sent, 0 once refused, whole again next day", async () => {
+    const { w, tools, g } = world((m) => (m.includes("3.8") ? perDay : ok()));
+    await g.ask(q({ task: "solve" }));
+    const at = (also: string | null, now = w.now) =>
+      Object.fromEntries(
+        leftToday(["AIza-test", "B"], also, tools.read, now).map((m) => [m.name, m.each]),
+      );
+    expect(at(null)).toMatchObject({ "3.8 Flash": [0, 20], "3.6 Flash": [19, 20] });
+    // the same book kept by the web: counted together
+    expect(at(w.store)["3.6 Flash"]).toEqual([18, 20]);
+    expect(at("not json")["3.6 Flash"]).toEqual([19, 20]);
+    expect(at(w.store, w.now + 86_400_000)["3.8 Flash"]).toEqual([20, 20]);
   });
 });

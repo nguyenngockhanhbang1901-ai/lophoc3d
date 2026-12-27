@@ -2,7 +2,14 @@
 // a time, every request's result written at once, going on at the next call. Uses the teacher's own
 // Gemini key, which is kept only while the teacher wants this, encrypted with the server's secret.
 import { z } from "zod";
-import { freeGemini, PlaceError, QuotaError, StoppedError, type Tools } from "@/lib/ai/gemini-free";
+import {
+  freeGemini,
+  type FreeModel,
+  PlaceError,
+  QuotaError,
+  StoppedError,
+  type Tools,
+} from "@/lib/ai/gemini-free";
 import { examDb, passwordKey } from "@/lib/exam/db.server";
 import { decryptSecret, encryptSecret } from "@/lib/exam/secrets";
 import { claim, dropKept, readKept, writeKept } from "@/lib/kept/kept.server";
@@ -103,8 +110,20 @@ async function ask(owner: string, id: string, change: (a: Asks, at: string) => A
   if (!data) throw new Error("Không tìm thấy bài tập");
   await writeKept(files(owner).asks, change(await readAsks(owner), new Date().toISOString()));
 }
-export async function askJob(owner: string, id: string, what: "now" | "stop"): Promise<void> {
-  await ask(owner, id, (a, at) => ({ ...a, [what]: { ...a[what], [id]: at } }));
+export async function askJob(
+  owner: string,
+  id: string,
+  what: "now" | "stop",
+  model: FreeModel | null = null,
+): Promise<void> {
+  await ask(owner, id, (a, at) => {
+    const { [id]: _, ...others } = a.model ?? {};
+    return {
+      ...a,
+      [what]: { ...a[what], [id]: at },
+      model: what === "now" && model ? { ...others, [id]: model } : others,
+    };
+  });
   if (what === "now") return;
   // between two calls of the clock nobody else says that it stopped
   const jobs = await readJobs(owner);
@@ -122,11 +141,12 @@ export async function autoState(
   id: string,
   seen: string | null,
 ): Promise<{ auto: AutoState; record: Record_ | null }> {
-  const [s, jobs, asks, beat] = await Promise.all([
+  const [s, jobs, asks, beat, quota] = await Promise.all([
     readSettings(owner),
     readJobs(owner),
     readAsks(owner),
     readKept(BEAT).catch(() => null),
+    readKept(files(owner).quota).catch(() => null),
   ]);
   const job = jobs[id] ?? null;
   const at = (beat as { at?: number } | null)?.at ?? 0;
@@ -137,6 +157,7 @@ export async function autoState(
       key: !!s.secret,
       alive: Date.now() - at < 20 * 60_000,
       job,
+      counted: (quota as { text?: string } | null)?.text ?? null,
       asked: asked(id, job ?? undefined, asks),
     },
     record,
@@ -245,12 +266,14 @@ async function workOn(
     };
     await writeKept(f.jobs, { ...(await readJobs(owner)), [hw.id]: job });
   };
+  let counted = ((await readKept(f.quota)) as { text?: string } | null)?.text ?? null;
   let halted = false;
   const over = () => halted || now() - start > WORK_MS;
   const save = async (p: Patch) => {
     r = applyPatch(r, p, iso());
     await m.saveAiPatch(owner, hw.id, p);
     await writeKept(f.lease, { until: now() + LEASE_MS });
+    if (counted) await writeKept(f.quota, { text: counted }).catch(() => undefined);
     await say({ text: "Đang chấm trên web" });
     const stop = (await readAsks(owner)).stop[hw.id];
     if (stop && new Date(stop).getTime() > start) halted = true;
@@ -263,7 +286,6 @@ async function workOn(
   if (!d.photos.length) return say({ ...end(), text: "Không có ảnh nào để chấm" });
   await say({ text: "Đang chấm trên web" });
 
-  let counted = ((await readKept(f.quota)) as { text?: string } | null)?.text ?? null;
   const tools: Tools = {
     now,
     sleep: (ms) => new Promise((done) => setTimeout(done, ms)),
@@ -289,7 +311,7 @@ async function workOn(
         onPatch: save,
         onStatus: () => undefined,
         stopped: over,
-        model: null,
+        model: asks.model?.[hw.id] ?? null,
         compare: false,
         pairs: !more,
       },
