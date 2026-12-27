@@ -160,4 +160,35 @@ describe("Gemini on the free tier", () => {
     stopped = true;
     await expect(g.ask(q({ stopped: () => stopped }))).rejects.toThrow(/dừng/);
   });
+  it("spare keys: the same model on the next key first, a refused key is passed over", async () => {
+    const seen: string[] = [];
+    const { w, tools } = world(() => ok());
+    const g = freeGemini("A", {
+      ...tools,
+      spare: () => ["B", "A", "C"],
+      fetch: async (url, init) => {
+        const key = new Headers(init.headers).get("x-goog-api-key")!;
+        seen.push(`${key} ${/gemini-([\d.]+)/.exec(url)![1]}`);
+        const r = key === "A" ? perDay : key === "B" ? { status: 403, body: {} } : ok();
+        return new Response(JSON.stringify(r.body), { status: r.status });
+      },
+    });
+    const told: string[] = [];
+    await g.ask(q({ task: "photo", onStatus: (t) => told.push(t) }));
+    expect(seen).toEqual(["A 3.6", "B 3.6", "C 3.6"]);
+    expect(told.at(-1)).toContain("khóa dự phòng 2");
+    // remembered: not asked again today
+    await g.ask(q({ task: "photo" }));
+    expect(seen.at(-1)).toBe("C 3.6");
+    expect(seen).toHaveLength(4);
+    expect(w.store).not.toMatch(/"[ABC]"/);
+  });
+  it("counts written before there were spare keys still hold", async () => {
+    const { w, tools, g } = world(() => ok());
+    await g.ask(q());
+    const now = JSON.parse(w.store!) as { day: string; keys: Record<string, unknown> };
+    const [key, models] = Object.entries(now.keys)[0]!;
+    w.store = JSON.stringify({ day: now.day, key, models });
+    expect(freeGemini("AIza-test", tools).usage()[0]!.used).toBe(1);
+  });
 });

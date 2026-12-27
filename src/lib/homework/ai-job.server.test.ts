@@ -79,14 +79,14 @@ beforeEach(async () => {
   vi.stubGlobal("fetch", async (url: string) =>
     url.startsWith("https://x/") ? new Response(jpeg) : gemini(),
   );
-  await m.setAuto(OWNER, { on: true, apiKey: "AIzaSECRET", keep: false });
+  await m.setAuto(OWNER, { on: true, apiKey: "AIzaSECRET", spare: ["AIzaSPARE"], keep: false });
 });
 const state = async () => (await m.autoState(OWNER, HW, null)).auto;
 const later = () => Date.now() + 5000;
 
 describe("marking on the web", () => {
   it("keeps the key unreadable, starts only after closing, writes what it finds, then rests", async () => {
-    expect(JSON.stringify([...kept])).not.toContain("AIzaSECRET");
+    expect(JSON.stringify([...kept])).not.toMatch(/AIzaSECRET|AIzaSPARE/);
     expect(await m.tick()).toBe("ok");
     expect(patches).toHaveLength(0);
     expect(await m.tick(later)).toBe("da-cham");
@@ -115,8 +115,25 @@ describe("marking on the web", () => {
     expect((await state()).job!.text).toContain("khóa Gemini không đúng");
     expect(await m.tick(later)).toBe("ok");
   });
+  it("goes on with the spare key when the first has nothing left", async () => {
+    const used: string[] = [];
+    vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+      if (url.startsWith("https://x/")) return new Response(jpeg);
+      const key = new Headers(init!.headers).get("x-goog-api-key")!;
+      used.push(key);
+      return key === "AIzaSPARE"
+        ? verdicts(2)
+        : Response.json(
+            { error: { details: [{ violations: [{ quotaId: "RequestsPerDay" }] }] } },
+            { status: 429 },
+          );
+    });
+    await m.tick(later);
+    expect(used).toEqual(["AIzaSECRET", "AIzaSPARE"]);
+    expect((await state()).job).toMatchObject({ state: "done", done: 2 });
+  });
   it("off removes the key and nothing is done any more", async () => {
-    await m.setAuto(OWNER, { on: false, apiKey: "", keep: false });
+    await m.setAuto(OWNER, { on: false, apiKey: "", spare: [], keep: false });
     expect(await state()).toMatchObject({ auto: false, key: false });
     expect(await m.tick(later)).toBe("ok");
     expect(patches).toHaveLength(0);

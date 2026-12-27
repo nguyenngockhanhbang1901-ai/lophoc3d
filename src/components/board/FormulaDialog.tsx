@@ -1,5 +1,6 @@
 // Handwriting → printed formulas: the AI copies, the teacher reads it over, then it replaces the
 // writing. A formula already on the board opens here to be changed.
+import { withKeys } from "@/lib/ai/keys";
 import { useEffect, useRef, useState } from "react";
 import { Sparkles } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
@@ -45,14 +46,15 @@ export function FormulaDialog({
     setError("");
     try {
       const data = {
-        apiKey: ai.apiKey.trim(),
         task: "formula" as const,
         model: "careful" as const,
         prompt: "Chép lại chữ viết tay trong ảnh.",
         images: [picture],
       };
-      let r = await ask({ data });
-      if (r.locationBlocked) r = await askMarking(data);
+      const r = await withKeys(ai.apiKey, async (apiKey) => {
+        const first = await ask({ data: { ...data, apiKey } });
+        return first.locationBlocked ? askMarking({ ...data, apiKey }) : first;
+      });
       if (r.error) throw new Error(r.error);
       const lines = readLines(r.text);
       if (!lines.length) throw new Error("AI chưa đọc được phần này. Bạn viết rõ hơn hoặc gõ tay.");

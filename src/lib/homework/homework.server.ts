@@ -558,7 +558,7 @@ export async function homeworkForAi(ownerId: string, id: string): Promise<AiData
     db.from("hw_submissions").select("student_id,answers").eq("assignment_id", id),
     everyRow<PhotoRow>(() => db.from("hw_photos").select("*").eq("assignment_id", id), "id"),
     readRecord(ownerId, id),
-    readSay(ownerId, id),
+    readSay(ownerId, id, usualMode(hw)),
     readBacks(ownerId, id),
   ]);
   if (!photos) throw new Error("Không đọc được ảnh bài làm");
@@ -639,14 +639,16 @@ export async function homeworkForAi(ownerId: string, id: string): Promise<AiData
     backs,
   };
 }
+const usualMode = (hw: HwRow): Mode => (isCorrection(hw) ? "tell" : "score");
+
 /** Only what is new is written, over what is there now: a result is never lost to an older copy. */
 export async function saveAiPatch(ownerId: string, id: string, patch: Patch): Promise<void> {
   await ownedHomework(ownerId, id);
   await writeRecord(ownerId, id, applyPatch(await readRecord(ownerId, id), patch));
 }
 export async function saveSayPatch(ownerId: string, id: string, patch: SayPatch): Promise<void> {
-  await ownedHomework(ownerId, id);
-  await writeSay(ownerId, id, applySay(await readSay(ownerId, id), patch));
+  const hw = await ownedHomework(ownerId, id);
+  await writeSay(ownerId, id, applySay(await readSay(ownerId, id, usualMode(hw)), patch));
 }
 
 /**
@@ -754,7 +756,7 @@ export async function homeworkWork(
   const full = exam && wrong ? await wrongInFull(exam, wrong) : null;
   const [record, say] = await Promise.all([
     readRecord(ownerId, id).catch(() => null),
-    readSay(ownerId, id).catch(() => null),
+    readSay(ownerId, id, usualMode(hw)).catch(() => null),
   ]);
   const judged = { ...record?.judged[studentId], ...say?.judged[studentId] };
   return {

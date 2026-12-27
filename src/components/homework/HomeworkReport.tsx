@@ -17,6 +17,7 @@ import {
 import { AiKeyField, useHomeroomAi } from "@/components/homeroom/AiDraft";
 import { ExamMath } from "@/components/exam/ExamMath";
 import { ModelPick } from "@/components/gen/ModelPick";
+import { spareKeys } from "@/lib/ai/keys";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -300,7 +301,9 @@ export function HomeworkReport({
     act("auto", async () => {
       const apiKey = ai.apiKey.trim();
       if (on && !apiKey && !auto?.key) throw new Error("Hãy nhập API key Gemini trước.");
-      await saveAuto({ data: { on, apiKey: on ? apiKey : "", keep: false } });
+      await saveAuto({
+        data: { on, apiKey: on ? apiKey : "", spare: on ? spareKeys() : [], keep: false },
+      });
       await look();
       return on ? "Đã bật. Bài nào khóa là web tự chấm bài đó." : "Đã tắt và xóa khóa trên web.";
     });
@@ -308,7 +311,8 @@ export function HomeworkReport({
     act("web", async () => {
       const apiKey = ai.apiKey.trim();
       if (!apiKey && !auto?.key) throw new Error("Hãy nhập API key Gemini trước.");
-      if (!auto?.key) await saveAuto({ data: { on: false, apiKey, keep: true } });
+      if (!auto?.key)
+        await saveAuto({ data: { on: false, apiKey, spare: spareKeys(), keep: true } });
       await askAuto({ data: { id, what: "now" } });
       await look();
       return "Web sẽ bắt đầu chấm trong vài phút. Thầy cô có thể tắt máy.";
@@ -406,9 +410,18 @@ export function HomeworkReport({
                   : `Đã chấm hết ${rep.judged} câu gửi bằng ảnh.${fresh ? ` Còn ${fresh} ảnh chưa so trùng.` : ""}`}
               </p>
             </div>
-            {!auto?.key && (
+            {auto && (
               <AiKeyField
                 ai={ai}
+                onSaved={(apiKey, spare) => {
+                  // the web goes on with the new ones too
+                  if (auto.key)
+                    void act("auto", async () => {
+                      await saveAuto({ data: { on: auto.auto, apiKey, spare, keep: true } });
+                      await look();
+                      return "Đã lưu khóa, web cũng dùng khóa mới.";
+                    });
+                }}
                 note="Dùng cùng khóa với “Gửi AI” trong bài giảng. Bấm chấm trên web thì khóa được mã hóa và lưu trên web, chỉ dùng để chấm bài."
               />
             )}
@@ -482,7 +495,6 @@ export function HomeworkReport({
                         <Sparkles />
                         Chấm, khoảng {requestsLeft(d, r)} lượt Gemini
                       </Button>
-                      {auto?.key && <AiKeyField ai={ai} />}
                     </div>
                   </details>
                 </>

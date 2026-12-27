@@ -6,7 +6,7 @@ import { STATEMENT_LETTERS, OPTION_LETTERS } from "@/lib/exam/questions";
 import type { ReviewQuestion } from "@/lib/exam/review";
 import type { GameQuestion } from "@/lib/slides/game";
 import { dropKept, readKept, writeKept } from "@/lib/kept/kept.server";
-import { backsSchema, NOTHING_SAID, saySchema, type Backs, type Say } from "./ai-review";
+import { backsSchema, NOTHING_SAID, saySchema, type Backs, type Mode, type Say } from "./ai-review";
 import { EMPTY, recordSchema, type AiQuestion, type Record_ } from "./ai-mark";
 
 const file = (owner: string, id: string) => `${owner}/hw-ai/${id}.json`;
@@ -18,9 +18,10 @@ export async function readRecord(owner: string, id: string): Promise<Record_> {
 export const writeRecord = (owner: string, id: string, r: Record_) => writeKept(file(owner, id), r);
 
 const sayFile = (owner: string, id: string) => `${owner}/hw-say/${id}.json`;
-export async function readSay(owner: string, id: string): Promise<Say> {
+/** `mode`: what counts until the teacher chooses. "Sửa bài" of an exam has its mark already. */
+export async function readSay(owner: string, id: string, mode: Mode): Promise<Say> {
   const v = saySchema.safeParse(await readKept(sayFile(owner, id)));
-  return v.success ? v.data : NOTHING_SAID;
+  return v.success ? v.data : { ...NOTHING_SAID, mode };
 }
 export const writeSay = (owner: string, id: string, s: Say) => writeKept(sayFile(owner, id), s);
 

@@ -3,6 +3,7 @@
 // by spotting each paper's printed first page), the mark the teacher typed on each paper is
 // read, every student gets only their own pages, and the marks go to a gradebook column through
 // the same dialog as "Vào điểm hàng loạt".
+import { withKeys } from "@/lib/ai/keys";
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useServerFn } from "@tanstack/react-start";
@@ -473,10 +474,12 @@ function NewOfflineTest({
       let done = 0;
       for (const group of batches(pictures)) {
         setProgress(`Đang đọc điểm viết tay: ${done}/${pictures.length} trang…`);
-        let r = await relayMarks({ data: { apiKey: key, images: group } }).catch(
-          (): HandwritingResult => ({ marks: {}, error: "Không gửi được yêu cầu. Hãy thử lại." }),
-        );
-        if (r.locationBlocked) r = await requestHandwriting(key, group);
+        const r = await withKeys(key, async (apiKey) => {
+          const first = await relayMarks({ data: { apiKey, images: group } }).catch(
+            (): HandwritingResult => ({ marks: {}, error: "Không gửi được yêu cầu. Hãy thử lại." }),
+          );
+          return first.locationBlocked ? requestHandwriting(apiKey, group) : first;
+        });
         for (const g of group) marks[g.id] = r.marks[g.id] ?? null;
         if (r.error) {
           failed = r.error;

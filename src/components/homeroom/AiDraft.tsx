@@ -1,8 +1,9 @@
 // Shared AI pieces for the homeroom pages: the teacher's Gemini key (same browser storage as the
 // lesson AI), one call helper with the browser fallback, and a draft dialog the teacher edits.
 import { useCallback, useState } from "react";
+import { cleanKeys, MAX_SPARE, saveSpareKeys, spareKeys, withKeys } from "@/lib/ai/keys";
 import { useServerFn } from "@tanstack/react-start";
-import { Copy, KeyRound, Printer, RefreshCw, Sparkles } from "lucide-react";
+import { Check, Copy, KeyRound, Printer, RefreshCw, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -41,11 +42,13 @@ export function useHomeroomAi() {
     async (task: AiTask, prompt: string): Promise<AiResult> => {
       const key = apiKey.trim();
       if (!key) return { text: "", error: "Hãy nhập API key Gemini trước." };
-      const first = await relay({ data: { apiKey: key, task, prompt } }).catch((): AiResult => ({
-        text: "",
-        error: "Không gửi được yêu cầu. Hãy thử lại.",
-      }));
-      return first.locationBlocked ? requestHomeroomAi(key, task, prompt) : first;
+      return withKeys(key, async (apiKey) => {
+        const first = await relay({ data: { apiKey, task, prompt } }).catch((): AiResult => ({
+          text: "",
+          error: "Không gửi được yêu cầu. Hãy thử lại.",
+        }));
+        return first.locationBlocked ? requestHomeroomAi(apiKey, task, prompt) : first;
+      });
     },
     [apiKey, relay],
   );
@@ -54,12 +57,51 @@ export function useHomeroomAi() {
 
 export type HomeroomAi = ReturnType<typeof useHomeroomAi>;
 
-export function AiKeyField({ ai, note }: { ai: HomeroomAi; note?: string }) {
-  if (ai.saved) return null;
+/**
+ * The teacher's Gemini keys: the main one and up to two spare ones, used in turn. Asked for when
+ * there is none; afterwards one line that opens to change them.
+ */
+export function AiKeyField({
+  ai,
+  note,
+  onSaved,
+}: {
+  ai: HomeroomAi;
+  note?: string;
+  /** the keys of this browser were changed */
+  onSaved?: (main: string, spare: string[]) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [spare, setSpare] = useState(spareKeys);
+  const [done, setDone] = useState(false);
+  const kept = cleanKeys(spare, ai.apiKey);
+  if (ai.saved && !open)
+    return (
+      <p className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
+        <KeyRound className="h-4 w-4" />
+        Khóa Gemini: 1 khóa chính
+        {kept.length ? `, ${kept.length} khóa dự phòng` : ", chưa có khóa dự phòng"}
+        <button
+          type="button"
+          className="text-primary underline"
+          onClick={() => {
+            setOpen(true);
+            setDone(false);
+          }}
+        >
+          {kept.length ? "Sửa" : "Thêm khóa dự phòng"}
+        </button>
+        {done && (
+          <span className="inline-flex items-center gap-1 text-emerald-700">
+            <Check className="h-4 w-4" /> đã lưu
+          </span>
+        )}
+      </p>
+    );
   return (
-    <div className="grid gap-1 rounded-lg border border-dashed p-2 text-sm">
-      <label className="flex items-center gap-2">
-        <KeyRound className="h-4 w-4 text-muted-foreground" />
+    <div className="grid gap-2 rounded-lg border border-dashed p-2 text-sm">
+      <label className="grid gap-1">
+        Khóa chính
         <Input
           type="password"
           autoComplete="off"
@@ -67,18 +109,47 @@ export function AiKeyField({ ai, note }: { ai: HomeroomAi; note?: string }) {
           value={ai.apiKey}
           onChange={(e) => ai.setApiKey(e.target.value)}
         />
+      </label>
+      {Array.from({ length: MAX_SPARE }, (_, i) => (
+        <label key={i} className="grid gap-1">
+          Khóa dự phòng {i + 1} (không bắt buộc)
+          <Input
+            type="password"
+            autoComplete="off"
+            placeholder="Dùng khi khóa trước hết lượt"
+            value={spare[i] ?? ""}
+            onChange={(e) =>
+              setSpare(
+                Array.from({ length: MAX_SPARE }, (_, k) =>
+                  k === i ? e.target.value : (spare[k] ?? ""),
+                ),
+              )
+            }
+          />
+        </label>
+      ))}
+      <div className="flex gap-2">
         <Button
           size="sm"
           variant="secondary"
           disabled={!ai.apiKey.trim()}
-          onClick={() => ai.save(true)}
+          onClick={() => {
+            ai.save(true);
+            saveSpareKeys(kept);
+            setSpare(kept);
+            setOpen(false);
+            setDone(true);
+            onSaved?.(ai.apiKey.trim(), kept);
+          }}
         >
           Lưu trên máy này
         </Button>
-      </label>
+      </div>
       <p className="text-xs text-muted-foreground">
         {note ??
-          "Dùng cùng khóa với “Gửi AI” trong bài giảng. Khóa chỉ lưu trong trình duyệt này, không lưu lên máy chủ."}
+          "Dùng chung cho mọi phần có AI. Khóa chỉ lưu trong trình duyệt này, không lưu lên máy chủ."}{" "}
+        Google tính lượt theo từng dự án, nên khóa dự phòng phải thuộc dự án khác thì mới có thêm
+        lượt.
       </p>
     </div>
   );

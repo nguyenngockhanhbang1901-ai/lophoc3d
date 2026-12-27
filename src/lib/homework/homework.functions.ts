@@ -177,7 +177,12 @@ export const homeworkAuto = createServerFn({ method: "POST" })
 export const setHomeworkAuto = createServerFn({ method: "POST" })
   .middleware([requireOwner])
   .inputValidator(
-    z.object({ on: z.boolean(), apiKey: z.string().trim().max(256), keep: z.boolean() }),
+    z.object({
+      on: z.boolean(),
+      apiKey: z.string().trim().max(256),
+      spare: z.array(z.string().trim().min(1).max(256)).max(2),
+      keep: z.boolean(),
+    }),
   )
   .handler(async ({ data, context }): Promise<{ ok: true }> => {
     const m = await import("./ai-job.server");

@@ -31,7 +31,7 @@ export function CorrectionDialog({
   const [closesAt, setClosesAt] = useState(a.correction?.closesAt ?? defaultDeadline(a.closesAt));
   const [note, setNote] = useState(a.correction?.note ?? "");
   const [showKey, setShowKey] = useState<ShowKey>(a.correction?.showKey ?? "after_close");
-  const [mode, setMode] = useState<Mode>(a.correction?.mode ?? "score");
+  const [mode, setMode] = useState<Mode>(a.correction?.mode ?? "tell");
   return (
     <Dialog open onOpenChange={(o) => !o && !busy && onClose()}>
       <DialogContent className="max-h-[92vh] max-w-lg overflow-y-auto">

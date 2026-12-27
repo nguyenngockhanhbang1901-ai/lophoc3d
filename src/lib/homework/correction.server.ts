@@ -16,7 +16,7 @@ import { everyRow } from "@/lib/exam/rows";
 import { itemLabels, type ReviewQuestion } from "@/lib/exam/review";
 import type { GameQuestion } from "@/lib/slides/game";
 import type { ShowKey } from "./homework";
-import { applySay, NOTHING_SAID, redoing, type Mode } from "./ai-review";
+import { applySay, redoing, type Mode } from "./ai-review";
 import { readBacks, readSay, writeSay } from "./ai-mark.server";
 
 export function isCorrection(hw: { questions: readonly unknown[] }): boolean {
@@ -185,7 +185,7 @@ export async function saveCorrection(ownerId: string, input: CorrectionInput): P
         target_all: true,
       });
   if (error) throw new Error("Không lưu được phần sửa bài");
-  const say = await readSay(ownerId, exam.id);
+  const say = await readSay(ownerId, exam.id, "tell");
   if (say.mode !== input.mode)
     await writeSay(ownerId, exam.id, applySay(say, { mode: input.mode }));
 }
@@ -220,7 +220,7 @@ export async function correctionStates(ids: string[]): Promise<Map<string, Corre
     ).map(async (r) => {
       const [{ data: photos }, say] = await Promise.all([
         db.from("hw_photos").select("student_id").eq("assignment_id", r.id),
-        readSay(r.owner_id, r.id).catch(() => NOTHING_SAID),
+        readSay(r.owner_id, r.id, "tell").catch(() => ({ mode: "tell" as const })),
       ]);
       out.set(r.id, {
         closesAt: r.closes_at,

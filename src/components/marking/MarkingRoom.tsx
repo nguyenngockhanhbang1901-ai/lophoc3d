@@ -1,4 +1,5 @@
 // One class's handwritten papers: the key, the photos, the marking, and handing them back.
+import { withKeys } from "@/lib/ai/keys";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft,
@@ -215,14 +216,17 @@ export function MarkingRoom({
 
   // ---- AI
   const ask = async (q: Omit<MarkingAiInput, "apiKey">): Promise<MarkingAiResult> => {
-    const data = { ...q, apiKey: ai.apiKey.trim() };
-    if (!data.apiKey) return { text: "", error: "Hãy nhập API key Gemini trước." };
+    const main = ai.apiKey.trim();
+    if (!main) return { text: "", error: "Hãy nhập API key Gemini trước." };
     for (let i = 0; ; i++) {
-      let r = await askMarkingAi({ data }).catch((): MarkingAiResult => ({
-        text: "",
-        error: "Không gửi được yêu cầu, hãy kiểm tra mạng.",
-      }));
-      if (r.locationBlocked) r = await askMarking(data);
+      const r = await withKeys(main, async (apiKey) => {
+        const data = { ...q, apiKey };
+        const first = await askMarkingAi({ data }).catch((): MarkingAiResult => ({
+          text: "",
+          error: "Không gửi được yêu cầu, hãy kiểm tra mạng.",
+        }));
+        return first.locationBlocked ? askMarking(data) : first;
+      });
       if (!r.busy || i >= 3 || stop.current) return r;
       await wait(15_000 * (i + 1));
     }

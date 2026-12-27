@@ -4,7 +4,9 @@
 // about 500 a day, starting again at midnight Pacific time. So: few and large requests, a pause
 // between them, another model when one is used up, and never a request that is sure to be refused.
 // Requests go from the teacher's own browser to Google: writing half an exam can take minutes,
-// longer than a server function may run. The key is only sent to Google.
+// longer than a server function may run. The keys are only sent to Google; a spare one goes on where
+// the one before has nothing left.
+import { cleanKeys, spareKeys } from "./keys";
 import {
   geminiAnswer,
   geminiErrorMessage,
@@ -98,10 +100,11 @@ interface Use {
   lastAt: number;
   coolUntil: number;
 }
+type Models = Partial<Record<FreeModel, Use>>;
 interface Saved {
-  key: string;
   day: string;
-  models: Partial<Record<FreeModel, Use>>;
+  /** by the mark of a key */
+  keys: Record<string, Models>;
 }
 const NEW_USE: Use = { used: 0, limit: null, out: false, lastAt: 0, coolUntil: 0 };
 const STORE = "gemini-free.v1";
@@ -112,6 +115,8 @@ export interface Tools {
   fetch: (url: string, init: RequestInit) => Promise<Response>;
   read: () => string | null;
   write: (text: string) => void;
+  /** keys to go on with when the first has nothing left */
+  spare?: () => readonly string[];
 }
 const BROWSER: Tools = {
   now: () => Date.now(),
@@ -131,6 +136,7 @@ const BROWSER: Tools = {
       /* private mode: counted in this page only */
     }
   },
+  spare: spareKeys,
 };
 
 /** Tells keys apart without keeping any part of one. */
@@ -196,30 +202,42 @@ const TIMEOUT_MS = 150_000;
 const SLOW_MS = 10 * 60_000;
 /** A 429 that does not say why, or an overloaded model: leave that model alone this long. */
 const COOL_MS = 60_000;
-const MAX_ROUNDS = 24;
+const MAX_ROUNDS = 40;
 
 export function freeGemini(apiKey: string, tools: Tools = BROWSER) {
-  const key = apiKey.trim();
+  const main = apiKey.trim();
+  const keys = main ? [main, ...cleanKeys(tools.spare?.() ?? [], main)] : [];
+  /** keys Google does not take, and why */
+  const bad = new Map<string, string>();
   let memory: Saved | null = null;
   function load(): Saved {
     const day = quotaDay(tools.now());
     let s: Saved | null = null;
     try {
-      s = JSON.parse(tools.read() ?? "null") as Saved | null;
+      const v = JSON.parse(tools.read() ?? "null") as
+        (Saved & { key?: string; models?: Models }) | null;
+      // written before there were spare keys
+      s = v?.key && v.models ? { day: v.day, keys: { [v.key]: v.models } } : v;
     } catch {
       s = null;
     }
     s ??= memory;
-    if (!s || s.key !== mark(key) || s.day !== day || typeof s.models !== "object")
-      s = { key: mark(key), day, models: {} };
+    if (!s || s.day !== day || !s.keys || typeof s.keys !== "object") s = { day, keys: {} };
     return s;
   }
-  function change(model: FreeModel, fn: (u: Use) => Use) {
+  function change(key: string, model: FreeModel, fn: (u: Use) => Use) {
     const s = load();
-    memory = { ...s, models: { ...s.models, [model]: fn({ ...NEW_USE, ...s.models[model] }) } };
+    const had = s.keys[mark(key)];
+    memory = {
+      ...s,
+      keys: { ...s.keys, [mark(key)]: { ...had, [model]: fn({ ...NEW_USE, ...had?.[model] }) } },
+    };
     tools.write(JSON.stringify(memory));
   }
-  const spent = (model: FreeModel): Use => ({ ...NEW_USE, ...load().models[model] });
+  const spent = (key: string, model: FreeModel): Use => ({
+    ...NEW_USE,
+    ...load().keys[mark(key)]?.[model],
+  });
 
   async function pause(ms: number, q: FreeQuestion, why: string) {
     const until = tools.now() + ms;
@@ -232,7 +250,7 @@ export function freeGemini(apiKey: string, tools: Tools = BROWSER) {
     }
   }
 
-  async function send(model: FreeModel, q: FreeQuestion): Promise<Response> {
+  async function send(key: string, model: FreeModel, q: FreeQuestion): Promise<Response> {
     const stop = new AbortController();
     const timer = setTimeout(() => stop.abort(), TIMEOUT_MS);
     try {
@@ -266,7 +284,7 @@ export function freeGemini(apiKey: string, tools: Tools = BROWSER) {
   }
 
   async function ask(q: FreeQuestion): Promise<FreeAnswer> {
-    if (!key) throw new Error("Hãy nhập API key Gemini trước.");
+    if (!main) throw new Error("Hãy nhập API key Gemini trước.");
     const usual: FreeModel[] = [...CHAIN[q.task]];
     const later = (m: FreeModel) => (q.avoid?.includes(m) ? 1 : 0);
     const chain: readonly FreeModel[] = !q.model
@@ -275,47 +293,61 @@ export function freeGemini(apiKey: string, tools: Tools = BROWSER) {
         ? [q.model]
         : [q.model, ...CHAIN[q.task].filter((m) => m !== q.model)];
     const unusable = new Set<FreeModel>();
-    const refused = new Map<FreeModel, number>();
+    // a good model on a spare key goes before a weaker one on the main key
+    const seats = chain.flatMap((model) => keys.map((key) => ({ model, key })));
+    type Seat = (typeof seats)[number];
+    const gone = new Set<Seat>();
+    const refused = new Map<Seat, number>();
+    const stateOf = (s: Seat) => spent(s.key, s.model);
     let lost = 0;
     let last = "";
     for (let round = 0; round < MAX_ROUNDS; round++) {
-      const alive = chain.filter((m) => !unusable.has(m) && !spent(m).out);
+      const open = seats.filter((s) => !unusable.has(s.model) && !gone.has(s) && !bad.has(s.key));
+      const alive = open.filter((s) => !stateOf(s).out);
       if (!alive.length) {
-        if (chain.some((m) => spent(m).out)) throw new QuotaError(quotaReset(tools.now()));
-        throw new Error(last || "Các model Gemini đều chưa dùng được với khóa này.");
+        if (open.length) throw new QuotaError(quotaReset(tools.now()));
+        throw new Error(
+          (keys.length === bad.size && bad.get(main)) ||
+            last ||
+            "Các model Gemini đều chưa dùng được với khóa này.",
+        );
       }
       const now = tools.now();
-      const model = alive.find((m) => spent(m).coolUntil <= now);
+      const seat = alive.find((s) => stateOf(s).coolUntil <= now);
       // for writing, a short wait for Flash is better than a question from Flash-Lite
       const worth =
-        q.task === "write" && model && model !== q.model && !FREE[model].strong
+        q.task === "write" && seat && seat.model !== q.model && !FREE[seat.model].strong
           ? alive.filter(
-              (m) =>
-                FREE[m].strong &&
-                (refused.get(m) ?? 0) < 3 &&
-                spent(m).coolUntil - now <= COOL_MS + 5000,
+              (s) =>
+                FREE[s.model].strong &&
+                (refused.get(s) ?? 0) < 3 &&
+                stateOf(s).coolUntil - now <= COOL_MS + 5000,
             )
           : [];
-      if (!model || worth.length) {
-        const soonest = Math.min(...(worth.length ? worth : alive).map((m) => spent(m).coolUntil));
+      if (!seat || worth.length) {
+        const soonest = Math.min(
+          ...(worth.length ? worth : alive).map((s) => stateOf(s).coolUntil),
+        );
         await pause(soonest - now, q, "Gemini đang quá tải, chờ rồi thử lại");
         continue;
       }
+      const { model, key } = seat;
+      const nth = keys.indexOf(key);
       const gap = Math.ceil(60_000 / FREE[model].perMinute) + 500;
-      await pause(spent(model).lastAt + gap - tools.now(), q, "Chờ đến lượt gửi tiếp");
+      await pause(stateOf(seat).lastAt + gap - tools.now(), q, "Chờ đến lượt gửi tiếp");
       if (q.stopped?.()) throw new StoppedError();
-      change(model, (u) => ({ ...u, used: u.used + 1, lastAt: tools.now() }));
-      q.onStatus?.(`Gemini ${FREE[model].name} đang làm…`);
+      change(key, model, (u) => ({ ...u, used: u.used + 1, lastAt: tools.now() }));
+      q.onStatus?.(`Gemini ${FREE[model].name}${nth ? ` (khóa dự phòng ${nth})` : ""} đang làm…`);
       let response: Response;
       let payload: unknown;
       try {
-        response = await send(model, q);
+        response = await send(key, model, q);
         payload = await response.json().catch(() => null);
       } catch (e) {
         if ((e as Error | null)?.name === "AbortError") {
           last = "Gemini trả lời quá lâu, hãy thử lại sau ít phút.";
           unusable.add(model);
-          change(model, (u) => ({ ...u, coolUntil: tools.now() + SLOW_MS }));
+          change(key, model, (u) => ({ ...u, coolUntil: tools.now() + SLOW_MS }));
           continue;
         }
         // no answer: the network
@@ -335,17 +367,25 @@ export function freeGemini(apiKey: string, tools: Tools = BROWSER) {
       const refusal = readRefusal(response.status, payload);
       if (isLocationBlocked(payload))
         throw new PlaceError(geminiErrorMessage(response.status, payload));
-      if (refusal.kind === "fatal") throw new Error(refusal.message);
+      if (refusal.kind === "fatal") {
+        // about the key, not the question: a spare one may do
+        const { reason } = geminiErrorReason(payload);
+        if (response.status !== 401 && response.status !== 403 && !/^API_KEY/.test(reason))
+          throw new Error(refusal.message);
+        bad.set(key, refusal.message);
+        continue;
+      }
       last = geminiErrorMessage(response.status, payload);
-      if (refusal.kind === "day") change(model, (u) => ({ ...u, out: true, limit: refusal.limit }));
-      else if (refusal.kind === "gone") unusable.add(model);
+      if (refusal.kind === "day")
+        change(key, model, (u) => ({ ...u, out: true, limit: refusal.limit }));
+      else if (refusal.kind === "gone") gone.add(seat);
       else {
         const wait =
           refusal.kind === "minute" && refusal.waitMs !== null
             ? Math.min(refusal.waitMs + 1000, 90_000)
             : COOL_MS;
-        refused.set(model, (refused.get(model) ?? 0) + 1);
-        change(model, (u) => ({ ...u, coolUntil: tools.now() + wait }));
+        refused.set(seat, (refused.get(seat) ?? 0) + 1);
+        change(key, model, (u) => ({ ...u, coolUntil: tools.now() + wait }));
       }
     }
     throw new Error(last || "Gemini chưa trả lời được, hãy thử lại sau ít phút.");
@@ -353,14 +393,15 @@ export function freeGemini(apiKey: string, tools: Tools = BROWSER) {
 
   /** What was sent today from this browser; Google's own count may be higher. */
   function usage() {
+    const have = keys.length ? keys : [""];
     return FREE_MODELS.map((m) => {
-      const u = spent(m);
+      const all = have.map((k) => spent(k, m));
       return {
         model: m,
         name: FREE[m].name,
-        used: u.used,
-        limit: u.limit ?? FREE[m].perDay,
-        out: u.out,
+        used: all.reduce((n, u) => n + u.used, 0),
+        limit: all.reduce((n, u) => n + (u.limit ?? FREE[m].perDay), 0),
+        out: all.every((u) => u.out),
       };
     });
   }

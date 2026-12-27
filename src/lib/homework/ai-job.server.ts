@@ -68,14 +68,14 @@ const owners = async () => {
 
 export async function setAuto(
   owner: string,
-  input: { on: boolean; apiKey: string; keep: boolean },
+  input: { on: boolean; apiKey: string; spare: string[]; keep: boolean },
 ): Promise<void> {
   const had = await readSettings(owner);
   // "keep": not by itself, but the key stays for "Chấm trên web ngay"
   const secret =
     input.on || input.keep
       ? input.apiKey
-        ? await encryptSecret(input.apiKey, passwordKey())
+        ? await encryptSecret(JSON.stringify([input.apiKey, ...input.spare]), passwordKey())
         : had.secret
       : null;
   if ((input.on || input.keep) && !secret) throw new Error("Hãy nhập API key Gemini trước");
@@ -158,6 +158,8 @@ const picture = (b: Uint8Array | null): string | null =>
   b && ((b[0] === 0xff && b[1] === 0xd8) || b[0] === 0x89 || (b[0] === 0x52 && b[8] === 0x57))
     ? Buffer.from(b).toString("base64")
     : null;
+
+const opened = (secret: string) => decryptSecret(secret, passwordKey()).catch(() => null);
 
 /** One call of the clock. */
 export async function tick(now = () => Date.now()): Promise<string> {
@@ -270,14 +272,15 @@ async function workOn(
     write: (t) => void (counted = t),
   };
   try {
-    const key = await decryptSecret(secret, passwordKey());
+    const kept = z.array(z.string()).safeParse(JSON.parse((await opened(secret)) ?? "null"));
+    const [key, ...spare] = kept.success ? kept.data : [];
     if (!key) throw new Error("Khóa Gemini đã lưu không đọc được nữa, hãy nhập lại khóa.");
     const more = await compareSome(owner, hw.id, d, r, bytesOf, save);
     const urls = new Map(d.photos.map((p) => [p.id, p.url]));
     await runHomeworkAi(
       { ...d, record: withSay(d, r, d.say!) },
       {
-        ask: freeGemini(key, tools).ask,
+        ask: freeGemini(key, { ...tools, spare: () => spare }).ask,
         photo: async (id) => {
           const data = picture(await bytesOf(urls.get(id)!));
           return data ? { data } : null;
