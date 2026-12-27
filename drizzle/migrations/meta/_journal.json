@@ -169,6 +169,13 @@
       "when": 1796832310309,
       "tag": "0023_create_offline_tests",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1798361675818,
+      "tag": "0024_enable_cham_bai_cron_extensions",
+      "breakpoints": true
     }
   ]
 }
