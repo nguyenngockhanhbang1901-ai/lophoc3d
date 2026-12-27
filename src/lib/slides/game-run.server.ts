@@ -3,7 +3,7 @@
 // students by the team capability of the room they joined, plus (for individual activities) their
 // own player key, derived from the player's server-only secret like the classroom code join.
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { reconcileSteps, submitStep, type StepProgress } from "@/lib/goal-progress";
+import { submitStep, type StepProgress } from "@/lib/goal-progress";
 import { parseSlideContent } from "./model";
 import { gameIssues, slideGameSchema, type SlideGame } from "./game";
 import {
@@ -24,6 +24,16 @@ import {
   type PlayerRow,
   type PublicQuestion,
 } from "./game-run";
+import {
+  afterAnswer,
+  isOut,
+  reconcileGame,
+  sideLabels,
+  sideOf,
+  styleFeedback,
+  waitMs,
+  type StyleFeedback,
+} from "./game-styles";
 
 type Db = Pick<SupabaseClient, "from">;
 type RoomRow = {
@@ -239,6 +249,8 @@ export type TeacherPlayer = {
   id: string;
   label: string;
   teamNumber: number | null;
+  /** order the player joined in (individuals' side in Kéo co) */
+  joinIndex?: number;
   progress: StepProgress;
   photos: Record<number, string>;
 };
@@ -275,14 +287,21 @@ export async function teacherRun(
     .select("number")
     .eq("classroom_id", room.id)
     .order("number");
-  const players = ((rows ?? []) as FullPlayer[]).map((p) => {
+  const players = ((rows ?? []) as FullPlayer[]).map((p, joinIndex) => {
     const stored = readProgress(p, config.count);
-    const progress = run.started_at ? reconcileSteps(stored, run.started_at, now, config) : stored;
+    const progress = run.started_at ? reconcileGame(game, stored, run.started_at, now) : stored;
     const photos: Record<number, string> = {};
     progress.answers.forEach((a, i) => {
       if (a.startsWith("photo:")) photos[i] = a.slice(6);
     });
-    return { id: p.id, label: playerLabel(p), teamNumber: p.team_number, progress, photos };
+    return {
+      id: p.id,
+      label: playerLabel(p),
+      teamNumber: p.team_number,
+      joinIndex,
+      progress,
+      photos,
+    };
   });
   players.sort(
     (a, b) => (a.teamNumber ?? 99) - (b.teamNumber ?? 99) || a.label.localeCompare(b.label, "vi"),
@@ -412,6 +431,7 @@ export type StudentGameView =
         essayMode: SlideGame["essayMode"];
         showFigure: boolean;
         count: number;
+        style: SlideGame["style"] | null;
       };
       /** individual activity and this device has not joined yet */
       needsJoin: boolean;
@@ -419,6 +439,8 @@ export type StudentGameView =
       /** only the question the player has reached, without its key */
       question: { step: number; data: PublicQuestion } | null;
       review: RevealItem[] | null;
+      /** a ready game ("Trò chơi mẫu"): right/wrong at once, points, fainting, being out */
+      feedback: StyleFeedback | null;
       serverNow: number;
     };
 
@@ -442,10 +464,41 @@ export async function studentGame(
     progress = readProgress(row, config.count);
   }
   const step = progress && !progress.completedAt ? progress.step : null;
+  // a fainted player sees the next question only when it opens
+  const waiting = progress ? waitMs(progress, now) > 0 : false;
   const question =
-    phase === "running" && step !== null
+    phase === "running" && step !== null && !waiting
       ? { step, data: publicQuestion(game.questions[step]!) }
       : null;
+  let feedback: StyleFeedback | null = null;
+  if (row && progress && game.style) {
+    let side: { side: 0 | 1; label: string } | null = null;
+    if (game.style === "tug") {
+      const { data: teams } = await db
+        .from("classroom_teams")
+        .select("number")
+        .eq("classroom_id", room.id);
+      const labels = sideLabels(
+        game.grouping,
+        ((teams ?? []) as { number: number }[]).map((t) => t.number),
+      );
+      let joinIndex = 0;
+      if (game.grouping === "individual") {
+        const { data: all } = await db
+          .from("slide_game_players")
+          .select("id")
+          .eq("run_id", run.id)
+          .order("created_at");
+        joinIndex = Math.max(
+          0,
+          ((all ?? []) as { id: string }[]).findIndex((p) => p.id === row!.id),
+        );
+      }
+      const own = sideOf({ teamNumber: row.team_number, joinIndex });
+      side = { side: own, label: labels[own] };
+    }
+    feedback = styleFeedback(game, row.id, progress, side, now);
+  }
   const review =
     phase === "answers"
       ? game.questions.map((q, i) => ({
@@ -471,6 +524,7 @@ export async function studentGame(
       essayMode: game.essayMode,
       showFigure: game.showFigure,
       count: config.count,
+      style: game.style ?? null,
     },
     needsJoin: game.grouping === "individual" && !row,
     player: row
@@ -478,6 +532,7 @@ export async function studentGame(
       : null,
     question,
     review,
+    feedback,
     serverNow: now,
   };
 }
@@ -554,11 +609,18 @@ async function persist(
   let row = original;
   for (let attempt = 0; attempt < 4; attempt++) {
     const current = readProgress(row, config.count);
-    let next = reconcileSteps(current, startedAt, now, config);
+    let next = reconcileGame(game, current, startedAt, now);
     if (submission) {
+      if (isOut(game, next)) throw new Error("Em đã bị loại khỏi trò chơi");
       if (next.completedAt) throw new Error("Bài đã nộp · Không thể sửa");
       if (next.step !== submission.step) throw new Error("Câu hỏi đã kết thúc");
-      next = submitStep(next, submission.step, submission.answer, now, config);
+      if (waitMs(next, now) > 0) throw new Error("Đang xỉu, chờ vài giây rồi trả lời tiếp");
+      next = afterAnswer(
+        game,
+        submitStep(next, submission.step, submission.answer, now, config),
+        submission.step,
+        now,
+      );
     }
     if (JSON.stringify(current) === JSON.stringify(next)) return row;
     const { data, error } = await db

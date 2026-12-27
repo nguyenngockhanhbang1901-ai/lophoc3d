@@ -9,6 +9,7 @@ import { defaultClassroomTitle } from '@/lib/classroom-title';
 import { listRoomGames } from '@/lib/slides/game-run.functions';
 import type { SlideGame } from '@/lib/slides/game';
 import { parseSlideContent } from '@/lib/slides/model';
+import { loadSlideLesson } from '@/lib/slides/storage';
 import { SlideArrows } from './SlideArrows';
 import { stepKeyAction } from '@/lib/step-keys';
 import { lazyPart, whenIdle } from '@/lib/lazy-part';
@@ -126,6 +127,14 @@ function ClassroomContent() {
   useEffect(() => { window.scrollTo({ top: 0, behavior: 'instant' }); }, [entered]);
   // Sidebar links "Bài giảng" / "Lớp học" from the other teacher pages open the lesson workspace directly.
   useEffect(() => { if (user && enterParam) { setEnterParam(''); setRole('teacher'); setEntered(true); } }, [user, enterParam]);
+  // "Chơi ngay" on the Trò chơi mẫu page (/?bai=slides:…) opens that game lesson, ready for Mở lớp.
+  const [openParam, setOpenParam] = useState(() => (typeof window === 'undefined' ? '' : new URLSearchParams(window.location.search).get('bai') ?? ''));
+  useEffect(() => {
+    if (!user || !openParam) return;
+    const key = openParam; setOpenParam('');
+    const p = new URLSearchParams(window.location.search); p.delete('bai'); const rest = p.toString(); window.history.replaceState(null, '', `${window.location.pathname}${rest ? `?${rest}` : ''}`);
+    void loadSlideLesson(supabase, user.id, key).then(row => { if (!row) return; setLessonKey(row.lesson_key); setLessonTitle(row.title); setLessonContent(row.content); setActivity(1); setSlideStep(0); setRoom(null); setCubeAccess(null); setAccess(null); setStudent(null); setLecture(null); setInvitations([]); setRole('teacher'); setEntered(true); }).catch(() => undefined);
+  }, [user, openParam]);
   useEffect(() => { const p = new URLSearchParams(window.location.search); if (p.get('code')) { setCode(p.get('code') ?? ''); setKey(p.get('key') ?? ''); setNumber(Number(p.get('team') ?? '1')); } }, []);
   const refreshTeacher = useCallback(async () => {
     if (!user) return;

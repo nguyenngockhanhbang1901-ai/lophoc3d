@@ -2,7 +2,7 @@
 // answered, and the questions (imported from Word, reviewed, edited). Saving writes the slide's
 // `game`; turning it off removes it. Running it in class is a later step.
 import { useState } from "react";
-import { ArrowDown, ArrowUp, ClipboardList, FileUp, Pencil, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, ClipboardList, FileUp, Pencil, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -32,6 +32,15 @@ import {
   type SlideGame,
 } from "@/lib/slides/game";
 import { moveItem } from "@/lib/slides/model";
+import { emptyBody } from "@/lib/exam/questions";
+import {
+  GAME_STYLES,
+  MAX_KEYWORD,
+  STYLE_NAME,
+  newStyledGame,
+  type GameStyle,
+} from "@/lib/slides/game";
+import { STYLE_RULE, isAnimated } from "@/lib/slides/game-styles";
 import { randomId } from "@/lib/slides/types";
 
 type Choice<T extends string> = { value: T; label: string; hint?: string };
@@ -75,6 +84,7 @@ export function GameDialog({
   initial,
   onSave,
   onClose,
+  standalone = false,
 }: {
   userId: string;
   slideTitle: string;
@@ -82,11 +92,14 @@ export function GameDialog({
   /** null = turn the activity off for this slide */
   onSave: (game: SlideGame | null) => void;
   onClose: () => void;
+  /** "Trò chơi mẫu" page: the game is the whole thing, so it is always on */
+  standalone?: boolean;
 }) {
-  const [on, setOn] = useState(!!initial);
+  const [on, setOn] = useState(!!initial || standalone);
   const [game, setGame] = useState<SlideGame>(initial ?? newGame());
   const [importing, setImporting] = useState(false);
   const [editing, setEditing] = useState<GameQuestion | null>(null);
+  const [adding, setAdding] = useState(false);
   const [essayEdit, setEssayEdit] = useState<GameQuestion | null>(null);
   const issues = gameIssues(game);
   const set = (patch: Partial<SlideGame>) => setGame((g) => ({ ...g, ...patch }));
@@ -99,17 +112,21 @@ export function GameDialog({
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-h-[94vh] max-w-4xl overflow-y-auto">
         <DialogTitle className="flex items-center gap-2">
-          <ClipboardList className="h-5 w-5 text-primary" /> Chế độ bài tập · {slideTitle}
+          <ClipboardList className="h-5 w-5 text-primary" />{" "}
+          {standalone ? `Trò chơi · ${slideTitle}` : `Chế độ bài tập · ${slideTitle}`}
         </DialogTitle>
         <DialogDescription>
-          Khi dạy tới slide này sẽ có nút Giao bài: học sinh làm trên máy của mình, giáo viên theo
-          dõi trên màn hình chiếu.
+          {standalone
+            ? "Nhập câu hỏi rồi lưu. Khi chơi: bấm F1 để bắt đầu, học sinh trả lời trên máy của mình, màn hình chiếu hiện bảng trò chơi; F2 hiện đáp án."
+            : "Khi dạy tới slide này sẽ có nút Giao bài: học sinh làm trên máy của mình, giáo viên theo dõi trên màn hình chiếu."}
         </DialogDescription>
 
-        <label className="flex items-center justify-between gap-3 rounded-lg border px-3 py-2">
-          <span className="font-medium">Bật chế độ bài tập cho slide này</span>
-          <Switch checked={on} onCheckedChange={setOn} aria-label="Bật chế độ bài tập" />
-        </label>
+        {standalone ? null : (
+          <label className="flex items-center justify-between gap-3 rounded-lg border px-3 py-2">
+            <span className="font-medium">Bật chế độ bài tập cho slide này</span>
+            <Switch checked={on} onCheckedChange={setOn} aria-label="Bật chế độ bài tập" />
+          </label>
+        )}
 
         {on ? (
           <div className="grid gap-4">
@@ -148,6 +165,64 @@ export function GameDialog({
                 }))}
                 onChange={(k) => setGame((g) => changeGameKind(g, k))}
               />
+              <div className="grid gap-1 md:col-span-2">
+                <Label htmlFor="game-style">Trò chơi mẫu</Label>
+                <select
+                  id="game-style"
+                  className="h-9 rounded-md border bg-background px-2 text-sm"
+                  value={game.style ?? ""}
+                  onChange={(e) => {
+                    const style = (e.target.value || undefined) as GameStyle | undefined;
+                    setGame((g) => {
+                      if (!style) {
+                        const { style: _s, keyword: _k, ...plain } = g;
+                        return plain;
+                      }
+                      const raced = changeGameKind(g, "race");
+                      return {
+                        ...raced,
+                        style,
+                        ...(style === "keyword"
+                          ? { keyword: g.keyword ?? newStyledGame(style).keyword ?? "" }
+                          : {}),
+                      };
+                    });
+                  }}
+                >
+                  <option value="">Không dùng (kiểu thường)</option>
+                  <optgroup label="Trò chơi chọn đáp án">
+                    {GAME_STYLES.filter((x) => !isAnimated(x)).map((x) => (
+                      <option key={x} value={x}>
+                        {STYLE_NAME[x]}
+                      </option>
+                    ))}
+                  </optgroup>
+                  <optgroup label="Trò chơi hoạt hình">
+                    {GAME_STYLES.filter((x) => isAnimated(x)).map((x) => (
+                      <option key={x} value={x}>
+                        {STYLE_NAME[x]}
+                      </option>
+                    ))}
+                  </optgroup>
+                </select>
+                <p className="text-xs text-muted-foreground">
+                  {game.style
+                    ? `${STYLE_RULE[game.style]} Học sinh biết đúng/sai ngay sau mỗi câu.${isAnimated(game.style) ? " Thi cá nhân: sai thì xỉu 5 giây." : ""}`
+                    : "Chọn một trò chơi có sẵn để màn hình chiếu hiện bảng trò chơi (chỉ dùng câu trắc nghiệm A–D)."}
+                </p>
+              </div>
+              {game.style === "keyword" ? (
+                <div className="grid gap-1 md:col-span-2">
+                  <Label htmlFor="game-keyword">Từ khóa bí mật</Label>
+                  <Input
+                    id="game-keyword"
+                    maxLength={MAX_KEYWORD}
+                    placeholder="Ví dụ: SONG SONG"
+                    value={game.keyword ?? ""}
+                    onChange={(e) => set({ keyword: e.target.value })}
+                  />
+                </div>
+              ) : null}
               <Segmented
                 label="Hình thức"
                 value={game.grouping}
@@ -237,10 +312,14 @@ export function GameDialog({
                 <h3 className="font-semibold">Câu hỏi ({game.questions.length})</h3>
                 <Button
                   size="sm"
+                  variant="outline"
                   className="ml-auto"
                   disabled={room <= 0}
-                  onClick={() => setImporting(true)}
+                  onClick={() => setAdding(true)}
                 >
+                  <Plus /> Thêm câu
+                </Button>
+                <Button size="sm" disabled={room <= 0} onClick={() => setImporting(true)}>
                   <FileUp /> Tải đề Word
                 </Button>
               </div>
@@ -248,7 +327,11 @@ export function GameDialog({
                 <p className="rounded-lg bg-muted/50 p-4 text-sm text-muted-foreground">
                   Chưa có câu hỏi. Bấm “Tải đề Word”: mỗi câu bắt đầu bằng “Câu 1.”, đáp án gạch
                   chân hoặc tô đỏ.
-                  {game.kind === "race" ? " AI NHANH HƠN chỉ dùng câu trắc nghiệm A–D." : ""}
+                  {game.kind === "race"
+                    ? game.style
+                      ? " Trò chơi mẫu chỉ dùng câu trắc nghiệm A–D."
+                      : " AI NHANH HƠN chỉ dùng câu trắc nghiệm A–D."
+                    : ""}
                 </p>
               ) : (
                 <ol className="grid gap-2">
@@ -396,6 +479,24 @@ export function GameDialog({
                 setImporting(false);
               }}
             />
+          </DialogContent>
+        </Dialog>
+
+        <Dialog open={adding} onOpenChange={(o) => !o && setAdding(false)}>
+          <DialogContent className="max-h-[94vh] max-w-5xl overflow-y-auto">
+            <DialogTitle>Thêm câu hỏi</DialogTitle>
+            {adding ? (
+              <QuestionEditor
+                userId={userId}
+                initial={{ level: "nb", topic: "", body: emptyBody("mcq") }}
+                busy={false}
+                onCancel={() => setAdding(false)}
+                onSave={(e) => {
+                  setQuestions((qs) => [...qs, fromExamBody(randomId(), e.body, false)]);
+                  setAdding(false);
+                }}
+              />
+            ) : null}
           </DialogContent>
         </Dialog>
 

@@ -33,6 +33,7 @@ import { Route as SuaBaiRouteImport } from './routes/sua-bai'
 import { Route as ThietBiRouteImport } from './routes/thiet-bi'
 import { Route as ThongKeRouteImport } from './routes/thong-ke'
 import { Route as TrinhChieuRouteImport } from './routes/trinh-chieu'
+import { Route as TroChoiRouteImport } from './routes/tro-choi'
 import { Route as TronDeRouteImport } from './routes/tron-de'
 import { Route as XemBaiRouteImport } from './routes/xem-bai'
 import { Route as XemSuaBaiRouteImport } from './routes/xem-sua-bai'
@@ -171,6 +172,11 @@ const TrinhChieuRoute = TrinhChieuRouteImport.update({
   path: '/trinh-chieu',
   getParentRoute: () => rootRouteImport,
 } as any)
+const TroChoiRoute = TroChoiRouteImport.update({
+  id: '/tro-choi',
+  path: '/tro-choi',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const TronDeRoute = TronDeRouteImport.update({
   id: '/tron-de',
   path: '/tron-de',
@@ -282,6 +288,7 @@ export interface FileRoutesByFullPath {
   '/thiet-bi': typeof ThietBiRoute
   '/thong-ke': typeof ThongKeRoute
   '/trinh-chieu': typeof TrinhChieuRoute
+  '/tro-choi': typeof TroChoiRoute
   '/tron-de': typeof TronDeRoute
   '/xem-bai': typeof XemBaiRoute
   '/xem-sua-bai': typeof XemSuaBaiRoute
@@ -325,6 +332,7 @@ export interface FileRoutesByTo {
   '/thiet-bi': typeof ThietBiRoute
   '/thong-ke': typeof ThongKeRoute
   '/trinh-chieu': typeof TrinhChieuRoute
+  '/tro-choi': typeof TroChoiRoute
   '/tron-de': typeof TronDeRoute
   '/xem-bai': typeof XemBaiRoute
   '/xem-sua-bai': typeof XemSuaBaiRoute
@@ -369,6 +377,7 @@ export interface FileRoutesById {
   '/thiet-bi': typeof ThietBiRoute
   '/thong-ke': typeof ThongKeRoute
   '/trinh-chieu': typeof TrinhChieuRoute
+  '/tro-choi': typeof TroChoiRoute
   '/tron-de': typeof TronDeRoute
   '/xem-bai': typeof XemBaiRoute
   '/xem-sua-bai': typeof XemSuaBaiRoute
@@ -414,6 +423,7 @@ export interface FileRouteTypes {
     | '/thiet-bi'
     | '/thong-ke'
     | '/trinh-chieu'
+    | '/tro-choi'
     | '/tron-de'
     | '/xem-bai'
     | '/xem-sua-bai'
@@ -457,6 +467,7 @@ export interface FileRouteTypes {
     | '/thiet-bi'
     | '/thong-ke'
     | '/trinh-chieu'
+    | '/tro-choi'
     | '/tron-de'
     | '/xem-bai'
     | '/xem-sua-bai'
@@ -500,6 +511,7 @@ export interface FileRouteTypes {
     | '/thiet-bi'
     | '/thong-ke'
     | '/trinh-chieu'
+    | '/tro-choi'
     | '/tron-de'
     | '/xem-bai'
     | '/xem-sua-bai'
@@ -544,6 +556,7 @@ export interface RootRouteChildren {
   ThietBiRoute: typeof ThietBiRoute
   ThongKeRoute: typeof ThongKeRoute
   TrinhChieuRoute: typeof TrinhChieuRoute
+  TroChoiRoute: typeof TroChoiRoute
   TronDeRoute: typeof TronDeRoute
   XemBaiRoute: typeof XemBaiRoute
   XemSuaBaiRoute: typeof XemSuaBaiRoute
@@ -733,6 +746,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TrinhChieuRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/tro-choi': {
+      id: '/tro-choi'
+      path: '/tro-choi'
+      fullPath: '/tro-choi'
+      preLoaderRoute: typeof TroChoiRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/tron-de': {
       id: '/tron-de'
       path: '/tron-de'
@@ -880,6 +900,7 @@ const rootRouteChildren: RootRouteChildren = {
   ThietBiRoute: ThietBiRoute,
   ThongKeRoute: ThongKeRoute,
   TrinhChieuRoute: TrinhChieuRoute,
+  TroChoiRoute: TroChoiRoute,
   TronDeRoute: TronDeRoute,
   XemBaiRoute: XemBaiRoute,
   XemSuaBaiRoute: XemSuaBaiRoute,

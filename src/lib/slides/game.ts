@@ -33,6 +33,38 @@ export type Entry = "code_name" | "exam_account";
 export type EssayMode = "text" | "photo";
 
 export const MAX_GAME_QUESTIONS = 40;
+
+/**
+ * "Trò chơi mẫu": a ready game look and scoring on top of a race (four-choice questions, own clock
+ * per player). Five answer-choice games score differently; five animated games move each player one
+ * stretch per right answer. The rules live in game-styles.ts; the slide only stores the id.
+ */
+export const GAME_STYLES = [
+  "arena",
+  "survival",
+  "wheel",
+  "keyword",
+  "streak",
+  "relay",
+  "boat",
+  "climb",
+  "tug",
+  "rocket",
+] as const;
+export type GameStyle = (typeof GAME_STYLES)[number];
+export const MAX_KEYWORD = 30;
+export const STYLE_NAME: Record<GameStyle, string> = {
+  arena: "Đấu trường tri thức",
+  survival: "Ai trụ lại cuối cùng",
+  wheel: "Vòng quay điểm thưởng",
+  keyword: "Ô chữ bí mật",
+  streak: "Chuỗi chiến thắng",
+  relay: "Chạy tiếp sức",
+  boat: "Đua thuyền",
+  climb: "Leo núi",
+  tug: "Kéo co",
+  rocket: "Phóng tên lửa",
+};
 export const DEFAULT_SECONDS: Record<GameKind, number> = { answer: 90, race: 30 };
 
 const essaySchema = z.object({
@@ -73,6 +105,10 @@ export const slideGameSchema = z.object({
   /** show the slide's own picture / 3D model next to every question */
   showFigure: z.boolean().default(true),
   questions: z.array(gameQuestionSchema).max(MAX_GAME_QUESTIONS),
+  /** a "Trò chơi mẫu" look and scoring (only for kind "race"); absent = the plain race / answer game */
+  style: z.enum(GAME_STYLES).optional(),
+  /** "Ô chữ bí mật": the word opened letter by letter */
+  keyword: z.string().max(MAX_KEYWORD).optional(),
 });
 export type SlideGame = z.infer<typeof slideGameSchema>;
 
@@ -104,7 +140,24 @@ export function changeGameKind(game: SlideGame, kind: GameKind): SlideGame {
       : game.seconds === DEFAULT_SECONDS[game.kind]
         ? DEFAULT_SECONDS[kind]
         : game.seconds;
+  if (kind === "answer") {
+    // a ready game is always a race
+    const { style: _style, keyword: _keyword, ...plain } = game;
+    return { ...plain, kind, seconds };
+  }
   return { ...game, kind, seconds };
+}
+
+/** A new game made from "Trò chơi mẫu": a race with the ready look, the time per question kept short. */
+export function newStyledGame(style: GameStyle, grouping: Grouping = "team"): SlideGame {
+  return {
+    ...newGame("race"),
+    grouping,
+    cover: "title",
+    showFigure: false,
+    style,
+    ...(style === "keyword" ? { keyword: "" } : {}),
+  };
 }
 
 /**
@@ -172,10 +225,19 @@ export function gameIssues(game: SlideGame): string[] {
   if (!game.questions.length) out.push("Chưa có câu hỏi nào");
   if (game.kind === "race" && game.seconds === null)
     out.push("AI NHANH HƠN cần thời gian cho mỗi câu");
+  if (game.style && game.kind !== "race") out.push("Trò chơi mẫu chỉ dùng câu trắc nghiệm A–D");
+  if (game.style === "keyword" && keywordLetterCount(game.keyword ?? "") < 2)
+    out.push("Ô chữ bí mật cần từ khóa có ít nhất 2 chữ cái");
   game.questions.forEach((q, i) => {
-    for (const g of gameQuestionGaps(q, game.kind)) out.push(`Câu ${i + 1}: ${g}`);
+    for (const g of gameQuestionGaps(q, game.kind))
+      out.push(`Câu ${i + 1}: ${game.style ? g.replace("AI NHANH HƠN", "Trò chơi này") : g}`);
   });
   return out;
+}
+
+/** Letters (and digits) of a keyword; spaces and marks between words are not cells to open. */
+export function keywordLetterCount(keyword: string): number {
+  return [...keyword].filter((c) => /[\p{L}\p{N}]/u.test(c)).length;
 }
 
 /** One line for the slide list and the canvas badge. */
@@ -187,12 +249,20 @@ export function gameSummary(game: SlideGame): string {
         ? "cá nhân (tài khoản thi)"
         : "cá nhân (mã lớp + họ tên)";
   const time = game.seconds === null ? "không giới hạn" : `${game.seconds} giây/câu`;
-  return `${GAME_KIND_LABEL[game.kind]} · ${who} · ${game.questions.length} câu · ${time}`;
+  const name = game.style ? STYLE_NAME[game.style] : GAME_KIND_LABEL[game.kind];
+  return `${name} · ${who} · ${game.questions.length} câu · ${time}`;
 }
 
 /** The title shown to the class: the game's own, else the activity's, else a plain default. */
-export function gameTitle(game: Pick<SlideGame, "title" | "kind">, activityTitle = ""): string {
-  return game.title.trim() || activityTitle.trim() || GAME_KIND_LABEL[game.kind];
+export function gameTitle(
+  game: Pick<SlideGame, "title" | "kind"> & { style?: GameStyle | undefined },
+  activityTitle = "",
+): string {
+  return (
+    game.title.trim() ||
+    activityTitle.trim() ||
+    (game.style ? STYLE_NAME[game.style] : GAME_KIND_LABEL[game.kind])
+  );
 }
 
 /**

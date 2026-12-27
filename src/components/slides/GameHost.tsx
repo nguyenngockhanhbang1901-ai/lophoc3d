@@ -42,6 +42,7 @@ import type { TeacherRunView } from "@/lib/slides/game-run.server";
 import type { Slide } from "@/lib/slides/types";
 import { remainingMs } from "@/lib/timer";
 import { Countdown, GameCover, SlideFigure, usePolling, useServerClock } from "./GameParts";
+import { GameStage } from "./GameStage";
 
 // Opening one slide and hiding the previous must reach the server in order.
 let queue: Promise<unknown> = Promise.resolve();
@@ -226,7 +227,7 @@ function RunBoard({ view, slide, title }: { view: TeacherRunView; slide: Slide; 
       ? remainingMs(lead.progress.timings[current]?.started_at ?? null, now, config.limitMs)
       : null;
   const ranking =
-    game.kind === "race"
+    game.kind === "race" && !game.style
       ? gameRanking(
           game,
           players.map((p) => ({ id: p.id, label: p.label, progress: p.progress })),
@@ -240,6 +241,7 @@ function RunBoard({ view, slide, title }: { view: TeacherRunView; slide: Slide; 
   if (!q) return null;
   return (
     <div className="grid gap-3">
+      {game.style ? <GameStage view={view} now={now} /> : null}
       <div className="flex flex-wrap items-center gap-1" role="tablist" aria-label="Câu hỏi">
         {game.questions.map((_, i) => (
           <button
@@ -284,7 +286,7 @@ function RunBoard({ view, slide, title }: { view: TeacherRunView; slide: Slide; 
           )}
         </div>
       </div>
-      {game.kind === "race" ? (
+      {game.kind === "race" && !game.style ? (
         <ol className="grid gap-1" aria-label="Bảng xếp hạng">
           {ranking.map((r, i) => (
             <li

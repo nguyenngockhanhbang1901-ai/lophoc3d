@@ -30,6 +30,7 @@ import {
   MessagesSquare,
   MonitorPlay,
   Network,
+  Gamepad2,
   NotebookPen,
   PenLine,
   PenTool,
@@ -64,6 +65,7 @@ export type TeacherNavKey =
   | "classes"
   | "compose"
   | "mindmaps"
+  | "games"
   | "exams"
   | "bank"
   | "matrix"
@@ -106,6 +108,7 @@ const GROUPS: { title?: string; items: Item[] }[] = [
       { key: "compose", label: "Soạn bài giảng", icon: PenLine, href: "/soan-bai" },
       { key: "board", label: "Bảng viết & sửa bài", icon: Presentation, href: "/sua-bai" },
       { key: "mindmaps", label: "Sơ đồ tư duy", icon: Network, href: "/so-do-tu-duy" },
+      { key: "games", label: "Trò chơi mẫu", icon: Gamepad2, href: "/tro-choi" },
     ],
   },
   {

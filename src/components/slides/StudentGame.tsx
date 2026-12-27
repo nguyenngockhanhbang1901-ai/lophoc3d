@@ -12,7 +12,7 @@ import { OPTION_LETTERS, STATEMENT_LETTERS } from "@/lib/exam/questions";
 import { studentLogin } from "@/lib/exam/student.functions";
 import { readStudentToken, writeStudentToken } from "@/lib/exam/student-token";
 import { getDeviceId } from "@/lib/exam/device-id";
-import { GAME_KIND_LABEL } from "@/lib/slides/game";
+import { GAME_KIND_LABEL, STYLE_NAME } from "@/lib/slides/game";
 import { UNTIMED_MS, TF_FALSE, TF_TRUE, type PublicQuestion } from "@/lib/slides/game-run";
 import {
   answerStudentGame,
@@ -23,6 +23,7 @@ import type { PlayerAccess, StudentGameView, TeamAccess } from "@/lib/slides/gam
 import { allSlides, parseSlideContent } from "@/lib/slides/model";
 import { remainingMs } from "@/lib/timer";
 import { imageFileToDataUrl } from "./media-files";
+import { StyleFeedbackPanel } from "./StyleFeedback";
 import {
   Countdown,
   GameCover,
@@ -128,7 +129,7 @@ function GameScreen({
 }) {
   const answer = useServerFn(answerStudentGame);
   const run = view.run;
-  const title = run.title.trim() || GAME_KIND_LABEL[run.kind];
+  const title = run.title.trim() || (run.style ? STYLE_NAME[run.style] : GAME_KIND_LABEL[run.kind]);
   const now = useServerClock(view.serverNow);
   const who = view.player ? (
     <p className="text-sm text-muted-foreground">
@@ -201,6 +202,22 @@ function GameScreen({
 
   // running
   const progress = view.player?.progress;
+  const feedback = view.feedback ? (
+    <StyleFeedbackPanel feedback={view.feedback} count={run.count} onWaitOver={onChanged} />
+  ) : null;
+  if (feedback && (!view.question || !progress))
+    return (
+      <div className="grid gap-3">
+        <h2 className="text-lg font-bold">{title}</h2>
+        {who}
+        {feedback}
+        {view.feedback && !view.feedback.out && view.feedback.waitMs <= 0 ? (
+          <p className="text-sm text-muted-foreground" role="status">
+            Đã làm xong. Chờ giáo viên hiện đáp án.
+          </p>
+        ) : null}
+      </div>
+    );
   if (!view.question || !progress)
     return (
       <GameCover
@@ -228,6 +245,7 @@ function GameScreen({
           {run.seconds !== null ? <Countdown ms={left} /> : null}
         </header>
         {who}
+        {feedback}
         <PublicQuestionView q={view.question.data} number={step + 1} />
         <AnswerBox
           key={`${run.id}-${step}`}

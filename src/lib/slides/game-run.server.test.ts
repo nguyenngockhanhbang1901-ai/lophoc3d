@@ -279,3 +279,80 @@ describe("slide game run", () => {
     );
   });
 });
+
+describe("ready games on the server", () => {
+  const mcqs: SlideGame["questions"] = [0, 1, 2].map((c, i) => ({
+    id: `m${i}`,
+    stem: `Câu ${i + 1}`,
+    media: null,
+    explanation: "",
+    data: { kind: "mcq", options: ["a", "b", "c", "d"], correct: c },
+  }));
+
+  it("faints an individual after a wrong answer and hides the next question until it opens", async () => {
+    const game: SlideGame = {
+      ...newGame("race"),
+      grouping: "individual",
+      seconds: 30,
+      style: "relay",
+      questions: mcqs,
+    };
+    const { client } = setup(game);
+    const run = await openRun(client, OWNER, "room-1", "s-game", T0);
+    await startRun(client, OWNER, run.id, T0);
+    const me = await joinGame(client, team(1), { name: "Lan" }, verify, T0 + 100);
+    await answerGame(
+      client,
+      team(1),
+      me,
+      { runId: run.id, step: 0, answer: "B" },
+      verify,
+      T0 + 2000,
+    );
+    const fainted = await studentGame(client, team(1), me, verify, T0 + 3000);
+    expect(fainted.run && fainted.question).toBeNull();
+    expect(fainted.run && fainted.feedback).toMatchObject({ verdicts: [false], waitMs: 4000 });
+    await expect(
+      answerGame(client, team(1), me, { runId: run.id, step: 1, answer: "B" }, verify, T0 + 4000),
+    ).rejects.toThrow("Đang xỉu");
+    const back = await studentGame(client, team(1), me, verify, T0 + 7100);
+    expect(back.run && back.question?.step).toBe(1);
+    await answerGame(
+      client,
+      team(1),
+      me,
+      { runId: run.id, step: 1, answer: "B" },
+      verify,
+      T0 + 8000,
+    );
+    const view = await teacherRun(client, OWNER, run.id, T0 + 8000);
+    expect(view.players[0]?.progress.step).toBe(2);
+  });
+
+  it("ends a survival player's game at the first miss", async () => {
+    const game: SlideGame = {
+      ...newGame("race"),
+      grouping: "team",
+      seconds: 30,
+      style: "survival",
+      questions: mcqs,
+    };
+    const { client } = setup(game);
+    const run = await openRun(client, OWNER, "room-1", "s-game", T0);
+    await startRun(client, OWNER, run.id, T0);
+    await answerGame(
+      client,
+      team(1),
+      null,
+      { runId: run.id, step: 0, answer: "D" },
+      verify,
+      T0 + 1000,
+    );
+    const out = await studentGame(client, team(1), null, verify, T0 + 2000);
+    expect(out.run && out.feedback).toMatchObject({ out: true, verdicts: [false] });
+    expect(out.run && out.question).toBeNull();
+    await expect(
+      answerGame(client, team(1), null, { runId: run.id, step: 1, answer: "B" }, verify, T0 + 3000),
+    ).rejects.toThrow("bị loại");
+  });
+});
