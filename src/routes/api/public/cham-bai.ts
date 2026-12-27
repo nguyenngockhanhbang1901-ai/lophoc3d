@@ -6,10 +6,7 @@ import { createFileRoute } from "@tanstack/react-router";
 export const Route = createFileRoute("/api/public/cham-bai")({
   server: {
     handlers: {
-      POST: async ({ request }) => {
-        const { probe } = await import("@/lib/homework/probe.server");
-        const measured = await probe(request);
-        if (measured) return measured;
+      POST: async () => {
         const { tick } = await import("@/lib/homework/ai-job.server");
         const text = new TextEncoder();
         const body = new ReadableStream<Uint8Array>({
