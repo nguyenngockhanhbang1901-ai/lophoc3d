@@ -61,7 +61,7 @@ describe("ready game boards", () => {
       it(`draws ${style} (${grouping})`, () => {
         const game = { ...newStyledGame(style, grouping), questions, keyword: "SONG SONG" };
         render(<GameStage view={view(game)} now={T0 + 12_000} />);
-        expect(screen.getByTestId("game-stage").dataset.style).toBe(style);
+        expect(screen.getByTestId("game-stage").dataset["style"]).toBe(style);
         expect(screen.getByRole("heading", { name: STYLE_NAME[style] })).toBeTruthy();
         expect(screen.getAllByText(/1/).length).toBeGreaterThan(0);
         cleanup();
