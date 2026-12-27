@@ -104,6 +104,7 @@ const GROUPS: { title?: string; items: Item[] }[] = [
       { key: "lessons", label: "Bài giảng", icon: MonitorPlay, href: "/?vao=bai-giang" },
       { key: "classes", label: "Lớp học", icon: Users, href: "/?vao=lop-hoc" },
       { key: "compose", label: "Soạn bài giảng", icon: PenLine, href: "/soan-bai" },
+      { key: "board", label: "Bảng viết & sửa bài", icon: Presentation, href: "/sua-bai" },
       { key: "mindmaps", label: "Sơ đồ tư duy", icon: Network, href: "/so-do-tu-duy" },
     ],
   },
@@ -111,17 +112,13 @@ const GROUPS: { title?: string; items: Item[] }[] = [
     title: "Kiểm tra – Đánh giá",
     items: [
       { key: "exams", label: "Thi trực tuyến", icon: ClipboardCheck, href: "/giao-bai" },
+      { key: "homework", label: "Bài tập về nhà", icon: BookMarked, href: "/bai-tap-ve-nha" },
+      { key: "prep", label: "Luyện thi", icon: Dumbbell, href: "/luyen-thi" },
       { key: "bank", label: "Ngân hàng đề", icon: Database, href: "/ngan-hang-de" },
       { key: "matrix", label: "Ma trận đề", icon: Grid2x2, href: "/ma-tran-de" },
       { key: "word", label: "Tạo đề thi Word", icon: FileText, href: "/giao-bai#de-thi-word" },
-      { key: "board", label: "Bảng viết & sửa bài", icon: Presentation, href: "/sua-bai" },
-      { key: "homework", label: "Bài tập về nhà", icon: BookMarked, href: "/bai-tap-ve-nha" },
       { key: "maker", label: "Sinh đề bằng AI", icon: Sparkles, href: "/sinh-de" },
-      { key: "solve", label: "Giải bài bằng AI", icon: Lightbulb, href: "/giai-bai" },
-      { key: "prep", label: "Luyện thi", icon: Dumbbell, href: "/luyen-thi" },
       { key: "mix", label: "Trộn đề", icon: Shuffle, href: "/tron-de" },
-      { key: "pdf", label: "PDF sang Word", icon: FileOutput, href: "/pdf-sang-word" },
-      { key: "doctools", label: "Xử lý văn bản", icon: FileType2, href: "/xu-ly-van-ban" },
       { key: "marking", label: "Chấm bài viết tay", icon: PenTool, href: "/cham-viet-tay" },
       {
         key: "offline",
@@ -130,6 +127,7 @@ const GROUPS: { title?: string; items: Item[] }[] = [
         href: "/cham-diem-tra-bai",
       },
       { key: "gradebook", label: "Sổ điểm cá nhân", icon: NotebookPen, href: "/so-diem" },
+      { key: "stats", label: "Thống kê", icon: BarChart3, href: "/thong-ke" },
     ],
   },
   {
@@ -170,11 +168,18 @@ const GROUPS: { title?: string; items: Item[] }[] = [
     ],
   },
   {
+    title: "Tiện ích",
+    items: [
+      { key: "solve", label: "Giải bài bằng AI", icon: Lightbulb, href: "/giai-bai" },
+      { key: "pdf", label: "PDF sang Word", icon: FileOutput, href: "/pdf-sang-word" },
+      { key: "doctools", label: "Xử lý văn bản", icon: FileType2, href: "/xu-ly-van-ban" },
+    ],
+  },
+  {
     title: "Quản lý",
     items: [
       { key: "accounts", label: "Tài khoản học sinh", icon: BookOpenCheck, href: "/lop-thi" },
       { key: "devices", label: "Quản lý thiết bị", icon: Smartphone, href: "/thiet-bi" },
-      { key: "stats", label: "Thống kê", icon: BarChart3, href: "/thong-ke" },
     ],
   },
 ];
