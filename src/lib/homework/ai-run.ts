@@ -244,7 +244,7 @@ export async function runHomeworkAi(d: AiData, o: RunOptions): Promise<Record_> 
           onStatus: (t) => o.onStatus(`Chấm bài làm, ${done}/${open.length} câu. ${t}`),
           stopped: o.stopped,
         });
-        const got = readJudged(reply.text, sent, reply.model);
+        const got = readJudged(reply.text, sent, reply.model, turn > 0);
         const judged: Record_["judged"] = {};
         sent.forEach((t, i) => {
           if (got[i]) judged[t.studentId] = { ...judged[t.studentId], [t.questionId]: got[i]! };

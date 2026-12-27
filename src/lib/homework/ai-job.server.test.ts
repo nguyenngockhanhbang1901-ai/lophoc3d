@@ -39,7 +39,12 @@ const verdicts = (n: number) =>
           parts: [
             {
               text: JSON.stringify({
-                cau: Array.from({ length: n }, (_, i) => ({ so: i + 1, muc: "sai", doc: "x=1" })),
+                cau: Array.from({ length: n }, (_, i) => ({
+                  so: i + 1,
+                  muc: "sai",
+                  doc: "x=1",
+                  ly_do: "Sai dấu",
+                })),
               }),
             },
           ],

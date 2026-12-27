@@ -191,7 +191,11 @@ function Work({
   const [share, setShare] = useState(
     j?.verdict === "partly" ? Math.min(0.75, Math.max(0.25, Math.round(j.share * 4) / 4)) : 0.5,
   );
-  const decide = (verdict: Verdict) => onDecide({ verdict, share, note: note.trim() });
+  const decide = (verdict: Verdict) => {
+    // the AI's reason for "wrong" does not go with "right" or "send it again"
+    const stale = (verdict === "right" || verdict === "unclear") && verdict !== j?.verdict;
+    onDecide({ verdict, share, note: stale && note === (j?.note ?? "") ? "" : note.trim() });
+  };
   const mine = j && j.verdict !== "other" ? j.verdict : undefined;
   return (
     <>
@@ -235,6 +239,25 @@ function Work({
           )}
         </div>
       </details>
+      {j && j.verdict !== "right" && (
+        <section
+          aria-label="Lý do"
+          className={`grid gap-1 rounded-lg border p-3 text-sm ${TONE[j.verdict]}`}
+        >
+          <b>
+            {j.ok ? "Thầy cô" : "AI"}: {VERDICT_LABEL[j.verdict]}. Lý do:
+          </b>
+          <ExamMath
+            text={note.trim() || j.unclear || "Chưa ghi lý do."}
+            className="whitespace-pre-line"
+          />
+          {note.trim() && j.unclear && (
+            <div>
+              <b>Chưa rõ:</b> <ExamMath text={j.unclear} />
+            </div>
+          )}
+        </section>
+      )}
       <div className="grid gap-3 md:grid-cols-2">
         <div className="grid content-start gap-2">
           {photos.map((p) => (
@@ -268,11 +291,6 @@ function Work({
                   </span>
                 )}
               </p>
-              {j.unclear && (
-                <div className="text-violet-900">
-                  <b>Chưa rõ:</b> <ExamMath text={j.unclear} />
-                </div>
-              )}
               {j.read && (
                 <div>
                   <b>AI đọc được:</b>
@@ -286,16 +304,19 @@ function Work({
             </p>
           )}
           <label className="grid gap-1">
-            <b>Nhận xét gửi học sinh</b>
+            <b>Lý do gửi học sinh</b>
             <Textarea
-              rows={3}
+              rows={4}
               value={note}
               maxLength={1000}
-              placeholder="Sai ở bước nào (công thức đặt giữa hai dấu $)"
+              placeholder="Sai ở bước nào, vì sao (công thức đặt giữa hai dấu $)"
               onChange={(e) => setNote(e.target.value)}
             />
+            <span className="text-xs text-muted-foreground">
+              Thầy cô sửa được. Bấm kết luận bên dưới là duyệt luôn lý do này; học sinh thấy khi
+              thầy cô gửi kết quả.
+            </span>
           </label>
-          {note.includes("$") && <ExamMath text={note} className="rounded bg-muted/40 p-2" />}
           <div className="grid gap-2">
             <b>Thầy cô kết luận</b>
             <div className="grid grid-cols-2 gap-2">

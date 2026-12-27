@@ -3,6 +3,7 @@
 import { z } from "zod";
 import {
   fromOf,
+  NO_REASON,
   openTasks,
   pairOf,
   recordSchema,
@@ -100,7 +101,8 @@ export function decided(
         [questionId]: {
           verdict: what.verdict,
           share: what.verdict === "right" ? 1 : what.verdict === "partly" ? what.share : 0,
-          note: what.note.slice(0, 1000),
+          // words meant for the teacher are not for the student
+          note: what.note === NO_REASON ? "" : what.note.slice(0, 1000),
           read: had?.read ?? "",
           result: had?.result ?? "",
           unclear: "",

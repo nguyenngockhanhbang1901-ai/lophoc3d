@@ -176,6 +176,28 @@ describe("judging", () => {
     expect(p).toContain("MỤC 3: học sinh 3, bài làm ở hình 3.");
     expect(p.match(/ĐỀ:/g)).toHaveLength(1);
   });
+  it("wrong comes with a reason: asked again without one, and said to be missing in the end", () => {
+    const [t] = openTasks(data(), EMPTY);
+    const say = (x: object, last = false) =>
+      readJudged(
+        JSON.stringify([{ so: 1, muc: "sai", doc: "x=4", ...x }]),
+        [t!],
+        "gemini-3.6-flash",
+        last,
+      )[0];
+    expect(say({})).toBeNull();
+    expect(say({}, true)!.note).toContain("không nêu được lý do");
+    const j = say({ cho_sai: "$x=3+1$", ly_do: "Chuyển vế không đổi dấu", goi_y: "Đổi dấu số 1" })!;
+    expect(j.note).toBe("Chỗ sai: $x=3+1$\nLý do: Chuyển vế không đổi dấu\nGợi ý: Đổi dấu số 1");
+    // one kept without a reason is judged again; the teacher's own is not
+    const kept = (over: object): Record_ => ({
+      ...EMPTY,
+      judged: { [A]: { q2: { ...j, note: "", ...over } } },
+    });
+    expect(openTasks(data(), kept({})).map((x) => x.studentId)).toEqual([A, B]);
+    expect(openTasks(data(), kept({ ok: true })).map((x) => x.studentId)).toEqual([B]);
+    expect(openTasks(data(), kept({ note: "Sai dấu" })).map((x) => x.studentId)).toEqual([B]);
+  });
   it("what the AI leaves out is not taken for wrong, and unread is unclear", () => {
     const tasks = openTasks(data(), EMPTY);
     const got = readJudged('[{"so":1,"muc":"dung","doc":"","ti_le":1}]', tasks, "gemini-3.6-flash");

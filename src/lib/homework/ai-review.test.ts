@@ -27,7 +27,7 @@ const j = (from: string, verdict: Judged["verdict"]): Judged => ({
   share: verdict === "right" ? 1 : 0,
   read: "x",
   result: "",
-  note: "",
+  note: verdict === "right" ? "" : "Sai dấu",
   unclear: "",
   from,
   by: "gemini-3.6-flash",

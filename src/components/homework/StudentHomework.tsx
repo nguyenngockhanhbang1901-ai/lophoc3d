@@ -385,7 +385,7 @@ function HomeworkQuestion({
       {item.back && (
         <div className="mt-2 rounded bg-muted/50 px-2 py-1.5 text-sm">
           <b>{BACK[item.back.verdict]}</b>
-          {item.back.note && <ExamMath text={item.back.note} />}
+          {item.back.note && <ExamMath text={item.back.note} className="whitespace-pre-line" />}
         </div>
       )}
 
