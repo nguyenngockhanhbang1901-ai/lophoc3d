@@ -206,17 +206,13 @@ export function openTasks(d: AiData, r: Record_): Task[] {
 export const PHOTOS_A_REQUEST = 8;
 /** Few and large requests, but never so many papers at once that they are mixed up. */
 const STUDENTS_A_REQUEST = 3;
-export function taskBatches(tasks: readonly Task[]): Task[][] {
+export function taskBatches(tasks: readonly Task[], most = PHOTOS_A_REQUEST): Task[][] {
   const out: Task[][] = [];
   let photos = 0;
   for (const t of tasks) {
     const last = out.at(-1);
     const students = new Set([...(last ?? []).map((x) => x.studentId), t.studentId]);
-    if (
-      last &&
-      photos + t.photos.length <= PHOTOS_A_REQUEST &&
-      students.size <= STUDENTS_A_REQUEST
-    ) {
+    if (last && photos + t.photos.length <= most && students.size <= STUDENTS_A_REQUEST) {
       last.push(t);
       photos += t.photos.length;
     } else {

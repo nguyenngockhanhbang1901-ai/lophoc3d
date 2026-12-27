@@ -13,7 +13,14 @@ import {
 import { examDb, passwordKey } from "@/lib/exam/db.server";
 import { decryptSecret, encryptSecret } from "@/lib/exam/secrets";
 import { claim, dropKept, readKept, writeKept } from "@/lib/kept/kept.server";
-import { applyPatch, openTasks, reportOf, type Patch, type Record_ } from "./ai-mark";
+import {
+  PHOTOS_A_REQUEST,
+  applyPatch,
+  openTasks,
+  reportOf,
+  type Patch,
+  type Record_,
+} from "./ai-mark";
 import { readRecord } from "./ai-mark.server";
 import {
   asked,
@@ -34,8 +41,11 @@ const OWNERS = "hw-auto-owners.json";
 const BEAT = "hw-auto-beat.json";
 /** One call works this long; a request on its way is still waited for. */
 const WORK_MS = 200_000;
-/** Longer than a request to Gemini may take: a call that was cut off is followed by the next. */
-const LEASE_MS = 180_000;
+/** Told again every few seconds while a call lives: one that was cut off is soon followed. */
+const LEASE_MS = 40_000;
+const BEAT_MS = 5000;
+/** What a request to Gemini usually takes: none is begun with less time left. */
+const REQUEST_MS = 22_000;
 const DAY = 86_400_000;
 
 const settingsSchema = z.object({
@@ -53,10 +63,50 @@ const files = (o: string) => ({
   asks: `${o}/hw-asks.json`,
   quota: `${o}/hw-quota.json`,
   lease: `${o}/hw-lease.json`,
+  pace: `${o}/hw-pace.json`,
 });
 async function readSettings(o: string): Promise<Settings> {
   const v = settingsSchema.safeParse(await readKept(files(o).settings));
   return v.success ? v.data : OFF;
+}
+/**
+ * The clock hangs up after five seconds, and how long a call goes on after that is up to the
+ * host. So it is learned: a lease left behind tells when a call was cut off and whether a request
+ * was on its way; the next ones ask for less at a time and begin nothing they cannot end.
+ */
+const leaseSchema = z.object({
+  until: z.number(),
+  start: z.number(),
+  beat: z.number(),
+  asking: z.boolean(),
+});
+const paceSchema = z.object({
+  /** how long a call lived that was cut off; null = none was */
+  ms: z.number().nullable(),
+  /** photos in one request */
+  size: z.number().int().min(1),
+  /** even one photo took too long: the fast models */
+  quick: z.boolean(),
+  /** learned then; forgotten after a day */
+  at: z.number(),
+});
+type Pace = z.infer<typeof paceSchema>;
+async function paceOf(o: string, now: number): Promise<Pace> {
+  const v = paceSchema.safeParse(await readKept(files(o).pace).catch(() => null));
+  const pace: Pace =
+    v.success && now - v.data.at < DAY
+      ? v.data
+      : { ms: null, size: PHOTOS_A_REQUEST, quick: false, at: now };
+  const left = leaseSchema.safeParse(await readKept(files(o).lease).catch(() => null));
+  if (!left.success || left.data.until > now) return pace;
+  const next: Pace = {
+    ms: Math.max(BEAT_MS, left.data.beat - left.data.start),
+    size: left.data.asking ? Math.max(1, Math.floor(pace.size / 2)) : pace.size,
+    quick: pace.quick || (left.data.asking && pace.size === 1),
+    at: pace.ms === null ? now : pace.at,
+  };
+  await writeKept(files(o).pace, next);
+  return next;
 }
 export async function readJobs(o: string): Promise<Record<string, Job>> {
   const v = jobsSchema.safeParse(await readKept(files(o).jobs));
@@ -214,14 +264,31 @@ async function workFor(owner: string, start: number, now: () => number): Promise
     return { hw: nextDue(list, jobs, asks, auto, now()), jobs, asks };
   };
   if (!(await pick()).hw) return "";
+  const pace = await paceOf(owner, now());
   if (!(await claim(f.lease, now() + LEASE_MS, now()))) return "dang-cham";
+  const state = { asking: false };
+  let writing: Promise<void> = Promise.resolve();
+  const live = () => {
+    const t = now();
+    writing = writing
+      .then(() => writeKept(f.lease, { until: t + LEASE_MS, start, beat: t, asking: state.asking }))
+      .catch(() => undefined);
+    return writing;
+  };
+  await live();
+  const pulse = setInterval(() => void live(), BEAT_MS);
   try {
     // another call may have finished it a moment ago
     const { hw, jobs, asks } = await pick();
     if (!hw) return "";
-    await workOn(owner, hw, jobs[hw.id], asks, settings.secret, start, now);
+    await workOn(owner, hw, jobs[hw.id], asks, settings.secret, start, now, pace, (asking) => {
+      state.asking = asking;
+      return live();
+    });
     return "da-cham";
   } finally {
+    clearInterval(pulse);
+    await writing;
     await dropKept([f.lease]).catch(() => undefined);
   }
 }
@@ -234,6 +301,8 @@ async function workOn(
   secret: string,
   start: number,
   now: () => number,
+  pace: Pace,
+  asking: (on: boolean) => Promise<void>,
 ): Promise<void> {
   const f = files(owner);
   const m = await import("./homework.server");
@@ -268,11 +337,14 @@ async function workOn(
   };
   let counted = ((await readKept(f.quota)) as { text?: string } | null)?.text ?? null;
   let halted = false;
-  const over = () => halted || now() - start > WORK_MS;
+  let requests = 0;
+  const short = pace.ms !== null && pace.ms < WORK_MS;
+  const last = short ? Math.max(0, pace.ms! - REQUEST_MS) : WORK_MS;
+  // one request is always tried, or a slow start would mean that nothing is ever done
+  const over = () => halted || (requests > 0 && now() - start > last);
   const save = async (p: Patch) => {
     r = applyPatch(r, p, iso());
     await m.saveAiPatch(owner, hw.id, p);
-    await writeKept(f.lease, { until: now() + LEASE_MS });
     if (counted) await writeKept(f.quota, { text: counted }).catch(() => undefined);
     await say({ text: "Đang chấm trên web" });
     const stop = (await readAsks(owner)).stop[hw.id];
@@ -297,12 +369,24 @@ async function workOn(
     const kept = z.array(z.string()).safeParse(JSON.parse((await opened(secret)) ?? "null"));
     const [key, ...spare] = kept.success ? kept.data : [];
     if (!key) throw new Error("Khóa Gemini đã lưu không đọc được nữa, hãy nhập lại khóa.");
-    const more = await compareSome(owner, hw.id, d, r, bytesOf, save);
+    const gemini = freeGemini(key, { ...tools, spare: () => spare });
+    const compare = () => compareSome(owner, hw.id, d, r, bytesOf, save, short ? 15 : 40);
+    // with little time, judging goes first and comparing has calls of its own
+    const later = short && openTasks(d, withSay(d, r, d.say!)).length > 0;
+    let more = later || (await compare());
     const urls = new Map(d.photos.map((p) => [p.id, p.url]));
     await runHomeworkAi(
       { ...d, record: withSay(d, r, d.say!) },
       {
-        ask: freeGemini(key, { ...tools, spare: () => spare }).ask,
+        ask: async (q) => {
+          const first = ++requests === 1;
+          await asking(true);
+          try {
+            return await gemini.ask({ ...q, stopped: first ? () => halted : over });
+          } finally {
+            await asking(false);
+          }
+        },
         photo: async (id) => {
           const data = picture(await bytesOf(urls.get(id)!));
           return data ? { data } : null;
@@ -311,12 +395,14 @@ async function workOn(
         onPatch: save,
         onStatus: () => undefined,
         stopped: over,
-        model: asks.model?.[hw.id] ?? null,
+        model: pace.quick ? "gemini-3.5-flash-lite" : (asks.model?.[hw.id] ?? null),
+        photos: pace.size,
         compare: false,
         pairs: !more,
       },
     );
-    if (more) return await say({ text: "Đã chấm xong, đang so trùng ảnh" });
+    if (later) more = over() || (await compare());
+    if (more || later) return await say({ text: "Đã chấm xong, đang so trùng ảnh" });
     await say({ ...end(), text: "Đã chấm xong" });
   } catch (e) {
     const text = (e instanceof Error ? e.message : "Có lỗi").slice(0, 400);

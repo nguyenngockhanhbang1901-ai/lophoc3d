@@ -104,6 +104,35 @@ describe("marking on the web", () => {
     expect([...kept.keys()].some((k) => k.endsWith("hw-lease.json"))).toBe(false);
     expect(await m.tick(later)).toBe("ok");
   });
+  it("a call cut off in the middle of a request: the next asks for less and begins no second one", async () => {
+    data.photos = [...data.photos, ...data.photos.map((p) => ({ ...p, id: `${p.id}b` }))];
+    const sent: number[] = [];
+    vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+      if (url.startsWith("https://x/")) return new Response(jpeg);
+      sent.push(String(init!.body).split("inlineData").length - 1);
+      return verdicts(String(init!.body).split("bài làm ở hình").length - 1);
+    });
+    const at = Date.now();
+    const cut = () =>
+      kept.set(`${OWNER}/hw-lease.json`, {
+        until: at - 1,
+        start: at - 60_000,
+        beat: at - 30_000,
+        asking: true,
+      });
+    cut();
+    await m.tick(later);
+    // 8 photos → 4: both students still fit
+    expect(sent[0]).toBe(4);
+    cut();
+    kept.delete(`${OWNER}/hw-jobs.json`);
+    let t = Date.now() + 10_000;
+    // every look at the clock is ten seconds later: time for one request only
+    expect(await m.tick(() => (t += 10_000))).toBe("da-cham");
+    expect(sent.slice(1)).toEqual([2]);
+    expect((await state()).job).toMatchObject({ state: "running", done: 1, total: 2 });
+    expect(kept.has(`${OWNER}/hw-lease.json`)).toBe(false);
+  });
   it("one at a time", async () => {
     kept.set(`${OWNER}/hw-lease.json`, { until: Date.now() + 60_000 });
     expect(await m.tick(later)).toBe("dang-cham");

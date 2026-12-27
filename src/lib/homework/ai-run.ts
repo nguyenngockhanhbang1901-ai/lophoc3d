@@ -46,6 +46,8 @@ export interface RunOptions {
   onStatus: (text: string) => void;
   stopped: () => boolean;
   model: FreeModel | null;
+  /** photos in one request, when time is short */
+  photos?: number;
   /** false: the photos are compared elsewhere */
   compare?: boolean;
   /** false: pairs that are alike are not shown to an AI this time */
@@ -223,7 +225,7 @@ export async function runHomeworkAi(d: AiData, o: RunOptions): Promise<Record_> 
     for (let turn = 0; turn < 2; turn++) {
       const open = openTasks(d, r);
       let done = 0;
-      for (const batch of taskBatches(open)) {
+      for (const batch of taskBatches(open, o.photos)) {
         check();
         const images: string[] = [];
         const sent = [];

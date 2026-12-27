@@ -573,6 +573,20 @@ export async function homeworkForAi(ownerId: string, id: string): Promise<AiData
   if (!exam) hw.questions.forEach((q, i) => (questions[q.id] = asAiQuestion(q, `Câu ${i + 1}`)));
   const has = new Set(photos.map((p) => `${p.student_id} ${p.question_id}`));
   const students: AiStudent[] = [];
+  // the texts of a paper are read only when there is something to judge
+  const { inParallel } = await import("@/lib/offline/offline");
+  const papers = new Map(
+    exam
+      ? await inParallel(
+          rows.filter((r) => r.photos > 0),
+          8,
+          async (r) => {
+            const w = exam.students.get(r.studentId);
+            return [r.studentId, w ? await wrongInFull(exam, w) : null] as const;
+          },
+        )
+      : [],
+  );
   for (const r of rows) {
     const base = {
       id: r.studentId,
@@ -582,9 +596,7 @@ export async function homeworkForAi(ownerId: string, id: string): Promise<AiData
     };
     const wrong = exam?.students.get(r.studentId);
     if (exam) {
-      // the texts of a paper are read only when there is something to judge
-      const sent = !!wrong && r.photos > 0;
-      const full = sent ? await wrongInFull(exam, wrong) : null;
+      const full = papers.get(r.studentId);
       for (const [q, f] of full ?? [])
         questions[`${r.studentId}:${q}`] = asFixQuestion(f.label, f.review);
       const labels = wrong ? wrongLabels(wrong) : null;

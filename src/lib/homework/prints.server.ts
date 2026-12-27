@@ -7,8 +7,6 @@ import { pairsOf, type Known } from "./ai-run";
 import { smallJpeg, squareOf } from "./jpeg-small";
 import { inParallel } from "@/lib/offline/offline";
 
-/** Work of one call: the processor's time of a request is short. */
-const A_CALL = 40;
 export const printsFile = (owner: string, id: string) => `${owner}/hw-prints/${id}.json`;
 
 const pack = (a: Float32Array) => {
@@ -47,6 +45,8 @@ export async function compareSome(
   r: Record_,
   load: (url: string) => Promise<Uint8Array | null>,
   save: (p: Patch) => Promise<unknown>,
+  /** work of one call: its time is short, the processor's most of all */
+  most = 40,
 ): Promise<boolean> {
   const done = new Set(r.compared);
   const fresh = d.photos.filter((p) => !done.has(p.id));
@@ -55,21 +55,21 @@ export async function compareSome(
   const kept = ((await readKept(file)) ?? {}) as Record<string, string>;
   const missing = d.photos.filter((p) => kept[p.id] === undefined);
   if (missing.length) {
-    await inParallel(missing.slice(0, A_CALL), 5, async (p) => {
+    await inParallel(missing.slice(0, most), 5, async (p) => {
       const bytes = await load(p.url);
       // one that cannot be opened is left out, not tried for ever
       kept[p.id] = bytes ? packKnown(await knownOf(bytes)) : "";
     });
     const there = new Set(d.photos.map((p) => p.id));
     await writeKept(file, Object.fromEntries(Object.entries(kept).filter(([k]) => there.has(k))));
-    if (missing.length > A_CALL) return true;
+    if (missing.length > most) return true;
   }
   const got = new Map(Object.entries(kept).map(([k, v]) => [k, readKnown(v)]));
   const pairs = new Set(r.twins.map((t) => pairOf(t.a, t.b)));
-  const now = fresh.slice(0, A_CALL);
+  const now = fresh.slice(0, most);
   await save({
     twins: now.flatMap((p) => pairsOf(p, d.photos, got, pairs)),
     compared: now.map((p) => p.id),
   });
-  return fresh.length > A_CALL;
+  return fresh.length > most;
 }

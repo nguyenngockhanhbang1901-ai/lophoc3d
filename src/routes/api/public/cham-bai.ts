@@ -1,14 +1,20 @@
-// Called by the clock (pg_cron, every two minutes): goes on with homework that waits to be marked.
-// Anybody may call it: it takes nothing in, tells nothing, does only what is due and only once at a
-// time. Written to while it works, so that nobody on the way takes the silence for the end.
+// Called by the clock (Lovable's own schedule, every two minutes): goes on with homework that waits
+// to be marked. Anybody may call it: it takes nothing in, tells nothing, does only what is due and
+// only once at a time. The clock hangs up after five seconds, so the host is asked to let the work
+// go on (waitUntil); ai-job.server.ts copes with being cut off.
 import { createFileRoute } from "@tanstack/react-router";
 
 export const Route = createFileRoute("/api/public/cham-bai")({
   server: {
     handlers: {
-      POST: async () => {
+      POST: async ({ request }) => {
         const { tick } = await import("@/lib/homework/ai-job.server");
         const text = new TextEncoder();
+        const work = tick().catch((e: unknown) => {
+          console.error("cham-bai", e);
+          return "loi";
+        });
+        (request as Request & { waitUntil?: (p: Promise<unknown>) => void }).waitUntil?.(work);
         const body = new ReadableStream<Uint8Array>({
           async start(c) {
             const beat = setInterval(() => {
@@ -18,13 +24,7 @@ export const Route = createFileRoute("/api/public/cham-bai")({
                 /* nobody listens any more */
               }
             }, 10_000);
-            let said = "ok";
-            try {
-              said = await tick();
-            } catch (e) {
-              console.error("cham-bai", e);
-              said = "loi";
-            }
+            const said = await work;
             clearInterval(beat);
             try {
               c.enqueue(text.encode(said));
