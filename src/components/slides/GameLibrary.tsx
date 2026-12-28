@@ -143,9 +143,9 @@ export function GameLibrary({ userId }: { userId: string }) {
     <div className="grid gap-6">
       <p className="text-sm text-muted-foreground">
         Chọn một trò chơi, nhập câu hỏi trắc nghiệm, đúng/sai, trả lời ngắn (tải đề Word hoặc gõ
-        từng câu), rồi bấm <b>Chơi ngay</b> để mở lớp: học sinh vào bằng mã lớp, chơi theo tổ hoặc
-        cá nhân, giáo viên bấm F1 để bắt đầu, F2 để hiện đáp án. Có thể <b>chèn vào bài giảng</b> để
-        chơi khi dạy tới.
+        từng câu), rồi bấm <b>Chơi ngay</b> để chọn lớp: học sinh lớp đó thấy ngay nút “Vào chơi”
+        trong trang của mình (hoặc nhập mã lớp), chơi theo tổ hoặc cá nhân, giáo viên bấm F1 để bắt
+        đầu, F2 để hiện đáp án. Có thể <b>chèn vào bài giảng</b> để chơi khi dạy tới.
       </p>
       <div className="flex flex-wrap items-center gap-3 rounded-xl border border-primary/30 bg-primary/5 p-3">
         <Eye className="h-6 w-6 text-primary" />
@@ -208,7 +208,7 @@ export function GameLibrary({ userId }: { userId: string }) {
                       </Button>
                     ) : (
                       <Button size="sm" asChild>
-                        <a href={`/?bai=${encodeURIComponent(l.lesson_key)}`}>
+                        <a href={`/choi?bai=${encodeURIComponent(l.lesson_key)}`}>
                           <Play /> Chơi ngay
                         </a>
                       </Button>

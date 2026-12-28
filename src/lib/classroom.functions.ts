@@ -23,7 +23,7 @@ async function hash(value: string) {
 const accessSchema = z.object({ code: z.string().min(4).max(12), number: z.number().int().min(1).max(10), key: z.string().length(24) });
 export const findClassroom = createServerFn({ method: 'POST' }).inputValidator(classroomCodeSchema).handler(async ({ data }) => {
   const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
-  const { data: room } = await supabaseAdmin.from('classrooms').select('id,title,closed,lesson_mode,lesson_key').eq('code', data.code).maybeSingle();
+  const { data: room } = await supabaseAdmin.from('classrooms').select('id,title,closed,lesson_mode,lesson_key,folder:lesson_content->>folder').eq('code', data.code).maybeSingle();
   if (!room) throw new Error('Mã lớp không đúng');
   if (room.closed) throw new Error('Lớp học đã đóng');
   if (room.lesson_key === CUBE_LESSON_KEY) return { title: room.title, numbers: [] as number[], mode: room.lesson_mode, individual: true, lessonKey: room.lesson_key };
@@ -31,7 +31,9 @@ export const findClassroom = createServerFn({ method: 'POST' }).inputValidator(c
   if (canReadLecture(room.lesson_mode, room.closed)) return { title: room.title, numbers: [] as number[], mode: room.lesson_mode };
   const { data: teams, error } = await supabaseAdmin.from('classroom_teams').select('number').eq('classroom_id', room.id).order('number');
   if (error || !teams?.length) throw new Error('Lớp học chưa có tổ');
-  return { title: room.title, numbers: teams.map(t => t.number), mode: room.lesson_mode };
+  const joined = { title: room.title, numbers: teams.map(t => t.number), mode: room.lesson_mode };
+  // a ready game has its own page for the students
+  return room.folder === 'Trò chơi' ? { ...joined, game: true } : joined;
 });
 export const joinClassroom = createServerFn({ method: 'POST' }).inputValidator(classroomJoinSchema).handler(async ({ data }) => {
   const { supabaseAdmin } = await import('@/integrations/supabase/client.server');

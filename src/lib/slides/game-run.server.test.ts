@@ -211,6 +211,7 @@ describe("slide game run", () => {
       ["Nguyễn Văn An", "C"],
       ["Trần Bình", ""],
     ]);
+    // an account of this teacher's own class may come in too, another teacher's may not
     await expect(
       joinGame(
         client,
@@ -218,7 +219,15 @@ describe("slide game run", () => {
         { examStudent: { id: "e1", owner_id: OWNER, full_name: "A", locked: false } },
         verify,
       ),
-    ).rejects.toThrow("mã lớp và họ tên");
+    ).resolves.toHaveProperty("playerId");
+    await expect(
+      joinGame(
+        client,
+        team(1),
+        { examStudent: { id: "e1", owner_id: "other", full_name: "A", locked: false } },
+        verify,
+      ),
+    ).rejects.toThrow("không thuộc lớp");
   });
 
   it("accepts exam accounts of this teacher only", async () => {

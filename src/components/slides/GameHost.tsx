@@ -63,6 +63,8 @@ function inOrder<T>(fn: () => Promise<T>): Promise<T> {
 export function GameHost({
   roomId,
   roomCode,
+  forClass,
+  askTeams = false,
   slide,
   game,
   activityTitle,
@@ -71,6 +73,9 @@ export function GameHost({
   roomId: string;
   /** shown before F1, for the students to come in */
   roomCode?: string | undefined;
+  forClass?: string | undefined;
+  /** a team game asks for the teams as soon as it is opened */
+  askTeams?: boolean;
   slide: Slide;
   game: SlideGame;
   activityTitle: string;
@@ -105,6 +110,15 @@ export function GameHost({
     runId,
   ]);
   const view = poll.value?.run.id === runId ? poll.value : null;
+
+  const asked = useRef(false);
+  useEffect(() => {
+    if (!askTeams || asked.current || !view) return;
+    asked.current = true;
+    const g = view.game;
+    if (view.run.phase === "cover" && g.grouping === "team" && g.kind === "race" && !view.squad)
+      setSharing(true);
+  }, [askTeams, view]);
 
   const act = async (fn: () => Promise<unknown>) => {
     if (busy) return;
@@ -243,7 +257,9 @@ export function GameHost({
           <GameCover cover="title" title={title} slide={slide} note="Bấm F1 để giao bài">
             {roomCode ? (
               <p className="text-lg">
-                Vào trang chủ, nhập mã lớp{" "}
+                {forClass
+                  ? `Học sinh ${forClass}: bấm “Vào chơi” ở trang của em, hoặc nhập mã lớp`
+                  : "Vào trang chủ, nhập mã lớp"}{" "}
                 <b className="rounded-lg bg-primary px-3 py-1 font-mono text-3xl tracking-widest text-primary-foreground">
                   {roomCode}
                 </b>

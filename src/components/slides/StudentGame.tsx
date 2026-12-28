@@ -68,7 +68,9 @@ function saveMe(code: string, id: string) {
   }
 }
 
+let wrongName = false;
 function dropPlayer(runId: string, code: string) {
+  wrongName = true;
   try {
     window.localStorage.removeItem(PLAYER_KEY(runId));
     window.localStorage.removeItem(ME_KEY(code));
@@ -82,10 +84,13 @@ type ActiveView = Extract<StudentGameView, { run: object }>;
 export function StudentGame({
   access,
   content,
+  askTeam,
   children,
 }: {
   access: TeamAccess;
   content: unknown;
+  /** shown when each tổ hands in one work and this device has not said which tổ */
+  askTeam?: ReactNode;
   children: ReactNode;
 }) {
   const read = useServerFn(readStudentGame);
@@ -111,6 +116,14 @@ export function StudentGame({
     return lesson ? allSlides(lesson) : [];
   }, [content]);
   if (!view?.run) return <>{children}</>;
+  if (
+    askTeam &&
+    view.run.grouping === "team" &&
+    !view.pick &&
+    !view.turn &&
+    view.run.phase !== "cover"
+  )
+    return <>{askTeam}</>;
   const slide = slides.find((s) => s.id === view.run.slideId) ?? null;
   return (
     <section
@@ -402,6 +415,9 @@ function PickMe({
     tried.current = true;
     const id = savedMe(access.code);
     if (id && teams.some((t) => t.members.some((m) => m.id === id && !m.away))) void go(id);
+    // signed in to their own page: the account says who it is
+    else if (!wrongName && readStudentToken())
+      join({ data: { access, examToken: readStudentToken() } }).then(onJoined, () => undefined);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   return (
@@ -677,6 +693,19 @@ function JoinForm({
         <Button type="submit" disabled={busy || name.trim().length < 2}>
           Vào bài
         </Button>
+        {hasToken ? (
+          <Button
+            type="button"
+            variant="outline"
+            className="w-full"
+            disabled={busy}
+            onClick={() =>
+              void run(() => join({ data: { access, examToken: readStudentToken() } }))
+            }
+          >
+            Vào bằng tài khoản của em
+          </Button>
+        ) : null}
         {error ? (
           <p className="w-full text-sm text-red-600" role="alert">
             {error}

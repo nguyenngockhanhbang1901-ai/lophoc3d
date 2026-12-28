@@ -830,7 +830,6 @@ export async function joinGame(
     if (name.length < 2) throw new Error("Hãy nhập họ và tên");
     key = playerKeys.name(name);
   } else {
-    if (game.entry !== "exam_account") throw new Error("Bài tập này vào bằng mã lớp và họ tên");
     const s = who.examStudent;
     if (s.owner_id !== room.owner_id || s.locked)
       throw new Error("Tài khoản này không thuộc lớp của giáo viên");

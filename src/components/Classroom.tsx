@@ -127,23 +127,13 @@ function ClassroomContent() {
   useEffect(() => { window.scrollTo({ top: 0, behavior: 'instant' }); }, [entered]);
   // Sidebar links "Bài giảng" / "Lớp học" from the other teacher pages open the lesson workspace directly.
   useEffect(() => { if (user && enterParam) { setEnterParam(''); setRole('teacher'); setEntered(true); } }, [user, enterParam]);
-  // the game itself, not the class settings above it, is what the teacher came for
-  const showGame = () => window.setTimeout(() => document.querySelector('[data-testid="game-host"]')?.scrollIntoView({ block: 'start' }), 900);
-  // A game needs a class to play in: the one opened for it in the last hours, else a new one.
-  async function playRoom(owner: string, lesson: string, name: string) {
-    const since = new Date(Date.now() - 6 * 3600_000).toISOString();
-    const { data: open } = await supabase.from('classrooms').select().eq('owner_id', owner).eq('lesson_key', lesson).eq('closed', false).neq('lesson_mode', 'lecture').gte('created_at', since).order('created_at', { ascending: false }).limit(1);
-    if (open?.[0]) { setRoom(open[0]); showGame(); return; }
-    const made = await create({ data: { title: defaultClassroomTitle(name, new Date()).slice(0, 100), teamCount: 4, mode: 'default', lessonKey: lesson } });
-    setRoom(made.classroom); setInvitations(made.invitations); showGame();
-  }
-  // "Chơi ngay" on the Trò chơi mẫu page (/?bai=slides:…) opens that game lesson, ready for Mở lớp.
+  // /?bai=slides:… opens that lesson; a game has its own page (/choi).
   const [openParam, setOpenParam] = useState(() => (typeof window === 'undefined' ? '' : new URLSearchParams(window.location.search).get('bai') ?? ''));
   useEffect(() => {
     if (!user || !openParam) return;
     const key = openParam; setOpenParam('');
     const p = new URLSearchParams(window.location.search); p.delete('bai'); const rest = p.toString(); window.history.replaceState(null, '', `${window.location.pathname}${rest ? `?${rest}` : ''}`);
-    void loadSlideLesson(supabase, user.id, key).then(row => { if (!row) return; setLessonKey(row.lesson_key); setLessonTitle(row.title); setLessonContent(row.content); setActivity(1); setSlideStep(0); setRoom(null); setCubeAccess(null); setAccess(null); setStudent(null); setLecture(null); setInvitations([]); setRole('teacher'); setEntered(true); if (row.content.folder === 'Trò chơi') return playRoom(user.id, row.lesson_key, row.title); return undefined; }).catch(e => setError(e instanceof Error ? e.message : 'Không mở được bài'));
+    void loadSlideLesson(supabase, user.id, key).then(row => { if (!row) throw new Error('Không tìm thấy bài giảng này'); if (row.content.folder === 'Trò chơi') { window.location.replace(`/choi?bai=${encodeURIComponent(key)}`); return; } setLessonKey(row.lesson_key); setLessonTitle(row.title); setLessonContent(row.content); setActivity(1); setSlideStep(0); setRoom(null); setCubeAccess(null); setAccess(null); setStudent(null); setLecture(null); setInvitations([]); setRole('teacher'); setEntered(true); }).catch(e => setError(e instanceof Error ? e.message : 'Không mở được bài'));
   }, [user, openParam]);
   useEffect(() => { const p = new URLSearchParams(window.location.search); if (p.get('code')) { setCode(p.get('code') ?? ''); setKey(p.get('key') ?? ''); setNumber(Number(p.get('team') ?? '1')); } }, []);
   const refreshTeacher = useCallback(async () => {
@@ -261,7 +251,7 @@ function ClassroomContent() {
     void save({ data: { ...access, step: currentStep, answer: answers[currentStep] ?? '', submit: currentStep === 2 } }).catch(() => {}).then(() => refresh(access)).catch(() => {}).finally(() => { expiring.current = false; });
   }, [access, running, currentRemaining, currentStep]);
   async function action(fn: () => Promise<void>) { setBusy(true); setError(''); try { await fn(); } catch(e) { setError(e instanceof Error ? e.message : 'Có lỗi xảy ra'); } finally { setBusy(false); } }
-  async function lookup() { await action(async () => { const info = await find({ data: { code } }); setJoinInfo(info); if (!info.numbers.includes(number)) setNumber(info.numbers[0] ?? 1); }); }
+  async function lookup() { await action(async () => { const info = await find({ data: { code } }); if ('game' in info) { window.location.assign(`/choi?ma=${encodeURIComponent(code.trim().toUpperCase())}`); return; } setJoinInfo(info); if (!info.numbers.includes(number)) setNumber(info.numbers[0] ?? 1); }); }
   async function join() { await action(async () => { if (joinInfo?.individual && joinInfo.lessonKey === '12.1') { const joined = await joinSolo({data:{code:code.toUpperCase().trim(),name:studentName}}); setCubeAccess({code:joined.code,slot:joined.slot,key:joined.key}); setAccess(null); setStudent(null); setLecture(null); setRoom(null); setLessonKey('12.1'); setLessonTitle(joined.title || 'Bài 12.1: Đường thẳng và mặt phẳng song song'); setRole('student'); setDialog(null); setEntered(true); return; } if (joinInfo?.individual) { const normalized = code.toUpperCase().trim(); const joined = await joinCube({data:{code:normalized,name:studentName}}); const a: CubeAccess = {code:joined.code,slot:joined.slot,key:joined.key}; setCubeAccess(a); setAccess(null); setStudent(null); setLecture(null); setRoom(null); setLessonKey('11.1'); setLessonTitle('Bài 11.1: Hai đường thẳng song song'); setRole('student'); setDialog(null); setEntered(true); return; } setCubeAccess(null); if (joinInfo?.mode === 'lecture') { const content = await fetchLecture({ data: { code } }); setLecture(content); setAccess(null); setStudent(null); setRole('student'); setActivity(1); setInitialLast(false); setDialog(null); setEntered(true); return; } const a = key ? { code: code.toUpperCase().trim(), number, key: key.trim() } : await joinByCode({ data: { code, number } }); const data = await refresh(a); setAccess(a); setAnswers([0,1,2].map(i => data.team.answers[i] ?? '')); setIndex(data.team.step as CaseIndex); setRole('student'); setDialog(null); setEntered(true);  }); }
   async function scheduleRelease(at: string | null) { if (!room) return; let saved = false; await action(async () => { const result = await (soloLesson ? scheduleSolo : scheduleCube)({ data: { roomId: room.id, at } }); setRoom({ ...room, started_at: result.startedAt }); await refreshTeacher(); saved = true; }); if (!saved) throw new Error('not saved'); }
   async function releaseAssignment() { if (!room) return; const target = activity; await action(async () => { const result = await begin({ data: { roomId: room.id, activity: target } }); setRoom({ ...room, ...releasePatch(target, result.startedAt) }); await refreshTeacher(); }); }

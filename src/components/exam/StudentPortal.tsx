@@ -42,6 +42,7 @@ import type { HistoryEntry } from "@/lib/exam/review.server";
 import { formatPoints } from "@/lib/exam/matrix";
 import { myInfo } from "@/lib/homeroom/care.functions";
 import type { MyInfoData } from "@/components/homeroom/MyInfo";
+import { myGameRooms } from "@/lib/slides/game-rooms.functions";
 import { readStudentToken, writeStudentToken } from "@/lib/exam/student-token";
 import { getDeviceId } from "@/lib/exam/device-id";
 import { LoginScreen } from "@/components/site/LoginScreen";
@@ -606,6 +607,26 @@ function Overview({
   const [homework, setHomework] = useState<MyHwItem[] | null>(null);
   const [history, setHistory] = useState<HistoryEntry[] | null>(null);
   const [code, setCode] = useState("");
+  const loadGames = useServerFn(myGameRooms);
+  const [games, setGames] = useState<{ code: string; title: string }[]>([]);
+  useEffect(() => {
+    let stop = false;
+    const look = () => {
+      if (document.visibilityState === "hidden") return;
+      loadGames({ data: { token } }).then(
+        (r) => !stop && setGames(r),
+        () => undefined,
+      );
+    };
+    look();
+    const t = window.setInterval(look, 15_000);
+    document.addEventListener("visibilitychange", look);
+    return () => {
+      stop = true;
+      window.clearInterval(t);
+      document.removeEventListener("visibilitychange", look);
+    };
+  }, [token, loadGames]);
   useEffect(() => {
     let stop = false;
     const load = () =>
@@ -658,6 +679,23 @@ function Overview({
           .
         </p>
       </div>
+
+      {games.map((g) => (
+        <a
+          key={g.code}
+          href={`/choi?ma=${encodeURIComponent(g.code)}`}
+          className="flex items-center gap-3 rounded-2xl border-2 border-green-500 bg-green-50 p-4 text-green-950"
+        >
+          <span className="text-3xl" aria-hidden>
+            🎮
+          </span>
+          <span className="min-w-0 flex-1">
+            <b className="block text-lg">{g.title}</b>
+            <span className="text-sm">Thầy/cô đang mở trò chơi cho lớp em</span>
+          </span>
+          <span className="rounded-lg bg-green-600 px-4 py-2 font-bold text-white">Vào chơi</span>
+        </a>
+      ))}
 
       <Suspense fallback={null}>
         <PhoneNotices token={token} home />
