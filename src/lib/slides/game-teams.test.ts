@@ -229,6 +229,30 @@ describe("a team game by turns", () => {
   });
 });
 
+describe("đúng/sai by turns", () => {
+  it("tells the team how many statements were right and lets the question go after six misses", async () => {
+    const tf = {
+      ...game.questions[0]!,
+      data: { kind: "tf", statements: ["a", "b", "c", "d"], correct: [true, true, true, true] },
+    } as SlideGame["questions"][number];
+    const { client, run, join, see } = await setup({ ...game, questions: [tf] });
+    await saveSquad(client, OWNER, run.id, squad);
+    const p = { e: await join("e"), f: await join("f") };
+    await startRun(client, OWNER, run.id, T0);
+    const tries = ["SDDD", "DSDD", "DDSD", "DDDS", "SSDD", "SSSD"];
+    for (const [i, a] of tries.entries()) {
+      const now = T0 + 1000 * (i + 1);
+      const v = await see(p.e, now);
+      if (i === 1) expect(v.turn?.missed[0]?.answer).toBe("S Đ Đ Đ: đúng 3/4 ý");
+      const who = v.turn!.mine ? p.e : p.f;
+      await answerGame(client, device, who, { runId: run.id, step: 0, answer: a }, verify, now);
+    }
+    const t = await teacherRun(client, OWNER, run.id, T0 + 9000);
+    expect(t.players[1]!.progress.completedAt).toBeTruthy();
+    expect(t.players[1]!.goes![0]!.some((g) => g.ok)).toBe(false);
+  });
+});
+
 describe("comments on the race", () => {
   it("come now and then, never more than two at once, and go away", () => {
     let shown = 0;

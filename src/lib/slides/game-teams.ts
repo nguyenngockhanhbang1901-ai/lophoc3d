@@ -123,6 +123,9 @@ export function storedTimings(s: TeamState) {
 type Rules = Pick<SlideGame, "questions" | "seconds" | "essayMode" | "style" | "grouping"> & {
   turns?: boolean | undefined;
 };
+/** A question that is not A–D can be guessed at forever: after this many wrong answers it is let go. */
+export const MAX_WRONG = 6;
+
 /** "Sinh tồn" keeps its own rule: the picked member's wrong answer puts the team out. */
 export const passesOn = (game: Pick<SlideGame, "style">) => game.style !== "survival";
 
@@ -248,7 +251,10 @@ export function answerTurn(
   const ok = isCorrect(c.game.questions[step]!, text) !== false;
   const turns = state.turns.map((q) => [...q]);
   turns[step]![turns[step]!.length - 1] = { ...turn, end: iso(now), answer: text, ok };
-  if (ok || !passesOn(c.game))
+  const given =
+    c.game.questions[step]!.data.kind !== "mcq" &&
+    turns[step]!.filter((t) => t.answer && !t.ok).length >= MAX_WRONG;
+  if (ok || given || !passesOn(c.game))
     return advance(
       c,
       { progress: submitStep(state.progress, step, text, now, config), turns },

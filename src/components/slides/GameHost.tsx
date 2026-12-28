@@ -62,12 +62,15 @@ function inOrder<T>(fn: () => Promise<T>): Promise<T> {
 
 export function GameHost({
   roomId,
+  roomCode,
   slide,
   game,
   activityTitle,
   canvas,
 }: {
   roomId: string;
+  /** shown before F1, for the students to come in */
+  roomCode?: string | undefined;
   slide: Slide;
   game: SlideGame;
   activityTitle: string;
@@ -237,7 +240,16 @@ export function GameHost({
         shown.cover === "figure" ? (
           <>{canvas}</>
         ) : (
-          <GameCover cover="title" title={title} slide={slide} note="Bấm F1 để giao bài" />
+          <GameCover cover="title" title={title} slide={slide} note="Bấm F1 để giao bài">
+            {roomCode ? (
+              <p className="text-lg">
+                Vào trang chủ, nhập mã lớp{" "}
+                <b className="rounded-lg bg-primary px-3 py-1 font-mono text-3xl tracking-widest text-primary-foreground">
+                  {roomCode}
+                </b>
+              </p>
+            ) : null}
+          </GameCover>
         )
       ) : (
         <RunBoard
@@ -317,7 +329,11 @@ function TurnStrip({ view, onPass }: { view: TeacherRunView; onPass: (team: numb
                 {p.label} · {p.progress.completedAt ? "đã xong" : `câu ${step + 1}`}
                 {!p.progress.completedAt && missed.length ? ` · lượt ${missed.length + 1}` : ""}
               </span>
-              <b key={p.turn?.id} className="game-pop block truncate text-lg" title={p.turn?.name}>
+              <b
+                key={p.turn?.id}
+                className="game-pop block text-lg leading-tight"
+                title={p.turn?.name}
+              >
                 {p.turn ? `🎯 ${p.turn.name}` : p.progress.completedAt ? "🏁" : "…"}
               </b>
             </span>
@@ -526,7 +542,7 @@ function PlayersTable({
                 </td>
                 <td className="py-1">
                   {p.goes?.[current]?.length ? (
-                    <Goes goes={p.goes[current]} answers={answers} />
+                    <Goes q={q} goes={p.goes[current]} answers={answers} />
                   ) : null}
                   {!answers ? (
                     current < f ? (
@@ -573,17 +589,20 @@ function PlayersTable({
 
 /** Who had the question, in order. The answers themselves only after F2: other teams still work. */
 function Goes({
+  q,
   goes,
   answers,
 }: {
   goes: NonNullable<TeacherRunView["players"][number]["goes"]>[number];
   answers: boolean;
+  q: SlideGame["questions"][number];
 }) {
   return (
     <span className="block text-xs text-muted-foreground">
       {goes
         .map((g) => {
-          const said = answers && g.answer && !photoIdOf(g.answer) ? ` (${g.answer})` : "";
+          const said =
+            answers && g.answer && !photoIdOf(g.answer) ? ` (${answerText(q, g.answer)})` : "";
           const mark = !g.ended
             ? answers
               ? "chưa trả lời"

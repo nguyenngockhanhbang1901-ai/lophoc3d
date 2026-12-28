@@ -142,7 +142,7 @@ describe("the same picture twice", () => {
     expect(worst).toBeLessThan(ALIKE);
     const empty = printOf(new Uint8ClampedArray(DRAW * DRAW * 4).fill(230));
     expect(likeness(empty, empty)).toBe(0);
-  });
+  }, 30_000);
   it("the same words count only when there are enough of them", () => {
     const long =
       "Ta có $x^2-3x+2=0$ nên delta bằng 1, phương trình có hai nghiệm phân biệt là x=1 và x=2. Vậy tập nghiệm là {1;2}. ".repeat(

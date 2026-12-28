@@ -157,16 +157,18 @@ export function GameDialog({
                   Câu hỏi chỉ hiện trên máy học sinh khi bấm F1 (Giao bài); F2 hiện đáp án.
                 </p>
               </div>
-              <Segmented
-                label="Kiểu trò chơi"
-                value={game.kind}
-                options={GAME_KINDS.map((k) => ({
-                  value: k,
-                  label: GAME_KIND_LABEL[k],
-                  hint: GAME_KIND_HINT[k],
-                }))}
-                onChange={(k) => setGame((g) => changeGameKind(g, k))}
-              />
+              {standalone ? null : (
+                <Segmented
+                  label="Kiểu trò chơi"
+                  value={game.kind}
+                  options={GAME_KINDS.map((k) => ({
+                    value: k,
+                    label: GAME_KIND_LABEL[k],
+                    hint: GAME_KIND_HINT[k],
+                  }))}
+                  onChange={(k) => setGame((g) => changeGameKind(g, k))}
+                />
+              )}
               <div className="grid gap-1 md:col-span-2">
                 <Label htmlFor="game-style">Trò chơi mẫu</Label>
                 <select
@@ -191,7 +193,7 @@ export function GameDialog({
                     });
                   }}
                 >
-                  <option value="">Không dùng (kiểu thường)</option>
+                  {standalone ? null : <option value="">Không dùng (kiểu thường)</option>}
                   <optgroup label="Trò chơi chọn đáp án">
                     {GAME_STYLES.filter((x) => !isAnimated(x)).map((x) => (
                       <option key={x} value={x}>
@@ -210,7 +212,7 @@ export function GameDialog({
                 <p className="text-xs text-muted-foreground">
                   {game.style
                     ? `${STYLE_RULE[game.style]} Học sinh biết đúng/sai ngay sau mỗi câu.${isAnimated(game.style) ? " Thi cá nhân: sai thì xỉu 5 giây." : ""}`
-                    : "Chọn một trò chơi có sẵn để màn hình chiếu hiện bảng trò chơi (chỉ dùng câu trắc nghiệm A–D)."}
+                    : "Chọn một trò chơi có sẵn để màn hình chiếu hiện bảng trò chơi."}
                 </p>
               </div>
               {game.style === "keyword" ? (
@@ -346,14 +348,14 @@ export function GameDialog({
                   chân hoặc tô đỏ.
                   {game.kind === "race"
                     ? game.style
-                      ? " Trò chơi mẫu chỉ dùng câu trắc nghiệm A–D."
+                      ? " Trò chơi dùng được câu trắc nghiệm, đúng/sai và trả lời ngắn."
                       : " AI NHANH HƠN chỉ dùng câu trắc nghiệm A–D."
                     : ""}
                 </p>
               ) : (
                 <ol className="grid gap-2">
                   {game.questions.map((q, i) => {
-                    const gaps = gameQuestionGaps(q, game.kind);
+                    const gaps = gameQuestionGaps(q, game.kind, game.style);
                     return (
                       <li
                         key={q.id}

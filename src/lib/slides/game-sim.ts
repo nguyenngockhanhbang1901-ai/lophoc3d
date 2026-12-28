@@ -53,6 +53,25 @@ export function seeded(seed: number) {
   };
 }
 
+/** A right or wrong answer to any question the web can judge. */
+function simAnswer(q: GameQuestion, right: boolean, rnd: () => number, tried: string[]): string {
+  const d = q.data;
+  if (d.kind === "mcq") {
+    const key = OPTION_LETTERS[d.correct ?? 0]!;
+    const wrong = OPTION_LETTERS.filter((l) => l !== key && !tried.includes(l));
+    return right || !wrong.length ? key : wrong[Math.floor(rnd() * wrong.length)]!;
+  }
+  if (d.kind === "tf") {
+    const key = d.correct.map((c) => (c ? "D" : "S"));
+    const wrong = key
+      .map((_, k) => key.map((x, i) => (i === k ? (x === "D" ? "S" : "D") : x)).join(""))
+      .filter((a) => !tried.includes(a));
+    return right || !wrong.length ? key.join("") : wrong[Math.floor(rnd() * wrong.length)]!;
+  }
+  const key = d.kind === "short" ? (d.answers.find((a) => a.trim()) ?? "1") : "1";
+  return right || tried.length > 2 ? key : `sai ${tried.length + 1}`;
+}
+
 /** Questions to try a game with before the teacher has any of their own. */
 export function sampleQuestions(count = 10): GameQuestion[] {
   return Array.from({ length: count }, (_, i) => ({
@@ -105,12 +124,9 @@ function simulateTeam(game: SlideGame, s: SimSetup, i: number, until: number): S
     if (think >= limit) continue; // the time ran out: the next round hands it on
     const step = state.progress.step;
     const q = game.questions[step]!;
-    const right = OPTION_LETTERS[q.data.kind === "mcq" ? (q.data.correct ?? 0) : 0]!;
-    const wrong = OPTION_LETTERS.filter((l) => l !== right && !tried.includes(l));
-    const letter =
-      !wrong.length || rnd() < skill ? right : wrong[Math.floor(rnd() * wrong.length)]!;
-    tried = letter === right ? [] : [...tried, letter];
-    state = answerTurn(c, state, turn.id, step, letter, now, (id) => id);
+    const answer = simAnswer(q, rnd() < skill, rnd, tried);
+    state = answerTurn(c, state, turn.id, step, answer, now, (id) => id);
+    tried = state.progress.step === step ? [...tried, answer] : [];
   }
   const turn = turnNow(state);
   return {
@@ -163,12 +179,8 @@ export function simulate(game: SlideGame, setup: SimSetup, elapsedMs: number): S
       if (at > until) break;
       now = at;
       const q = g.questions[p.step]!;
-      const right = q.data.kind === "mcq" && q.data.correct !== null ? q.data.correct : 0;
-      const letter =
-        rnd() < skill
-          ? OPTION_LETTERS[right]!
-          : OPTION_LETTERS[(right + 1 + Math.floor(rnd() * 3)) % 4]!;
-      p = afterAnswer(g, submitStep(p, p.step, letter, now, config), p.step, now);
+      const answer = simAnswer(q, rnd() < skill, rnd, []);
+      p = afterAnswer(g, submitStep(p, p.step, answer, now, config), p.step, now);
     }
     return {
       id: `sim-${i + 1}`,
