@@ -29,6 +29,7 @@ import {
   jobsSchema,
   nextDue,
   NO_ASKS,
+  STUCK_MAX,
   type Asks,
   type AutoState,
   type Job,
@@ -46,6 +47,8 @@ const BEAT_MS = 5000;
 /** What a request to Gemini usually takes: none is begun with less time left. */
 const REQUEST_MS = 22_000;
 const DAY = 86_400_000;
+/** Questions the AI gave nothing for are asked again after this long. */
+const RETRY_MS = 20 * 60_000;
 /**
  * What was learned from calls cut off is forgotten after half an hour. One cut-off alone (a new version
  * of the web being published kills the call that runs) only makes requests smaller; calls are kept
@@ -386,6 +389,7 @@ async function workOn(
       review: 0,
       finished: before?.finished ?? null,
       hold: null,
+      stuck: before?.stuck ?? 0,
       ...over,
       at: iso(),
     };
@@ -465,8 +469,25 @@ async function workOn(
       },
     );
     if (later) more = over() || (await compare());
+    const left = openTasks(d, withSay(d, r, d.say!)).length;
+    if (left > 0 && !over()) {
+      // the AI gave nothing for some questions: they are tried again later, a few times
+      const stuck = left >= told.open ? (before?.stuck ?? 0) + 1 : 0;
+      if (stuck >= STUCK_MAX)
+        return await say({
+          ...end(),
+          stuck,
+          text: `Còn ${left} câu AI chưa chấm được sau nhiều lần thử, thầy cô xem và chấm tay các câu này.`,
+        });
+      return await say({
+        state: "waiting",
+        stuck,
+        text: `Còn ${left} câu AI chưa trả lời được.`,
+        hold: new Date(now() + RETRY_MS).toISOString(),
+      });
+    }
     if (more || later) return await say({ text: "Đã chấm xong, đang so trùng ảnh" });
-    await say({ ...end(), text: "Đã chấm xong" });
+    await say({ ...end(), stuck: 0, text: "Đã chấm xong" });
   } catch (e) {
     const text = (e instanceof Error ? e.message : "Có lỗi").slice(0, 400);
     if (halted) await say({ state: "waiting", text: "Đã dừng" });

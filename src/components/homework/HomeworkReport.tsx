@@ -530,9 +530,12 @@ export function HomeworkReport({
                     </Button>
                     <span className="text-xs text-muted-foreground">Bấm xong có thể tắt máy.</span>
                   </div>
-                  {auto?.job && (auto.job.state === "waiting" || auto.job.state === "error") && (
-                    <p className="text-sm text-amber-800">{auto.job.text}</p>
-                  )}
+                  {auto?.job &&
+                    (auto.job.state === "waiting" ||
+                      auto.job.state === "error" ||
+                      (auto.job.state === "done" && auto.job.done < auto.job.total)) && (
+                      <p className="text-sm text-amber-800">{auto.job.text}</p>
+                    )}
                   <details className="text-sm">
                     <summary className="cursor-pointer text-muted-foreground">
                       Chấm bằng máy này (phải giữ trang mở)

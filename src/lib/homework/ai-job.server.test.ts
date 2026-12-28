@@ -213,6 +213,25 @@ describe("marking on the web", () => {
     expect(asked).toBe(1);
     expect((await state()).job).toMatchObject({ state: "done", text: "Đã chấm xong" });
   });
+  it("questions the AI gave nothing for are tried again later, then left to the teacher", async () => {
+    gemini = () => verdicts(0);
+    let t = Date.now() + 5000;
+    // every look at the clock is 3 s later: the wait between two requests passes quickly
+    const at = () => (t += 3000);
+    expect(await m.tick(at)).toMatch(/^da-cham/);
+    expect((await state()).job).toMatchObject({ state: "waiting", stuck: 1, done: 0, total: 2 });
+    // held: nothing until the retry time
+    expect(await m.tick(at)).toBe("ok");
+    for (const n of [2, 3]) {
+      t += 21 * 60_000;
+      expect(await m.tick(at)).toMatch(/^da-cham/);
+      expect((await state()).job).toMatchObject({ stuck: n });
+    }
+    expect((await state()).job).toMatchObject({ state: "done", done: 0, total: 2 });
+    expect((await state()).job!.text).toContain("chấm tay");
+    t += 60 * 60_000;
+    expect(await m.tick(at)).toBe("ok");
+  }, 60_000);
   it("one at a time", async () => {
     kept.set(`${OWNER}/hw-lease.json`, { until: Date.now() + 60_000 });
     expect(await m.tick(later)).toBe("dang-cham");

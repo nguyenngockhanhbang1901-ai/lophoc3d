@@ -20,8 +20,12 @@ export const jobSchema = z.object({
   finished: iso.nullable(),
   /** not before then: the free requests of the day are used up, or something is wrong */
   hold: iso.nullable(),
+  /** passes in a row that ended with questions the AI could not judge and none judged more */
+  stuck: z.number().int().min(0).optional(),
 });
 export type Job = z.infer<typeof jobSchema>;
+/** After this many passes that judge nothing more, the rest is left to the teacher. */
+export const STUCK_MAX = 3;
 export const jobsSchema = z.record(z.string().uuid(), jobSchema);
 export const asksSchema = z.object({
   /** "Chấm trên web ngay" and "Dừng", by homework */
@@ -76,6 +80,16 @@ export function isDue(
   // pressing the button again tries at once
   if (job && ms(job.hold) > now && ms(a.now[hw.id]) <= ms(job.at)) return false;
   if (mine) return true;
+  // ended with questions left that the AI did not judge: tried again a few times
+  if (
+    job?.state === "done" &&
+    job.done < job.total &&
+    (job.stuck ?? 0) < STUCK_MAX &&
+    (ms(a.now[hw.id]) > 0 || auto.on) &&
+    ms(a.stop[hw.id]) < ms(job.finished) &&
+    ms(job.hold) <= now
+  )
+    return true;
   const end = endOf(hw.closesAt, a.redo[hw.id]);
   return (
     auto.on &&
