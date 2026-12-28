@@ -362,7 +362,7 @@ function TurnBanner({ turn }: { turn: NonNullable<ActiveView["turn"]> }) {
           {turn.missed
             .map(
               (m) =>
-                `${m.name}${m.answer && m.answer.length < 20 ? ` (${m.answer})` : m.answer ? "" : " (chưa trả lời)"}`,
+                `${m.name}${m.answer && m.answer.length < 40 ? ` (${m.answer})` : m.answer ? "" : " (chưa trả lời)"}`,
             )
             .join(", ")}
         </span>

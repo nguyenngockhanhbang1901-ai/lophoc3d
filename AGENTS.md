@@ -207,3 +207,4 @@ use the editor.
 - Comments on the race (src/lib/slides/cheers.ts): about 1 answer in 4, 5 seconds, two at once at most, fixed by player and moment so the projector and the device agree. Keep them kind and occasional.
 
 - Màn hình thi, chạy trạm (28/12/2026): câu đang hiện (`index`), ý (`tfStep`) tính thẳng từ đồng hồ, không đặt qua effect. Không gọi `Date.now()` trong lúc vẽ: React có thể bỏ lần vẽ đó cùng effect của nó, màn hình kẹt ở câu cũ trong khi giờ của câu sau vẫn chạy.
+- "Trò chơi mẫu": a ready game takes trắc nghiệm, đúng/sai and trả lời ngắn (anything the web can judge), never tự luận; the page's dialog does not offer to change its kind. A lesson in folder "Trò chơi" is always listed; one saved without its style is given it back on load (`restored`). By turns a question that is not A–D is let go after MAX_WRONG wrong answers. "Chơi ngay" opens a class by itself (Classroom playRoom) and the class code stands on the cover.

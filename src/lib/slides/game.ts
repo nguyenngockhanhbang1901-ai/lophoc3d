@@ -214,7 +214,12 @@ export const QUESTION_KIND_LABEL: Record<GameData["kind"], string> = {
 };
 
 /** What still has to be fixed for one question in this game. */
-export function gameQuestionGaps(q: GameQuestion, kind: GameKind): string[] {
+export function gameQuestionGaps(q: GameQuestion, kind: GameKind, style?: GameStyle): string[] {
+  // a ready game takes every question the web can judge by itself
+  if (style)
+    return q.data.kind === "essay"
+      ? ["Trò chơi không dùng câu tự luận (web không tự chấm được)"]
+      : questionGaps(asExamBody(q));
   if (kind === "race" && q.data.kind !== "mcq")
     return ["AI NHANH HƠN chỉ dùng câu trắc nghiệm 4 lựa chọn"];
   if (q.data.kind === "essay") return q.stem.trim() ? [] : ["Chưa có đề bài"];
@@ -227,12 +232,11 @@ export function gameIssues(game: SlideGame): string[] {
   if (!game.questions.length) out.push("Chưa có câu hỏi nào");
   if (game.kind === "race" && game.seconds === null)
     out.push("AI NHANH HƠN cần thời gian cho mỗi câu");
-  if (game.style && game.kind !== "race") out.push("Trò chơi mẫu chỉ dùng câu trắc nghiệm A–D");
+  if (game.style && game.kind !== "race") out.push("Trò chơi mẫu phải là kiểu thi đua");
   if (game.style === "keyword" && keywordLetterCount(game.keyword ?? "") < 2)
     out.push("Ô chữ bí mật cần từ khóa có ít nhất 2 chữ cái");
   game.questions.forEach((q, i) => {
-    for (const g of gameQuestionGaps(q, game.kind))
-      out.push(`Câu ${i + 1}: ${game.style ? g.replace("AI NHANH HƠN", "Trò chơi này") : g}`);
+    for (const g of gameQuestionGaps(q, game.kind, game.style)) out.push(`Câu ${i + 1}: ${g}`);
   });
   return out;
 }

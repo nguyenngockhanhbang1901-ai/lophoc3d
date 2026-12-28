@@ -20,6 +20,7 @@ import {
   playerLabel,
   publicQuestion,
   readProgress,
+  tfRight,
   type GamePhase,
   type PlayerRow,
   type PublicQuestion,
@@ -557,6 +558,10 @@ async function requestPlayer(
   return p;
 }
 
+/** A wrong answer as the team reads it; for đúng/sai also how many statements were right. */
+const missText = (q: SlideGame["questions"][number], a: string) =>
+  a && q.data.kind === "tf" ? `${answerText(q, a)}: đúng ${tfRight(q, a)}/4 ý` : answerText(q, a);
+
 /** The member this device spoke up for, as long as the teacher has them in a team. */
 async function memberOf(
   run: RunRow,
@@ -682,7 +687,10 @@ export async function studentGame(
         startedAt: current?.at ?? null,
         missed: (state?.turns[state.progress.step] ?? [])
           .filter((t) => t.end && !t.ok)
-          .map((t) => ({ name: name(t.id), answer: t.answer })),
+          .map((t) => ({
+            name: name(t.id),
+            answer: missText(game.questions[state!.progress.step]!, t.answer),
+          })),
         tried: state ? triedAnswers(state) : [],
       };
     }

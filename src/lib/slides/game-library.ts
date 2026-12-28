@@ -2,7 +2,7 @@
 // "Trò chơi") holding one cover slide with the game, so it runs in a classroom like any lesson and
 // can be copied into another lesson as its own activity. Pure; storage is done by the page.
 import { newSlide } from "./model";
-import { STYLE_NAME, type GameStyle, type SlideGame } from "./game";
+import { DEFAULT_SECONDS, GAME_STYLES, STYLE_NAME, type GameStyle, type SlideGame } from "./game";
 import { STYLE_RULE } from "./game-styles";
 import { SLIDE_CONTENT_VERSION, type IdFactory, type Slide, type SlideContent } from "./types";
 
@@ -74,9 +74,47 @@ export function findGame(
   return null;
 }
 
-/** Lessons made on the "Trò chơi mẫu" page (filed under Trò chơi and holding a ready game). */
+const anyGame = (content: SlideContent) =>
+  content.activities
+    .flatMap((a) => a.slides.map((slide) => ({ slide, title: a.title })))
+    .find((x) => x.slide.game);
+
+/**
+ * Lessons made on the "Trò chơi mẫu" page: filed under Trò chơi and holding a game, even one that
+ * lost its ready look (it must never drop out of the list, see `restored`).
+ */
 export function isGameLesson(content: SlideContent): boolean {
-  return content.folder === GAME_FOLDER && findGame(content) !== null;
+  return content.folder === GAME_FOLDER && anyGame(content) !== undefined;
+}
+
+/**
+ * A game saved while its kind was switched to "Trả lời câu hỏi" has no ready look left. It gets the
+ * game its title names back (Chạy tiếp sức if none); null when nothing is missing.
+ */
+export function restored(content: SlideContent, title: string, id: IdFactory): SlideContent | null {
+  if (!isGameLesson(content) || findGame(content)) return null;
+  const lost = anyGame(content)!;
+  const old = lost.slide.game!;
+  const named = `${old.title} ${title} ${lost.title}`.toLocaleLowerCase("vi");
+  const style =
+    GAME_STYLES.find((s) => named.includes(STYLE_NAME[s].toLocaleLowerCase("vi"))) ?? "relay";
+  const game: SlideGame = {
+    ...old,
+    kind: "race",
+    style,
+    seconds: old.seconds ?? DEFAULT_SECONDS.race,
+  };
+  return {
+    ...content,
+    activities: content.activities.map((a) => ({
+      ...a,
+      slides: a.slides.map((s) =>
+        s.id === lost.slide.id
+          ? { ...gameSlide(game, old.title.trim() || title, id), id: s.id }
+          : s,
+      ),
+    })),
+  };
 }
 
 /** The game lesson after its game was edited: the cover slide is drawn again, its id kept. */

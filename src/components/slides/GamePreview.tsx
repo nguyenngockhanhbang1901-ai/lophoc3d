@@ -63,7 +63,7 @@ export function GamePreview({
   const [showAnswers, setShowAnswers] = useState(false);
   const [importing, setImporting] = useState(false);
 
-  const own = questions.filter((q) => q.data.kind === "mcq");
+  const own = questions.filter((q) => q.data.kind !== "essay");
   const usingSamples = own.length === 0;
   const game: SlideGame = useMemo(
     () => ({
@@ -173,7 +173,7 @@ export function GamePreview({
                 <FileUp /> Tải đề Word
               </Button>
               <span className="text-xs text-muted-foreground">
-                {usingSamples ? "Đang dùng 10 câu mẫu" : `${own.length} câu trắc nghiệm`}
+                {usingSamples ? "Đang dùng 10 câu mẫu" : `${own.length} câu của đề`}
               </span>
             </div>
           </div>
