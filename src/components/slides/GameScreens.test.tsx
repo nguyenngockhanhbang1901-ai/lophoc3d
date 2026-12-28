@@ -15,9 +15,25 @@ const fns = vi.hoisted(() => ({
   readStudentGame: vi.fn(),
   joinStudentGame: vi.fn(),
   answerStudentGame: vi.fn(),
+  passGameTurn: vi.fn(),
+  saveGameSquad: vi.fn(),
+  readClassTeams: vi.fn(),
 }));
 vi.mock("@/lib/slides/game-run.functions", () => fns);
 vi.mock("@/lib/exam/student.functions", () => ({ studentLogin: vi.fn() }));
+
+const names = vi.hoisted(() => ({ away: ["s3"] }));
+vi.mock("./use-names", () => ({
+  useNames: () => ({
+    classes: [{ id: "c1", name: "11A1" }],
+    classId: "c1",
+    setClass: vi.fn(),
+    students: [1, 2, 3, 4, 5].map((i) => ({ id: `s${i}`, name: `Học sinh ${i}` })),
+    away: names.away,
+    setAway: vi.fn(),
+    error: "",
+  }),
+}));
 
 import { GameHost } from "./GameHost";
 import { StudentGame } from "./StudentGame";
@@ -128,6 +144,7 @@ describe("GameHost (teacher)", () => {
     expect(screen.queryByTestId("canvas")).toBeNull();
     expect(screen.queryByText("Hai đường thẳng chéo nhau là")).toBeNull();
 
+    await screen.findByRole("button", { name: /Chia tổ/ });
     fireEvent.keyDown(window, { key: "F1" });
     await waitFor(() =>
       expect(fns.startGameRun).toHaveBeenCalledWith({ data: { runId: "run-1" } }),
@@ -169,6 +186,38 @@ describe("GameHost (teacher)", () => {
     );
     expect(await screen.findByTestId("canvas")).toBeTruthy();
     expect(screen.getByRole("button", { name: /Giao bài \(F1\)/ })).toBeTruthy();
+  });
+});
+
+describe("sharing into tổ (teacher)", () => {
+  it("F1 on a race first asks who is in which tổ, then saves and hands out", async () => {
+    const race = { ...game, kind: "race" as const };
+    fns.openGameRun.mockResolvedValue({ runId: "run-1" });
+    fns.readTeacherGame.mockResolvedValue({ ...teacherView({}), game: race, squad: null });
+    fns.readClassTeams.mockResolvedValue({
+      chosen: { count: 2, of: { s1: 1, s2: 2, s4: 1, s5: 2 } },
+      seated: null,
+    });
+    fns.saveGameSquad.mockResolvedValue({ ok: true });
+    fns.startGameRun.mockResolvedValue({ startedAt: "x" });
+    render(<GameHost roomId="r1" slide={slide} game={race} activityTitle="" canvas={null} />);
+    await screen.findByRole("button", { name: /Chia tổ/ });
+    fireEvent.keyDown(window, { key: "F1" });
+    expect(await screen.findByText("Ngẫu nhiên")).toBeTruthy();
+    expect(fns.startGameRun).not.toHaveBeenCalled();
+    expect((screen.getByLabelText("Vắng Học sinh 3") as HTMLInputElement).checked).toBe(true);
+    fireEvent.click(screen.getByText("Mặc định (tôi chọn)"));
+    await waitFor(() =>
+      expect((screen.getByLabelText("Tổ của Học sinh 2") as HTMLSelectElement).value).toBe("2"),
+    );
+    fireEvent.change(screen.getByLabelText("Tổ của Học sinh 5"), { target: { value: "1" } });
+    fireEvent.click(screen.getByRole("button", { name: /Lưu và giao bài/ }));
+    await waitFor(() => expect(fns.startGameRun).toHaveBeenCalled());
+    const sent = fns.saveGameSquad.mock.calls[0]![0].data.squad;
+    expect(sent.mode).toBe("assigned");
+    expect(
+      sent.teams.map((t: { members: { id: string }[] }) => t.members.map((x) => x.id)),
+    ).toEqual([["s1", "s4", "s5"], ["s2"]]);
   });
 });
 
@@ -288,5 +337,54 @@ describe("StudentGame", () => {
         },
       }),
     );
+  });
+
+  it("by turns: the name is shown to all, the answer box only to the one picked", async () => {
+    const running = (mine: boolean) =>
+      studentView({
+        run: {
+          ...(studentView({}) as { run: object }).run,
+          kind: "race",
+          phase: "running",
+          showFigure: false,
+        } as never,
+        player: {
+          label: "Tổ 1",
+          progress: { answers: [""], step: 0, completedAt: null, timings: [] },
+        },
+        question: {
+          step: 0,
+          data: { kind: "mcq", stem: "Đề bài", media: null, options: ["a", "b", "c", "d"] },
+        },
+        turn: {
+          me: "Lan",
+          team: 1,
+          members: [],
+          name: mine ? "Lan" : "Minh",
+          mine,
+          startedAt: new Date().toISOString(),
+          missed: [{ name: "Hà", answer: "B" }],
+          tried: ["B"],
+        },
+      });
+    fns.readStudentGame.mockResolvedValue(running(false));
+    const { unmount } = render(
+      <StudentGame access={access} content={{}}>
+        <p>Bài giảng</p>
+      </StudentGame>,
+    );
+    expect((await screen.findByTestId("turn-banner")).textContent).toContain("Minh");
+    expect(screen.getByText("Đề bài")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "A" })).toBeNull();
+    unmount();
+    fns.readStudentGame.mockResolvedValue(running(true));
+    render(
+      <StudentGame access={access} content={{}}>
+        <p>Bài giảng</p>
+      </StudentGame>,
+    );
+    expect((await screen.findByTestId("turn-banner")).textContent).toContain("Tới lượt em");
+    expect((screen.getByRole("button", { name: "B" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: "A" }) as HTMLButtonElement).disabled).toBe(false);
   });
 });

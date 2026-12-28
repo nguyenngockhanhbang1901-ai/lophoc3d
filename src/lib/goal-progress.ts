@@ -1,7 +1,8 @@
 import { endTime, remainingMs, type Timing } from './timer';
 import { GOAL_QUESTIONS } from './goal-questions';
 
-export type StepProgress = { answers: string[]; step: number; completedAt: string | null; timings: Timing[] };
+/** `misses`, `lastTry`: only for a slide game played by turns in a team (see slides/game-teams.ts). */
+export type StepProgress = { answers: string[]; step: number; completedAt: string | null; timings: Timing[]; misses?: number[]; lastTry?: { ok: boolean; at: string } };
 export type GoalProgress = StepProgress;
 /** A timed, server-reconciled question sequence: `count` questions, each with `limitMs` to answer. */
 export type StepConfig = { count: number; limitMs: number; accepts: (step: number, answer: string) => boolean };

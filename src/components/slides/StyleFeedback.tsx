@@ -4,17 +4,24 @@ import { useEffect, useRef, useState } from "react";
 import { CheckCircle2, Flame, XCircle } from "lucide-react";
 import { isAnimated, type StyleFeedback } from "@/lib/slides/game-styles";
 import { WHEEL_VALUES } from "@/lib/slides/game-styles";
+import { cheerOf } from "@/lib/slides/cheers";
+import { CheerBubble } from "./CheerBubble";
 import { Boat, Climber, PrizeWheel, Rocket, Runner, laneColor } from "./GameArt";
 
 export function StyleFeedbackPanel({
   feedback: f,
   count,
   onWaitOver,
+  seed,
+  now,
 }: {
   feedback: StyleFeedback;
   count: number;
   /** the faint is over: read the next question */
   onWaitOver: () => void;
+  /** the player's id and the server's clock: now and then a comment, the same as on the board */
+  seed?: string | undefined;
+  now?: number;
 }) {
   const [left, setLeft] = useState(f.waitMs);
   const done = useRef(onWaitOver);
@@ -40,6 +47,7 @@ export function StyleFeedbackPanel({
   const answered = f.verdicts.length;
   const last = answered ? f.verdicts[answered - 1] : null;
   const color = laneColor(f.side ?? 0);
+  const cheer = seed && now ? cheerOf(seed, f.event, now) : null;
 
   if (f.out)
     return (
@@ -75,6 +83,7 @@ export function StyleFeedbackPanel({
       className="grid gap-2 rounded-xl border bg-gradient-to-br from-primary/5 to-background p-3"
       aria-live="polite"
     >
+      <CheerBubble cheer={cheer} className="justify-self-start text-base" />
       {last !== null ? (
         <p
           key={answered}

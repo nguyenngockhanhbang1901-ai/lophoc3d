@@ -6,6 +6,15 @@ import { submitStep, type StepProgress } from "@/lib/goal-progress";
 import { OPTION_LETTERS } from "@/lib/exam/questions";
 import { gameStepConfig, joinProgress } from "./game-run";
 import { afterAnswer, reconcileGame, waitMs } from "./game-styles";
+import {
+  advance,
+  answerTurn,
+  passesOn,
+  turnNow,
+  withTries,
+  type TeamState,
+  type TurnContext,
+} from "./game-teams";
 import type { GameQuestion, SlideGame } from "./game";
 
 export const SIM_T0 = Date.parse("2026-01-01T07:00:00Z");
@@ -26,7 +35,11 @@ export type SimPlayer = {
   teamNumber: number | null;
   joinIndex: number;
   progress: StepProgress;
+  /** a team: the member who has the question */
+  turn?: { id: string; name: string; at: string } | null;
 };
+/** Made-up members of each made-up tổ. */
+export const SIM_MEMBERS = 8;
 
 /** Small seeded random (mulberry32). */
 export function seeded(seed: number) {
@@ -65,11 +78,60 @@ export function clampSetup(s: SimSetup): SimSetup {
   };
 }
 
+/** A made-up tổ playing by turns: wrong answers go to the next member, with one answer fewer to try. */
+function simulateTeam(game: SlideGame, s: SimSetup, i: number, until: number): SimPlayer {
+  const rnd = seeded(s.seed * 1000 + i + 1);
+  const limit = (game.seconds ?? 60) * 1000;
+  const skill = Math.max(0.05, Math.min(0.99, s.accuracy + (rnd() - 0.5) * 0.3));
+  const pace = 0.25 + rnd() * 0.5;
+  const names = Array.from({ length: SIM_MEMBERS }, (_, k) => `Bạn ${k + 1}`);
+  const c: TurnContext = { game, pool: names, seed: `sim-${s.seed}-${i}`, startedAt: SIM_START };
+  const count = game.questions.length;
+  let state: TeamState = {
+    progress: joinProgress(count, SIM_START, SIM_T0),
+    turns: Array.from({ length: count }, () => []),
+  };
+  let now = SIM_T0;
+  let tried: string[] = [];
+  for (let guard = 0; guard < count * 12 + 20; guard++) {
+    state = advance(c, state, now);
+    const turn = turnNow(state);
+    if (!turn) break;
+    const start = Date.parse(turn.at);
+    const think = Math.max(1200, limit * pace * (0.5 + rnd()));
+    const at = start + Math.min(limit, think);
+    if (at > until) break;
+    now = at;
+    if (think >= limit) continue; // the time ran out: the next round hands it on
+    const step = state.progress.step;
+    const q = game.questions[step]!;
+    const right = OPTION_LETTERS[q.data.kind === "mcq" ? (q.data.correct ?? 0) : 0]!;
+    const wrong = OPTION_LETTERS.filter((l) => l !== right && !tried.includes(l));
+    const letter =
+      !wrong.length || rnd() < skill ? right : wrong[Math.floor(rnd() * wrong.length)]!;
+    tried = letter === right ? [] : [...tried, letter];
+    state = answerTurn(c, state, turn.id, step, letter, now, (id) => id);
+  }
+  const turn = turnNow(state);
+  return {
+    id: `sim-${i + 1}`,
+    label: `Tổ ${i + 1}`,
+    teamNumber: i + 1,
+    joinIndex: i,
+    progress: withTries(state),
+    turn: turn && { id: turn.id, name: turn.id, at: turn.at },
+  };
+}
+
 /** Every made-up player's work at `elapsedMs` after F1. */
 export function simulate(game: SlideGame, setup: SimSetup, elapsedMs: number): SimPlayer[] {
   const s = clampSetup(setup);
   const g = { ...game, grouping: s.grouping };
   const config = gameStepConfig(g);
+  if (s.grouping === "team" && passesOn(g))
+    return Array.from({ length: s.players }, (_, i) =>
+      simulateTeam({ ...g, turns: true }, s, i, SIM_T0 + Math.max(0, elapsedMs)),
+    );
   const count = g.questions.length;
   const limit = config.limitMs;
   const until = SIM_T0 + Math.max(0, elapsedMs);
@@ -118,9 +180,11 @@ export function simulate(game: SlideGame, setup: SimSetup, elapsedMs: number): S
   });
 }
 
-/** The longest a game can last: every question used to the end of its time (faints added). */
+/** The longest a game can last: every question used to the end of its time (faints added; four goes by turns). */
 export function longestMs(game: SlideGame, grouping: SlideGame["grouping"]): number {
-  const limit = gameStepConfig(game).limitMs;
+  const limit =
+    gameStepConfig(game).limitMs *
+    (grouping === "team" && game.questions.length && passesOn(game) ? 4 : 1);
   const faint =
     grouping === "individual" &&
     game.style &&

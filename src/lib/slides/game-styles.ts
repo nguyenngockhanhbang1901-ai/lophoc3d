@@ -33,7 +33,8 @@ export function stunMs(game: Pick<SlideGame, "style" | "grouping">): number {
   return isAnimated(game.style) && game.grouping === "individual" ? STUN_MS : 0;
 }
 
-type Rules = Pick<SlideGame, "questions" | "seconds" | "essayMode" | "style" | "grouping">;
+type Rules = Pick<SlideGame, "questions" | "seconds" | "essayMode" | "style" | "grouping"> &
+  Partial<Pick<SlideGame, "turns">>;
 
 /** Right / wrong of each finished question (a question left blank is wrong). */
 export function verdicts(game: Pick<SlideGame, "questions">, progress: StepProgress, done: number) {
@@ -125,14 +126,15 @@ export function playerPoints(
   progress: StepProgress,
   done: number,
 ): { points: number; streak: number; best: number } {
-  const limit = gameStepConfig(game).limitMs;
+  const limit = (game.seconds ?? 60) * 1000;
   const right = verdicts(game, progress, done);
   let points = 0,
     streak = 0,
     best = 0,
     alive = true;
   right.forEach((ok, i) => {
-    streak = ok ? streak + 1 : 0;
+    // by turns every question ends right: a miss on the way breaks the run of first tries
+    streak = ok ? (progress.misses?.[i] ? 0 : streak + 1) : 0;
     best = Math.max(best, streak);
     if (!ok) {
       alive = false;
@@ -150,7 +152,7 @@ export function playerPoints(
         points += wheelValue(seed, i);
         break;
       case "streak":
-        points += 10 * streak;
+        points += 10 * Math.max(1, streak);
         break;
       case "survival":
         if (alive) points += 1;
@@ -234,7 +236,17 @@ export type BoardRow = {
   last: boolean | null;
   lastAt: number | null;
   reachedAt: number | null;
+  /** the latest answer given, for the comments on the track */
+  event: { ok: boolean; at: number } | null;
 };
+
+/** The latest answer a player gave: by turns also a wrong one that did not end the question. */
+export function latestEvent(p: StepProgress, right: readonly boolean[], done: number) {
+  const at = done ? p.timings[done - 1]?.ended_at : null;
+  const ended = at ? { ok: Boolean(right[done - 1]), at: Date.parse(at) } : null;
+  const tried = p.lastTry ? { ok: p.lastTry.ok, at: Date.parse(p.lastTry.at) } : null;
+  return tried && (!ended || tried.at > ended.at) ? tried : ended;
+}
 
 /** Every player's state on the server clock, ranked by the game's rule (best first). */
 export function styleBoard(
@@ -269,6 +281,7 @@ export function styleBoard(
       finished: Boolean(r.completedAt),
       out: isOut(game, r),
       waitMs: waitMs(r, now),
+      event: latestEvent(r, right, done),
       last: done ? (right[done - 1] ?? null) : null,
       lastAt: ends.length ? Math.max(...ends) : null,
       reachedAt: rightEnds.length ? Math.max(...rightEnds) : null,
@@ -318,6 +331,7 @@ export type StyleFeedback = {
   keyword: (string | null)[] | null;
   side: 0 | 1 | null;
   sideLabel: string | null;
+  event: { ok: boolean; at: number } | null;
 };
 export function styleFeedback(
   game: Rules & Pick<SlideGame, "keyword">,
@@ -353,5 +367,6 @@ export function styleFeedback(
         : null,
     side: side?.side ?? null,
     sideLabel: side?.label ?? null,
+    event: latestEvent(progress, right, done),
   };
 }

@@ -1,7 +1,7 @@
 // What a student's device shows while the teacher is on a slide with an activity. Without one, the
 // lesson (children) is shown as usual. Before F1: the cover (picture or title) only; after F1: the
 // question the student (or team) has reached, on the server clock; after F2: answers and solutions.
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Camera, CheckCircle2, Clock, Send, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -48,6 +48,32 @@ function savePlayer(runId: string, p: PlayerAccess) {
     window.localStorage.setItem(PLAYER_KEY(runId), JSON.stringify(p));
   } catch {
     /* private mode: the student can join again with the same name */
+  }
+}
+
+// who sits at this device, so that the next team game of the lesson does not ask again
+const ME_KEY = (code: string) => `slide-game-me:${code}`;
+function savedMe(code: string): string | null {
+  try {
+    return window.localStorage.getItem(ME_KEY(code));
+  } catch {
+    return null;
+  }
+}
+function saveMe(code: string, id: string) {
+  try {
+    window.localStorage.setItem(ME_KEY(code), id);
+  } catch {
+    /* private mode: asked again next time */
+  }
+}
+
+function dropPlayer(runId: string, code: string) {
+  try {
+    window.localStorage.removeItem(PLAYER_KEY(runId));
+    window.localStorage.removeItem(ME_KEY(code));
+  } catch {
+    /* nothing was kept */
   }
 }
 
@@ -106,6 +132,10 @@ export function StudentGame({
           savePlayer(view.run.id, p);
           setPlayer(p);
         }}
+        onLeft={() => {
+          dropPlayer(view.run.id, access.code);
+          setPlayer(null);
+        }}
         onChanged={poll.refresh}
       />
     </section>
@@ -118,6 +148,7 @@ function GameScreen({
   access,
   player,
   onJoined,
+  onLeft,
   onChanged,
 }: {
   view: ActiveView;
@@ -125,18 +156,31 @@ function GameScreen({
   access: TeamAccess;
   player: PlayerAccess | null;
   onJoined: (p: PlayerAccess) => void;
+  /** the wrong name was chosen */
+  onLeft: () => void;
   onChanged: () => void;
 }) {
   const answer = useServerFn(answerStudentGame);
   const run = view.run;
   const title = run.title.trim() || (run.style ? STYLE_NAME[run.style] : GAME_KIND_LABEL[run.kind]);
   const now = useServerClock(view.serverNow);
-  const who = view.player ? (
+  const turn = view.turn ?? null;
+  const who = turn ? (
+    <p className="text-sm text-muted-foreground">
+      <b>Tổ {turn.team}</b> · Em là <b>{turn.me}</b>
+    </p>
+  ) : view.player ? (
     <p className="text-sm text-muted-foreground">
       Đang làm: <b>{view.player.label}</b>
     </p>
   ) : null;
 
+  if (view.needsJoin && view.pick)
+    return (
+      <GameCover cover="title" title={title} slide={slide} note="Chọn tên của em để vào tổ.">
+        <PickMe access={access} teams={view.pick} onJoined={onJoined} />
+      </GameCover>
+    );
   if (view.needsJoin)
     return (
       <GameCover
@@ -158,6 +202,20 @@ function GameScreen({
         note="Chờ giáo viên giao bài. Câu hỏi sẽ hiện ra khi giáo viên bắt đầu."
       >
         {who}
+        {turn ? (
+          <Button size="sm" variant="ghost" onClick={onLeft}>
+            Không phải em? Chọn lại tên
+          </Button>
+        ) : null}
+        {turn ? (
+          <p className="text-sm">
+            Cùng tổ:{" "}
+            {turn.members
+              .filter((m) => m.name !== turn.me && !m.away)
+              .map((m) => m.name)
+              .join(", ")}
+          </p>
+        ) : null}
       </GameCover>
     );
 
@@ -203,7 +261,13 @@ function GameScreen({
   // running
   const progress = view.player?.progress;
   const feedback = view.feedback ? (
-    <StyleFeedbackPanel feedback={view.feedback} count={run.count} onWaitOver={onChanged} />
+    <StyleFeedbackPanel
+      feedback={view.feedback}
+      count={run.count}
+      onWaitOver={onChanged}
+      seed={view.player?.id}
+      now={now}
+    />
   ) : null;
   if (feedback && (!view.question || !progress))
     return (
@@ -231,7 +295,11 @@ function GameScreen({
     );
   const step = view.question.step;
   const limit = run.seconds === null ? UNTIMED_MS : run.seconds * 1000;
-  const left = remainingMs(progress.timings[step]?.started_at ?? null, now, limit);
+  const left = remainingMs(
+    (turn ? turn.startedAt : progress.timings[step]?.started_at) ?? null,
+    now,
+    limit,
+  );
   return (
     <div
       className={`grid gap-3 ${run.showFigure && slide ? "lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]" : ""}`}
@@ -245,20 +313,149 @@ function GameScreen({
           {run.seconds !== null ? <Countdown ms={left} /> : null}
         </header>
         {who}
+        {turn ? <TurnBanner turn={turn} /> : null}
         {feedback}
         <PublicQuestionView q={view.question.data} number={step + 1} />
-        <AnswerBox
-          key={`${run.id}-${step}`}
-          q={view.question.data}
-          race={run.kind === "race"}
-          essayMode={run.essayMode}
-          disabled={run.seconds !== null && left <= 0}
-          send={async (a) => {
-            await answer({ data: { access, player, runId: run.id, step, ...a } });
-            onChanged();
-          }}
-        />
+        {turn && !turn.mine ? null : (
+          <AnswerBox
+            key={`${run.id}-${step}-${turn?.startedAt ?? ""}`}
+            tried={turn?.tried}
+            q={view.question.data}
+            race={run.kind === "race"}
+            essayMode={run.essayMode}
+            disabled={run.seconds !== null && left <= 0}
+            send={async (a) => {
+              await answer({ data: { access, player, runId: run.id, step, ...a } });
+              onChanged();
+            }}
+          />
+        )}
       </div>
+    </div>
+  );
+}
+
+/** By turns: who may answer. The whole tổ sees the name; on the chosen device it says so loudly. */
+function TurnBanner({ turn }: { turn: NonNullable<ActiveView["turn"]> }) {
+  return (
+    <div
+      key={turn.startedAt}
+      className={`game-pop grid gap-1 rounded-2xl border-2 p-3 ${turn.mine ? "border-green-500 bg-green-50 text-green-900" : "border-sky-300 bg-sky-50 text-sky-950"}`}
+      role="status"
+      data-testid="turn-banner"
+    >
+      {turn.mine ? (
+        <b className="text-xl">🎯 Tới lượt em! Cả tổ đang chờ câu trả lời của em</b>
+      ) : turn.name ? (
+        <span className="text-lg">
+          🎤 Lượt trả lời của <b>{turn.name}</b>
+          <span className="block text-sm">
+            Em cùng suy nghĩ, bạn trả lời sai thì có thể tới em.
+          </span>
+        </span>
+      ) : (
+        <span>Đang chọn bạn trả lời…</span>
+      )}
+      {turn.missed.length ? (
+        <span className="text-sm">
+          Chưa đúng:{" "}
+          {turn.missed
+            .map(
+              (m) =>
+                `${m.name}${m.answer && m.answer.length < 20 ? ` (${m.answer})` : m.answer ? "" : " (chưa trả lời)"}`,
+            )
+            .join(", ")}
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
+function PickMe({
+  access,
+  teams,
+  onJoined,
+}: {
+  access: TeamAccess;
+  teams: NonNullable<ActiveView["pick"]>;
+  onJoined: (p: PlayerAccess) => void;
+}) {
+  const join = useServerFn(joinStudentGame);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [asked, setAsked] = useState<{ id: string; name: string; joined: boolean } | null>(null);
+  const go = async (id: string) => {
+    setBusy(true);
+    setError("");
+    try {
+      const p = await join({ data: { access, memberId: id } });
+      saveMe(access.code, id);
+      onJoined(p);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Không vào được, hãy thử lại");
+      setBusy(false);
+    }
+  };
+  const tried = useRef(false);
+  useEffect(() => {
+    if (tried.current) return;
+    tried.current = true;
+    const id = savedMe(access.code);
+    if (id && teams.some((t) => t.members.some((m) => m.id === id && !m.away))) void go(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return (
+    <div className="grid w-full gap-3 text-left">
+      {error ? (
+        <p className="text-sm text-red-600" role="alert">
+          {error}
+        </p>
+      ) : null}
+      {asked ? (
+        <div className="grid justify-items-center gap-2 rounded-xl border-2 border-primary bg-background p-4 text-center">
+          <p className="text-lg">
+            Em là <b>{asked.name}</b>?
+          </p>
+          {asked.joined ? (
+            <p className="text-sm text-amber-700">
+              Tên này đã vào ở một máy khác. Chỉ bấm tiếp nếu đúng là em.
+            </p>
+          ) : null}
+          <div className="flex gap-2">
+            <Button disabled={busy} onClick={() => void go(asked.id)}>
+              Đúng, vào tổ
+            </Button>
+            <Button variant="outline" disabled={busy} onClick={() => setAsked(null)}>
+              Chọn lại
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <div className="grid gap-3 sm:grid-cols-2">
+          {teams.map((t) => (
+            <section key={t.number} className="rounded-xl border bg-background p-2">
+              <b>Tổ {t.number}</b>
+              <div className="mt-1 flex flex-wrap gap-1.5">
+                {t.members.map((m) => (
+                  <Button
+                    key={m.id}
+                    size="sm"
+                    variant={m.joined ? "secondary" : "outline"}
+                    disabled={busy || m.away}
+                    onClick={() => setAsked(m)}
+                  >
+                    {m.name}
+                    {m.away ? " (vắng)" : m.joined ? " ✓" : ""}
+                  </Button>
+                ))}
+              </div>
+            </section>
+          ))}
+        </div>
+      )}
+      <p className="text-center text-xs text-muted-foreground">
+        Không thấy tên hoặc bị ghi vắng? Báo thầy/cô để sửa danh sách tổ.
+      </p>
     </div>
   );
 }
@@ -268,12 +465,15 @@ function AnswerBox({
   race,
   essayMode,
   disabled,
+  tried = [],
   send,
 }: {
   q: PublicQuestion;
   race: boolean;
   essayMode: "text" | "photo";
   disabled: boolean;
+  /** answers a teammate gave that were wrong */
+  tried?: string[] | undefined;
   send: (a: { answer?: string; photo?: string }) => Promise<void>;
 }) {
   const [busy, setBusy] = useState(false);
@@ -318,7 +518,7 @@ function AnswerBox({
               size="lg"
               variant={choice === l ? "default" : "outline"}
               className="h-14 text-xl font-bold"
-              disabled={off}
+              disabled={off || tried.includes(l)}
               aria-pressed={choice === l}
               onClick={() => (race ? void go({ answer: l }) : setChoice(l))}
             >
@@ -417,7 +617,7 @@ function AnswerBox({
       {body}
       {disabled ? (
         <p className="flex items-center gap-1 text-sm text-muted-foreground" role="status">
-          <Clock className="h-4 w-4" /> Hết giờ câu này, đang chuyển câu…
+          <Clock className="h-4 w-4" /> Hết giờ, đang chuyển tiếp…
         </p>
       ) : null}
       {error ? (

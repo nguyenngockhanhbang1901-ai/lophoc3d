@@ -16,6 +16,8 @@ import {
 } from "@/lib/slides/game-styles";
 import { keywordLetterCount } from "@/lib/slides/game";
 import type { TeacherRunView } from "@/lib/slides/game-run.server";
+import { boardCheers, type Cheer } from "@/lib/slides/cheers";
+import { CheerBubble } from "./CheerBubble";
 import { Boat, Climber, PrizeWheel, Rocket, Runner, laneColor } from "./GameArt";
 
 /** At most this many lanes on the projector; the rest of a big class is listed under them. */
@@ -40,6 +42,7 @@ export function GameStage({ view, now }: { view: TeacherRunView; now: number }) 
   const colorOf = new Map(view.players.map((p, i) => [p.id, laneColor(i)]));
   const shown = view.run.answersShown;
   const allDone = rows.length > 0 && rows.every((r) => r.finished);
+  const cheers = shown || allDone ? new Map<string, Cheer>() : boardCheers(rows, now);
   let body;
   switch (style) {
     case "relay":
@@ -51,24 +54,40 @@ export function GameStage({ view, now }: { view: TeacherRunView; now: number }) 
           count={count}
           colorOf={colorOf}
           team={game.grouping === "team"}
+          cheers={cheers}
         />
       );
       break;
     case "climb":
     case "rocket":
-      body = <Columns style={style} rows={rows} count={count} colorOf={colorOf} />;
+      body = <Columns style={style} rows={rows} count={count} colorOf={colorOf} cheers={cheers} />;
       break;
     case "tug":
-      body = <Tug rows={rows} count={count} labels={sideLabels(game.grouping, view.teamNumbers)} />;
+      body = (
+        <Tug
+          rows={rows}
+          count={count}
+          labels={sideLabels(game.grouping, view.teamNumbers)}
+          cheers={cheers}
+        />
+      );
       break;
     case "survival":
-      body = <Survival rows={rows} count={count} />;
+      body = <Survival rows={rows} count={count} cheers={cheers} />;
       break;
     case "keyword":
-      body = <Keyword rows={rows} count={count} keyword={game.keyword ?? ""} reveal={shown} />;
+      body = (
+        <Keyword
+          rows={rows}
+          count={count}
+          keyword={game.keyword ?? ""}
+          reveal={shown}
+          cheers={cheers}
+        />
+      );
       break;
     default:
-      body = <Leaderboard style={style} rows={rows} />;
+      body = <Leaderboard style={style} rows={rows} cheers={cheers} />;
   }
   return (
     <section
@@ -127,7 +146,17 @@ function Podium({ rows, style, count }: { rows: BoardRow[]; style: GameStyle; co
   );
 }
 
-function Leaderboard({ style, rows }: { style: GameStyle; rows: BoardRow[] }) {
+type Cheers = Map<string, Cheer>;
+
+function Leaderboard({
+  style,
+  rows,
+  cheers,
+}: {
+  style: GameStyle;
+  rows: BoardRow[];
+  cheers: Cheers;
+}) {
   const max = Math.max(1, ...rows.map((r) => r.points));
   const list = (
     <ol className="grid flex-1 gap-1" aria-label="Bảng xếp hạng">
@@ -146,6 +175,7 @@ function Leaderboard({ style, rows }: { style: GameStyle; rows: BoardRow[] }) {
               style={{ width: `${(r.points / max) * 100}%`, transition: "width 0.9s ease-out" }}
             />
           </span>
+          <CheerBubble cheer={cheers.get(r.id)} />
           {style === "streak" && r.streak >= 2 ? (
             <span className="inline-flex items-center rounded-full bg-orange-100 px-2 text-sm font-bold text-orange-700">
               <Flame className="h-4 w-4" /> x{r.streak}
@@ -170,7 +200,7 @@ function Leaderboard({ style, rows }: { style: GameStyle; rows: BoardRow[] }) {
   );
 }
 
-function Survival({ rows, count }: { rows: BoardRow[]; count: number }) {
+function Survival({ rows, count, cheers }: { rows: BoardRow[]; count: number; cheers: Cheers }) {
   const alive = rows.filter((r) => !r.out).length;
   return (
     <div className="grid gap-2">
@@ -192,6 +222,7 @@ function Survival({ rows, count }: { rows: BoardRow[]; count: number }) {
             <span className="text-xs opacity-70">
               {r.points}/{count}
             </span>
+            <CheerBubble cheer={cheers.get(r.id)} />
           </li>
         ))}
       </ul>
@@ -223,11 +254,13 @@ function Keyword({
   count,
   keyword,
   reveal,
+  cheers,
 }: {
   rows: BoardRow[];
   count: number;
   keyword: string;
   reveal: boolean;
+  cheers: Cheers;
 }) {
   const total = keywordLetterCount(keyword);
   const best = Math.max(0, ...rows.map((r) => lettersOpened(keyword, r.correct, count)));
@@ -250,6 +283,7 @@ function Keyword({
           >
             <b className="w-6 text-center">{i + 1}</b>
             <span className="flex-1 truncate font-medium">{r.label}</span>
+            <CheerBubble cheer={cheers.get(r.id)} />
             <KeywordCells cells={keywordMask(keyword, lettersOpened(keyword, r.correct, count))} />
           </li>
         ))}
@@ -264,12 +298,14 @@ function Lanes({
   count,
   colorOf,
   team,
+  cheers,
 }: {
   style: "relay" | "boat";
   rows: BoardRow[];
   count: number;
   colorOf: Map<string, string>;
   team: boolean;
+  cheers: Cheers;
 }) {
   const lanes = rows.slice(0, MAX_LANES);
   const ordered = [...lanes].sort((a, b) => (a.teamNumber ?? 0) - (b.teamNumber ?? 0));
@@ -323,7 +359,14 @@ function Lanes({
                     <Boat color={color} spinning={fainted || r.last === false} size={54} />
                   )}
                 </div>
-                {fainted ? (
+                <CheerBubble
+                  cheer={cheers.get(r.id)}
+                  className={`absolute top-2.5 z-10 ${pct > 0.5 ? "right-[calc(var(--at)+0.25rem)]" : "left-[var(--at)]"}`}
+                  style={{
+                    "--at": pct > 0.5 ? `${98 - pct * 86}%` : `calc(${2 + pct * 86}% + 4rem)`,
+                  }}
+                />
+                {fainted && !cheers.has(r.id) ? (
                   <span className="absolute right-12 top-1 rounded bg-yellow-200 px-1.5 text-xs font-bold text-yellow-900">
                     {style === "relay" ? "Xỉu" : "Quay vòng"} {Math.ceil(r.waitMs / 1000)}s
                   </span>
@@ -346,11 +389,13 @@ function Columns({
   rows,
   count,
   colorOf,
+  cheers,
 }: {
   style: "climb" | "rocket";
   rows: BoardRow[];
   count: number;
   colorOf: Map<string, string>;
+  cheers: Cheers;
 }) {
   const cols = rows.slice(0, MAX_LANES);
   return (
@@ -406,6 +451,15 @@ function Columns({
                   <Trophy className="mx-auto h-5 w-5 text-amber-300" />
                 </span>
               ) : null}
+              <CheerBubble
+                cheer={cheers.get(r.id)}
+                className="absolute z-10 max-w-none"
+                style={
+                  pct > 0.6
+                    ? { top: `${100 - pct * 70}%` }
+                    : { bottom: `calc(${8 + pct * 70}% + 4rem)` }
+                }
+              />
               <div className="game-move absolute" style={{ bottom: `${8 + pct * 70}%` }}>
                 {style === "climb" ? (
                   <Climber color={color} fainted={fainted} />
@@ -449,10 +503,12 @@ function Tug({
   rows,
   count,
   labels,
+  cheers,
 }: {
   rows: BoardRow[];
   count: number;
   labels: readonly [string, string];
+  cheers: Cheers;
 }) {
   const t = tugState(rows, count);
   const finished = rows.length > 0 && rows.every((r) => r.finished);
@@ -514,6 +570,16 @@ function Tug({
             </div>
           ))}
         </div>
+        {([0, 1] as const).map((side) => {
+          const said = rows.find((r) => r.side === side && cheers.has(r.id));
+          return (
+            <CheerBubble
+              key={side}
+              cheer={said && cheers.get(said.id)}
+              className={`absolute top-2 ${side === 0 ? "left-[12%]" : "right-[12%]"}`}
+            />
+          );
+        })}
         <span className="sr-only">Vị trí nút dây: {Math.round(knot)}%</span>
       </div>
       <div className="grid grid-cols-2 gap-2">

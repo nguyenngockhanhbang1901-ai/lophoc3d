@@ -109,6 +109,8 @@ export const slideGameSchema = z.object({
   style: z.enum(GAME_STYLES).optional(),
   /** "Ô chữ bí mật": the word opened letter by letter */
   keyword: z.string().max(MAX_KEYWORD).optional(),
+  /** set when a game is handed out to teams with named members: one member answers at a time */
+  turns: z.boolean().optional(),
 });
 export type SlideGame = z.infer<typeof slideGameSchema>;
 

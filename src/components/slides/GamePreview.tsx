@@ -18,7 +18,7 @@ import {
   type SlideGame,
 } from "@/lib/slides/game";
 import { STYLE_RULE, isAnimated, styleFeedback } from "@/lib/slides/game-styles";
-import { publicQuestion, gameStepConfig } from "@/lib/slides/game-run";
+import { publicQuestion } from "@/lib/slides/game-run";
 import {
   MAX_SIM_PLAYERS,
   SIM_START,
@@ -29,6 +29,7 @@ import {
   simulate,
   type SimSetup,
 } from "@/lib/slides/game-sim";
+import { passesOn } from "@/lib/slides/game-teams";
 import type { TeacherRunView } from "@/lib/slides/game-run.server";
 import { randomId } from "@/lib/slides/types";
 import { clockLabel } from "@/lib/timer";
@@ -107,6 +108,7 @@ export function GamePreview({
 
   const sim = useMemo(() => simulate(game, setup, elapsed), [game, setup, elapsed]);
   const over = elapsed >= end;
+  const byTurns = grouping === "team" && passesOn(game);
   const view: TeacherRunView = {
     run: {
       id: "xem-truoc",
@@ -115,7 +117,7 @@ export function GamePreview({
       answersShown: showAnswers || over,
       phase: showAnswers || over ? "answers" : "running",
     },
-    game,
+    game: byTurns ? { ...game, turns: true } : game,
     players: sim.map((p) => ({ ...p, photos: {} })),
     teamNumbers: grouping === "team" ? sim.map((_, i) => i + 1) : [1],
     serverNow: SIM_T0 + elapsed,
@@ -123,8 +125,9 @@ export function GamePreview({
   const now = SIM_T0 + elapsed;
   const first = sim[0];
   const feedback = first ? styleFeedback(game, first.id, first.progress, null, now) : null;
+  const turnStart = first?.turn?.at ?? first?.progress.timings[first.progress.step]?.started_at;
   const firstStep = first && !first.progress.completedAt ? first.progress.step : null;
-  const limit = gameStepConfig(game).limitMs;
+  const limit = seconds * 1000;
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
@@ -308,13 +311,29 @@ export function GamePreview({
           </span>
         </div>
         <p className="text-sm text-muted-foreground">
-          {game.questions.length} câu × {seconds} giây: lâu nhất {clockLabel(longest)}
+          {game.questions.length} câu × {seconds} giây{byTurns ? " mỗi lượt" : ""}: lâu nhất khoảng{" "}
+          {clockLabel(longest)}
           {finish !== null ? `; lớp mô phỏng này làm xong sau khoảng ${clockLabel(finish)}.` : "."}
           {grouping === "individual" && isAnimated(style) ? " Sai thì xỉu 5 giây." : ""}
+          {byTurns ? " Thi theo tổ: mỗi lượt một em trả lời, sai thì chuyển bạn khác." : ""}
         </p>
 
         <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_22rem]">
-          <GameStage view={view} now={now} />
+          <div className="grid content-start gap-2">
+            {byTurns && elapsed && !over ? (
+              <ul
+                className="grid grid-cols-2 gap-1 text-sm lg:grid-cols-4"
+                aria-label="Lượt trả lời"
+              >
+                {sim.map((p) => (
+                  <li key={p.id} className="truncate rounded-lg bg-muted/50 px-2 py-1">
+                    {p.label}: <b>{p.turn ? `🎯 ${p.turn.name}` : "🏁"}</b>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            <GameStage view={view} now={now} />
+          </div>
           <aside
             className="grid content-start gap-2 rounded-2xl border-4 border-slate-800 bg-background p-3"
             aria-label="Máy của học sinh"
@@ -330,6 +349,8 @@ export function GamePreview({
                   feedback={feedback}
                   count={game.questions.length}
                   onWaitOver={() => undefined}
+                  seed={first!.id}
+                  now={now}
                 />
                 {firstStep !== null && feedback.waitMs <= 0 && !feedback.out && !over ? (
                   <div className="grid gap-1 rounded-lg border p-2 text-sm">
@@ -343,12 +364,7 @@ export function GamePreview({
                     <span className="text-xs text-muted-foreground">
                       Còn{" "}
                       {Math.ceil(
-                        Math.max(
-                          0,
-                          Date.parse(first!.progress.timings[firstStep]?.started_at ?? SIM_START) +
-                            limit -
-                            now,
-                        ) / 1000,
+                        Math.max(0, Date.parse(turnStart ?? SIM_START) + limit - now) / 1000,
                       )}{" "}
                       giây
                     </span>

@@ -14,11 +14,14 @@ export const TF_TRUE = "D";
 export const TF_FALSE = "S";
 
 export function gameStepConfig(
-  game: Pick<SlideGame, "seconds" | "essayMode" | "questions">,
+  game: Pick<SlideGame, "seconds" | "essayMode" | "questions"> &
+    Partial<Pick<SlideGame, "turns" | "style">>,
 ): StepConfig {
+  // by turns the time is each member's, not the question's (except where a miss puts the team out)
+  const untimed = game.seconds === null || (game.turns && game.style !== "survival");
   return {
     count: game.questions.length,
-    limitMs: game.seconds === null ? UNTIMED_MS : game.seconds * 1000,
+    limitMs: untimed ? UNTIMED_MS : (game.seconds as number) * 1000,
     accepts: (step, answer) => {
       const q = game.questions[step];
       return Boolean(q) && answerAccepted(q as GameQuestion, answer, game.essayMode);
@@ -214,7 +217,7 @@ export function joinProgress(count: number, startedAt: string, now: number): Ste
 
 /** AI NHANH HƠN order (same rule as Luyện tập 3): more right answers, reached sooner, further along. */
 export function gameRanking(
-  game: Pick<SlideGame, "questions" | "seconds" | "essayMode">,
+  game: Pick<SlideGame, "questions" | "seconds" | "essayMode"> & Partial<Pick<SlideGame, "turns">>,
   players: readonly { id: string; label: string; progress: StepProgress }[],
   startedAt: string,
   now: number,

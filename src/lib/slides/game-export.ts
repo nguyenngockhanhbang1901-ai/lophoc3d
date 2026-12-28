@@ -157,6 +157,45 @@ export function gameResultSheets(view: TeacherRunView, title: string, now: numbe
     }),
   ];
 
+  const goes = players.flatMap((p) =>
+    (p.goes ?? []).flatMap((q, k) =>
+      q
+        .filter((g) => g.ended)
+        .map((g) => ({ ...g, team: p.label, k, text: answerText(game.questions[k]!, g.answer) })),
+    ),
+  );
+  const people = [...new Map(goes.map((g) => [`${g.team}|${g.name}`, g])).values()];
+  const turns: Cell[][] = [
+    [
+      head("Tổ"),
+      head("Học sinh"),
+      head("Số lượt"),
+      head("Đúng"),
+      head("Sai"),
+      head("Không trả lời"),
+    ],
+    ...people.map((m): Cell[] => {
+      const own = goes.filter((g) => g.team === m.team && g.name === m.name);
+      return [
+        m.team,
+        m.name,
+        own.length,
+        own.filter((g) => g.ok).length,
+        own.filter((g) => !g.ok && g.answer).length,
+        own.filter((g) => !g.answer).length,
+      ];
+    }),
+    [],
+    [head("Tổ"), head("Câu"), head("Học sinh"), head("Trả lời"), head("Kết quả")],
+    ...goes.map((g): Cell[] => [
+      g.team,
+      g.k + 1,
+      g.name,
+      g.text,
+      g.ok ? "Đúng" : g.answer ? "Sai" : "Không trả lời",
+    ]),
+  ];
+
   return [
     {
       sheet: "Tổng hợp",
@@ -175,6 +214,15 @@ export function gameResultSheets(view: TeacherRunView, title: string, now: numbe
       data: questions,
       columns: [6, 14, 60, 16, 50, 10, 10].map((width) => ({ width })),
     },
+    ...(goes.length
+      ? [
+          {
+            sheet: "Lượt trả lời",
+            data: turns,
+            columns: [10, 28, 28, 16, 16, 16].map((width) => ({ width })),
+          },
+        ]
+      : []),
   ];
 }
 

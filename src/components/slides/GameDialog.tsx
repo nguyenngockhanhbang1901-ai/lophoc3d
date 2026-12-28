@@ -229,7 +229,11 @@ export function GameDialog({
                 label="Hình thức"
                 value={game.grouping}
                 options={[
-                  { value: "team", label: "Theo tổ", hint: "Số tổ lấy theo lớp đã mở cho bài học" },
+                  {
+                    value: "team",
+                    label: "Theo tổ",
+                    hint: "Chia tổ trước khi giao bài: ngẫu nhiên hoặc thầy/cô chọn",
+                  },
                   { value: "individual", label: "Cá nhân" },
                 ]}
                 onChange={(grouping) => set({ grouping })}
@@ -246,8 +250,9 @@ export function GameDialog({
                 />
               ) : (
                 <p className="self-end text-xs text-muted-foreground">
-                  Số tổ lấy đúng theo lớp đã mở cho bài học (mở 4 tổ thì có 4 tổ); mỗi tổ nộp một
-                  bài.
+                  Lúc dạy, bấm “Chia tổ” để chọn số tổ và thành viên. Máy cả tổ đều hiện câu hỏi,
+                  web chọn ngẫu nhiên một em được trả lời; sai thì chuyển lượt cho bạn khác. Không
+                  chia tổ thì mỗi tổ nộp một bài.
                 </p>
               )}
               <div className="grid gap-1">

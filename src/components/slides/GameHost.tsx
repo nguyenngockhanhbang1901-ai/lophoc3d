@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import {
   CheckCircle2,
+  ArrowRightLeft,
   Eye,
   EyeOff,
   FileSpreadsheet,
@@ -12,12 +13,14 @@ import {
   Play,
   RotateCcw,
   Trophy,
+  Users,
   XCircle,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { ExamMath, QuestionMediaView, QuestionView } from "@/components/exam/ExamMath";
 import { asExamBody, gameSummary, gameTitle, type SlideGame } from "@/lib/slides/game";
+import { latestEvent } from "@/lib/slides/game-styles";
 import { sharedQuestion } from "@/lib/goal-progress";
 import {
   UNTIMED_MS,
@@ -32,6 +35,7 @@ import {
 import {
   hideGameRuns,
   openGameRun,
+  passGameTurn,
   readGamePhoto,
   readTeacherGame,
   resetGameRun,
@@ -43,6 +47,10 @@ import type { Slide } from "@/lib/slides/types";
 import { remainingMs } from "@/lib/timer";
 import { Countdown, GameCover, SlideFigure, usePolling, useServerClock } from "./GameParts";
 import { GameStage } from "./GameStage";
+import { CheerBubble } from "./CheerBubble";
+import { SquadDialog } from "./SquadDialog";
+import { boardCheers } from "@/lib/slides/cheers";
+import { laneColor } from "./GameArt";
 
 // Opening one slide and hiding the previous must reach the server in order.
 let queue: Promise<unknown> = Promise.resolve();
@@ -74,6 +82,8 @@ export function GameHost({
   const [runId, setRunId] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [sharing, setSharing] = useState(false);
+  const pass = useServerFn(passGameTurn);
 
   useEffect(() => {
     let alive = true;
@@ -106,8 +116,14 @@ export function GameHost({
       setBusy(false);
     }
   };
-  const handOut = () =>
-    runId && view?.run.phase === "cover" && act(() => start({ data: { runId } }));
+  const begin = () => runId && act(() => start({ data: { runId } }));
+  // a race between teams first asks who is in which tổ; the next one in this room keeps them
+  const handOut = () => {
+    if (!runId || view?.run.phase !== "cover" || sharing) return undefined;
+    if (view.game.grouping === "team" && view.game.kind === "race" && !view.squad) setSharing(true);
+    else return begin();
+    return undefined;
+  };
   const toggleAnswers = () =>
     runId &&
     view &&
@@ -143,6 +159,13 @@ export function GameHost({
         <b className="mr-auto">
           {title} <span className="font-normal text-muted-foreground">· {gameSummary(shown)}</span>
         </b>
+        {shown.grouping === "team" && view && !view.run.answersShown
+          ? (phase === "cover" || view.squad) && (
+              <Button size="sm" variant="outline" disabled={busy} onClick={() => setSharing(true)}>
+                <Users /> {phase !== "cover" ? "Điểm danh" : view.squad ? "Sửa chia tổ" : "Chia tổ"}
+              </Button>
+            )
+          : null}
         {phase === "cover" ? (
           <Button size="sm" disabled={busy || !runId} onClick={() => void handOut()}>
             <Play /> Giao bài (F1)
@@ -193,6 +216,23 @@ export function GameHost({
           {error}
         </p>
       ) : null}
+      {sharing && view && runId ? (
+        <SquadDialog
+          runId={runId}
+          squad={view.squad ?? null}
+          joined={view.joined ?? []}
+          started={phase !== "cover"}
+          onClose={() => setSharing(false)}
+          onSaved={(go) => {
+            setSharing(false);
+            if (go) void begin();
+            else poll.refresh();
+          }}
+        />
+      ) : null}
+      {phase === "cover" && view?.squad ? (
+        <SquadLobby squad={view.squad} joined={view.joined ?? []} />
+      ) : null}
       {phase === "cover" || !view ? (
         shown.cover === "figure" ? (
           <>{canvas}</>
@@ -200,13 +240,116 @@ export function GameHost({
           <GameCover cover="title" title={title} slide={slide} note="Bấm F1 để giao bài" />
         )
       ) : (
-        <RunBoard view={view} slide={slide} title={title} />
+        <RunBoard
+          view={view}
+          slide={slide}
+          title={title}
+          onPass={(team) => void act(() => pass({ data: { runId: view.run.id, team } }))}
+        />
       )}
     </div>
   );
 }
 
-function RunBoard({ view, slide, title }: { view: TeacherRunView; slide: Slide; title: string }) {
+/** Before F1: who is in which tổ, and whose device is in already. */
+function SquadLobby({
+  squad,
+  joined,
+}: {
+  squad: NonNullable<TeacherRunView["squad"]>;
+  joined: string[];
+}) {
+  const here = new Set(joined);
+  return (
+    <section
+      className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4"
+      aria-label="Thành viên các tổ"
+      data-testid="squad-lobby"
+    >
+      {squad.teams.map((t, i) => {
+        const present = t.members.filter((m) => !squad.away.includes(m.id));
+        return (
+          <div
+            key={t.number}
+            className="rounded-xl border-2 bg-background p-3"
+            style={{ borderColor: laneColor(i) }}
+          >
+            <p className="flex items-baseline justify-between gap-2">
+              <b className="text-lg">Tổ {t.number}</b>
+              <span className="text-xs text-muted-foreground">
+                {present.filter((m) => here.has(m.id)).length}/{present.length} em đã vào
+              </span>
+            </p>
+            <ul className="mt-1 text-sm">
+              {present.map((m) => (
+                <li key={m.id} className={here.has(m.id) ? "" : "text-muted-foreground"}>
+                  {here.has(m.id) ? "✅" : "⏳"} {m.name}
+                </li>
+              ))}
+            </ul>
+          </div>
+        );
+      })}
+    </section>
+  );
+}
+
+/** By turns: the member who may answer in each tổ, large enough to read from the back. */
+function TurnStrip({ view, onPass }: { view: TeacherRunView; onPass: (team: number) => void }) {
+  if (!view.players.some((p) => p.turn !== undefined)) return null;
+  return (
+    <ul
+      className="grid grid-cols-2 gap-2 lg:grid-cols-4"
+      aria-label="Lượt trả lời của các tổ"
+      data-testid="turn-strip"
+    >
+      {view.players.map((p, i) => {
+        const step = p.progress.step;
+        const missed = (p.goes?.[step] ?? []).filter((g) => g.ended && !g.ok);
+        return (
+          <li
+            key={p.id}
+            className="flex items-center gap-2 rounded-xl border-l-8 bg-muted/50 px-3 py-2"
+            style={{ borderColor: laneColor(i) }}
+          >
+            <span className="min-w-0 flex-1">
+              <span className="block text-xs text-muted-foreground">
+                {p.label} · {p.progress.completedAt ? "đã xong" : `câu ${step + 1}`}
+                {!p.progress.completedAt && missed.length ? ` · lượt ${missed.length + 1}` : ""}
+              </span>
+              <b key={p.turn?.id} className="game-pop block truncate text-lg" title={p.turn?.name}>
+                {p.turn ? `🎯 ${p.turn.name}` : p.progress.completedAt ? "🏁" : "…"}
+              </b>
+            </span>
+            {p.turn && p.teamNumber ? (
+              <Button
+                size="icon"
+                variant="ghost"
+                title="Chuyển lượt cho bạn khác trong tổ"
+                aria-label={`Chuyển lượt ${p.label}`}
+                onClick={() => onPass(p.teamNumber as number)}
+              >
+                <ArrowRightLeft />
+              </Button>
+            ) : null}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function RunBoard({
+  view,
+  slide,
+  title,
+  onPass,
+}: {
+  view: TeacherRunView;
+  slide: Slide;
+  title: string;
+  onPass: (team: number) => void;
+}) {
   const { game, players } = view;
   const startedAt = view.run.startedAt as string;
   const now = useServerClock(view.serverNow);
@@ -223,7 +366,7 @@ function RunBoard({ view, slide, title }: { view: TeacherRunView; slide: Slide; 
   const answers = view.run.answersShown;
   const lead = players.find((p) => finishedCount(p.progress, startedAt, now, config) === current);
   const left =
-    game.seconds !== null && lead
+    game.seconds !== null && lead && !game.turns
       ? remainingMs(lead.progress.timings[current]?.started_at ?? null, now, config.limitMs)
       : null;
   const ranking =
@@ -239,8 +382,20 @@ function RunBoard({ view, slide, title }: { view: TeacherRunView; slide: Slide; 
     (p) => finishedCount(p.progress, startedAt, now, config) === config.count,
   ).length;
   if (!q) return null;
+  const events = new Map(
+    players.map((p) => {
+      const done = finishedCount(p.progress, startedAt, now, config);
+      const right = game.questions.map((x, i) => isCorrect(x, p.progress.answers[i]) === true);
+      return [p.id, latestEvent(p.progress, right, done)] as const;
+    }),
+  );
+  const cheers = boardCheers(
+    ranking.map((r) => ({ id: r.id, event: events.get(r.id) ?? null })),
+    now,
+  );
   return (
     <div className="grid gap-3">
+      {answers ? null : <TurnStrip view={view} onPass={onPass} />}
       {game.style ? <GameStage view={view} now={now} /> : null}
       <div className="flex flex-wrap items-center gap-1" role="tablist" aria-label="Câu hỏi">
         {game.questions.map((_, i) => (
@@ -300,7 +455,10 @@ function RunBoard({ view, slide, title }: { view: TeacherRunView; slide: Slide; 
                   i + 1
                 )}
               </b>
-              <span className="flex-1 font-medium">{r.label}</span>
+              <span className="flex flex-1 items-center gap-2 font-medium">
+                {r.label}
+                <CheerBubble cheer={cheers.get(r.id)} />
+              </span>
               <span className="h-2 w-40 overflow-hidden rounded bg-muted">
                 <span
                   className="block h-full bg-primary"
@@ -367,6 +525,9 @@ function PlayersTable({
                   {f === config.count ? "Đã xong" : `${f}/${config.count}`}
                 </td>
                 <td className="py-1">
+                  {p.goes?.[current]?.length ? (
+                    <Goes goes={p.goes[current]} answers={answers} />
+                  ) : null}
                   {!answers ? (
                     current < f ? (
                       a ? (
@@ -407,6 +568,35 @@ function PlayersTable({
         </DialogContent>
       </Dialog>
     </div>
+  );
+}
+
+/** Who had the question, in order. The answers themselves only after F2: other teams still work. */
+function Goes({
+  goes,
+  answers,
+}: {
+  goes: NonNullable<TeacherRunView["players"][number]["goes"]>[number];
+  answers: boolean;
+}) {
+  return (
+    <span className="block text-xs text-muted-foreground">
+      {goes
+        .map((g) => {
+          const said = answers && g.answer && !photoIdOf(g.answer) ? ` (${g.answer})` : "";
+          const mark = !g.ended
+            ? answers
+              ? "chưa trả lời"
+              : "đang trả lời"
+            : g.ok
+              ? "✓"
+              : g.answer
+                ? "✗"
+                : "không trả lời";
+          return `${g.name}${said} ${mark}`;
+        })
+        .join(" → ")}
+    </span>
   );
 }
 
