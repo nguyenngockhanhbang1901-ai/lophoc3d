@@ -17,6 +17,7 @@ import {
 } from "./game-run.server";
 import { gameResultSheets } from "./game-export";
 import { pickMember, randomTeams, squadIssue, type Squad, type Turn } from "./game-teams";
+import { teamAnswer, wasLevel } from "./game-vote";
 import { CHEER_MS, boardCheers, cheerOf } from "./cheers";
 import { styleBoard } from "./game-styles";
 
@@ -38,6 +39,7 @@ const game: SlideGame = {
 };
 const m = (id: string) => ({ id, name: `Bạn ${id}` });
 const squad: Squad = {
+  play: "turn",
   mode: "random",
   classId: "c",
   className: "11A1",
@@ -250,6 +252,120 @@ describe("đúng/sai by turns", () => {
     const t = await teacherRun(client, OWNER, run.id, T0 + 9000);
     expect(t.players[1]!.progress.completedAt).toBeTruthy();
     expect(t.players[1]!.goes![0]!.some((g) => g.ok)).toBe(false);
+  });
+});
+
+describe("cả tổ cùng làm: the majority answers", () => {
+  const vote: Squad = {
+    ...squad,
+    play: "vote",
+    teams: [
+      { number: 1, members: ["a", "b", "c", "d", "e"].map(m) },
+      { number: 2, members: [m("f")] },
+    ],
+    away: [],
+  };
+  const open = async (g = game, s = vote, ids = ["a", "b", "c", "d", "e"]) => {
+    const x = await setup(g);
+    await saveSquad(x.client, OWNER, x.run.id, s);
+    const p: Record<string, PlayerAccess> = {};
+    for (const id of ids) p[id] = await x.join(id);
+    await startRun(x.client, OWNER, x.run.id, T0);
+    const say = (id: string, step: number, answer: string, now: number) =>
+      answerGame(x.client, device, p[id]!, { runId: x.run.id, step, answer }, verify, now);
+    return { ...x, p, say };
+  };
+  const Q0 = T0 + 3000;
+
+  it("takes the most chosen, level: the quicker voters (as the teacher wrote it)", () => {
+    const v = (answers: string, times: number[]) =>
+      [...answers].map((answer, i) => ({
+        id: `${i}`,
+        answer,
+        at: new Date(T0 + times[i]!).toISOString(),
+      }));
+    const q = game.questions[0]!;
+    expect(teamAnswer(q, v("AAAAABBC", [9, 9, 9, 9, 9, 1, 1, 1]), T0)).toBe("A");
+    expect(teamAnswer(q, v("AABB", [5000, 6000, 2000, 7000]), T0)).toBe("B");
+    expect(wasLevel(q, v("AABB", [1, 2, 3, 4]))).toBe(true);
+    expect(teamAnswer(q, [], T0)).toBe("");
+  });
+
+  it("waits for everyone, opens the next question for all at the same moment", async () => {
+    const { client, run, p, see, say } = await open();
+    expect((await see(p["a"]!, T0 + 1000)).question).toBeNull(); // opens for everybody at 3 s
+    const views = await Promise.all(Object.values(p).map((x) => see(x, Q0)));
+    expect(views.every((v) => v.question?.step === 0 && v.turn?.mine)).toBe(true);
+    const l = letters(views[0]!.question!.data.stem);
+    // all at the very same moment: nobody's answer is lost
+    await Promise.all(
+      ["a", "b", "c", "d"].map((id, i) => say(id, 0, i < 2 ? l.right : l.wrong, Q0 + 2000)),
+    );
+    const waiting = await see(p["a"]!, Q0 + 2500);
+    expect(waiting.turn?.vote).toMatchObject({ mine: l.right, done: 4, waiting: ["Bạn e"] });
+    expect(waiting.turn?.mine).toBe(false);
+    await expect(say("a", 0, l.wrong, Q0 + 2600)).rejects.toThrow("đợi các bạn");
+    expect((await teacherRun(client, OWNER, run.id, Q0 + 2600)).players[0]!.vote).toEqual({
+      done: 4,
+      total: 5,
+    });
+    await say("e", 0, l.right, Q0 + 5000);
+    const after = await see(p["b"]!, Q0 + 5500);
+    expect(after.question).toBeNull();
+    expect(after.turn?.vote?.last).toMatchObject({
+      answer: l.right,
+      ok: true,
+      level: false,
+      counts: [
+        { answer: l.right, count: 3 },
+        { answer: l.wrong, count: 2 },
+      ],
+    });
+    expect((await see(p["b"]!, Q0 + 8000)).question?.step).toBe(1);
+    const t = await teacherRun(client, OWNER, run.id, Q0 + 8000);
+    expect(t.players[0]!.progress.answers[0]).toBe(l.right);
+    expect(t.players[0]!.goes![0]).toHaveLength(5);
+    expect(gameResultSheets(t, "x", Q0 + 8000).map((s) => s.sheet)).toContain("Từng em chọn");
+  });
+
+  it("time over or Chốt: only those who answered count; a wrong majority still moves on", async () => {
+    const { client, run, p, see, say } = await open();
+    const l = letters((await see(p["a"]!, Q0)).question!.data.stem);
+    await say("a", 0, l.wrong, Q0 + 4000);
+    const v = await see(p["b"]!, Q0 + 30_000);
+    expect(v.turn?.vote?.last).toMatchObject({ answer: l.wrong, ok: false });
+    const l1 = letters((await see(p["b"]!, Q0 + 33_000)).question!.data.stem);
+    await say("b", 1, l1.right, Q0 + 34_000);
+    await passTeamTurn(client, OWNER, run.id, 1, Q0 + 35_000);
+    expect((await see(p["a"]!, Q0 + 35_500)).turn?.vote?.last).toMatchObject({ step: 1, ok: true });
+    // marked away: no longer waited for
+    const l2 = letters((await see(p["a"]!, Q0 + 38_000)).question!.data.stem);
+    await say("a", 2, l2.right, Q0 + 39_000);
+    await saveSquad(client, OWNER, run.id, { ...vote, away: ["b", "c", "d", "e"] });
+    expect((await see(p["a"]!, Q0 + 39_500)).turn?.vote?.last?.step).toBe(2);
+  });
+
+  it("votes đúng/sai statement by statement and starts clean after Làm lại", async () => {
+    const tf = {
+      ...game.questions[0]!,
+      data: { kind: "tf", statements: ["a", "b", "c", "d"], correct: [true, true, true, true] },
+    } as SlideGame["questions"][number];
+    const { client, run, p, see, say } = await open(
+      { ...game, questions: [tf] },
+      { ...vote, away: ["d", "e"] },
+      ["a", "b", "c"],
+    );
+    await say("a", 0, "SDDD", Q0 + 1000);
+    await say("b", 0, "DSDD", Q0 + 1000);
+    await say("c", 0, "DDSD", Q0 + 1000);
+    expect(
+      (await teacherRun(client, OWNER, run.id, Q0 + 2000)).players[0]!.progress.answers,
+    ).toEqual(["DDDD"]);
+    await resetRun(client, OWNER, run.id);
+    await startRun(client, OWNER, run.id, T0 + 60_000);
+    const again = await see(p["a"]!, T0 + 63_000);
+    expect(again.turn?.vote).toMatchObject({ mine: null, done: 0 });
+    expect(again.question?.step).toBe(0);
   });
 });
 

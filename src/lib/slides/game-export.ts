@@ -217,7 +217,7 @@ export function gameResultSheets(view: TeacherRunView, title: string, now: numbe
     ...(goes.length
       ? [
           {
-            sheet: "Lượt trả lời",
+            sheet: view.squad?.play === "vote" ? "Từng em chọn" : "Lượt trả lời",
             data: turns,
             columns: [10, 28, 28, 16, 16, 16].map((width) => ({ width })),
           },

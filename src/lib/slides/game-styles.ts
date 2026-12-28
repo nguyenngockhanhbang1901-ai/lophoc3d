@@ -34,7 +34,7 @@ export function stunMs(game: Pick<SlideGame, "style" | "grouping">): number {
 }
 
 type Rules = Pick<SlideGame, "questions" | "seconds" | "essayMode" | "style" | "grouping"> &
-  Partial<Pick<SlideGame, "turns">>;
+  Partial<Pick<SlideGame, "turns" | "vote">>;
 
 /** Right / wrong of each finished question (a question left blank is wrong). */
 export function verdicts(game: Pick<SlideGame, "questions">, progress: StepProgress, done: number) {
@@ -280,7 +280,7 @@ export function styleBoard(
       best: pts.best,
       finished: Boolean(r.completedAt),
       out: isOut(game, r),
-      waitMs: waitMs(r, now),
+      waitMs: stunMs(game) ? waitMs(r, now) : 0,
       event: latestEvent(r, right, done),
       last: done ? (right[done - 1] ?? null) : null,
       lastAt: ends.length ? Math.max(...ends) : null,
@@ -359,7 +359,7 @@ export function styleFeedback(
     streak: pts.streak,
     correct,
     out,
-    waitMs: waitMs(progress, now),
+    waitMs: stunMs(game) ? waitMs(progress, now) : 0,
     prize: game.style === "wheel" && lastRight ? wheelValue(seed, done - 1) : null,
     keyword:
       game.style === "keyword"

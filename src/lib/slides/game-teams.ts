@@ -13,6 +13,8 @@ import type { SlideGame } from "./game";
 export const MAX_TEAMS = 10;
 export const squadSchema = z.object({
   mode: z.enum(["random", "assigned"]),
+  /** turn: one picked member answers, a miss passes it on; vote: everyone answers, the majority counts */
+  play: z.enum(["turn", "vote"]).default("turn"),
   classId: z.string().max(60).default(""),
   className: z.string().max(80).default(""),
   teams: z

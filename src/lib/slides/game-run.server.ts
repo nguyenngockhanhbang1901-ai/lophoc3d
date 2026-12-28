@@ -45,6 +45,8 @@ import {
   type TeamState,
   type TurnContext,
 } from "./game-teams";
+import { advanceVote, openVotes, rank, wasLevel, type Vote, type VoteContext } from "./game-vote";
+import { normalizeShortInput } from "@/lib/exam/questions";
 import { shuffled } from "./names";
 import {
   afterAnswer,
@@ -114,6 +116,31 @@ function turnContext(
     pool: poolOf(squad, team, joinedIn(rows)).pool,
     seed: `${run.id}:${run.started_at}:${team}`,
     startedAt: run.started_at as string,
+  };
+}
+/** "Cả tổ cùng làm": the members' votes are read from their own rows. */
+function voteContext(
+  run: RunRow,
+  game: SlideGame,
+  squad: Squad,
+  team: number,
+  rows: readonly FullPlayer[],
+): VoteContext {
+  const { pool, joined } = poolOf(squad, team, joinedIn(rows));
+  const count = game.questions.length;
+  const members = rows.flatMap((r) => {
+    const id = memberIdOf(r.player_key);
+    return id && pool.includes(id) ? [{ id, p: readProgress(r, count) }] : [];
+  });
+  return {
+    game,
+    startedAt: run.started_at as string,
+    pool: joined ? pool : [],
+    votes: (step) =>
+      members.flatMap(({ id, p }): Vote[] => {
+        const at = p.timings[step]?.ended_at;
+        return at && p.answers[step] ? [{ id, at, answer: p.answers[step]! }] : [];
+      }),
   };
 }
 function newSecret() {
@@ -264,7 +291,7 @@ export async function saveSquad(db: Db, ownerId: string, runId: string, squad: S
     const issue = next && squadIssue(next);
     if (issue) throw new Error(issue);
   }
-  const { turns: _turns, ...plain } = game;
+  const { turns: _turns, vote: _vote, ...plain } = game;
   await db
     .from("slide_game_runs")
     .update({ game: next ? { ...(run.game as object), squad: next } : plain })
@@ -285,14 +312,40 @@ export async function passTeamTurn(
   const rows = await rowsOf(db, run.id);
   const row = rows.find((r) => r.player_key === playerKeys.team(team));
   if (!row) return;
-  const c = turnContext(run, gameOf(run), squad, team, rows);
-  await persistTeam(db, c, row, now, (s) => passTurn(c, s, now));
+  const game = gameOf(run);
+  const count = game.questions.length;
+  if (squad.play === "vote") {
+    // "Chốt": the question is closed with the answers there are
+    const v = voteContext(run, game, squad, team, rows);
+    const step = readProgress(row, count).step;
+    await persistTeam(
+      db,
+      count,
+      row,
+      (s) => {
+        const at = advanceVote(v, s, now);
+        return at.progress.step === step ? advanceVote(v, at, now, true) : at;
+      },
+      true,
+    );
+    return;
+  }
+  const c = turnContext(run, game, squad, team, rows);
+  await persistTeam(db, count, row, (s) => passTurn(c, advance(c, s, now), now), true);
 }
 
 /** Teacher left the activity slide: students go back to the lesson (clocks keep running). */
 export async function hideRuns(db: Db, ownerId: string, roomId: string) {
   await ownedRoom(db, ownerId, roomId);
   await db.from("slide_game_runs").update({ visible: false }).eq("classroom_id", roomId);
+}
+
+/** The members' own answers of an earlier go are wiped; their devices stay in. */
+async function clearMembers(db: Db, runId: string) {
+  const ids = (await rowsOf(db, runId))
+    .filter((r) => memberIdOf(r.player_key) !== null && r.revision > 0)
+    .map((r) => r.id);
+  if (ids.length) await db.from("slide_game_players").update(EMPTY_PROGRESS).in("id", ids);
 }
 
 async function roomTeams(db: Db, roomId: string): Promise<number[]> {
@@ -320,13 +373,16 @@ export async function startRun(
   const squad = game.grouping === "team" ? squadOf(run.game) : null;
   const issue = squad && squadIssue(squad);
   if (issue) throw new Error(`Chưa giao được: ${issue}`);
+  if (squad?.play === "vote" && game.questions.some((q) => q.data.kind === "essay"))
+    throw new Error("Chưa giao được: cả tổ cùng làm không dùng được câu tự luận");
   const startedAt = new Date(now).toISOString();
   // by turns a race asks its questions in a new order each time, the same for every team
   const byTurns = squad
     ? {
         game: {
           ...game,
-          turns: true,
+          turns: squad.play !== "vote",
+          vote: squad.play === "vote",
           squad,
           questions: game.kind === "race" ? shuffled(game.questions) : game.questions,
         },
@@ -341,6 +397,7 @@ export async function startRun(
     .maybeSingle();
   // a second F1 that arrived at the same moment lost the guarded update: the first one set it all up
   if (!data) return (await runOf(db, ownerId, runId)).run;
+  if (squad) await clearMembers(db, run.id);
   if (game.grouping === "team") {
     const numbers = squad ? squad.teams.map((t) => t.number) : await roomTeams(db, room.id);
     if (numbers.length)
@@ -390,6 +447,8 @@ export type TeacherPlayer = {
   /** a team by turns: who has the question now, and every go so far (question by question) */
   turn?: { id: string; name: string } | null;
   goes?: { name: string; answer: string; ok: boolean; ended: boolean }[][];
+  /** a team that votes: how many of its present members have answered the open question */
+  vote?: { done: number; total: number } | null;
 };
 export type TeacherRunView = {
   run: {
@@ -424,8 +483,23 @@ export async function teacherRun(
   const players = playing.map((p, joinIndex) => {
     const stored = readProgress(p, config.count);
     let progress = run.started_at ? reconcileGame(game, stored, run.started_at, now) : stored;
-    let byTurns: Pick<TeacherPlayer, "turn" | "goes"> = {};
-    if (squad && run.started_at && p.team_number) {
+    let byTurns: Pick<TeacherPlayer, "turn" | "goes" | "vote"> = {};
+    if (squad?.play === "vote" && run.started_at && p.team_number) {
+      const c = voteContext(run, game, squad, p.team_number, rows);
+      const read = readTeam(p, config.count);
+      const state = run.answers_shown ? read : advanceVote(c, read, now);
+      const name = nameIn(squad);
+      progress = state.progress;
+      byTurns = {
+        goes: state.turns.map((q) =>
+          q.map((t) => ({ name: name(t.id), answer: t.answer, ok: t.ok, ended: true })),
+        ),
+        vote:
+          run.answers_shown || progress.completedAt
+            ? null
+            : { done: openVotes(c, state).length, total: c.pool.length },
+      };
+    } else if (squad && run.started_at && p.team_number) {
       const c = turnContext(run, game, squad, p.team_number, rows);
       const read = readTeam(p, config.count);
       const state = run.answers_shown ? read : advance(c, read, now);
@@ -562,6 +636,41 @@ async function requestPlayer(
 const missText = (q: SlideGame["questions"][number], a: string) =>
   a && q.data.kind === "tf" ? `${answerText(q, a)}: đúng ${tfRight(q, a)}/4 ý` : answerText(q, a);
 
+function myVote(
+  game: SlideGame,
+  c: VoteContext,
+  s: TeamState,
+  me: string,
+  nameOf: (id: string) => string,
+): MyVote {
+  const { progress } = s;
+  const votes = progress.completedAt ? [] : openVotes(c, s);
+  const lastStep = progress.completedAt ? progress.step : progress.step - 1;
+  let last: MyVote["last"] = null;
+  if (lastStep >= 0) {
+    const q = game.questions[lastStep]!;
+    const cast = s.turns[lastStep] ?? [];
+    last = {
+      step: lastStep,
+      answer: answerText(q, progress.answers[lastStep]),
+      ok: isCorrect(q, progress.answers[lastStep]),
+      level: wasLevel(q, cast),
+      counts: rank(
+        cast,
+        Date.parse(progress.timings[lastStep]?.started_at ?? ""),
+        normalizeShortInput,
+      ).map((r) => ({ answer: answerText(q, r.answer), count: r.count })),
+    };
+  }
+  const mine = votes.find((v) => v.id === me)?.answer;
+  return {
+    mine: mine ? answerText(game.questions[progress.step]!, mine) : null,
+    done: votes.length,
+    waiting: c.pool.filter((id) => !votes.some((v) => v.id === id)).map(nameOf),
+    last,
+  };
+}
+
 /** The member this device spoke up for, as long as the teacher has them in a team. */
 async function memberOf(
   run: RunRow,
@@ -601,6 +710,22 @@ export type MyTurn = {
   /** goes at this question so far that were wrong or ran out */
   missed: { name: string; answer: string }[];
   tried: string[];
+  /** "Cả tổ cùng làm": this member's answer and who the team still waits for */
+  vote?: MyVote | null;
+};
+export type MyVote = {
+  mine: string | null;
+  done: number;
+  waiting: string[];
+  /** how the question before this one was decided */
+  last: {
+    step: number;
+    answer: string;
+    ok: boolean | null;
+    /** the two best choices were level: speed decided */
+    level: boolean;
+    counts: { answer: string; count: number }[];
+  } | null;
 };
 export type StudentGameView =
   | { run: null; serverNow: number }
@@ -670,28 +795,42 @@ export async function studentGame(
     else {
       const name = nameIn(squad);
       let state: TeamState | null = null;
+      let vote: MyVote | null = null;
       if (row && run.started_at) {
-        const c = turnContext(run, game, squad, me.team.number, rows);
         // F2 stops the turns where they are
-        if (!run.answers_shown) row = await persistTeam(db, c, row, now);
-        state = readTeam(row, config.count);
-        progress = withTries(state);
+        if (squad.play === "vote") {
+          const v = voteContext(run, game, squad, me.team.number, rows);
+          if (!run.answers_shown)
+            row = await persistTeam(db, config.count, row, (s) => advanceVote(v, s, now));
+          state = readTeam(row, config.count);
+          progress = state.progress;
+          vote = myVote(game, v, state, me.member.id, name);
+        } else {
+          const c = turnContext(run, game, squad, me.team.number, rows);
+          if (!run.answers_shown)
+            row = await persistTeam(db, config.count, row, (s) => advance(c, s, now));
+          state = readTeam(row, config.count);
+          progress = withTries(state);
+        }
       }
-      const current = state && !run.answers_shown ? turnNow(state) : null;
+      const current = state && !vote && !run.answers_shown ? turnNow(state) : null;
       turn = {
         me: me.member.name,
         team: me.team.number,
         members: me.team.members.map((m) => ({ name: m.name, away: squad.away.includes(m.id) })),
         name: current ? name(current.id) : null,
-        mine: current?.id === me.member.id,
-        startedAt: current?.at ?? null,
-        missed: (state?.turns[state.progress.step] ?? [])
+        mine: vote ? vote.mine === null : current?.id === me.member.id,
+        startedAt: vote
+          ? (state!.progress.timings[state!.progress.step]?.started_at ?? null)
+          : (current?.at ?? null),
+        vote,
+        missed: (vote ? [] : (state?.turns[state.progress.step] ?? []))
           .filter((t) => t.end && !t.ok)
           .map((t) => ({
             name: name(t.id),
             answer: missText(game.questions[state!.progress.step]!, t.answer),
           })),
-        tried: state ? triedAnswers(state) : [],
+        tried: state && !vote ? triedAnswers(state) : [],
       };
     }
   } else row = await requestPlayer(db, run, game, access, player);
@@ -914,20 +1053,18 @@ async function persist(
   throw new Error("Đang đồng bộ bài làm, hãy thử lại");
 }
 
-/** The team's turns brought up to now (and changed by `change`), saved with the revision check. */
+/** The team's work after `move`, saved with the revision check; `must`: the move is a change to keep. */
 async function persistTeam(
   db: Db,
-  c: TurnContext,
+  count: number,
   original: FullPlayer,
-  now: number,
-  change?: (s: TeamState) => TeamState,
+  move: (s: TeamState) => TeamState,
+  must = false,
 ): Promise<FullPlayer> {
-  const count = c.game.questions.length;
   let row = original;
   for (let attempt = 0; attempt < 6; attempt++) {
     const before = readTeam(row, count);
-    let next = advance(c, before, now);
-    if (change) next = change(next);
+    const next = move(before);
     if (JSON.stringify(before) === JSON.stringify(next)) return row;
     const { data, error } = await db
       .from("slide_game_players")
@@ -952,9 +1089,59 @@ async function persistTeam(
     if (!latest) throw new Error("Không tìm thấy bài làm");
     row = latest as FullPlayer;
     // a device that only reads takes what another one just saved
-    if (!change) return row;
+    if (!must) return row;
   }
   throw new Error("Đang đồng bộ bài làm, hãy thử lại");
+}
+
+/** A member's vote goes in their own row; whoever sees that it was the last one closes the question. */
+async function castVote(
+  db: Db,
+  run: RunRow,
+  game: SlideGame,
+  squad: Squad,
+  team: number,
+  teamRow: FullPlayer,
+  own: FullPlayer,
+  rows: readonly FullPlayer[],
+  now: number,
+  { step, answer }: { step: number; answer: string },
+): Promise<FullPlayer> {
+  const count = game.questions.length;
+  const id = memberIdOf(own.player_key)!;
+  if (squad.away.includes(id)) throw new Error("Em đang được đánh dấu vắng, hãy báo thầy/cô");
+  const c = voteContext(run, game, squad, team, rows);
+  const state = advanceVote(c, readTeam(teamRow, count), now);
+  if (state.progress.completedAt) throw new Error("Bài đã nộp · Không thể sửa");
+  if (state.progress.step !== step) throw new Error("Câu hỏi đã kết thúc");
+  const start = state.progress.timings[step]!.started_at!;
+  if (now < Date.parse(start)) throw new Error("Câu hỏi chưa mở");
+  if (openVotes(c, state).some((v) => v.id === id))
+    throw new Error("Em đã trả lời câu này, đợi các bạn trong tổ");
+  if (!gameStepConfig(game).accepts(step, answer)) throw new Error("Câu trả lời chưa hợp lệ");
+  const mine = readProgress(own, count);
+  const { data, error } = await db
+    .from("slide_game_players")
+    .update({
+      answers: mine.answers.map((a, i) => (i === step ? answer : a)),
+      timings: mine.timings.map((t, i) =>
+        i === step ? { started_at: start, ended_at: new Date(now).toISOString() } : t,
+      ),
+      step,
+      revision: own.revision + 1,
+    })
+    .eq("id", own.id)
+    .eq("revision", own.revision)
+    .select("id")
+    .maybeSingle();
+  if (error) throw new Error("Không lưu được câu trả lời");
+  // the same member's second press: the first one is kept
+  if (!data) throw new Error("Em đã trả lời câu này, đợi các bạn trong tổ");
+  const fresh = await rowsOf(db, run.id);
+  const v = voteContext(run, game, squad, team, fresh);
+  return persistTeam(db, count, fresh.find((r) => r.id === teamRow.id) ?? teamRow, (s) =>
+    advanceVote(v, s, now),
+  );
 }
 
 const PHOTO_SRC = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/;
@@ -1004,10 +1191,30 @@ export async function answerGame(
     answer = photoAnswer(photoId);
   }
   let saved: FullPlayer;
-  if (squad && me) {
+  const count = game.questions.length;
+  if (squad?.play === "vote" && me) {
+    const own = rows.find((r) => r.player_key === memberKey(me.member.id))!;
+    saved = await castVote(db, run, game, squad, me.team.number, row, own, rows, now, {
+      step: submission.step,
+      answer,
+    });
+  } else if (squad && me) {
     const c = turnContext(run, game, squad, me.team.number, rows);
-    saved = await persistTeam(db, c, row, now, (s) =>
-      answerTurn(c, s, me.member.id, submission.step, answer, now, nameIn(squad)),
+    saved = await persistTeam(
+      db,
+      count,
+      row,
+      (s) =>
+        answerTurn(
+          c,
+          advance(c, s, now),
+          me.member.id,
+          submission.step,
+          answer,
+          now,
+          nameIn(squad),
+        ),
+      true,
     );
   } else
     saved = await persist(db, row, run.started_at, game, now, {

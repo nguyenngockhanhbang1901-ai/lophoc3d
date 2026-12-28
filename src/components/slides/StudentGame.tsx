@@ -282,11 +282,27 @@ function GameScreen({
       now={now}
     />
   ) : null;
+  // voting: the team's result while every device waits for the same moment to open the next question
+  if (turn?.vote && progress && !progress.completedAt && !view.question)
+    return (
+      <div className="grid gap-3">
+        <h2 className="text-lg font-bold">{title}</h2>
+        {who}
+        <VoteResult last={turn.vote.last} />
+        <NextIn
+          ms={Math.max(0, Date.parse(turn.startedAt ?? "") - view.serverNow)}
+          step={progress.step + 1}
+          onOver={onChanged}
+        />
+        {feedback}
+      </div>
+    );
   if (feedback && (!view.question || !progress))
     return (
       <div className="grid gap-3">
         <h2 className="text-lg font-bold">{title}</h2>
         {who}
+        {turn?.vote ? <VoteResult last={turn.vote.last} /> : null}
         {feedback}
         {view.feedback && !view.feedback.out && view.feedback.waitMs <= 0 ? (
           <p className="text-sm text-muted-foreground" role="status">
@@ -326,7 +342,7 @@ function GameScreen({
           {run.seconds !== null ? <Countdown ms={left} /> : null}
         </header>
         {who}
-        {turn ? <TurnBanner turn={turn} /> : null}
+        {turn?.vote ? <VoteBanner vote={turn.vote} /> : turn ? <TurnBanner turn={turn} /> : null}
         {feedback}
         <PublicQuestionView q={view.question.data} number={step + 1} />
         {turn && !turn.mine ? null : (
@@ -345,6 +361,84 @@ function GameScreen({
         )}
       </div>
     </div>
+  );
+}
+
+type Vote = NonNullable<NonNullable<ActiveView["turn"]>["vote"]>;
+
+function VoteBanner({ vote }: { vote: Vote }) {
+  const all = vote.done + vote.waiting.length;
+  if (vote.mine === null)
+    return (
+      <p className="rounded-xl bg-sky-50 px-3 py-2 text-sm text-sky-950">
+        Cả tổ cùng làm câu này, mỗi em tự chọn. Đáp án nhiều bạn chọn nhất là đáp án của tổ.
+        {vote.done ? ` Đã có ${vote.done}/${all} bạn làm xong.` : ""}
+      </p>
+    );
+  return (
+    <div
+      className="game-pop grid gap-1 rounded-2xl border-2 border-amber-400 bg-amber-50 p-4 text-amber-950"
+      role="status"
+      data-testid="vote-wait"
+    >
+      <b className="text-xl">⏳ Đợi thành viên trong tổ làm bài</b>
+      <span>
+        Em đã chọn <b>{vote.mine}</b> · {vote.done}/{all} bạn đã xong
+      </span>
+      {vote.waiting.length ? (
+        <span className="text-sm">Đang đợi: {vote.waiting.join(", ")}</span>
+      ) : null}
+    </div>
+  );
+}
+
+function VoteResult({ last }: { last: Vote["last"] }) {
+  if (!last) return null;
+  const look =
+    last.ok === false
+      ? "border-red-400 bg-red-50 text-red-950"
+      : "border-green-500 bg-green-50 text-green-950";
+  return (
+    <div
+      className={`game-pop grid gap-1 rounded-2xl border-2 p-4 ${look}`}
+      data-testid="vote-result"
+    >
+      <b className="text-xl">
+        {last.answer
+          ? `Câu ${last.step + 1}: đáp án của tổ là ${last.answer}${last.ok === null ? "" : last.ok ? " · Đúng ✓" : " · Sai ✗"}`
+          : `Câu ${last.step + 1}: cả tổ chưa ai trả lời`}
+      </b>
+      {last.counts.length ? (
+        <span>{last.counts.map((c) => `${c.count} bạn chọn ${c.answer}`).join(" · ")}</span>
+      ) : null}
+      {last.level ? (
+        <span className="text-sm">Số bạn chọn bằng nhau nên lấy đáp án được chọn nhanh hơn.</span>
+      ) : null}
+    </div>
+  );
+}
+
+/** Counts down to the next question; every device asks for it at the same moment. */
+function NextIn({ ms, step, onOver }: { ms: number; step: number; onOver: () => void }) {
+  const [left, setLeft] = useState(ms);
+  const over = useRef(onOver);
+  over.current = onOver;
+  useEffect(() => {
+    const until = Date.now() + ms;
+    const t = window.setInterval(() => {
+      const rest = until - Date.now();
+      setLeft(Math.max(0, rest));
+      if (rest <= 0) {
+        window.clearInterval(t);
+        over.current();
+      }
+    }, 100);
+    return () => window.clearInterval(t);
+  }, [ms, step]);
+  return (
+    <p className="text-center text-lg" role="status">
+      Câu {step} mở sau <b>{Math.max(1, Math.ceil(left / 1000))}</b>…
+    </p>
   );
 }
 

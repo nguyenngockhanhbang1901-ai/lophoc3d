@@ -154,6 +154,7 @@ function Share({
     load({ data: { classId: n.classId } }),
   );
   const [mode, setMode] = useState<Squad["mode"]>(squad?.mode ?? "random");
+  const [play, setPlay] = useState<Squad["play"]>(squad?.play ?? "turn");
   const [count, setCount] = useState(squad?.teams.length ?? 4);
   const [of, setOf] = useState<Of>({});
   const { students, away, classId } = n;
@@ -209,6 +210,7 @@ function Share({
   const loose = (students ?? []).filter((p) => !away.includes(p.id) && !of[p.id]);
   const built: Squad = {
     mode,
+    play,
     classId,
     className: n.classes?.find((c) => c.id === classId)?.name ?? "",
     teams,
@@ -224,9 +226,35 @@ function Share({
     <>
       <DialogTitle>Chia tổ</DialogTitle>
       <DialogDescription>
-        Mỗi em tự chọn tên mình trên máy. Câu hỏi hiện trên máy cả tổ, web chọn ngẫu nhiên một em
-        được trả lời; sai hoặc hết giờ thì chuyển lượt cho bạn khác đến khi đúng.
+        Chọn cách trả lời, rồi chia các em vào tổ. Mỗi em tự chọn tên mình trên máy.
       </DialogDescription>
+      <div className="grid gap-2 sm:grid-cols-2" role="group" aria-label="Cách trả lời">
+        {(
+          [
+            [
+              "turn",
+              "🎯 Từng em một",
+              "Web chọn ngẫu nhiên một em trả lời; sai hoặc hết giờ thì chuyển lượt cho bạn khác đến khi đúng.",
+            ],
+            [
+              "vote",
+              "🗳️ Đồng đội cùng làm",
+              "Cả tổ cùng làm một câu. Đáp án nhiều em chọn nhất là đáp án của tổ; bằng nhau thì lấy nhóm chọn nhanh hơn.",
+            ],
+          ] as const
+        ).map(([id, name, hint]) => (
+          <button
+            key={id}
+            type="button"
+            aria-pressed={play === id}
+            className={`rounded-xl border-2 p-3 text-left ${play === id ? "border-primary bg-primary/5" : "hover:bg-muted"}`}
+            onClick={() => setPlay(id)}
+          >
+            <b className="block">{name}</b>
+            <span className="text-sm text-muted-foreground">{hint}</span>
+          </button>
+        ))}
+      </div>
       <div className="flex flex-wrap items-center gap-3 text-sm">
         <label className="flex items-center gap-2">
           Lớp

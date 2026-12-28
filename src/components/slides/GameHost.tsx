@@ -324,7 +324,7 @@ function SquadLobby({
 
 /** By turns: the member who may answer in each tổ, large enough to read from the back. */
 function TurnStrip({ view, onPass }: { view: TeacherRunView; onPass: (team: number) => void }) {
-  if (!view.players.some((p) => p.turn !== undefined)) return null;
+  if (!view.players.some((p) => p.turn !== undefined || p.vote !== undefined)) return null;
   return (
     <ul
       className="grid grid-cols-2 gap-2 lg:grid-cols-4"
@@ -343,16 +343,37 @@ function TurnStrip({ view, onPass }: { view: TeacherRunView; onPass: (team: numb
             <span className="min-w-0 flex-1">
               <span className="block text-xs text-muted-foreground">
                 {p.label} · {p.progress.completedAt ? "đã xong" : `câu ${step + 1}`}
-                {!p.progress.completedAt && missed.length ? ` · lượt ${missed.length + 1}` : ""}
+                {!p.vote && !p.progress.completedAt && missed.length
+                  ? ` · lượt ${missed.length + 1}`
+                  : ""}
               </span>
               <b
                 key={p.turn?.id}
                 className="game-pop block text-lg leading-tight"
                 title={p.turn?.name}
               >
-                {p.turn ? `🎯 ${p.turn.name}` : p.progress.completedAt ? "🏁" : "…"}
+                {p.turn
+                  ? `🎯 ${p.turn.name}`
+                  : p.vote
+                    ? p.vote.total
+                      ? `🗳️ ${p.vote.done}/${p.vote.total} em đã chọn`
+                      : "Chưa em nào vào"
+                    : p.progress.completedAt
+                      ? "🏁"
+                      : "…"}
               </b>
             </span>
+            {p.vote && p.teamNumber ? (
+              <Button
+                size="sm"
+                variant="ghost"
+                title="Không đợi nữa: lấy đáp án của các em đã chọn"
+                aria-label={`Chốt ${p.label}`}
+                onClick={() => onPass(p.teamNumber as number)}
+              >
+                Chốt
+              </Button>
+            ) : null}
             {p.turn && p.teamNumber ? (
               <Button
                 size="icon"
@@ -398,7 +419,7 @@ function RunBoard({
   const answers = view.run.answersShown;
   const lead = players.find((p) => finishedCount(p.progress, startedAt, now, config) === current);
   const left =
-    game.seconds !== null && lead && !game.turns
+    game.seconds !== null && lead && !game.turns && !game.vote
       ? remainingMs(lead.progress.timings[current]?.started_at ?? null, now, config.limitMs)
       : null;
   const ranking =
@@ -558,7 +579,12 @@ function PlayersTable({
                 </td>
                 <td className="py-1">
                   {p.goes?.[current]?.length ? (
-                    <Goes q={q} goes={p.goes[current]} answers={answers} />
+                    <Goes
+                      q={q}
+                      vote={view.squad?.play === "vote"}
+                      goes={p.goes[current]}
+                      answers={answers}
+                    />
                   ) : null}
                   {!answers ? (
                     current < f ? (
@@ -608,7 +634,9 @@ function Goes({
   q,
   goes,
   answers,
+  vote,
 }: {
+  vote: boolean;
   goes: NonNullable<TeacherRunView["players"][number]["goes"]>[number];
   answers: boolean;
   q: SlideGame["questions"][number];
@@ -630,7 +658,7 @@ function Goes({
                 : "không trả lời";
           return `${g.name}${said} ${mark}`;
         })
-        .join(" → ")}
+        .join(vote ? ", " : " → ")}
     </span>
   );
 }
