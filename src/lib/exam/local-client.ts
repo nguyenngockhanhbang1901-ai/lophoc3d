@@ -11,9 +11,12 @@ import {
   type PaperStore,
   type RunRecord,
 } from "./local-store";
-import { isNetworkError, withTimeout } from "./request";
+import { isNetworkError, untilAnswered, withTimeout } from "./request";
 
 const START_MS = 25_000;
+/** One try at starting; it is asked again by itself, and gives the same attempt back. */
+const TRY_MS = 12_000;
+const TRIES = 5;
 
 function memoryStore(): PaperStore {
   const map = new Map<string, unknown>();
@@ -81,44 +84,55 @@ export async function startExam(args: {
   student: string;
   studentName: string;
   device: string;
+  /** the network is slow: what is being done about it */
+  onRetry?: (n: number) => void;
 }): Promise<Started> {
-  const { token, assignmentId, student, studentName, device } = args;
+  const { token, assignmentId, student, studentName, device, onRetry } = args;
   const store = await paperStore();
   const mixed = await store.get<MixedPaper>(mixedKey(student, assignmentId)).catch(() => null);
-  const request = startAttempt({
-    data: {
-      token,
-      assignmentId,
-      acceptRules: true,
-      device,
-      local: true,
-      sealed: mixed?.sealed ?? null,
-    },
-  });
   // asked again after a lost answer, the server gives the same attempt back
-  const r = await withTimeout(request, START_MS).catch((e: unknown) => {
-    throw isNetworkError(e)
-      ? new Error("Mạng đang yếu, chưa vào bài được. Em bấm lại sau vài giây.")
-      : e;
-  });
+  const ask = (sealed: string | null) =>
+    untilAnswered(
+      () =>
+        startAttempt({
+          data: { token, assignmentId, acceptRules: true, device, local: true, sealed },
+        }),
+      { ms: TRY_MS, tries: TRIES, onRetry },
+    ).catch((e: unknown) => {
+      throw isNetworkError(e)
+        ? new Error("Mạng đang yếu, chưa vào bài được. Em bấm lại sau vài giây.")
+        : e;
+    });
+  const build = async (r: Awaited<ReturnType<typeof ask>>, kept: string | null) => {
+    const body = r.paper?.body ?? kept;
+    if (!r.paper || !body) return null;
+    const record = LocalRun.record({
+      student,
+      studentName,
+      assignmentId,
+      device,
+      key: r.paper.key,
+      body,
+      view: r.paper.view,
+      startedAt: r.paper.startedAt,
+      wall: Date.now(),
+    });
+    return { record, run: await LocalRun.open(record, store, sender(token)) };
+  };
+  let r = await ask(mixed?.sealed ?? null);
   if (!r.paper) return { attemptId: r.attemptId, run: null };
-  const body = r.paper.body ?? mixed?.body;
-  if (!body) return { attemptId: r.attemptId, run: null };
-  const record = LocalRun.record({
-    student,
-    studentName,
-    assignmentId,
-    device,
-    key: r.paper.key,
-    body,
-    view: r.paper.view,
-    startedAt: r.paper.startedAt,
-    wall: Date.now(),
-  });
+  let made = await build(r, mixed?.body ?? null).catch(() => null);
+  if (!made) {
+    // the paper kept here is not the one that was started: take its questions from the server
+    r = await ask(null);
+    made = await build(r, null);
+  }
+  if (!made) return { attemptId: r.attemptId, run: null };
+  const { record, run } = made;
   await store.put(runKey(student, assignmentId), record).catch(() => undefined);
   await store.remove(mixedKey(student, assignmentId)).catch(() => undefined);
   keepPageReady();
-  return { attemptId: r.attemptId, run: await LocalRun.open(record, store, sender(token)) };
+  return { attemptId: r.attemptId, run };
 }
 
 /** The paper of this assignment being taken on this device, if any (after a reload). */

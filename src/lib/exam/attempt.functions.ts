@@ -76,6 +76,8 @@ export interface AssignmentRules {
   canStart: boolean;
   /** why the start button is disabled, if it is */
   blocked: string | null;
+  /** names the paper this device gets ready while the rules are read; null when there is none */
+  mix: string | null;
 }
 
 export interface DropInfo {
@@ -390,14 +392,18 @@ export const assignmentRules = createServerFn({ method: "POST" })
     for (const s of slots) partCounts[s.kind] += 1;
     const settings = readSettings(assignment.settings);
     let blocked: string | null = null;
+    let mix: string | null = null;
     if (!open) {
       const { activeGrant } = await import("./attempt.server");
+      const { mixKey } = await import("./local-paper.server");
+      const granted = (await activeGrant(assignment.id, student.id)) !== null;
+      mix = await mixKey(assignment, rows, granted, now);
       const retake = retakeState(
         rows,
         assignment.max_attempts,
         settings.autoRetakes,
         state,
-        (await activeGrant(assignment.id, student.id)) !== null,
+        granted,
       );
       if (retake.kind === "scheduled") blocked = "Bài chưa đến giờ mở";
       else if (retake.kind === "closed") blocked = "Bài đã đóng";
@@ -422,6 +428,7 @@ export const assignmentRules = createServerFn({ method: "POST" })
       networkRule: !settings.offline,
       canStart: !blocked,
       blocked,
+      mix,
     };
   });
 

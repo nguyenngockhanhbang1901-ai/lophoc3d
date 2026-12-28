@@ -27,6 +27,36 @@ export function isRefusal(e: unknown): boolean {
   );
 }
 
+/** The student has to do something (sign in, another device has the paper, the exam is over). */
+const FINAL = /kết thúc|thiết bị khác|đăng nhập|đã đóng|không tìm thấy|quyền/i;
+
+/**
+ * Ask until there is an answer: a lost or slow request, or a server too busy, is asked again by
+ * itself, so nobody has to open the page again. Only what the app itself refuses is given back.
+ */
+export async function untilAnswered<T>(
+  ask: () => Promise<T>,
+  o: {
+    ms: number;
+    tries?: number;
+    stopped?: () => boolean;
+    onRetry?: ((n: number) => void) | undefined;
+    wait?: number;
+  },
+): Promise<T> {
+  for (let n = 1; ; n++) {
+    try {
+      return await withTimeout(ask(), o.ms);
+    } catch (e) {
+      const final = isRefusal(e) || (e instanceof Error && FINAL.test(e.message));
+      if (final || n >= (o.tries ?? Infinity) || o.stopped?.()) throw e;
+      o.onRetry?.(n);
+      await new Promise((res) => setTimeout(res, (o.wait ?? 1_000) * Math.min(n, 4)));
+      if (o.stopped?.()) throw e;
+    }
+  }
+}
+
 /** The request never got an answer (as opposed to the server refusing it). */
 export function isNetworkError(e: unknown): boolean {
   return (

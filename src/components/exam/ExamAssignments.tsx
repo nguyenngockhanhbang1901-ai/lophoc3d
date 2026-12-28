@@ -1010,6 +1010,8 @@ function AssignmentForm({
         ? settingsAgain(again.settings)
         : {
             ...DEFAULT_SETTINGS,
+            // the whole paper goes to the device first, unless the teacher turns it off
+            offline: true,
             scale: first ? suggestedScale(first.slots) : DEFAULT_SETTINGS.scale,
           }),
   }));

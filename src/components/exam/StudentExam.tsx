@@ -54,7 +54,7 @@ import {
   type StudentQuestion,
 } from "@/lib/exam/assignment";
 import type { StudentAnswer } from "@/lib/exam/grading";
-import { isNetworkError, isRefusal, withTimeout } from "@/lib/exam/request";
+import { isNetworkError, isRefusal, untilAnswered, withTimeout } from "@/lib/exam/request";
 import { mixAhead, resumeExam, startExam, type Started } from "@/lib/exam/local-client";
 import type { LocalRun } from "@/lib/exam/local-run";
 import { OPTION_LETTERS, STATEMENT_LETTERS } from "@/lib/exam/questions";
@@ -185,7 +185,7 @@ export function AssignedList({
   const [serverNow, setServerNow] = useState<string>();
   const [error, setError] = useState("");
   const refresh = useCallback(() => {
-    load({ data: { token } })
+    untilAnswered(() => load({ data: { token } }), { ms: 10_000, tries: 4 })
       .then((r) => {
         setRows(r.assignments);
         setServerNow(r.serverNow);
@@ -396,14 +396,50 @@ function RulesScreen({
   const [check, setCheck] = useState<{ fullscreen: boolean; online: boolean } | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const alive = useRef(true);
+  useEffect(() => {
+    alive.current = true;
+    return () => void (alive.current = false);
+  }, []);
+  const [slow, setSlow] = useState(false);
   const refresh = useCallback(() => {
-    loadRules({ data: { token, assignmentId } })
-      .then(setRules)
-      .catch((e) => setError(message(e)));
+    untilAnswered(() => loadRules({ data: { token, assignmentId } }), {
+      ms: REQUEST_MS,
+      stopped: () => !alive.current,
+      onRetry: () => setSlow(true),
+    })
+      .then((r) => {
+        setRules(r);
+        setSlow(false);
+      })
+      .catch((e) => alive.current && setError(message(e)));
   }, [loadRules, token, assignmentId]);
   useEffect(refresh, [refresh]);
   const now = useServerClock(rules?.serverNow);
   const opensIn = rules ? new Date(rules.opensAt).getTime() - now : 0;
+  // (what the screen says never tells that the paper is on the device: that is the teacher's)
+  // the paper comes onto the device by itself while the rules are read, asked for again until it
+  // is there; it stays locked until the exam is started
+  const mix = rules?.mix ?? null;
+  const [paper, setPaper] = useState<"none" | "loading" | "ready">("none");
+  useEffect(() => {
+    if (!mix) return setPaper("none");
+    let live = true;
+    setPaper("loading");
+    void (async () => {
+      for (let n = 1; live; n++) {
+        if (await mixAhead(token, studentUsername, { id: assignmentId, mix })) {
+          if (live) setPaper("ready");
+          return;
+        }
+        await new Promise((res) => window.setTimeout(res, Math.min(n * 1_500, 10_000)));
+      }
+    })();
+    return () => {
+      live = false;
+    };
+  }, [mix, token, studentUsername, assignmentId]);
+  const [again, setAgain] = useState(false);
   // reload when the countdown reaches the opening time
   const reloaded = useRef(false);
   useEffect(() => {
@@ -430,7 +466,12 @@ function RulesScreen({
         </Button>
       </div>
     );
-  if (!rules) return <p className="p-4 text-muted-foreground">Đang tải…</p>;
+  if (!rules)
+    return (
+      <p className="p-4 text-muted-foreground">
+        {slow ? "Mạng chậm, đang tự tải lại… Em cứ để yên trang này." : "Đang tải…"}
+      </p>
+    );
   const s = rules.settings;
   const n = s.network;
   const e = s.editRule;
@@ -594,6 +635,17 @@ function RulesScreen({
             Bài này chỉ làm trên điện thoại. Em hãy đăng nhập bằng điện thoại để làm bài.
           </p>
         )}
+        {paper !== "none" && !resume && (
+          <p
+            className={`flex items-center gap-2 text-sm ${paper === "ready" ? "text-green-700" : "text-muted-foreground"}`}
+            aria-live="polite"
+          >
+            {paper === "ready" ? <CheckCircle2 size={16} /> : <Wifi size={16} />}
+            {paper === "ready"
+              ? "Đã trộn đề xong, vào làm là có ngay."
+              : "Đang trộn đề, chọn câu hỏi… Em cứ để yên trang này."}
+          </p>
+        )}
         <Button
           size="lg"
           disabled={
@@ -604,6 +656,7 @@ function RulesScreen({
           }
           onClick={() => {
             setBusy(true);
+            setAgain(false);
             setError("");
             // full screen must be asked for inside the click
             enterFullscreen();
@@ -613,6 +666,7 @@ function RulesScreen({
               student: studentUsername,
               studentName,
               device: examDeviceKey(),
+              onRetry: () => setAgain(true),
             })
               .then(onStart)
               .catch((err) => {
@@ -622,7 +676,13 @@ function RulesScreen({
               .finally(() => setBusy(false));
           }}
         >
-          {busy ? "Đang trộn đề, chọn câu hỏi…" : resume ? "Làm tiếp" : "Bắt đầu làm bài"}
+          {busy
+            ? again
+              ? "Mạng chậm, đang tự thử lại…"
+              : "Đang trộn đề, chọn câu hỏi…"
+            : resume
+              ? "Làm tiếp"
+              : "Bắt đầu làm bài"}
         </Button>
       </div>
     </div>
@@ -734,9 +794,17 @@ function ExamRunner({
   const pending = useRef(new Map<number, StudentAnswer>());
   const submitting = useRef(false);
 
+  const gone = useRef(false);
+  useEffect(() => {
+    gone.current = false;
+    return () => void (gone.current = true);
+  }, []);
   const loadView = useCallback(
     (first: boolean) =>
-      viewFn({ data: { token, attemptId, device } })
+      untilAnswered(() => viewFn({ data: { token, attemptId, device } }), {
+        ms: REQUEST_MS,
+        stopped: () => gone.current,
+      })
         .then((v) => {
           setView(v);
           setViolations(v.violationCount);
@@ -837,7 +905,9 @@ function ExamRunner({
         .then((q) => setQuestions((m) => new Map(m).set(i, q)))
         .catch((e) => {
           requested.current.delete(i);
-          if (isNetworkError(e)) window.setTimeout(() => setQuestionTry((n) => n + 1), 1500);
+          // whatever went wrong it is asked for again: a question must never need a reload
+          if (!/kết thúc|thiết bị khác|đăng nhập/i.test(message(e)))
+            window.setTimeout(() => setQuestionTry((n) => n + 1), 1500);
           else if (i === index) setError(message(e));
         });
     }

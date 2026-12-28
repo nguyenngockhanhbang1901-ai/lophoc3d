@@ -17,6 +17,8 @@ const fns = vi.hoisted(() => ({
   attemptPulse: vi.fn(),
   reportLeave: vi.fn(),
   skipStationStep: vi.fn(),
+  prepareAttempt: vi.fn(),
+  syncAttempt: vi.fn(),
 }));
 vi.mock("@/lib/exam/attempt.functions", () => fns);
 
@@ -874,4 +876,45 @@ describe("student exam screens", () => {
       clock.mockRestore();
     }
   }, 20_000);
+
+  it("gets the paper by itself while the rules are read, and again when the network drops it", async () => {
+    vi.clearAllMocks();
+    fns.assignmentRules
+      .mockReset()
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      .mockResolvedValue({
+        id: "a9",
+        title: "Bài mạng yếu",
+        className: "11A1",
+        opensAt: now,
+        closesAt: later,
+        durationMinutes: 15,
+        questionCount: 1,
+        partCounts: { mcq: 1, tf: 0, short: 0 },
+        state: "open",
+        serverNow: now,
+        maxAttempts: 1,
+        attemptsUsed: 0,
+        inProgressId: null,
+        settings: DEFAULT_SETTINGS,
+        canStart: true,
+        blocked: null,
+        mix: "đề.1",
+      });
+    fns.prepareAttempt
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      .mockResolvedValue({ paper: { mix: "đề.1", sealed: "s", body: "b" } });
+    render(
+      <ExamFlow
+        token={"a".repeat(64)}
+        assignmentId="a9"
+        studentName="Nguyễn Văn An"
+        studentUsername="annv0009"
+        onExit={() => undefined}
+      />,
+    );
+    await screen.findByText("Bài mạng yếu", {}, { timeout: 4000 });
+    await screen.findByText(/Đã trộn đề xong/, {}, { timeout: 6000 });
+    expect(fns.prepareAttempt).toHaveBeenCalledTimes(2);
+  }, 15_000);
 });

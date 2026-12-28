@@ -9,10 +9,15 @@ import {
 
 const RELOADED = "lazy-part.reloaded";
 
+const pause = (ms: number) => new Promise<void>((res) => window.setTimeout(res, ms));
+
 /** After a new version is published the old files are gone: open the page again, once. */
 async function orReload<M>(load: () => Promise<M>): Promise<M> {
   try {
-    const m = await load();
+    // a phone network drops a file now and then: ask a few times before anything else
+    const m = await load()
+      .catch(() => pause(600).then(load))
+      .catch(() => pause(1_800).then(load));
     window.sessionStorage.removeItem(RELOADED);
     return m;
   } catch (e) {
