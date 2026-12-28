@@ -8,6 +8,7 @@ import type { AutoState } from "./ai-job";
 import { patchSchema, type AiData, type Record_ } from "./ai-mark";
 import { MODES, sayPatchSchema } from "./ai-review";
 import { MAX_HW_QUESTIONS, MAX_PHOTO_BYTES, SHOW_KEY } from "./homework";
+import type { PenaltyState } from "./penalty";
 import type {
   HwResultRow,
   HwSummary,
@@ -205,6 +206,45 @@ export const askHomeworkAuto = createServerFn({ method: "POST" })
     const m = await import("./ai-job.server");
     await m.askJob(context.userId, data.id, data.what, data.model);
     return { ok: true };
+  });
+
+/** "Tự trừ điểm không làm bài": the ticked homework and the lists made so far. */
+export const homeworkPenaltyOverview = createServerFn({ method: "POST" })
+  .middleware([requireOwner])
+  .handler(
+    async ({ context }): Promise<{ picked: string[]; lists: Record<string, PenaltyState> }> => {
+      const m = await import("./penalty.server");
+      return m.penaltyOverview(context.userId);
+    },
+  );
+
+export const setHomeworkPenalty = createServerFn({ method: "POST" })
+  .middleware([requireOwner])
+  .inputValidator(z.object({ id: uuid, on: z.boolean() }))
+  .handler(async ({ data, context }): Promise<{ picked: boolean; state: PenaltyState | null }> => {
+    const m = await import("./penalty.server");
+    await m.setPenaltyPick(context.userId, data.id, data.on);
+    return m.penaltyOf(context.userId, data.id);
+  });
+
+/** One homework's list (made now when it closed and was never made). */
+export const homeworkPenalty = createServerFn({ method: "POST" })
+  .middleware([requireOwner])
+  .inputValidator(z.object({ id: uuid }))
+  .handler(async ({ data, context }): Promise<{ picked: boolean; state: PenaltyState | null }> => {
+    const m = await import("./penalty.server");
+    return m.penaltyOf(context.userId, data.id);
+  });
+
+/** The teacher's word: take the points off these students, or not (given back when taken). */
+export const decideHomeworkPenalty = createServerFn({ method: "POST" })
+  .middleware([requireOwner])
+  .inputValidator(
+    z.object({ id: uuid, studentIds: z.array(uuid).min(1).max(200), take: z.boolean() }),
+  )
+  .handler(async ({ data, context }): Promise<PenaltyState> => {
+    const m = await import("./penalty.server");
+    return m.decidePenalty(context.userId, data.id, data.studentIds, data.take);
   });
 
 /** "Sửa bài tập" of an online exam: on (or its deadline changed). Off = deleteHomework. */

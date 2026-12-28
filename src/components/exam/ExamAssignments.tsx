@@ -41,6 +41,7 @@ import { StudentPicker, type PickedStudent } from "./StudentPicker";
 import { listClassStudents } from "@/lib/exam/classes.functions";
 import { deleteHomework, saveCorrection } from "@/lib/homework/homework.functions";
 import { AutoMarkTick, useAutoPicks } from "@/components/homework/AutoMarkTick";
+import { PenaltyTick, usePenaltyPicks } from "@/components/homework/PenaltyTick";
 // the print view and the camera scanner (QR reader) load only when a paper exam needs them
 const HomeworkResults = lazy(() =>
   import("@/components/homework/TeacherHomework").then((m) => ({ default: m.HomeworkResults })),
@@ -198,6 +199,7 @@ export function ExamAssignments({ userId }: { userId: string }) {
   const correctFn = useServerFn(saveCorrection);
   const correctOff = useServerFn(deleteHomework);
   const picks = useAutoPicks();
+  const penalty = usePenaltyPicks();
 
   const load = useCallback(async () => {
     try {
@@ -445,6 +447,9 @@ export function ExamAssignments({ userId }: { userId: string }) {
                       </div>
                     )}
                     {a.correction && <AutoMarkTick id={a.id} picks={picks} />}
+                    {a.correction && (
+                      <PenaltyTick id={a.id} picks={penalty} onOpen={() => setCorrections(a)} />
+                    )}
                   </td>
                   <td className="p-2">
                     {a.className}
@@ -654,7 +659,10 @@ export function ExamAssignments({ userId }: { userId: string }) {
           onClose={() => setCorrecting(null)}
           onSave={(v) =>
             void run(async () => {
-              await correctFn({ data: { assignmentId: correcting.id, ...v } });
+              const { penalty: penaltyOn, ...rest } = v;
+              await correctFn({ data: { assignmentId: correcting.id, ...rest } });
+              // turned on now: "Tự trừ điểm không làm bài" as the teacher left the tick
+              if (!correcting.correction && penaltyOn) await penalty.set(correcting.id, true);
               setNotice(
                 `Đã ${correcting.correction ? "lưu" : "bật"} sửa bài tập của “${correcting.title}”, hạn nộp ${formatTime(v.closesAt)}.`,
               );
@@ -679,6 +687,7 @@ export function ExamAssignments({ userId }: { userId: string }) {
             onClose={() => {
               setCorrections(null);
               picks.reload();
+              penalty.reload();
               void load();
             }}
           />

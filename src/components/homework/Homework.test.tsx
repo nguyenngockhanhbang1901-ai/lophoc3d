@@ -23,6 +23,10 @@ const fns = vi.hoisted(() => ({
   markHomework: vi.fn(),
   homeworkForAi: vi.fn(),
   saveHomeworkAi: vi.fn(),
+  homeworkPenaltyOverview: vi.fn(async () => ({ picked: [], lists: {} })),
+  setHomeworkPenalty: vi.fn(async () => ({ picked: true, state: null })),
+  homeworkPenalty: vi.fn(async () => ({ picked: false, state: null })),
+  decideHomeworkPenalty: vi.fn(),
 }));
 vi.mock("@/lib/homework/homework.functions", () => fns);
 vi.mock("@/lib/exam/devices.functions", () => ({
@@ -184,5 +188,9 @@ describe("teacher homework", () => {
         ],
       }),
     });
+    // a new homework takes points off those who did not do it, unless the tick is taken off
+    await waitFor(() =>
+      expect(fns.setHomeworkPenalty).toHaveBeenCalledWith({ data: { id: "new", on: true } }),
+    );
   });
 });

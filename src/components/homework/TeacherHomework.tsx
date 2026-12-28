@@ -31,6 +31,7 @@ import {
   listHomework,
   markHomework,
   saveHomework,
+  setHomeworkPenalty,
 } from "@/lib/homework/homework.functions";
 import type {
   HwQuestionWork,
@@ -60,6 +61,8 @@ import { QuestionEditor } from "@/components/exam/QuestionEditor";
 import { ReviewQuestionCard } from "@/components/exam/ExamReview";
 import { VERDICT_LABEL } from "@/lib/homework/ai-mark";
 import { AutoMarkTick, useAutoPicks } from "./AutoMarkTick";
+import { PenaltyTick, usePenaltyPicks } from "./PenaltyTick";
+import { PenaltyPanel } from "./PenaltyPanel";
 import { fromLocalInput, toLocalInput } from "./local-time";
 
 const HomeworkReport = lazy(() =>
@@ -133,6 +136,7 @@ export function TeacherHomework({ userId }: { userId: string }) {
   const [results, setResults] = useState<HwSummary | null>(null);
   const [report, setReport] = useState<string | null>(null);
   const picks = useAutoPicks();
+  const penalty = usePenaltyPicks();
   // /bai-tap-ve-nha?bai=… (Tổng quan) opens what students sent
   const [link, setLink] = useState(() =>
     typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("bai"),
@@ -171,7 +175,9 @@ export function TeacherHomework({ userId }: { userId: string }) {
           <Plus /> Giao bài tập mới
         </Button>
       </div>
-      {(error || picks.error) && <p className="text-sm text-destructive">{error || picks.error}</p>}
+      {(error || picks.error || penalty.error) && (
+        <p className="text-sm text-destructive">{error || picks.error || penalty.error}</p>
+      )}
       {!list ? (
         <p className="text-muted-foreground">Đang tải…</p>
       ) : !list.length ? (
@@ -210,6 +216,12 @@ export function TeacherHomework({ userId }: { userId: string }) {
                   {h.questions.some((q) => q.data.kind === "essay") && (
                     <AutoMarkTick id={h.id} picks={picks} className="mt-1" />
                   )}
+                  <PenaltyTick
+                    id={h.id}
+                    picks={penalty}
+                    onOpen={() => setResults(h)}
+                    className="mt-1"
+                  />
                 </div>
                 <div className="flex flex-wrap gap-1">
                   <Button size="sm" onClick={() => setResults(h)}>
@@ -286,10 +298,19 @@ export function TeacherHomework({ userId }: { userId: string }) {
           onSaved={() => {
             setEditing(null);
             void refresh();
+            penalty.reload();
           }}
         />
       )}
-      {results && <HomeworkResults homework={results} onClose={() => setResults(null)} />}
+      {results && (
+        <HomeworkResults
+          homework={results}
+          onClose={() => {
+            setResults(null);
+            penalty.reload();
+          }}
+        />
+      )}
       {report && (
         <Suspense fallback={null}>
           <HomeworkReport
@@ -355,7 +376,10 @@ function HomeworkEditor({
   onSaved: () => void;
 }) {
   const save = useServerFn(saveHomework);
+  const setPenalty = useServerFn(setHomeworkPenalty);
   const loadRoster = useServerFn(homeworkRoster);
+  /** a new homework: "Tự trừ điểm không làm bài" ticked unless the teacher takes it off */
+  const [penalty, setPenaltyOn] = useState(true);
   const [d, setD] = useState<Draft>(initial);
   const [roster, setRoster] = useState<RosterStudent[] | null>(null);
   const [importing, setImporting] = useState(false);
@@ -390,7 +414,8 @@ function HomeworkEditor({
     if (!d.targetAll && !d.targetIds.length) return setError("Hãy chọn ít nhất một học sinh");
     setBusy(true);
     try {
-      await save({ data: d });
+      const { id } = await save({ data: d });
+      if (!d.id && penalty) await setPenalty({ data: { id, on: true } }).catch(() => undefined);
       onSaved();
     } catch (e) {
       setError(message(e));
@@ -472,6 +497,20 @@ function HomeworkEditor({
               <Input value={d.note} onChange={(e) => set({ note: e.target.value })} />
             </label>
           </div>
+          {!d.id && (
+            <label className="flex items-start gap-2 text-sm">
+              <input
+                type="checkbox"
+                className="mt-1"
+                checked={penalty}
+                onChange={(e) => setPenaltyOn(e.target.checked)}
+              />
+              <span>
+                Tự trừ điểm không làm bài: khi khóa bài, em làm dưới một nửa số câu bị trừ vào mục
+                Không làm bài tập của sổ điểm cá nhân; em không có bài làm thì chờ thầy cô xác nhận.
+              </span>
+            </label>
+          )}
 
           <fieldset className="rounded-lg border p-3">
             <legend className="px-1 text-sm font-medium">Giao cho</legend>
@@ -809,6 +848,10 @@ export function HomeworkResults({
             />
           </Suspense>
         )}
+        <PenaltyPanel
+          id={homework.id}
+          closed={new Date(homework.closesAt).getTime() <= Date.now()}
+        />
         {error && <p className="text-sm text-destructive">{error}</p>}
         {!rows ? (
           <p className="text-muted-foreground">Đang tải…</p>

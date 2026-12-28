@@ -26,12 +26,20 @@ export function CorrectionDialog({
   busy: boolean;
   error: string;
   onClose: () => void;
-  onSave: (v: { closesAt: string; note: string; showKey: ShowKey; mode: Mode }) => void;
+  onSave: (v: {
+    closesAt: string;
+    note: string;
+    showKey: ShowKey;
+    mode: Mode;
+    /** "Tự trừ điểm không làm bài" when turning it on */
+    penalty: boolean;
+  }) => void;
 }) {
   const [closesAt, setClosesAt] = useState(a.correction?.closesAt ?? defaultDeadline(a.closesAt));
   const [note, setNote] = useState(a.correction?.note ?? "");
   const [showKey, setShowKey] = useState<ShowKey>(a.correction?.showKey ?? "after_close");
   const [mode, setMode] = useState<Mode>(a.correction?.mode ?? "tell");
+  const [penalty, setPenalty] = useState(true);
   return (
     <Dialog open onOpenChange={(o) => !o && !busy && onClose()}>
       <DialogContent className="max-h-[92vh] max-w-lg overflow-y-auto">
@@ -86,6 +94,20 @@ export function CorrectionDialog({
             Lời nhắn cho học sinh (không bắt buộc)
             <Input value={note} maxLength={2000} onChange={(e) => setNote(e.target.value)} />
           </label>
+          {!a.correction && (
+            <label className="flex items-start gap-2 text-sm">
+              <input
+                type="checkbox"
+                className="mt-1"
+                checked={penalty}
+                onChange={(e) => setPenalty(e.target.checked)}
+              />
+              <span>
+                Tự trừ điểm không làm bài: hết hạn, em sửa dưới một nửa số câu bị trừ vào mục Không
+                làm bài tập của sổ điểm cá nhân; em không gửi gì thì chờ thầy cô xác nhận.
+              </span>
+            </label>
+          )}
           <p className="text-xs text-muted-foreground">
             Trong thời gian sửa bài, mục xem lại bài thi của học sinh tạm ẩn đáp án để các em không
             chép lại.
@@ -94,7 +116,10 @@ export function CorrectionDialog({
             <Button variant="outline" disabled={busy} onClick={onClose}>
               Hủy
             </Button>
-            <Button disabled={busy} onClick={() => onSave({ closesAt, note, showKey, mode })}>
+            <Button
+              disabled={busy}
+              onClick={() => onSave({ closesAt, note, showKey, mode, penalty })}
+            >
               {busy ? "Đang lưu…" : a.correction ? "Lưu" : "Bật sửa bài tập"}
             </Button>
           </div>

@@ -10,10 +10,19 @@ export const Route = createFileRoute("/api/public/cham-bai")({
       POST: async ({ request }) => {
         const { tick } = await import("@/lib/homework/ai-job.server");
         const text = new TextEncoder();
-        const work = tick().catch((e: unknown) => {
-          console.error("cham-bai", e);
-          return "loi";
+        // "Tự trừ điểm không làm bài" of homework that just closed: quick, beside the marking
+        const { penaltyTick } = await import("@/lib/homework/penalty.server");
+        const penalty = penaltyTick().catch((e: unknown) => {
+          console.error("tru-diem", e);
+          return 0;
         });
+        const work = Promise.all([
+          tick().catch((e: unknown) => {
+            console.error("cham-bai", e);
+            return "loi";
+          }),
+          penalty,
+        ]).then(([said]) => said);
         (request as Request & { waitUntil?: (p: Promise<unknown>) => void }).waitUntil?.(work);
         const body = new ReadableStream<Uint8Array>({
           async start(c) {

@@ -18,6 +18,16 @@ vi.mock("@/components/homework/AutoMarkTick", () => ({
   AutoMarkTick: () => null,
   useAutoPicks: () => ({ picked: new Set(), set: async () => {}, error: "", reload: () => {} }),
 }));
+vi.mock("@/components/homework/PenaltyTick", () => ({
+  PenaltyTick: () => null,
+  usePenaltyPicks: () => ({
+    picked: new Set(),
+    lists: {},
+    set: async () => {},
+    error: "",
+    reload: () => {},
+  }),
+}));
 vi.mock("@/lib/exam/assignments.functions", () => ({
   ...fns,
   assignmentReport: vi.fn(),
