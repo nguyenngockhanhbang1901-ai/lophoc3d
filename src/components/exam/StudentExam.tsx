@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import {
   ArrowLeft,
@@ -147,16 +147,20 @@ function seconds(ms: number): string {
 
 /** Milliseconds to add to Date.now() to get the server's clock. */
 function useServerClock(serverNow: string | undefined) {
-  const [offset, setOffset] = useState(0);
-  useEffect(() => {
-    if (serverNow) setOffset(new Date(serverNow).getTime() - Date.now());
+  // The time is state, never read while drawing. React may throw a drawing away when no state
+  // changed and forget its effects with it: with Date.now() in here such a drawing could be the
+  // first to see a new question open, and the screen then stayed on the old one.
+  const [time, setTime] = useState(() => ({ offset: 0, at: Date.now() }));
+  useLayoutEffect(() => {
+    if (!serverNow) return;
+    const at = Date.now();
+    setTime({ offset: new Date(serverNow).getTime() - at, at });
   }, [serverNow]);
-  const [, tick] = useState(0);
   useEffect(() => {
-    const t = window.setInterval(() => tick((n) => n + 1), 500);
+    const t = window.setInterval(() => setTime((v) => ({ ...v, at: Date.now() })), 500);
     return () => window.clearInterval(t);
   }, []);
-  return Date.now() + offset;
+  return time.at + time.offset;
 }
 
 const PART: Record<string, string> = { mcq: "Phần I", tf: "Phần II", short: "Phần III" };
@@ -697,18 +701,19 @@ function ExamRunner({
   const [restarting, setRestarting] = useState(false);
   const [reviewing, setReviewing] = useState(false);
   const [view, setView] = useState<AttemptView | null>(null);
-  const [index, setIndex] = useState(0);
+  /** the question picked; "chạy trạm" shows the one the clock is on instead */
+  const [picked, setIndex] = useState(0);
   const [questions, setQuestions] = useState<Map<number, StudentQuestion>>(new Map());
   const [answers, setAnswers] = useState<(StudentAnswer | null)[]>([]);
   const [shortDraft, setShortDraft] = useState("");
   /** đúng/sai: the one statement on screen; later ones open as earlier ones are answered */
-  const [tfStep, setTfStep] = useState(0);
+  const [pickedStep, setTfStep] = useState(0);
   const answersNow = useRef(answers);
   answersNow.current = answers;
   /** questions open on screen: the server's count, or one more while that answer is on its way */
   const [reached, setReached] = useState(0);
   /** questions the server has opened (it also serves the single next one ahead) */
-  const [opened, setOpened] = useState(0);
+  const [openedThere, setOpened] = useState(0);
   const [saving, setSaving] = useState(0);
   const [offline, setOffline] = useState(false);
   /** no answer from the server; a paper running on this device needs none, so says nothing */
@@ -807,17 +812,16 @@ function ExamRunner({
     [stationItems],
   );
   const stationStatement = station?.step?.statement ?? null;
+  // straight from the clock, so the question on screen is always the one whose time is running
+  const index = station ? stationIndex : picked;
+  const tfStep = stationStatement ?? pickedStep;
+  const opened = Math.max(openedThere, stationIndex);
   const stationAt = useRef(-1);
   stationAt.current = stationIndex;
   useEffect(() => {
     if (stationIndex < 0) return;
-    setIndex(stationIndex);
-    setOpened((x) => Math.max(x, stationIndex));
     setReached((x) => Math.max(x, stationIndex));
   }, [stationIndex]);
-  useEffect(() => {
-    if (stationStatement !== null) setTfStep(stationStatement);
-  }, [stationStatement, stationIndex]);
   const numbers = useMemo(() => kindNumbering(view?.kinds ?? []), [view?.kinds]);
   const highCopy = view?.settings.antiCopy === "high";
 
@@ -1279,7 +1283,7 @@ function ExamRunner({
     <div
       // the phone browser must not translate the paper: it would freeze the text on screen
       translate="no"
-      className="exam-sheet notranslate relative mx-auto grid max-w-6xl select-none gap-4"
+      className="exam-sheet notranslate relative mx-auto grid max-w-6xl select-none gap-4 pb-14"
       onCopy={(e) => e.preventDefault()}
       onCut={(e) => e.preventDefault()}
       onContextMenu={(e) => e.preventDefault()}
@@ -1351,8 +1355,8 @@ function ExamRunner({
         </div>
       </div>
       <header className="sticky top-0 z-20 flex flex-wrap items-center gap-3 rounded-[14px] border bg-card px-4 py-3 shadow-sm">
-        <BookOpen size={18} className="shrink-0 text-primary" />
-        <div className="min-w-0 flex-1">
+        <BookOpen size={18} className="hidden shrink-0 text-primary sm:block" />
+        <div className="min-w-0 flex-1 basis-full sm:basis-0">
           <div className="truncate font-semibold text-[color:var(--site-navy)]">{view.title}</div>
           <div className="text-xs text-muted-foreground">
             {studentName} · đã làm {answers.filter((a) => answerComplete(a)).length}/{total} câu

@@ -781,4 +781,97 @@ describe("student exam screens", () => {
       data: expect.objectContaining({ stepNo: 0, answer: { kind: "short", text: "2,5" } }),
     });
   });
+
+  it("chạy trạm: the question on screen is always the one whose time is running", async () => {
+    vi.clearAllMocks();
+    // a clock that moves on between any two looks at it: a question may open at any moment,
+    // also between the drawing of the screen and what follows it
+    let t = Date.now();
+    const clock = vi.spyOn(Date, "now").mockImplementation(() => (t += 1));
+    const begin = Date.now();
+    const total = 6;
+    const seconds = Array.from({ length: total }, () => [60]);
+    const station = () => ({
+      seconds: seconds.map((s) => [...s]),
+      startedAt: new Date(begin).toISOString(),
+    });
+    fns.attemptView.mockResolvedValue({
+      id: "t4",
+      title: "Chạy trạm",
+      status: "in_progress",
+      serverNow: new Date(begin).toISOString(),
+      deadlineAt: later,
+      kinds: seconds.map(() => "mcq"),
+      points: seconds.map(() => 1),
+      reachedIndex: 0,
+      answers: seconds.map(() => null),
+      settings: DEFAULT_SETTINGS,
+      score: null,
+      correctCount: null,
+      assignmentId: "a1",
+      violationCount: 0,
+      disconnectCount: 0,
+      editWarned: false,
+      drop: null,
+      retake: null,
+      station: station(),
+    });
+    fns.startAttempt.mockResolvedValue({ attemptId: "t4" });
+    fns.attemptQuestion.mockImplementation(({ data }: { data: { index: number } }) =>
+      Promise.resolve({
+        kind: "mcq",
+        stem: `Nội dung ${data.index + 1}`,
+        media: null,
+        options: ["P1", "P2", "P3", "P4"],
+      }),
+    );
+    fns.saveAnswer.mockResolvedValue({
+      reachedIndex: 0,
+      completedAll: false,
+      editWarning: false,
+      status: "in_progress",
+      drop: null,
+    });
+    fns.skipStationStep.mockReset();
+    let step = 0;
+    // as a paper running on the phone answers: at once, by the same clock as the screen
+    fns.skipStationStep.mockImplementation(async () => {
+      const at = Date.now();
+      const before = seconds.slice(0, step).reduce((n, s) => n + s[0]! * 1000, 0);
+      // the question ends a few moments ahead of the screen's own clock
+      seconds[step] = [(at + step - begin - before) / 1000];
+      step += 1;
+      return {
+        status: "in_progress",
+        serverNow: new Date(at).toISOString(),
+        deadlineAt: later,
+        reachedIndex: step,
+        station: station(),
+      };
+    });
+    try {
+      render(
+        <ExamFlow
+          token={"a".repeat(64)}
+          assignmentId="a1"
+          studentName="Nguyễn Văn An"
+          studentUsername="annv0001"
+          onExit={() => undefined}
+        />,
+      );
+      fireEvent.click(await screen.findByRole("button", { name: "Làm tiếp" }));
+      for (let n = 1; n < total; n++) {
+        await screen.findByText(`Nội dung ${n}`);
+        await act(async () => fireEvent.click(screen.getByRole("radio", { name: /P2/ })));
+        await act(async () => fireEvent.click(screen.getByRole("button", { name: /Sang câu/ })));
+        await screen.findByText(`Nội dung ${n + 1}`, {}, { timeout: 1500 });
+        // its answer is taken
+        expect(screen.getByRole("radio", { name: /P2/ }).getAttribute("aria-checked")).toBe(
+          "false",
+        );
+      }
+    } finally {
+      clock.mockRestore();
+    }
+  }, 20_000);
 });
