@@ -1,6 +1,6 @@
 // "Tự trừ điểm không làm bài": the tick on a homework (or an exam's "Sửa bài tập") in its list, and
-// what its list holds once it closed. Under half done is taken off by itself ("Không làm bài tập"
-// in the personal gradebook); students who sent nothing wait for the teacher in "Bài làm".
+// what its list holds once it closed. Students who did under half wait in "Bài làm" for the
+// teacher, whose yes takes points off ("Không làm bài tập" in the personal gradebook).
 import { useCallback, useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { homeworkPenaltyOverview, setHomeworkPenalty } from "@/lib/homework/homework.functions";
@@ -64,7 +64,7 @@ export function PenaltyTick({
     <div className={`flex flex-wrap items-center gap-x-2 text-xs font-normal ${className}`}>
       <label
         className="flex w-fit cursor-pointer items-center gap-x-1.5"
-        title="Khi khóa bài: em làm dưới một nửa số câu bị trừ ngay vào mục Không làm bài tập của sổ điểm cá nhân; em không có bài làm thì chờ thầy cô xác nhận"
+        title="Khi khóa bài: em làm dưới một nửa số câu hoặc không có bài làm được đưa vào danh sách chờ thầy cô xác nhận; đồng ý thì trừ vào mục Không làm bài tập của sổ điểm cá nhân"
       >
         <input
           type="checkbox"

@@ -110,7 +110,8 @@ async function removeRecord(owner: string, eventId: string): Promise<void> {
 
 /**
  * The list of a closed homework: made once for each closing time (again when it was opened and
- * closed later). Under half is taken off at once, nothing at all is left for the teacher.
+ * closed later). Everyone under half waits for the teacher; records made before for students who
+ * now did enough go again.
  */
 export async function workOutPenalty(
   owner: string,
@@ -129,7 +130,7 @@ export async function workOutPenalty(
     const { homeworkResults } = await import("./homework.server");
     const { rows: work } = await homeworkResults(owner, id);
     const subject = await bookSubject(owner, hw.class_id);
-    const plan = planPenalty(work, before?.rows ?? {}, !!subject);
+    const plan = planPenalty(work, before?.rows ?? {});
     const day = vnToday(new Date(hw.closes_at));
     for (const sid of plan.add)
       plan.rows[sid] = { ...plan.rows[sid]!, eventId: crypto.randomUUID() };

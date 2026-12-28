@@ -103,8 +103,8 @@ export function CorrectionDialog({
                 onChange={(e) => setPenalty(e.target.checked)}
               />
               <span>
-                Tự trừ điểm không làm bài: hết hạn, em sửa dưới một nửa số câu bị trừ vào mục Không
-                làm bài tập của sổ điểm cá nhân; em không gửi gì thì chờ thầy cô xác nhận.
+                Tự trừ điểm không làm bài: hết hạn, em sửa dưới một nửa số câu hoặc không gửi gì sẽ
+                chờ thầy cô xác nhận; đồng ý thì trừ vào mục Không làm bài tập của sổ điểm cá nhân.
               </span>
             </label>
           )}

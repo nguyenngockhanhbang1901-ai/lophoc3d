@@ -74,9 +74,23 @@ describe("penalty.server", () => {
     expect(events()).toHaveLength(0);
   });
 
-  it("takes under half off once it closed, on the day it closed, and asks about nothing sent", async () => {
+  it("lists everyone under half once it closed and takes nothing off by itself", async () => {
     await m.setPenaltyPick(OWNER, HW, true);
     expect(await m.penaltyTick(now)).toBe(1);
+    expect(events()).toHaveLength(0);
+    const state = await m.readPenalty(OWNER, HW);
+    expect(state?.rows[A]).toMatchObject({ status: "ask", why: "none" });
+    expect(state?.rows[B]).toMatchObject({ status: "ask", why: "low" });
+    expect(state?.rows[C]).toBeUndefined();
+    expect(state?.day).toBe("2026-12-27");
+    // the clock again: the list is made once
+    expect(await m.penaltyTick(now + 120_000)).toBe(0);
+  });
+
+  it("a yes writes the record on the day it closed, in the class's gradebook", async () => {
+    await m.setPenaltyPick(OWNER, HW, true);
+    await m.workOutPenalty(OWNER, HW, now);
+    await m.decidePenalty(OWNER, HW, [B], true, now);
     expect(events()).toHaveLength(1);
     expect(events()[0]).toMatchObject({
       student_id: B,
@@ -87,19 +101,12 @@ describe("penalty.server", () => {
     });
     expect(String(events()[0]!["note"])).toContain("làm 2/6 câu");
     expect(refreshed).toEqual([[B]]);
-    const state = await m.readPenalty(OWNER, HW);
-    expect(state?.rows[A]?.status).toBe("ask");
-    expect(state?.rows[B]?.status).toBe("done");
-    expect(state?.rows[C]).toBeUndefined();
-    // the clock again: nothing twice
-    expect(await m.penaltyTick(now + 120_000)).toBe(0);
-    expect(events()).toHaveLength(1);
   });
 
   it("the teacher's yes takes points off, their no gives them back", async () => {
     await m.setPenaltyPick(OWNER, HW, true);
     await m.workOutPenalty(OWNER, HW, now);
-    let s = await m.decidePenalty(OWNER, HW, [A], true, now);
+    let s = await m.decidePenalty(OWNER, HW, [A, B], true, now);
     expect(s.rows[A]?.status).toBe("done");
     expect(
       events()
@@ -124,6 +131,8 @@ describe("penalty.server", () => {
   it("opened again and closed later: work done since gives the points back", async () => {
     await m.setPenaltyPick(OWNER, HW, true);
     await m.workOutPenalty(OWNER, HW, now);
+    await m.decidePenalty(OWNER, HW, [B], true, now);
+    expect(events()).toHaveLength(1);
     db.rows("hw_assignments")[0]!["closes_at"] = "2026-12-28T00:30:00.000Z";
     work = work.map((w) => (w.studentId === B ? { ...w, done: 4 } : w));
     await m.workOutPenalty(OWNER, HW, now);

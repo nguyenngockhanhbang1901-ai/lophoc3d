@@ -1,7 +1,8 @@
-// "Tự trừ điểm không làm bài": once a ticked homework (or an exam's "Sửa bài tập") closes, each
-// student who did under half of it gets one "Không làm bài tập" record in the personal gradebook
-// (the book's own points for that item, −1 unless the teacher changed it). A student who sent
-// nothing at all is only listed: the teacher says for each one whether to take the points off.
+// "Tự trừ điểm không làm bài": once a ticked homework (or an exam's "Sửa bài tập") closes, every
+// student who did under half of it (nothing at all included) is listed. Nothing is taken off by
+// itself: the teacher says for each one whether to (Tâm, 28/12/2026), and a yes writes one
+// "Không làm bài tập" record in the personal gradebook (the book's own points for that item, −1
+// unless the teacher changed it).
 // Pure rules here; penalty.server.ts reads, writes and keeps the list (JSON in "app-data").
 import { z } from "zod";
 
@@ -18,7 +19,7 @@ export const penaltyRowSchema = z.object({
   status: z.enum(["done", "ask", "no"]),
   /** the gradebook record made for it */
   eventId: z.string().uuid().nullable(),
-  /** taken off without asking (under half), not on the teacher's word */
+  /** taken off without asking (the first version did so for under half); now always false */
   auto: z.boolean().default(false),
 });
 export type PenaltyRow = z.infer<typeof penaltyRowSchema>;
@@ -67,15 +68,14 @@ export interface PenaltyPlan {
 }
 
 /**
- * The list for this closing, from the students' work and the list made before (if any). Under half
- * is taken off at once; nothing at all waits for the teacher (unless taken off before). A record made
- * before goes again when the student now did at least half (the homework was opened again);
- * the teacher's "no" stays.
+ * The list for this closing, from the students' work and the list made before (if any). Everyone
+ * under half waits for the teacher (unless taken off before). A record made before goes again when
+ * the student now did at least half (the homework was opened again); the teacher's "no" stays.
+ * `add` stays empty: points are taken off only on the teacher's word (decidePenalty).
  */
 export function planPenalty(
   students: readonly PenaltyInput[],
   before: Readonly<Record<string, PenaltyRow>> = {},
-  canTake = true,
 ): PenaltyPlan {
   const rows: Record<string, PenaltyRow> = {};
   const add: string[] = [];
@@ -93,10 +93,7 @@ export function planPenalty(
     const base = { name: s.fullName, done: s.done, total: s.total, why };
     if (had?.status === "done") rows[s.studentId] = { ...had, ...base };
     else if (had?.status === "no") rows[s.studentId] = { ...had, ...base };
-    else if (why === "low" && canTake) {
-      rows[s.studentId] = { ...base, status: "done", eventId: null, auto: true };
-      add.push(s.studentId);
-    } else rows[s.studentId] = { ...base, status: "ask", eventId: null, auto: false };
+    else rows[s.studentId] = { ...base, status: "ask", eventId: null, auto: false };
   }
   // students no longer on the list (left the class, taken off the homework): their records go too
   for (const [id, had] of Object.entries(before))

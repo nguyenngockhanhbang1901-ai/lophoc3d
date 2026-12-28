@@ -1,5 +1,5 @@
-// The list of "Tự trừ điểm không làm bài" inside "Bài làm": who lost points by themselves (under
-// half done), who waits for the teacher (nothing sent), and the teacher's buttons for each.
+// The list of "Tự trừ điểm không làm bài" inside "Bài làm": who waits for the teacher (under half
+// done or nothing sent), who lost points, who did not, and the teacher's buttons for each.
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Button } from "@/components/ui/button";
@@ -105,10 +105,10 @@ export function PenaltyPanel({
       {!state ? (
         <p className="mt-1 text-muted-foreground">
           {!picked
-            ? "Chưa bật. Bật lên thì khi khóa bài, em làm dưới một nửa số câu bị trừ ngay vào mục Không làm bài tập của sổ điểm cá nhân; em không có bài làm thì chờ thầy cô xác nhận."
+            ? "Chưa bật. Bật lên thì khi khóa bài, em làm dưới một nửa số câu hoặc không có bài làm sẽ hiện ở đây để thầy cô xác nhận; đồng ý thì trừ vào mục Không làm bài tập của sổ điểm cá nhân."
             : closed
               ? "Đang lập danh sách…"
-              : "Khi khóa bài, em làm dưới một nửa số câu bị trừ ngay vào mục Không làm bài tập; em không có bài làm sẽ hiện ở đây để thầy cô xác nhận."}
+              : "Khi khóa bài, em làm dưới một nửa số câu hoặc không có bài làm sẽ hiện ở đây để thầy cô xác nhận; đồng ý thì trừ vào mục Không làm bài tập."}
         </p>
       ) : (
         <div className="mt-2 grid gap-3">
@@ -190,7 +190,7 @@ export function PenaltyPanel({
                     <span className="font-medium">{r.name}</span>
                     <span className="text-xs text-muted-foreground">
                       {reason(r)}
-                      {r.auto ? ", web tự trừ" : ", thầy cô đã xác nhận"}
+                      {r.auto ? ", web tự trừ" : ", đã xác nhận"}
                     </span>
                     <Button
                       size="sm"

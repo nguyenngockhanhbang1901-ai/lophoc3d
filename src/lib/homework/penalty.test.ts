@@ -26,18 +26,13 @@ describe("planPenalty", () => {
     { studentId: B, fullName: "Trần Bình", done: 2, total: 6 },
     { studentId: C, fullName: "Võ Chi", done: 3, total: 6 },
   ];
-  it("takes under half off at once and leaves nothing at all for the teacher", () => {
+  it("takes nothing off by itself: everyone under half waits for the teacher", () => {
     const p = planPenalty(work);
-    expect(p.add).toEqual([B]);
-    expect(p.rows[B]).toMatchObject({ status: "done", why: "low", auto: true });
+    expect(p.add).toEqual([]);
+    expect(p.rows[B]).toMatchObject({ status: "ask", why: "low", auto: false });
     expect(p.rows[A]).toMatchObject({ status: "ask", why: "none" });
     expect(p.rows[C]).toBeUndefined();
     expect(p.remove).toEqual([]);
-  });
-  it("asks about everyone when the class has no gradebook", () => {
-    const p = planPenalty(work, {}, false);
-    expect(p.add).toEqual([]);
-    expect(p.rows[B]?.status).toBe("ask");
   });
   it("closing again keeps the teacher's word and gives back points of work done since", () => {
     const row = (r: Partial<PenaltyRow>): PenaltyRow => ({

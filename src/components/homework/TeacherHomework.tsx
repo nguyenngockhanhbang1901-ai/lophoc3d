@@ -506,8 +506,9 @@ function HomeworkEditor({
                 onChange={(e) => setPenaltyOn(e.target.checked)}
               />
               <span>
-                Tự trừ điểm không làm bài: khi khóa bài, em làm dưới một nửa số câu bị trừ vào mục
-                Không làm bài tập của sổ điểm cá nhân; em không có bài làm thì chờ thầy cô xác nhận.
+                Tự trừ điểm không làm bài: khi khóa bài, em làm dưới một nửa số câu hoặc không có
+                bài làm sẽ chờ thầy cô xác nhận; đồng ý thì trừ vào mục Không làm bài tập của sổ
+                điểm cá nhân.
               </span>
             </label>
           )}
