@@ -29,7 +29,13 @@ vi.mock("@/lib/kept/kept.server", () => ({
     return true;
   },
 }));
-let work: { studentId: string; fullName: string; done: number; total: number }[];
+let work: {
+  studentId: string;
+  fullName: string;
+  done: number;
+  total: number;
+  nothing?: string;
+}[];
 vi.mock("./homework.server", () => ({
   homeworkResults: async () => ({ homework: {}, rows: work }),
 }));
@@ -138,6 +144,29 @@ describe("penalty.server", () => {
     await m.workOutPenalty(OWNER, HW, now);
     expect(events()).toHaveLength(0);
     expect((await m.readPenalty(OWNER, HW))?.rows[B]).toBeUndefined();
+  });
+
+  it("Sửa bài: a student with no exam paper is listed; an older list is made again", async () => {
+    await m.setPenaltyPick(OWNER, HW, true);
+    work = [
+      { studentId: A, fullName: "Lê An", done: 0, total: 0, nothing: "no_exam" },
+      { studentId: C, fullName: "Võ Chi", done: 0, total: 0, nothing: "all_right" },
+    ];
+    // a list made before 28/12 (rules 1) without the student who had no exam paper
+    kept.set(`${OWNER}/hw-penalty/${HW}.json`, {
+      closesAt: closes,
+      checkedAt: closes,
+      day: "2026-12-27",
+      subject: "Toán",
+      rows: {},
+    });
+    expect(await m.penaltyTick(now)).toBe(1);
+    const s = await m.readPenalty(OWNER, HW);
+    expect(s?.v).toBe(2);
+    expect(s?.rows[A]).toMatchObject({ status: "ask", why: "none", total: 0 });
+    expect(s?.rows[C]).toBeUndefined();
+    await m.decidePenalty(OWNER, HW, [A], true, now);
+    expect(String(events()[0]!["note"])).toContain("không có bài làm");
   });
 
   it("the overview makes due lists and reads them all", async () => {

@@ -15,7 +15,11 @@ import { penaltyCounts, type PenaltyRow, type PenaltyState } from "@/lib/homewor
 const message = (e: unknown) => (e instanceof Error ? e.message : "Có lỗi, hãy thử lại");
 
 const reason = (r: PenaltyRow) =>
-  r.why === "none" ? "không có bài làm" : `làm ${r.done}/${r.total} câu (dưới một nửa)`;
+  r.why === "low"
+    ? `làm ${r.done}/${r.total} câu (dưới một nửa)`
+    : r.total
+      ? "không có bài làm"
+      : "không có bài làm (chưa có bài thi)";
 
 export function PenaltyPanel({
   id,

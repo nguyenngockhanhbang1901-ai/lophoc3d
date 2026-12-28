@@ -24,7 +24,15 @@ export const penaltyRowSchema = z.object({
 });
 export type PenaltyRow = z.infer<typeof penaltyRowSchema>;
 
+/**
+ * The rules a list was made with. A list made with older rules is made again (the teacher's choices
+ * kept). 2: in "Sửa bài", a student with no exam paper has no work either and is listed (28/12/2026).
+ */
+export const PENALTY_RULES = 2;
+
 export const penaltyStateSchema = z.object({
+  /** PENALTY_RULES when it was made; missing = 1 */
+  v: z.number().int().optional(),
   /** the closing time it was worked out for: a later one (opened again and closed) means anew */
   closesAt: z.string(),
   checkedAt: z.string(),
@@ -40,12 +48,16 @@ export const penaltyPicksSchema = z.object({
   picked: z.record(z.string().uuid(), z.boolean()).default({}),
 });
 
-/** Why a student would lose points, or null when they did at least half (or had nothing to do). */
+/**
+ * Why a student would lose points, or null when they did at least half or had nothing to do
+ * ("Sửa bài" with every answer right). No exam paper (so nothing to correct) counts as no work.
+ */
 export function penaltyWhy(r: {
   done: number;
   total: number;
   nothing?: string | undefined;
 }): PenaltyWhy | null {
+  if (r.nothing === "no_exam") return "none";
   if (r.nothing || r.total <= 0) return null;
   if (r.done <= 0) return "none";
   if (r.done * 2 < r.total) return "low";
@@ -102,21 +114,23 @@ export function planPenalty(
   return { rows, add, remove };
 }
 
-/** Is the list due: closed, and never worked out for this closing time? */
+/** Is the list due: closed, and never worked out for this closing time with these rules? */
 export function penaltyDue(
   closesAt: string,
-  state: Pick<PenaltyState, "closesAt"> | null,
+  state: Pick<PenaltyState, "closesAt" | "v"> | null,
   now = Date.now(),
 ): boolean {
   const closes = new Date(closesAt).getTime();
   if (!(closes <= now)) return false;
-  return !state || new Date(state.closesAt).getTime() < closes;
+  return !state || new Date(state.closesAt).getTime() < closes || (state.v ?? 1) < PENALTY_RULES;
 }
 
 /** The record's note in the gradebook history. */
 export function penaltyNote(title: string, row: Pick<PenaltyRow, "done" | "total">): string {
   const t = title.length > 120 ? `${title.slice(0, 119)}…` : title;
-  return `BTVN “${t}”: làm ${row.done}/${row.total} câu`;
+  return row.total
+    ? `BTVN “${t}”: làm ${row.done}/${row.total} câu`
+    : `BTVN “${t}”: không có bài làm`;
 }
 
 export function penaltyCounts(state: PenaltyState | null): {

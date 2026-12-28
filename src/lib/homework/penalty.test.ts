@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { penaltyCounts, penaltyDue, penaltyWhy, planPenalty, type PenaltyRow } from "./penalty";
+import {
+  PENALTY_RULES,
+  penaltyCounts,
+  penaltyDue,
+  penaltyWhy,
+  planPenalty,
+  type PenaltyRow,
+} from "./penalty";
 
 const A = "a1a1a1a1-0000-4000-8000-000000000000";
 const B = "b2b2b2b2-0000-4000-8000-000000000000";
@@ -14,9 +21,10 @@ describe("penaltyWhy", () => {
     expect(penaltyWhy({ done: 5, total: 10 })).toBeNull();
     expect(penaltyWhy({ done: 3, total: 5 })).toBeNull();
   });
-  it("nothing to do never loses points (Sửa bài: no exam, all right)", () => {
+  it("nothing to do never loses points (Sửa bài with all right); no exam paper is no work", () => {
     expect(penaltyWhy({ done: 0, total: 0 })).toBeNull();
-    expect(penaltyWhy({ done: 0, total: 3, nothing: "no_exam" })).toBeNull();
+    expect(penaltyWhy({ done: 0, total: 0, nothing: "all_right" })).toBeNull();
+    expect(penaltyWhy({ done: 0, total: 0, nothing: "no_exam" })).toBe("none");
   });
 });
 
@@ -74,12 +82,11 @@ describe("penaltyDue", () => {
   it("only once closed, once for each closing time", () => {
     expect(penaltyDue("2026-12-28T11:00:00Z", null, now)).toBe(false);
     expect(penaltyDue("2026-12-28T09:00:00Z", null, now)).toBe(true);
-    expect(penaltyDue("2026-12-28T09:00:00Z", { closesAt: "2026-12-28T09:00:00Z" }, now)).toBe(
-      false,
-    );
-    expect(penaltyDue("2026-12-28T09:30:00Z", { closesAt: "2026-12-28T09:00:00Z" }, now)).toBe(
-      true,
-    );
+    const at = "2026-12-28T09:00:00Z";
+    expect(penaltyDue(at, { closesAt: at, v: PENALTY_RULES }, now)).toBe(false);
+    // made with older rules: made again
+    expect(penaltyDue(at, { closesAt: at }, now)).toBe(true);
+    expect(penaltyDue("2026-12-28T09:30:00Z", { closesAt: at, v: PENALTY_RULES }, now)).toBe(true);
   });
 });
 

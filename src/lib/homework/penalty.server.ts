@@ -6,6 +6,7 @@ import { examDb } from "@/lib/exam/db.server";
 import { vnToday } from "@/lib/homeroom/periods";
 import { claim, dropKept, namesKept, readKept, readMany, writeKept } from "@/lib/kept/kept.server";
 import {
+  PENALTY_RULES,
   penaltyDue,
   penaltyNote,
   penaltyPicksSchema,
@@ -135,6 +136,7 @@ export async function workOutPenalty(
     for (const sid of plan.add)
       plan.rows[sid] = { ...plan.rows[sid]!, eventId: crypto.randomUUID() };
     const state: PenaltyState = {
+      v: PENALTY_RULES,
       closesAt: hw.closes_at,
       checkedAt: new Date(now).toISOString(),
       day,
