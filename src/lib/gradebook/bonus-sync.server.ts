@@ -36,9 +36,18 @@ export function planSide(
 ): { remove: string[]; add: number; manual: number } {
   let sum = events.reduce((a, e) => a + e.weight, 0);
   const remove: string[] = [];
+  // newest first, skipping a record that would take the side below the target: going below would
+  // mean adding a new record dated today in its place, and the real day of that record is lost
   for (const e of [...events].reverse()) {
     if (sum <= target + 1e-9) break;
-    if (!e.own) continue;
+    if (!e.own || sum - e.weight < target - 1e-9) continue;
+    remove.push(e.id);
+    sum -= e.weight;
+  }
+  // still above it (only records bigger than the gap are left): the newest of them goes
+  for (const e of [...events].reverse()) {
+    if (sum <= target + 1e-9) break;
+    if (!e.own || remove.includes(e.id)) continue;
     remove.push(e.id);
     sum -= e.weight;
   }
@@ -47,7 +56,7 @@ export function planSide(
   return { remove, add, manual: r2(Math.max(0, gap - add * unit)) };
 }
 
-/** The day new records get: today, kept inside the term. */
+/** The day new records get: the day chosen (today when none), kept inside the term. */
 export function recordDay(term: { from: string; to: string }, today = vnToday()): string {
   if (today < term.from) return term.from;
   if (today > term.to) return term.to;
@@ -67,6 +76,8 @@ export async function syncBonus(
   minus: number,
   /** the teacher's reason, kept with the records made */
   note = "",
+  /** the day the points were earned (YYYY-MM-DD); today when not given */
+  onDay?: string,
 ): Promise<void> {
   const db = examDb();
   const points = pointsOf(book.bonus_rule);
@@ -119,7 +130,8 @@ export async function syncBonus(
       .eq("owner_id", ownerId);
     if (e) throw new Error("Không xóa được ghi nhận");
   }
-  const day = recordDay(term);
+  const today = vnToday();
+  const day = recordDay(term, onDay && onDay <= today ? onDay : today);
   const make = (kind: BehaviorKind, n: number) =>
     Array.from({ length: n }, () => ({
       class_id: book.class_id,

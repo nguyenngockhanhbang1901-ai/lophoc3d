@@ -49,6 +49,7 @@ import { bulkChoices } from "./BulkEntryDialog";
 import { nameKey } from "@/lib/exam/accounts";
 import type { BonusDetails } from "@/lib/gradebook/bonus-details";
 import { BonusLines } from "./BonusLines";
+import { vnToday } from "@/lib/homeroom/periods";
 import { BonusItems, itemsProblem, newKind, rowOf } from "./BonusItems";
 import { errorText, toBase64 } from "./files";
 import type { Student } from "./ScoreGrid";
@@ -886,6 +887,8 @@ export function BonusDialog({
   const [plus, setPlus] = useState(formatNumber(shown.plus || null));
   const [minus, setMinus] = useState(formatNumber(shown.minus || null));
   const [note, setNote] = useState(current?.note ?? "");
+  /** the day the points added now were earned: today unless the teacher picks an earlier one */
+  const [onDay, setOnDay] = useState(vnToday());
   const [log, setLog] = useState<Awaited<ReturnType<typeof history>> | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -907,7 +910,7 @@ export function BonusDialog({
       return;
     }
     setBusy(true);
-    const b = { plus: p ?? 0, minus: m ?? 0, note: note.trim() };
+    const b = { plus: p ?? 0, minus: m ?? 0, note: note.trim(), day: onDay || undefined };
     void save({ data: { bookId: data.book.id, studentId: student.id, ...b } })
       .then(() => onSaved())
       .catch((e) => {
@@ -923,8 +926,8 @@ export function BonusDialog({
         <DialogDescription>
           {targetLabel ? `Áp vào cột ${targetLabel}.` : "Sổ chưa có cột TX để nhận điểm cộng."} Hai
           ô là tổng điểm cộng/trừ hiện có, tính từ Ghi nhận trong tiết. Sửa số ở đây thì Ghi nhận
-          trong tiết được sửa theo (thêm Phát biểu / Không làm BT hôm nay, hoặc bỏ các lượt mới
-          nhất).
+          trong tiết được sửa theo (thêm Phát biểu / Không làm BT vào ngày chọn bên dưới, hoặc bỏ
+          các lượt mới nhất).
         </DialogDescription>
         <div className="grid gap-3 text-sm">
           <div className="grid grid-cols-2 gap-2">
@@ -952,6 +955,21 @@ export function BonusDialog({
                 placeholder="0"
               />
             </div>
+          </div>
+          <div>
+            <Label htmlFor="bn-day">Ngày được cộng/trừ</Label>
+            <Input
+              id="bn-day"
+              type="date"
+              className="w-auto"
+              value={onDay}
+              max={vnToday()}
+              onChange={(e) => setOnDay(e.target.value)}
+            />
+            <p className="mt-1 text-xs text-muted-foreground">
+              Phần cộng/trừ thêm lần này được ghi vào ngày này (nhập bù cho tiết trước thì chọn đúng
+              ngày của tiết đó).
+            </p>
           </div>
           <div>
             <Label htmlFor="bn-note">Lý do</Label>

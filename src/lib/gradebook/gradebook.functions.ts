@@ -595,6 +595,8 @@ export const saveBonus = createServerFn({ method: "POST" })
       plus: z.number().min(0).max(99),
       minus: z.number().min(0).max(99),
       note: z.string().trim().max(300).default(""),
+      /** the day the added points were earned (new records get it); today when not given */
+      day: day.optional(),
     }),
   )
   .handler(async ({ data, context }) => {
@@ -624,7 +626,16 @@ export const saveBonus = createServerFn({ method: "POST" })
     if (prev.plus !== plus || prev.minus !== minus) {
       const { syncBonus } = await import("./bonus-sync.server");
       const range = await termRange(book.class_id, book.school_year, book.semester);
-      await syncBonus(book, context.userId, data.studentId, range, plus, minus, data.note);
+      await syncBonus(
+        book,
+        context.userId,
+        data.studentId,
+        range,
+        plus,
+        minus,
+        data.note,
+        data.day,
+      );
     }
     if (data.note !== String(o["note"] ?? ""))
       await d

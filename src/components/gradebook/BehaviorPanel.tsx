@@ -74,6 +74,27 @@ export function BehaviorPanel({
     [roster, query],
   );
 
+  // a page left open past midnight (or opened again the next day from memory) moves on to the new
+  // day by itself while it shows "today": taps never land on yesterday by mistake
+  const today = useRef(vnToday());
+  useEffect(() => {
+    const check = () => {
+      const t = vnToday();
+      if (t === today.current) return;
+      const was = today.current;
+      today.current = t;
+      setDay((d) => (d === was ? t : d));
+    };
+    const timer = setInterval(check, 30_000);
+    document.addEventListener("visibilitychange", check);
+    window.addEventListener("focus", check);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", check);
+      window.removeEventListener("focus", check);
+    };
+  }, []);
+
   const { waiting, later } = useBehind(() => onRecorded?.());
   const shown = useRef("");
   shown.current = `${classId}|${subject}|${day}`;
@@ -199,6 +220,14 @@ export function BehaviorPanel({
           {weekdayName(day)}, {displayDay(day)} · môn {subject} · {events.length} lượt ghi nhận
           {waiting ? " · đang lưu" : ""}
         </span>
+        {day !== vnToday() ? (
+          <span className="rounded bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-900">
+            Đang ghi cho ngày {displayDay(day)}, không phải hôm nay
+            <button type="button" className="ml-2 underline" onClick={() => setDay(vnToday())}>
+              Về hôm nay
+            </button>
+          </span>
+        ) : null}
       </div>
       <p className="text-xs text-muted-foreground">
         Chạm vào tên mục = thêm một lần; gõ số vào ô bên cạnh (rồi Enter) để sửa số lần cho đúng, gõ
