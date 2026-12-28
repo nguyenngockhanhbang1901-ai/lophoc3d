@@ -1,0 +1,146 @@
+// "Xem trước" of a ready game: made-up players answer on the same rules as a real game (server clock,
+// fainting, being out, points), so the teacher sees on the projector board how a class of, say, 40
+// would play. Pure and replayed from the start for any moment, with a seeded random, so pausing,
+// speeding up or going back always shows the same contest.
+import { submitStep, type StepProgress } from "@/lib/goal-progress";
+import { OPTION_LETTERS } from "@/lib/exam/questions";
+import { gameStepConfig, joinProgress } from "./game-run";
+import { afterAnswer, reconcileGame, waitMs } from "./game-styles";
+import type { GameQuestion, SlideGame } from "./game";
+
+export const SIM_T0 = Date.parse("2026-01-01T07:00:00Z");
+export const SIM_START = new Date(SIM_T0).toISOString();
+export const MAX_SIM_PLAYERS = 45;
+
+export type SimSetup = {
+  grouping: SlideGame["grouping"];
+  /** teams (2–10) or students (1–45) */
+  players: number;
+  /** share of right answers the class gets on average, 0–1 */
+  accuracy: number;
+  seed: number;
+};
+export type SimPlayer = {
+  id: string;
+  label: string;
+  teamNumber: number | null;
+  joinIndex: number;
+  progress: StepProgress;
+};
+
+/** Small seeded random (mulberry32). */
+export function seeded(seed: number) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** Questions to try a game with before the teacher has any of their own. */
+export function sampleQuestions(count = 10): GameQuestion[] {
+  return Array.from({ length: count }, (_, i) => ({
+    id: `mau-${i + 1}`,
+    stem: `Câu hỏi mẫu số ${i + 1}`,
+    media: null,
+    explanation: "",
+    data: {
+      kind: "mcq",
+      options: ["Phương án A", "Phương án B", "Phương án C", "Phương án D"],
+      correct: i % 4,
+    },
+  }));
+}
+
+export function clampSetup(s: SimSetup): SimSetup {
+  const max = s.grouping === "team" ? 10 : MAX_SIM_PLAYERS;
+  const min = s.grouping === "team" ? 2 : 1;
+  return {
+    ...s,
+    players: Math.max(min, Math.min(max, Math.round(s.players) || min)),
+    accuracy: Math.max(0.05, Math.min(1, s.accuracy)),
+  };
+}
+
+/** Every made-up player's work at `elapsedMs` after F1. */
+export function simulate(game: SlideGame, setup: SimSetup, elapsedMs: number): SimPlayer[] {
+  const s = clampSetup(setup);
+  const g = { ...game, grouping: s.grouping };
+  const config = gameStepConfig(g);
+  const count = g.questions.length;
+  const limit = config.limitMs;
+  const until = SIM_T0 + Math.max(0, elapsedMs);
+  return Array.from({ length: s.players }, (_, i) => {
+    const rnd = seeded(s.seed * 1000 + i + 1);
+    // each player has their own level and pace around the class's
+    const skill = Math.max(0.02, Math.min(0.99, s.accuracy + (rnd() - 0.5) * 0.4));
+    const pace = 0.25 + rnd() * 0.6; // share of the time a typical answer takes
+    let p = joinProgress(count, SIM_START, SIM_T0);
+    let now = SIM_T0;
+    for (let guard = 0; guard < count * 4 + 8; guard++) {
+      p = reconcileGame(g, p, SIM_START, now);
+      if (p.completedAt) break;
+      const wait = waitMs(p, now);
+      if (wait) {
+        if (now + wait > until) break;
+        now += wait;
+        continue;
+      }
+      const start = Date.parse(p.timings[p.step]?.started_at ?? SIM_START);
+      const think = limit * Math.min(1.15, pace * (0.5 + rnd()));
+      if (think >= limit) {
+        // did not answer in time: the clock closes the question
+        if (start + limit > until) break;
+        now = start + limit;
+        continue;
+      }
+      const at = start + Math.max(1200, think);
+      if (at > until) break;
+      now = at;
+      const q = g.questions[p.step]!;
+      const right = q.data.kind === "mcq" && q.data.correct !== null ? q.data.correct : 0;
+      const letter =
+        rnd() < skill
+          ? OPTION_LETTERS[right]!
+          : OPTION_LETTERS[(right + 1 + Math.floor(rnd() * 3)) % 4]!;
+      p = afterAnswer(g, submitStep(p, p.step, letter, now, config), p.step, now);
+    }
+    return {
+      id: `sim-${i + 1}`,
+      label: s.grouping === "team" ? `Tổ ${i + 1}` : `Học sinh ${String(i + 1).padStart(2, "0")}`,
+      teamNumber: s.grouping === "team" ? i + 1 : null,
+      joinIndex: i,
+      progress: reconcileGame(g, p, SIM_START, until),
+    };
+  });
+}
+
+/** The longest a game can last: every question used to the end of its time (faints added). */
+export function longestMs(game: SlideGame, grouping: SlideGame["grouping"]): number {
+  const limit = gameStepConfig(game).limitMs;
+  const faint =
+    grouping === "individual" &&
+    game.style &&
+    ["relay", "boat", "climb", "tug", "rocket"].includes(game.style)
+      ? 5000
+      : 0;
+  return game.questions.length * (limit + faint);
+}
+
+/** When the last made-up player finishes (searched in steps of a second), or null if never within the longest time. */
+export function finishMs(game: SlideGame, setup: SimSetup): number | null {
+  const end = longestMs(game, setup.grouping) + 1000;
+  const done = (t: number) => simulate(game, setup, t).every((p) => p.progress.completedAt);
+  if (!done(end)) return null;
+  let lo = 0,
+    hi = end;
+  while (hi - lo > 1000) {
+    const mid = Math.floor((lo + hi) / 2);
+    if (done(mid)) hi = mid;
+    else lo = mid;
+  }
+  return hi;
+}

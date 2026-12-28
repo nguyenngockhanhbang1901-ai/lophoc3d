@@ -2,7 +2,7 @@
 // questions (Word or typed), saves it, then plays it live with a class (it opens like a lesson, F1
 // starts, F2 shows answers) or copies it into a lesson as its own activity.
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { BookPlus, Gamepad2, Pencil, Play, Trash2 } from "lucide-react";
+import { BookPlus, Eye, Gamepad2, Pencil, Play, Trash2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -33,6 +33,7 @@ import {
 import { MAX_ACTIVITIES, randomId } from "@/lib/slides/types";
 import { GameDialog } from "./GameDialog";
 import { StyleArt } from "./GameArt";
+import { GamePreview } from "./GamePreview";
 
 type Editing = { key: string | null; title: string; game: SlideGame };
 
@@ -43,6 +44,7 @@ export function GameLibrary({ userId }: { userId: string }) {
   const [editing, setEditing] = useState<Editing | null>(null);
   const [inserting, setInserting] = useState<SlideLessonRow | null>(null);
   const [busy, setBusy] = useState(false);
+  const [preview, setPreview] = useState<SlideGame | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -99,14 +101,26 @@ export function GameLibrary({ userId }: { userId: string }) {
             <StyleArt style={s} />
             <h3 className="px-1 font-bold">{STYLE_NAME[s]}</h3>
             <p className="min-h-[3rem] px-1 text-sm text-muted-foreground">{STYLE_RULE[s]}</p>
-            <Button
-              size="sm"
-              onClick={() =>
-                setEditing({ key: null, title: STYLE_NAME[s], game: newStyledGame(s) })
-              }
-            >
-              <Gamepad2 /> Tạo trò chơi
-            </Button>
+            <div className="flex gap-1">
+              <Button
+                size="sm"
+                className="flex-1"
+                onClick={() =>
+                  setEditing({ key: null, title: STYLE_NAME[s], game: newStyledGame(s) })
+                }
+              >
+                <Gamepad2 /> Tạo trò chơi
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                title="Xem trước"
+                aria-label={`Xem trước ${STYLE_NAME[s]}`}
+                onClick={() => setPreview(newStyledGame(s, isAnimated(s) ? "individual" : "team"))}
+              >
+                <Eye />
+              </Button>
+            </div>
           </article>
         ))}
       </div>
@@ -120,6 +134,19 @@ export function GameLibrary({ userId }: { userId: string }) {
         <b>Chơi ngay</b> để mở lớp: học sinh vào bằng mã lớp, chơi theo tổ hoặc cá nhân, giáo viên
         bấm F1 để bắt đầu, F2 để hiện đáp án. Có thể <b>chèn vào bài giảng</b> để chơi khi dạy tới.
       </p>
+      <div className="flex flex-wrap items-center gap-3 rounded-xl border border-primary/30 bg-primary/5 p-3">
+        <Eye className="h-6 w-6 text-primary" />
+        <div className="min-w-0 flex-1">
+          <b>Xem trước cuộc thi</b>
+          <p className="text-sm text-muted-foreground">
+            Tải đề lên, nhập số tổ hoặc số học sinh (ví dụ 40 em thi cá nhân), xem mô phỏng cả lớp
+            chơi trên màn hình chiếu và trên máy một em.
+          </p>
+        </div>
+        <Button onClick={() => setPreview(newStyledGame("relay", "individual"))}>
+          <Eye /> Xem trước
+        </Button>
+      </div>
       {error ? (
         <p className="rounded bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">
           {error}
@@ -173,6 +200,9 @@ export function GameLibrary({ userId }: { userId: string }) {
                         </a>
                       </Button>
                     )}
+                    <Button size="sm" variant="outline" onClick={() => setPreview(found.game)}>
+                      <Eye /> Xem trước
+                    </Button>
                     <Button
                       size="sm"
                       variant="outline"
@@ -222,6 +252,9 @@ export function GameLibrary({ userId }: { userId: string }) {
         GAME_STYLES.filter((s) => isAnimated(s)),
       )}
 
+      {preview ? (
+        <GamePreview userId={userId} initial={preview} onClose={() => setPreview(null)} />
+      ) : null}
       {editing ? (
         <GameDialog
           standalone

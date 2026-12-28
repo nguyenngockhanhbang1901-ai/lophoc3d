@@ -2,7 +2,7 @@
 // answered, and the questions (imported from Word, reviewed, edited). Saving writes the slide's
 // `game`; turning it off removes it. Running it in class is a later step.
 import { useState } from "react";
-import { ArrowDown, ArrowUp, ClipboardList, FileUp, Pencil, Plus, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, ClipboardList, Eye, FileUp, Pencil, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -41,6 +41,7 @@ import {
   type GameStyle,
 } from "@/lib/slides/game";
 import { STYLE_RULE, isAnimated } from "@/lib/slides/game-styles";
+import { GamePreview } from "./GamePreview";
 import { randomId } from "@/lib/slides/types";
 
 type Choice<T extends string> = { value: T; label: string; hint?: string };
@@ -100,6 +101,7 @@ export function GameDialog({
   const [importing, setImporting] = useState(false);
   const [editing, setEditing] = useState<GameQuestion | null>(null);
   const [adding, setAdding] = useState(false);
+  const [previewing, setPreviewing] = useState(false);
   const [essayEdit, setEssayEdit] = useState<GameQuestion | null>(null);
   const issues = gameIssues(game);
   const set = (patch: Partial<SlideGame>) => setGame((g) => ({ ...g, ...patch }));
@@ -310,10 +312,20 @@ export function GameDialog({
             <section className="grid gap-2">
               <div className="flex flex-wrap items-center gap-2">
                 <h3 className="font-semibold">Câu hỏi ({game.questions.length})</h3>
+                {game.style ? (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="ml-auto"
+                    onClick={() => setPreviewing(true)}
+                  >
+                    <Eye /> Xem trước
+                  </Button>
+                ) : null}
                 <Button
                   size="sm"
                   variant="outline"
-                  className="ml-auto"
+                  className={game.style ? "" : "ml-auto"}
                   disabled={room <= 0}
                   onClick={() => setAdding(true)}
                 >
@@ -481,6 +493,10 @@ export function GameDialog({
             />
           </DialogContent>
         </Dialog>
+
+        {previewing && game.style ? (
+          <GamePreview userId={userId} initial={game} onClose={() => setPreviewing(false)} />
+        ) : null}
 
         <Dialog open={adding} onOpenChange={(o) => !o && setAdding(false)}>
           <DialogContent className="max-h-[94vh] max-w-5xl overflow-y-auto">

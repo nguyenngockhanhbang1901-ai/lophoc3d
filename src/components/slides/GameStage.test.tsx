@@ -1,5 +1,7 @@
 import { cleanup, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("@/components/exam/ImportWord", () => ({ ImportWord: () => null }));
 import { GAME_STYLES, STYLE_NAME, newStyledGame, type SlideGame } from "@/lib/slides/game";
 import type { TeacherRunView } from "@/lib/slides/game-run.server";
 import { styleFeedback } from "@/lib/slides/game-styles";
@@ -112,5 +114,25 @@ describe("ready game boards", () => {
     )!;
     render(<StyleFeedbackPanel feedback={f} count={3} onWaitOver={() => undefined} />);
     expect(screen.getByText("Em đã bị loại ở câu 1")).toBeTruthy();
+  });
+});
+
+describe("Xem trước dialog", () => {
+  it("draws 40 made-up students on the board and one student's device", async () => {
+    const { GamePreview } = await import("./GamePreview");
+    const { fireEvent } = await import("@testing-library/react");
+    render(
+      <GamePreview
+        userId="u"
+        initial={{ ...newStyledGame("relay", "individual"), questions: [] }}
+        onClose={() => undefined}
+      />,
+    );
+    expect(screen.getByText("Đang dùng 10 câu mẫu")).toBeTruthy();
+    expect((screen.getByLabelText("Số học sinh") as HTMLInputElement).value).toBe("40");
+    fireEvent.change(screen.getByLabelText("Thời điểm"), { target: { value: "60000" } });
+    expect(screen.getByTestId("game-stage").dataset["style"]).toBe("relay");
+    expect(screen.getByLabelText("Máy của học sinh")).toBeTruthy();
+    expect(screen.getByText(/Các bạn khác/)).toBeTruthy();
   });
 });
