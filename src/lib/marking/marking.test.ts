@@ -16,6 +16,9 @@ import {
   paperTotal,
   parseRubric,
   recheck,
+  setScore,
+  essayKey,
+  outdated,
   rubricText,
   setStep,
   shareByKey,
@@ -457,5 +460,48 @@ describe("the teacher's pen and the AI on one paper", () => {
     expect(two!.shapes.filter((s) => s.t === "path" && s.w === 4)).toHaveLength(0);
     expect(onStroke(ink[0]!, 200, 108)).toBe(true);
     expect(onStroke(ink[0]!, 200, 140)).toBe(false);
+  });
+});
+
+describe("points put right by hand", () => {
+  const steps = [0.25, 0.5, 0.25].map((points) => ({ text: "b", points }));
+  const essay: Item = { ...it1("essay", "x = 2", 1, "IV.1"), steps };
+  const with_ = (scores: number[]) => ({
+    ...paper(),
+    status: "done" as const,
+    results: [
+      {
+        id: "IV.1",
+        got: "",
+        score: scores.reduce((a, b) => a + b, 0),
+        note: "",
+        sure: false,
+        steps: scores.map((score) => ({ got: "", score, note: "n" })),
+      },
+    ],
+  });
+  it("a written question: its steps add up to what was given", () => {
+    const of = (from: number[], to: number) => {
+      const r = setScore(with_(from), essay, to).results[0]!;
+      return [r.score, ...r.steps!.map((s) => s.score)];
+    };
+    expect(of([0.25, 0, 0], 0.5)).toEqual([0.5, 0.25, 0.25, 0]);
+    expect(of([0.25, 0.5, 0.25], 0.6)).toEqual([0.6, 0.25, 0.35, 0]);
+    expect(of([0, 0.5, 0], 9)).toEqual([1, 0.25, 0.5, 0.25]);
+    expect(of([0.25, 0.5, 0], 0)).toEqual([0, 0, 0, 0]);
+  });
+  it("another question keeps nothing against a full mark", () => {
+    const p = setScore({ ...paper(), results: [] }, it1("mcq", "D", 0.25), 1);
+    expect(p.results).toEqual([{ id: "I.1", got: "", score: 0.25, note: "", sure: true }]);
+  });
+  it("knows papers marked by a written key that has changed, not by a changed letter", () => {
+    const sh: Sheet = { code: "", items: [it1("mcq", "D"), essay] };
+    const job = { title: "a", classId: null, wishes: "", model: "careful" as const, sheets: [sh] };
+    const p = { ...with_([0, 0, 0]), keyed: essayKey(sh, "") };
+    expect(outdated(p, job)).toBe(false);
+    const change = (items: Item[]) => ({ ...job, sheets: [{ ...sh, items }] });
+    expect(outdated(p, change([it1("mcq", "A"), essay]))).toBe(false);
+    expect(outdated(p, change([it1("mcq", "D"), { ...essay, key: "x = 3" }]))).toBe(true);
+    expect(outdated({ ...p, keyed: undefined }, change([{ ...essay, key: "x = 3" }]))).toBe(false);
   });
 });

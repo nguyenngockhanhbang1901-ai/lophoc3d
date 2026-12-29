@@ -4,6 +4,7 @@
 import { z } from "zod";
 import { stripMarks } from "@/lib/exam/accounts";
 import { texJson } from "@/lib/exam/similar";
+import { textHash } from "@/lib/slides/game-teams";
 import { TF_SHARES_THPT, shortAnswerMatches } from "@/lib/exam/grading";
 
 export const KINDS = ["mcq", "tf", "short", "essay"] as const;
@@ -141,6 +142,8 @@ export const paperSchema = z.object({
   comment: z.string().max(1200),
   /** the Gemini that marked it */
   by: z.string().max(40).optional(),
+  /** which written key and wishes it was marked by (essayKey) */
+  keyed: z.number().optional(),
   /** the teacher has looked it through */
   checked: z.boolean(),
 });
@@ -757,6 +760,60 @@ export function recheck(paper: Paper, items: readonly Item[]): Paper {
     }),
   };
 }
+
+/** The teacher gives a whole question other points: its steps and signs follow. */
+export function setScore(p: Paper, item: Item, score: number): Paper {
+  const to = clampScore(score, item.max);
+  const old = p.results.find((r) => r.id === item.id);
+  if (item.steps?.length) {
+    const has = item.steps.map((_, n) => old?.steps?.[n]?.score ?? 0);
+    let open = cents(to - has.reduce((a, b) => a + b, 0));
+    // more: the first steps not yet full; less: from the last one back, as marking goes
+    const order = [...has.keys()];
+    if (open < 0) order.reverse();
+    let next = p;
+    for (const n of order) {
+      const d =
+        open > 0 ? Math.min(open, item.steps[n]!.points - has[n]!) : Math.max(open, -has[n]!);
+      if (Math.abs(d) < 0.001) continue;
+      next = setStep(next, item, n, { score: cents(has[n]! + d) });
+      open = cents(open - d);
+    }
+    return next;
+  }
+  const full = to >= item.max - 0.001;
+  const next: Result = {
+    ...(old ?? { id: item.id, got: "", note: "" }),
+    score: to,
+    sure: true,
+    ...(full ? { note: "" } : {}),
+  };
+  return {
+    ...p,
+    results: old ? p.results.map((r) => (r === old ? next : r)) : [...p.results, next],
+    marks: p.marks.map((m) =>
+      m.item !== item.id
+        ? m
+        : { ...m, kind: full ? "check" : m.kind === "check" && !to ? "cross" : m.kind },
+    ),
+  };
+}
+
+/** A sign of the part of the key only an AI (or the teacher) can mark by. */
+export const essayKey = (sheet: Sheet | null, wishes: string): number =>
+  textHash(
+    JSON.stringify([
+      wishes.trim(),
+      ...(sheet?.items ?? [])
+        .filter((i) => i.kind === "essay")
+        .map((i) => [i.id, i.max, i.key, i.guide, i.steps?.map((s) => [s.text, s.points])]),
+    ]),
+  );
+/** Written answers marked by a key that has been changed since: comparing answers does not help. */
+export const outdated = (p: Paper, job: Job): boolean =>
+  p.status === "done" &&
+  p.keyed !== undefined &&
+  p.keyed !== essayKey(sheetFor(job.sheets, p.code), job.wishes);
 
 /** What still needs a look before the papers go back. */
 export function doubts(p: Paper): number {

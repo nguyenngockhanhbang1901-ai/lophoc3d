@@ -116,3 +116,39 @@ it("nothing left at all: the papers not marked are not called wrong", async () =
   expect(saved.map((p) => p.status)).toEqual(["done", "done", "done"]);
   expect(screen.getByRole("alert").textContent).toMatch(/hết lượt Gemini.*Còn 2 bài/);
 });
+
+it("marks the whole class once more, keeps old marks when nothing is left, and goes on later", async () => {
+  const left: Record<string, number> = { "gemini-3.6-flash": 3 };
+  const asked = google(left);
+  await markAll(6);
+  expect(asked).toHaveLength(2);
+  fireEvent.click(screen.getByRole("button", { name: "AI chấm lại" }));
+  fireEvent.click(screen.getByRole("button", { name: "Chấm lại 6 bài" }));
+  await act(() => vi.advanceTimersByTimeAsync(20 * 60_000));
+  expect(screen.getByRole("alert").textContent).toMatch(/Còn 3 bài chưa chấm lại.*giữ điểm cũ/);
+  expect([...kept.saved.values()].every((p) => (p as Paper).status === "done")).toBe(true);
+  // the next day
+  localStorage.clear();
+  left["gemini-3.6-flash"] = 9;
+  fireEvent.click(screen.getByRole("button", { name: "AI chấm lại" }));
+  fireEvent.click(screen.getByLabelText("Tiếp tục 3 bài còn lại của lần trước"));
+  fireEvent.click(screen.getByRole("button", { name: "Chấm lại 3 bài" }));
+  await act(() => vi.advanceTimersByTimeAsync(20 * 60_000));
+  expect(screen.getByText(/Đã chấm lại 3 bài/)).toBeTruthy();
+});
+
+it("the table of points: one student, the whole class, and back", async () => {
+  google({ "gemini-3.6-flash": 3 });
+  await markAll(3);
+  fireEvent.click(screen.getByRole("button", { name: "Điều chỉnh điểm" }));
+  const box = (n: string) => screen.getByLabelText(n) as HTMLInputElement;
+  fireEvent.change(box("Câu 1 của Bài 2"), { target: { value: "7.5" } });
+  fireEvent.blur(box("Câu 1 của Bài 2"));
+  expect(box("Tổng điểm của Bài 2").value).toBe("7.5");
+  fireEvent.click(screen.getByRole("button", { name: "−0,5" }));
+  expect([1, 2, 3].map((n) => box(`Tổng điểm của Bài ${n}`).value)).toEqual(["9.5", "7", "9.5"]);
+  fireEvent.click(screen.getByRole("button", { name: "Hoàn tác" }));
+  expect(box("Tổng điểm của Bài 2").value).toBe("7.5");
+  await act(() => vi.advanceTimersByTimeAsync(3000));
+  expect((kept.saved.get(uuid(2)) as Paper).results[0]!.score).toBe(7.5);
+});

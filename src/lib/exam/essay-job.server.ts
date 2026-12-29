@@ -8,6 +8,8 @@ import { keyOwners, readAiKeys } from "@/lib/ai/keys.server";
 import { claim, dropKept, readKept, writeKept } from "@/lib/kept/kept.server";
 import {
   applyReply,
+  essayKey,
+  sheetFor,
   guessStudent,
   keyProblem,
   PAPER_SYSTEM,
@@ -179,7 +181,12 @@ async function work(
         }
         const studentId = last.studentId ?? guessStudent(read.name, roster, taken);
         if (studentId) taken.add(studentId);
-        await m.savePaper(owner, exam.id, { ...read, studentId, by: answer.model });
+        await m.savePaper(owner, exam.id, {
+          ...read,
+          studentId,
+          by: answer.model,
+          keyed: essayKey(sheetFor(job.sheets, read.code), job.wishes),
+        });
         marked += 1;
       }
       const left = due.length - marked;

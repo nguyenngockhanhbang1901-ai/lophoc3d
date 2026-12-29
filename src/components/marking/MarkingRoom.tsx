@@ -10,6 +10,8 @@ import {
   ImagePlus,
   ListChecks,
   Merge,
+  RefreshCw,
+  SlidersHorizontal,
   RotateCw,
   Send,
   Sparkles,
@@ -31,7 +33,9 @@ import {
   applyReply,
   doubts,
   guessStudent,
+  essayKey,
   manyPapers,
+  outdated,
   newPaper,
   outOfTen,
   paperBatches,
@@ -78,6 +82,7 @@ import { EssayTextEditor } from "./EssayTextEditor";
 import { KeyEditor } from "./KeyEditor";
 import { MistakesDialog } from "./MistakesDialog";
 import { PaperReview } from "./PaperReview";
+import { ScoreTable } from "./ScoreTable";
 import { paperPdf } from "./paint";
 import { base64Of, photosFrom, readSources, turned, type Photo } from "./photos";
 
@@ -142,6 +147,11 @@ export function MarkingRoom({
   const [returning, setReturning] = useState(false);
   const [returned, setReturned] = useState(false);
   const [mistakes, setMistakes] = useState(false);
+  const [table, setTable] = useState(false);
+  /** asking which papers the AI marks once more */
+  const [again, setAgain] = useState(false);
+  /** those left when marking once more was stopped */
+  const [rest, setRest] = useState<string[]>([]);
   /** the key was changed after papers had been marked */
   const [stale, setStale] = useState(false);
   const stop = useRef(false);
@@ -377,6 +387,8 @@ export function MarkingRoom({
     if (!p) return true;
     const done = applyReply(p, set ? [set] : jobNow.current!.sheets, text);
     if (!done) return false;
+    // a paper already marked keeps its marks
+    if (p.status === "done" && done.status !== "done") return true;
     const taken = new Set(
       now.current.flatMap((x) => (x.id !== pid && x.studentId ? [x.studentId] : [])),
     );
@@ -385,6 +397,7 @@ export function MarkingRoom({
       code: set ? set.code : done.code,
       studentId: p.studentId ?? guessStudent(done.name, roster, taken),
       by,
+      keyed: essayKey(set ?? sheetFor(jobNow.current!.sheets, done.code), jobNow.current!.wishes),
     });
     return true;
   };
@@ -452,8 +465,10 @@ export function MarkingRoom({
     });
     return { left, why };
   };
-  const markAll = async () => {
-    const list = now.current.filter((p) => p.status !== "done");
+  /** Those not marked yet, or the marked ones given here once more. */
+  const markAll = async (once?: Paper[]) => {
+    const list = once ?? now.current.filter((p) => p.status !== "done");
+    const open = new Set(list.map((p) => p.id));
     setError("");
     stop.current = false;
     let done = 0;
@@ -469,6 +484,7 @@ export function MarkingRoom({
         if (r.why) wrong = r.why;
         left = r.left;
         done += some.length - left.length;
+        some.forEach((p) => !r.left.includes(p.id) && open.delete(p.id));
         if (left.length < some.length) row = 0;
         tell();
       }
@@ -476,6 +492,7 @@ export function MarkingRoom({
         if (stop.current) return;
         const e = await markOne(pid);
         if (e) wrong = e;
+        else if (!stop.current) open.delete(pid);
         row = e ? row + 1 : 0;
         // the same trouble again and again (a wrong key, no network): stop asking
         if (row >= 3) stop.current = true;
@@ -484,11 +501,19 @@ export function MarkingRoom({
       }
     });
     setBusy("");
-    const rest = now.current.filter((p) => p.status !== "done").length;
+    if (once) {
+      setRest([...open]);
+      if (!open.size) setStale(false);
+      if (open.size)
+        setError(
+          `${wrong || "Đã dừng."} Còn ${open.size} bài chưa chấm lại, các bài này giữ điểm cũ.`,
+        );
+      else setSaid(`Đã chấm lại ${list.length} bài. Hãy xem lại trước khi dùng điểm.`);
+      return;
+    }
+    const n = now.current.filter((p) => p.status !== "done").length;
     if (wrong)
-      setError(
-        rest ? `${wrong} Còn ${rest} bài chưa chấm, các bài đã chấm vẫn giữ nguyên.` : wrong,
-      );
+      setError(n ? `${wrong} Còn ${n} bài chưa chấm, các bài đã chấm vẫn giữ nguyên.` : wrong);
   };
 
   // ---- photos
@@ -697,6 +722,8 @@ export function MarkingRoom({
   const pdfOf = (p: Paper) => paperPdf(p, itemsFor(p), headFor(p), photo);
   const done = papers.filter((p) => p.status === "done");
   const left = papers.length - done.length;
+  /** marked by written solutions that have been changed since */
+  const old = done.filter((p) => outdated(p, job!));
   /** read clearly, waiting for the teacher's yes */
   const ready = exam ? done.filter((p) => !p.checked && p.studentId && !doubts(p)) : [];
   const toApprove = exam ? done.filter((p) => !p.checked).length : 0;
@@ -1131,9 +1158,21 @@ export function MarkingRoom({
           {error}
         </p>
       )}
-      {stale && !busy && (
+      {(stale || old.length > 0) && !busy && (
         <div className="flex flex-wrap items-center gap-2 rounded-md border border-amber-300 bg-amber-50 p-2 text-sm text-amber-900">
-          <span className="flex-1">Đáp án đã sửa sau khi chấm.</span>
+          <span className="min-w-48 flex-1">
+            Đáp án đã sửa sau khi chấm. Sửa lời giải, thang điểm tự luận thì cần AI chấm lại.
+            {keyProblem && ` ${keyProblem}, xong phần này mới chấm lại được.`}
+          </span>
+          <Button
+            size="sm"
+            disabled={!done.length || !!keyProblem}
+            title={keyProblem || undefined}
+            onClick={() => setAgain(true)}
+          >
+            <RefreshCw />
+            AI chấm lại…
+          </Button>
           <Button
             size="sm"
             variant="outline"
@@ -1144,6 +1183,17 @@ export function MarkingRoom({
             }}
           >
             Tính lại điểm phần có đáp án
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => {
+              for (const p of old)
+                put({ ...p, keyed: essayKey(sheetFor(job.sheets, p.code), job.wishes) }, !p.behind);
+              setStale(false);
+            }}
+          >
+            Giữ điểm hiện tại
           </Button>
         </div>
       )}
@@ -1259,6 +1309,23 @@ export function MarkingRoom({
                   <Download />
                   Tải PDF
                 </Button>
+                {done.length > 0 && (
+                  <Button
+                    variant="outline"
+                    disabled={!!busy || !!keyProblem}
+                    title={keyProblem || undefined}
+                    onClick={() => setAgain(true)}
+                  >
+                    <RefreshCw />
+                    AI chấm lại
+                  </Button>
+                )}
+                {done.some((p) => p.results.length > 0) && (
+                  <Button variant="outline" disabled={!!busy} onClick={() => setTable(true)}>
+                    <SlidersHorizontal />
+                    Điều chỉnh điểm
+                  </Button>
+                )}
                 {done.some((p) => p.results.length > 0) && (
                   <Button variant="outline" disabled={!!busy} onClick={() => setMistakes(true)}>
                     <ListChecks />
@@ -1430,6 +1497,48 @@ export function MarkingRoom({
           }}
         />
       )}
+      {again && (
+        <AgainDialog
+          exam={exam}
+          choices={[
+            { label: `Tất cả ${done.length} bài đã chấm`, list: done },
+            {
+              label: `Tiếp tục ${rest.length} bài còn lại của lần trước`,
+              list: done.filter((p) => rest.includes(p.id)),
+            },
+            { label: `Chỉ ${old.length} bài chấm theo lời giải cũ`, list: old },
+            {
+              label: `Chỉ ${done.filter((p) => !p.checked).length} bài thầy cô chưa ${exam ? "duyệt" : "xem"}`,
+              list: done.filter((p) => !p.checked),
+            },
+          ]}
+          onStart={(list) => {
+            setAgain(false);
+            setSaid("");
+            setTab("papers");
+            void markAll(list);
+          }}
+          onClose={() => setAgain(false)}
+        />
+      )}
+      {table && (
+        <ScoreTable
+          job={job}
+          papers={
+            roster.length
+              ? [...done].sort(
+                  (a, b) =>
+                    roster.findIndex((s) => s.id === a.studentId) -
+                    roster.findIndex((s) => s.id === b.studentId),
+                )
+              : done
+          }
+          nameOf={nameFor}
+          exam={exam}
+          onChange={(p) => put(p)}
+          onClose={() => setTable(false)}
+        />
+      )}
       {mistakes && (
         <MistakesDialog
           jobId={id}
@@ -1505,5 +1614,66 @@ export function MarkingRoom({
         </DialogContent>
       </Dialog>
     </div>
+  );
+}
+
+/** Which marked papers go to the AI once more, and what that does to them. */
+function AgainDialog({
+  choices,
+  exam,
+  onStart,
+  onClose,
+}: {
+  choices: { label: string; list: Paper[] }[];
+  exam: boolean;
+  onStart: (list: Paper[]) => void;
+  onClose: () => void;
+}) {
+  const all = choices[0]!.list.length;
+  // a part that is everything again needs no line of its own
+  const shown = choices.filter((c, i) => !i || (c.list.length > 0 && c.list.length < all));
+  const [at, setAt] = useState(0);
+  const { list } = shown[at] ?? shown[0]!;
+  const seen = list.filter((p) => p.checked).length;
+  const own = list.filter((p) => p.own !== undefined).length;
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-w-md">
+        <DialogTitle>AI chấm lại theo đáp án hiện tại</DialogTitle>
+        <DialogDescription>
+          Điểm, nhận xét và dấu từng câu được chấm mới, thay cho phần đang có, kể cả chỗ thầy cô đã
+          sửa. Nét bút viết trên bài giữ nguyên.
+        </DialogDescription>
+        <div className="grid gap-2 text-sm" role="radiogroup" aria-label="Chấm lại bài nào">
+          {shown.map((c, i) => (
+            <label key={c.label} className="flex items-center gap-2 rounded-md border p-2">
+              <input type="radio" name="again" checked={i === at} onChange={() => setAt(i)} />
+              {c.label}
+            </label>
+          ))}
+        </div>
+        {(seen > 0 || own > 0) && (
+          <ul className="list-disc rounded-md border border-amber-300 bg-amber-50 p-2 pl-6 text-sm text-amber-900">
+            {seen > 0 && (
+              <li>
+                {exam
+                  ? `${seen} bài đã duyệt phải duyệt lại, trong lúc đó điểm tự luận chưa tính vào bài thi.`
+                  : `${seen} bài thầy cô đã xem sẽ cần xem lại.`}
+              </li>
+            )}
+            {own > 0 && <li>{own} bài có điểm tự ghi vẫn giữ điểm tự ghi đó.</li>}
+          </ul>
+        )}
+        <div className="flex items-center justify-end gap-2">
+          <span className="mr-auto text-sm text-muted-foreground">
+            Khoảng {paperBatches(list).length} lượt Gemini
+          </span>
+          <Button variant="outline" onClick={onClose}>
+            Hủy
+          </Button>
+          <Button onClick={() => onStart(list)}>Chấm lại {list.length} bài</Button>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }
