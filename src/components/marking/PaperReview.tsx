@@ -15,6 +15,7 @@ import {
 import {
   aboutMark,
   clampScore,
+  movedMark,
   byHand,
   paperTotal,
   recheck,
@@ -381,21 +382,7 @@ export function PaperReview({
                       line: true,
                     };
                   } else {
-                    // whole, and never off the photo
-                    const sx = Math.max(
-                      Math.min(0, -from.x0),
-                      Math.min(Math.max(0, 1 - from.x1), dx),
-                    );
-                    const sy = Math.max(
-                      Math.min(0, -from.y0),
-                      Math.min(Math.max(0, 1 - from.y1), dy),
-                    );
-                    to = {
-                      x0: from.x0 + sx,
-                      x1: from.x1 + sx,
-                      y0: from.y0 + sy,
-                      y1: from.y1 + sy,
-                    };
+                    to = movedMark(from, dx, dy);
                   }
                   change({
                     marks: latest().marks.map((m) => (m.id === d.id ? { ...m, ...to } : m)),

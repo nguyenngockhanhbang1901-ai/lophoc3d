@@ -851,6 +851,21 @@ export function turnPage(p: Paper, page: number, quarters: number, next: Paper["
   };
 }
 
+/**
+ * Where a sign is after it was pulled: anywhere on the photo. The box an AI drew round the words is
+ * not seen, so it holds nothing back; an underline that meets the edge gets shorter there.
+ */
+export function movedMark(m: Mark, dx: number, dy: number): Pick<Mark, "x0" | "x1" | "y0" | "y1"> {
+  const on = (v: number, most = 1) => Math.min(most, Math.max(0, v));
+  const x1 = on(m.x1 + dx);
+  if (!underlined(m)) {
+    const y = on((m.y0 + m.y1) / 2 + dy);
+    return { x0: x1, x1, y0: y, y1: y };
+  }
+  const y1 = on(m.y1 + dy);
+  return { x0: on(m.x0 + dx, x1), x1, y0: on(m.y0 + dy, y1), y1 };
+}
+
 /** The points written beside a sign: stamped, or those of the step or question it stands for. */
 export function pointsBeside(p: Paper, m: Mark): number | null {
   if (m.points) return m.points;

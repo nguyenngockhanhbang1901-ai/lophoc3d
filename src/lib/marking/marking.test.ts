@@ -19,6 +19,7 @@ import {
   setScore,
   turnPage,
   aboutMark,
+  movedMark,
   markSchema,
   pointsBeside,
   essayKey,
@@ -603,5 +604,27 @@ describe("signs", () => {
     expect(pointsBeside(p, tick)).toBe(0.25);
     expect(pointsBeside(p, none)).toBeNull();
     expect(pointsBeside(p, { ...none, kind: "check" })).toBe(0);
+  });
+});
+
+describe("pulling a sign", () => {
+  const wide = { id: "a", item: "1", page: 0, x0: 0.05, x1: 0.9, y0: 0.2, y1: 0.6 };
+  it("a tick goes anywhere, whatever box the AI gave it", () => {
+    const m = { ...wide, kind: "check" as const };
+    for (const [x, y] of [
+      [0.1, 0.05],
+      [1, 1],
+      [0, 0],
+      [0.5, 0.95],
+    ] as const) {
+      const to = movedMark(m, x - 0.9, y - 0.4);
+      expect(to.x1).toBeCloseTo(x);
+      expect((to.y0 + to.y1) / 2).toBeCloseTo(y);
+    }
+  });
+  it("an underlined cross too: at the edge its line gets shorter", () => {
+    const to = movedMark({ ...wide, kind: "cross" }, -0.5, 0);
+    expect(to.x1).toBeCloseTo(0.4);
+    expect(to.x0).toBe(0);
   });
 });
