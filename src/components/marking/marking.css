@@ -96,3 +96,27 @@
 .review-wide .review-side {
   display: none;
 }
+.marked-paper .remark {
+  cursor: text;
+}
+.marked-paper .remark:hover {
+  text-decoration: underline;
+}
+.review-words {
+  position: fixed;
+  left: 50%;
+  bottom: 12px;
+  z-index: 55;
+  display: grid;
+  gap: 8px;
+  width: min(560px, calc(100vw - 24px));
+  max-height: 60dvh;
+  overflow: auto;
+  transform: translateX(-50%);
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--card);
+  box-shadow: 0 10px 30px rgb(15 23 42 / 0.3);
+  font-size: 0.875rem;
+}

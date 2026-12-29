@@ -17,6 +17,7 @@ import {
   parseRubric,
   recheck,
   setScore,
+  turnPage,
   essayKey,
   outdated,
   rubricText,
@@ -503,5 +504,38 @@ describe("points put right by hand", () => {
     expect(outdated(p, change([it1("mcq", "A"), essay]))).toBe(false);
     expect(outdated(p, change([it1("mcq", "D"), { ...essay, key: "x = 3" }]))).toBe(true);
     expect(outdated({ ...p, keyed: undefined }, change([{ ...essay, key: "x = 3" }]))).toBe(false);
+  });
+});
+
+describe("a photo turned round", () => {
+  const p: ReturnType<typeof newPaper> = {
+    ...newPaper(
+      paper().id,
+      [
+        { path: "a", w: 800, h: 400 },
+        { path: "b", w: 1, h: 1 },
+      ],
+      1,
+    ),
+    marks: [
+      { id: "m", item: "1", page: 0, kind: "check", x0: 0.1, x1: 0.2, y0: 0.7, y1: 0.9 },
+      { id: "n", item: "2", page: 1, kind: "check", x0: 0.1, x1: 0.2, y0: 0.7, y1: 0.9 },
+    ],
+    ink: [{ page: 0, color: "#c81e2b", w: 4, p: [0, 500, 1000, 0] }],
+  };
+  it("signs and strokes stay on what they are about, other pages as they were", () => {
+    const t = turnPage(p, 0, 1, { path: "c", w: 400, h: 800 });
+    const { x0, x1, y0, y1 } = t.marks[0]!;
+    [x0, x1, y0, y1].forEach((v, i) => expect(v).toBeCloseTo([0.1, 0.3, 0.1, 0.2][i]!));
+    // bottom left goes to the top left, top right to the bottom right
+    expect(t.ink![0]).toMatchObject({ p: [0, 0, 1000, 2000], w: 8 });
+    expect(t.marks[1]).toEqual(p.marks[1]);
+    expect(t.pages.map((x) => x.path)).toEqual(["c", "b"]);
+  });
+  it("four quarters, or right and left again, change nothing", () => {
+    const back = turnPage(turnPage(p, 0, 1, { path: "c", w: 400, h: 800 }), 0, 3, p.pages[0]!);
+    expect(back.ink).toEqual(p.ink);
+    expect(back.marks[0]!.x0).toBeCloseTo(0.1);
+    expect(back.marks[0]!.y1).toBeCloseTo(0.9);
   });
 });

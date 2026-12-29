@@ -799,6 +799,43 @@ export function setScore(p: Paper, item: Item, score: number): Paper {
   };
 }
 
+/**
+ * A photo turned by quarters clockwise: signs and pen strokes stay on what they are about.
+ * `next` is the new photo of that page.
+ */
+export function turnPage(p: Paper, page: number, quarters: number, next: Paper["pages"][0]): Paper {
+  const old = p.pages[page];
+  if (!old) return p;
+  let { marks, ink } = p;
+  let [w, h] = [old.w, old.h];
+  for (let n = ((quarters % 4) + 4) % 4; n > 0; n--) {
+    marks = marks.map((m) =>
+      m.page === page ? { ...m, x0: 1 - m.y1, x1: 1 - m.y0, y0: m.x0, y1: m.x1 } : m,
+    );
+    // strokes are measured with the photo 1000 wide, whatever its shape
+    const [tall, k] = [(h / w) * 1000, w / h];
+    const at = (v: number) => Math.min(20000, Math.max(-3000, Math.round(v * 10) / 10));
+    ink = ink?.map((s) =>
+      s.page === page
+        ? {
+            ...s,
+            w: Math.min(60, Math.max(0.5, s.w * k)),
+            p: s.p.map((_, i) =>
+              i % 2 ? at(s.p[i - 1]! * k) : at((tall - (s.p[i + 1] ?? 0)) * k),
+            ),
+          }
+        : s,
+    );
+    [w, h] = [h, w];
+  }
+  return {
+    ...p,
+    marks,
+    ...(ink ? { ink } : {}),
+    pages: p.pages.map((x, i) => (i === page ? next : x)),
+  };
+}
+
 /** A sign of the part of the key only an AI (or the teacher) can mark by. */
 export const essayKey = (sheet: Sheet | null, wishes: string): number =>
   textHash(

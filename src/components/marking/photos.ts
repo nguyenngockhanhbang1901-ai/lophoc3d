@@ -39,13 +39,14 @@ export async function photoFromFile(file: Blob, name = "này"): Promise<Photo> {
     img.close();
   }
 }
-/** A quarter turn clockwise. */
-export async function turned(blob: Blob): Promise<Photo> {
+/** So many quarter turns clockwise. */
+export async function turned(blob: Blob, quarters = 1): Promise<Photo> {
   const img = await createImageBitmap(blob);
-  const { c, ctx } = canvasOf(img.height, img.width);
-  ctx.translate(c.width, 0);
-  ctx.rotate(Math.PI / 2);
-  ctx.drawImage(img, 0, 0);
+  const k = ((quarters % 4) + 4) % 4;
+  const { c, ctx } = k % 2 ? canvasOf(img.height, img.width) : canvasOf(img.width, img.height);
+  ctx.translate(c.width / 2, c.height / 2);
+  ctx.rotate((k * Math.PI) / 2);
+  ctx.drawImage(img, -img.width / 2, -img.height / 2);
   img.close();
   return photoOf(c);
 }

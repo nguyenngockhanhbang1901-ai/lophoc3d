@@ -29,10 +29,12 @@ export function usePen(
   const [steps, setSteps] = useState(0);
   const latest = useRef(paper);
   latest.current = paper;
+  // a photo that was turned: what is remembered belongs to the old one
+  const photos = paper.pages.map((x) => x.path).join();
   useEffect(() => {
     past.current = [];
     setSteps(0);
-  }, [paper.id]);
+  }, [paper.id, photos]);
 
   /** Every change made on the paper itself goes through here, so it can be taken back. */
   const change = (v: Pick<Partial<Paper>, "ink" | "marks">, from: Paper = latest.current) => {

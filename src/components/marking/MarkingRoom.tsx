@@ -3,6 +3,7 @@ import { withKeys } from "@/lib/ai/keys";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft,
+  ArrowLeftRight,
   Camera,
   CheckCheck,
   Download,
@@ -46,6 +47,7 @@ import {
   keyProblem as problemOf,
   SOLVE_ALL,
   splitReply,
+  turnPage,
   byHand,
   paperTotal,
   vn,
@@ -82,6 +84,7 @@ import { EssayTextEditor } from "./EssayTextEditor";
 import { KeyEditor } from "./KeyEditor";
 import { MistakesDialog } from "./MistakesDialog";
 import { PaperReview } from "./PaperReview";
+import { MoveDialog, TurnDialog, type Turns } from "./PhotoDialogs";
 import { ScoreTable } from "./ScoreTable";
 import { paperPdf } from "./paint";
 import { base64Of, photosFrom, readSources, turned, type Photo } from "./photos";
@@ -148,6 +151,8 @@ export function MarkingRoom({
   const [returned, setReturned] = useState(false);
   const [mistakes, setMistakes] = useState(false);
   const [table, setTable] = useState(false);
+  const [turning, setTurning] = useState(false);
+  const [moving, setMoving] = useState<Paper | null>(null);
   /** asking which papers the AI marks once more */
   const [again, setAgain] = useState(false);
   /** those left when marking once more was stopped */
@@ -676,13 +681,56 @@ export function MarkingRoom({
       setBusy("");
     }
   };
-  const turn = async (p: Paper) => {
+  /** Photos turned by quarters; marks and strokes turn with them, so nothing is marked anew. */
+  const turn = async (turns: Turns) => {
     setError("");
-    setBusy("Đang xoay…");
+    const list = Object.entries(turns).filter(([, k]) => k % 4);
     try {
-      const pages: Photo[] = [];
-      for (const x of p.pages) pages.push(await turned(await photo(x.path)));
-      setPages(p, await send(p.id, pages));
+      for (const [i, [path, k]] of list.entries()) {
+        setBusy(list.length > 1 ? `Đang xoay ảnh ${i + 1}/${list.length}…` : "Đang xoay…");
+        const of = () => now.current.find((p) => p.pages.some((x) => x.path === path));
+        const p = of();
+        if (!p) continue;
+        const [next] = await send(p.id, [await turned(await photo(path), k)]);
+        const last = of();
+        if (last)
+          put(
+            turnPage(
+              last,
+              last.pages.findIndex((x) => x.path === path),
+              k,
+              next!,
+            ),
+          );
+      }
+    } catch (e) {
+      setError(message(e));
+    } finally {
+      setBusy("");
+    }
+  };
+  /** The paper belongs to another student; whose place it takes gets the place it had. */
+  const moveTo = async (p: Paper, studentId: string | null) => {
+    setError("");
+    setBusy("Đang chuyển bài…");
+    try {
+      const last = now.current.find((x) => x.id === p.id) ?? p;
+      const there = studentId
+        ? now.current.find((x) => x.id !== p.id && x.studentId === studentId)
+        : undefined;
+      // one after the other: an approved paper also moves its points in the exam
+      for (const next of [
+        { ...last, studentId },
+        ...(there ? [{ ...there, studentId: last.studentId }] : []),
+      ]) {
+        await saveMarkedPaper({ data: { id, paper: next } });
+        keep(now.current.map((x) => (x.id === next.id ? { ...x, studentId: next.studentId } : x)));
+      }
+      const to = roster.find((s) => s.id === studentId)?.fullName;
+      if (to)
+        setSaid(
+          `Đã chuyển bài về ${to}${there ? (last.studentId ? `, bài cũ của em này sang ${nameFor(last)}` : ", bài cũ của em này xuống mục Chưa biết của ai") : ""}.`,
+        );
     } catch (e) {
       setError(message(e));
     } finally {
@@ -1022,7 +1070,7 @@ export function MarkingRoom({
             </span>
             {other && other !== p.studentId && (
               <span className="block text-xs text-amber-800">
-                Trên giấy ghi: {p.name}, hãy kiểm tra
+                Trên giấy ghi: {p.name}, hãy kiểm tra. Nhầm chỗ thì bấm Đổi chỗ.
               </span>
             )}
             {p.status === "done" &&
@@ -1048,6 +1096,20 @@ export function MarkingRoom({
           <span className="text-xs text-green-700">{exam ? "đã duyệt" : "đã xem"}</span>
         ) : (
           exam && p.status === "done" && <span className="text-xs text-amber-800">chờ duyệt</span>
+        )}
+        {!test && roster.length > 0 && (
+          <Button
+            size="sm"
+            variant={other && other !== p.studentId ? "default" : "ghost"}
+            className="h-8"
+            title="Bài để nhầm học sinh: chuyển về đúng em"
+            aria-label={`Đổi chỗ bài ${name}`}
+            disabled={!!busy || saving > 0}
+            onClick={() => setMoving(p)}
+          >
+            <ArrowLeftRight />
+            Đổi chỗ
+          </Button>
         )}
         {p.status === "done" ? (
           <>
@@ -1077,19 +1139,19 @@ export function MarkingRoom({
                 <Merge />
               </Button>
             )}
-            <Button
-              size="icon"
-              variant="ghost"
-              className="size-8"
-              title="Xoay ảnh"
-              aria-label="Xoay ảnh"
-              disabled={!!busy}
-              onClick={() => void turn(p)}
-            >
-              <RotateCw />
-            </Button>
           </>
         )}
+        <Button
+          size="icon"
+          variant="ghost"
+          className="size-8"
+          title="Xoay ảnh"
+          aria-label={`Xoay ảnh bài ${name}`}
+          disabled={!!busy}
+          onClick={() => void turn(Object.fromEntries(p.pages.map((x) => [x.path, 1])))}
+        >
+          <RotateCw />
+        </Button>
         {test ? (
           (p.sent !== undefined || byHand(p) || p.results.length > 0) && (
             <Button
@@ -1309,6 +1371,10 @@ export function MarkingRoom({
                   <Download />
                   Tải PDF
                 </Button>
+                <Button variant="outline" disabled={!!busy} onClick={() => setTurning(true)}>
+                  <RotateCw />
+                  Xoay ảnh
+                </Button>
                 {done.length > 0 && (
                   <Button
                     variant="outline"
@@ -1471,6 +1537,10 @@ export function MarkingRoom({
           busy={marking.has(seen.id)}
           {...(exam ? { finish: "Duyệt" } : {})}
           onChange={(p) => put(p)}
+          onStudent={(s) => (test ? put({ ...seen, studentId: s }) : void moveTo(seen, s))}
+          onTurn={(n, k) => void turn({ [seen.pages[n]!.path]: k })}
+          turning={!!busy}
+          problem={error}
           onMove={(s) => setOpen(papers[shown + s]?.id ?? seen.id)}
           onAgain={() => {
             setError("");
@@ -1503,14 +1573,15 @@ export function MarkingRoom({
           choices={[
             { label: `Tất cả ${done.length} bài đã chấm`, list: done },
             {
+              label: `Chỉ ${done.filter((p) => !p.checked).length} bài chưa duyệt${exam ? "" : " (chưa bấm Xong)"}`,
+              list: done.filter((p) => !p.checked),
+              always: true,
+            },
+            {
               label: `Tiếp tục ${rest.length} bài còn lại của lần trước`,
               list: done.filter((p) => rest.includes(p.id)),
             },
             { label: `Chỉ ${old.length} bài chấm theo lời giải cũ`, list: old },
-            {
-              label: `Chỉ ${done.filter((p) => !p.checked).length} bài thầy cô chưa ${exam ? "duyệt" : "xem"}`,
-              list: done.filter((p) => !p.checked),
-            },
           ]}
           onStart={(list) => {
             setAgain(false);
@@ -1519,6 +1590,34 @@ export function MarkingRoom({
             void markAll(list);
           }}
           onClose={() => setAgain(false)}
+        />
+      )}
+      {turning && (
+        <TurnDialog
+          papers={papers}
+          urls={urls}
+          nameOf={nameFor}
+          onSave={(t) => {
+            setTurning(false);
+            void turn(t);
+          }}
+          onClose={() => setTurning(false)}
+        />
+      )}
+      {moving && (
+        <MoveDialog
+          paper={moving}
+          name={nameOf.get(moving.studentId ?? "") ?? "Chưa biết của ai"}
+          url={urls[moving.pages[0]!.path]}
+          roster={roster}
+          holds={new Set(papers.flatMap((p) => (p.studentId ? [p.studentId] : [])))}
+          guess={guessStudent(moving.name, roster)}
+          onMove={(s) => {
+            const p = moving;
+            setMoving(null);
+            void moveTo(p, s);
+          }}
+          onClose={() => setMoving(null)}
         />
       )}
       {table && (
@@ -1624,14 +1723,16 @@ function AgainDialog({
   onStart,
   onClose,
 }: {
-  choices: { label: string; list: Paper[] }[];
+  choices: { label: string; list: Paper[]; always?: boolean }[];
   exam: boolean;
   onStart: (list: Paper[]) => void;
   onClose: () => void;
 }) {
   const all = choices[0]!.list.length;
   // a part that is everything again needs no line of its own
-  const shown = choices.filter((c, i) => !i || (c.list.length > 0 && c.list.length < all));
+  const shown = choices.filter(
+    (c, i) => !i || c.always || (c.list.length > 0 && c.list.length < all),
+  );
   const [at, setAt] = useState(0);
   const { list } = shown[at] ?? shown[0]!;
   const seen = list.filter((p) => p.checked).length;
@@ -1647,7 +1748,13 @@ function AgainDialog({
         <div className="grid gap-2 text-sm" role="radiogroup" aria-label="Chấm lại bài nào">
           {shown.map((c, i) => (
             <label key={c.label} className="flex items-center gap-2 rounded-md border p-2">
-              <input type="radio" name="again" checked={i === at} onChange={() => setAt(i)} />
+              <input
+                type="radio"
+                name="again"
+                disabled={!c.list.length}
+                checked={i === at}
+                onChange={() => setAt(i)}
+              />
               {c.label}
             </label>
           ))}

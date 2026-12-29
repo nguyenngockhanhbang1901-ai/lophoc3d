@@ -4,19 +4,35 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { newPaper, type Job, type Paper } from "@/lib/marking/marking";
 
 const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
-const kept = vi.hoisted(() => ({ papers: [] as unknown[], saved: new Map<string, unknown>() }));
-vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
+const kept = vi.hoisted(() => ({
+  papers: [] as unknown[],
+  classId: null as string | null,
+  saved: new Map<string, unknown>(),
+}));
+vi.mock("@/integrations/supabase/client", () => ({
+  supabase: { storage: { from: () => ({ uploadToSignedUrl: async () => ({ error: null }) }) } },
+}));
 vi.mock("@/lib/exam/essay.functions", () => ({}));
-vi.mock("@/lib/offline/offline.functions", () => ({}));
+vi.mock("@/lib/offline/offline.functions", () => ({
+  offlineQrRoster: async () => ({
+    students: ["Nguyễn An", "Trần Bình", "Lê Chi"].map((fullName, i) => ({
+      id: `00000000-0000-4000-8000-00000000010${i}`,
+      fullName,
+    })),
+  }),
+}));
 vi.mock("@/components/ai/KeyManager", () => ({ AiKeyField: () => null }));
 vi.mock("../homeroom/AiDraft", () => ({ useHomeroomAi: () => ({ apiKey: "AIza-test" }) }));
-vi.mock("./photos", () => ({ base64Of: async () => "x".repeat(200) }));
+vi.mock("./photos", () => ({
+  base64Of: async () => "x".repeat(200),
+  turned: async (_: Blob, k: number) => ({ blob: new Blob(), url: `turned-${k}`, w: 10, h: 10 }),
+}));
 vi.mock("./MistakesDialog", () => ({ MistakesDialog: () => null }));
 vi.mock("@/lib/marking/marking.functions", () => ({
   readMarking: async () => ({
     job: {
       title: "15 phút",
-      classId: null,
+      classId: kept.classId,
       wishes: "",
       model: "careful",
       confirmed: true,
@@ -28,6 +44,7 @@ vi.mock("@/lib/marking/marking.functions", () => ({
   saveMarkedPaper: async ({ data }: { data: { paper: Paper } }) =>
     void kept.saved.set(data.paper.id, data.paper),
   askMarkingAi: vi.fn(),
+  markingPhotoSlots: async () => [{ path: "new", token: "t" }],
 }));
 import { MarkingRoom } from "./MarkingRoom";
 
@@ -74,6 +91,7 @@ async function markAll(n: number) {
   return [...kept.saved.values()] as Paper[];
 }
 beforeEach(() => {
+  kept.classId = null;
   localStorage.clear();
   vi.useFakeTimers();
 });
@@ -151,4 +169,48 @@ it("the table of points: one student, the whole class, and back", async () => {
   expect(box("Tổng điểm của Bài 2").value).toBe("7.5");
   await act(() => vi.advanceTimersByTimeAsync(3000));
   expect((kept.saved.get(uuid(2)) as Paper).results[0]!.score).toBe(7.5);
+});
+
+const student = (n: number) => uuid(100 + n);
+async function openClass() {
+  kept.saved.clear();
+  kept.classId = uuid(50);
+  kept.papers = [0, 1].map((n) => ({
+    ...newPaper(uuid(n + 1), [{ path: `p${n}`, w: 10, h: 20 }], n),
+    status: "done",
+    studentId: student(n),
+    name: n ? "Nguyễn An" : "Trần Bình",
+    checked: true,
+    results: [{ id: "1", got: "5", score: 4 + n, note: `lời ${n}`, sure: true }],
+    marks: [{ id: "m", item: "1", page: 0, kind: "cross", x0: 0.1, x1: 0.2, y0: 0.3, y1: 0.4 }],
+  }));
+  render(<MarkingRoom id={uuid(999)} onBack={() => undefined} />);
+  await act(() => vi.advanceTimersByTimeAsync(100));
+}
+const saved = (n: number) => kept.saved.get(uuid(n)) as Paper;
+
+it("two papers in each other's place change places, points and all", async () => {
+  await openClass();
+  fireEvent.click(screen.getByRole("button", { name: "Đổi chỗ bài Nguyễn An" }));
+  // the name read on the paper is offered at once
+  fireEvent.click(screen.getByRole("button", { name: "Đổi chỗ hai bài" }));
+  await act(() => vi.advanceTimersByTimeAsync(100));
+  expect(saved(1)).toMatchObject({ studentId: student(1), checked: true });
+  expect(saved(2)).toMatchObject({ studentId: student(0), checked: true });
+  expect(saved(1).results[0]!.score).toBe(4);
+  expect(screen.queryByText(/Trên giấy ghi/)).toBeNull();
+});
+
+it("a marked paper is turned without losing its marks", async () => {
+  vi.stubGlobal("fetch", async () => new Response("photo"));
+  await openClass();
+  fireEvent.click(screen.getByRole("button", { name: "Xoay ảnh" }));
+  const pic = screen.getByRole("button", { name: "Xoay ảnh của Nguyễn An" });
+  fireEvent.click(pic);
+  fireEvent.click(pic);
+  fireEvent.click(screen.getByRole("button", { name: "Lưu 1 ảnh đã xoay" }));
+  await act(() => vi.advanceTimersByTimeAsync(3000));
+  expect(saved(1)).toMatchObject({ status: "done", checked: true, pages: [{ path: "new" }] });
+  expect(saved(1).marks[0]!.x1).toBeCloseTo(0.9);
+  expect(saved(2)).toBeUndefined();
 });

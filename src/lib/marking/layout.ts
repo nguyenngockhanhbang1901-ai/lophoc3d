@@ -36,7 +36,11 @@ export type Shape =
       hand: boolean;
       bold?: boolean;
       mid?: boolean;
+      /** the remark this is a line of */
+      about?: About;
     };
+/** a question's remark, one of its steps', or the one for the whole paper */
+export type About = { item: string; step?: number } | "comment";
 export interface Sheet1 {
   /** height above the photo (first page only) */
   head: number;
@@ -93,6 +97,7 @@ interface Note {
   score: string;
   good: boolean;
   text: string;
+  about?: About;
 }
 
 export interface Heading {
@@ -163,6 +168,7 @@ export function layoutPaper(
         score: `${vn(got)}/${vn(i.max)}`,
         good,
         text: r.note,
+        about: { item: i.id },
       });
       r.steps.forEach((s, n) => {
         const sign = own.find((x) => x.step === n);
@@ -179,6 +185,7 @@ export function layoutPaper(
           score: "",
           good: false,
           text: `${s.note}${lost > 0.001 ? ` (−${vn(lost)})` : ""}`,
+          about: { item: i.id, step: n },
         });
       });
       continue;
@@ -191,6 +198,7 @@ export function layoutPaper(
       score: `${vn(got)}/${vn(i.max)}`,
       good,
       text: r?.note ?? "",
+      about: { item: i.id },
     });
   }
 
@@ -273,7 +281,16 @@ export function layoutPaper(
         }),
       );
       lines.forEach((s, k) =>
-        shapes.push({ t: "text", x: 626, y: 68 + k * 33, s, size: 30, color: RED, hand: true }),
+        shapes.push({
+          t: "text",
+          x: 626,
+          y: 68 + k * 33,
+          s,
+          size: 30,
+          color: RED,
+          hand: true,
+          about: "comment",
+        }),
       );
     }
     for (const s of paper.ink ?? [])
@@ -350,6 +367,7 @@ export function layoutPaper(
             size: 25,
             color: RED,
             hand: true,
+            ...(k.about ? { about: k.about } : {}),
           }),
         );
         if (k.from) {
