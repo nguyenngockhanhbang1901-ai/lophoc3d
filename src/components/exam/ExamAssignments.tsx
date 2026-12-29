@@ -63,7 +63,12 @@ function analysisReady(a: AssignmentSummary): boolean {
 }
 import type { AttemptDetail } from "@/lib/exam/review.server";
 import { paperScanPhoto } from "@/lib/exam/paper.functions";
-import { paperSummary, type MissedQuestion, type ReviewQuestion } from "@/lib/exam/review";
+import {
+  paperResult,
+  paperSummary,
+  type MissedQuestion,
+  type ReviewQuestion,
+} from "@/lib/exam/review";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -1525,7 +1530,23 @@ function AssignmentForm({
           </label>
         )}
         <div className="flex flex-wrap gap-4">
-          <label className="grid gap-1 text-sm">
+          {s.paper && (
+            <label className="grid gap-1 text-sm">
+              Học sinh xem kết quả (sau khi chấm xong và đóng bài)
+              <select
+                className="entry-select"
+                value={paperResult(s)}
+                onChange={(e) =>
+                  setS({ result: e.target.value as NonNullable<AssignmentSettings["result"]> })
+                }
+              >
+                <option value="marks">Điểm từng câu và bài đã chấm, không hiện đáp án</option>
+                <option value="key">Điểm từng câu, bài đã chấm và đáp án</option>
+                <option value="off">Chỉ thấy điểm</option>
+              </select>
+            </label>
+          )}
+          <label className={s.paper ? "hidden" : "grid gap-1 text-sm"}>
             Xem lại sau khi nộp
             <select
               className="entry-select"

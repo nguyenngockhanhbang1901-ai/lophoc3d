@@ -60,6 +60,8 @@ export const assignmentSettingsSchema = z.object({
   /** paper_then_key: the paper at once, the key once the assignment is closed.
    * paper: the student sees their own paper again, never the key or which answers were right */
   review: z.enum(["none", "paper", "paper_then_key", "after_close", "immediate"]).default("none"),
+  /** Thi trên giấy: what a student sees once the paper is marked (paperResult); not `review` */
+  result: z.enum(["off", "marks", "key"]).optional(),
   scale: z.number().min(1).max(100).default(10),
   scoreRule: z.enum(["latest", "highest", "first"]).default("latest"),
   antiCopy: z.enum(["normal", "high"]).default("normal"),

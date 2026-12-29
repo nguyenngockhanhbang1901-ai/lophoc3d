@@ -1,5 +1,5 @@
 // The student's own attempts, and looking back at one when the teacher allows it.
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Eye } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -7,12 +7,13 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { myHistory, reviewAttempt } from "@/lib/exam/attempt.functions";
 import { ATTEMPT_LABEL } from "@/lib/exam/assignment";
 import { EssayResult } from "./EssayResult";
-import type { EssayPart } from "@/lib/exam/review.server";
 import { formatPoints } from "@/lib/exam/matrix";
 import type { HistoryEntry } from "@/lib/exam/review.server";
-import type { ReviewQuestion } from "@/lib/exam/review";
 import { ReviewQuestionCard } from "./ExamReview";
 import { ProgressChart, type ProgressDot } from "./ProgressChart";
+
+// drawn only for a paper exam with a written part
+const MarkedPages = lazy(() => import("../marking/MarkedPages"));
 
 const TIME = new Intl.DateTimeFormat("vi-VN", {
   timeZone: "Asia/Ho_Chi_Minh",
@@ -87,7 +88,21 @@ export function HistoryList({ token, withChart = false }: { token: string; withC
           <tbody>
             {list.map((h) => (
               <tr key={h.attemptId} className="border-b last:border-0">
-                <td className="p-2 font-medium">{h.title}</td>
+                <td className="p-2 font-medium">
+                  {h.title}
+                  {/* on a phone the last column is off the screen */}
+                  {h.canReview && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="mt-1 flex sm:hidden"
+                      onClick={() => setOpen(h)}
+                    >
+                      <Eye />
+                      {h.paper ? "Xem kết quả" : "Xem lại"}
+                    </Button>
+                  )}
+                </td>
                 <td className="p-2">{h.attemptNo}</td>
                 <td className="p-2 whitespace-nowrap">{time(h.startedAt)}</td>
                 <td className="p-2 whitespace-nowrap">{time(h.finishedAt)}</td>
@@ -105,9 +120,14 @@ export function HistoryList({ token, withChart = false }: { token: string; withC
                 </td>
                 <td className="p-2">
                   {h.canReview ? (
-                    <Button size="sm" variant="outline" onClick={() => setOpen(h)}>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="hidden sm:inline-flex"
+                      onClick={() => setOpen(h)}
+                    >
                       <Eye />
-                      Xem lại
+                      {h.paper ? "Xem kết quả" : "Xem lại"}
                     </Button>
                   ) : h.reviewFrom ? (
                     <span className="text-xs text-muted-foreground">
@@ -131,23 +151,17 @@ export function HistoryList({ token, withChart = false }: { token: string; withC
 
 export function ReviewView({ token, attemptId }: { token: string; attemptId: string }) {
   const load = useServerFn(reviewAttempt);
-  const [data, setData] = useState<{
-    title: string;
-    score: number | null;
-    scale: number;
-    essay: EssayPart | null;
-    labels: string[];
-    keyHidden: boolean;
-    keyFrom: string | null;
-    fixUntil: string | null;
-    questions: ReviewQuestion[];
-  } | null>(null);
+  const [data, setData] = useState<Awaited<ReturnType<typeof reviewAttempt>> | null>(null);
   const [error, setError] = useState("");
   useEffect(() => {
     load({ data: { token, attemptId } })
       .then(setData)
       .catch((e) => setError(message(e)));
   }, [load, token, attemptId]);
+  const head = useMemo(
+    () => ({ title: data?.title ?? "", name: data?.name ?? "", date: "" }),
+    [data],
+  );
   return (
     <div className="grid gap-3">
       <DialogTitle>{data?.title ?? "Xem lại bài làm"}</DialogTitle>
@@ -166,10 +180,34 @@ export function ReviewView({ token, attemptId }: { token: string; attemptId: str
             ? `Em đang sửa bài này nên chưa hiện đáp án (đến ${new Date(data.fixUntil).toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" })}). Vào mục Bài thi, bấm “Sửa bài” để làm lại các câu sai.`
             : data.keyFrom
               ? `Bài chưa đóng nên chưa hiện đáp án. Đáp án hiện khi giáo viên đóng bài (chậm nhất ${new Date(data.keyFrom).toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" })}).`
-              : "Giáo viên chỉ cho xem lại bài làm, không hiện đáp án và đúng/sai."}
+              : data.questions.some((q) => q.told)
+                ? "Thầy cô cho xem điểm từng câu và bài đã chấm, chưa cho xem đáp án."
+                : "Giáo viên chỉ cho xem lại bài làm, không hiện đáp án và đúng/sai."}
         </p>
       )}
       {data?.essay && <EssayResult essay={data.essay} />}
+      {data?.marked && (
+        <section className="grid gap-2">
+          <h3 className="font-semibold">Bài tự luận đã chấm</h3>
+          <Suspense fallback={<p className="text-sm">Đang mở bài…</p>}>
+            <MarkedPages
+              paper={data.marked.paper}
+              items={data.marked.items}
+              urls={data.marked.urls}
+              head={head}
+            />
+          </Suspense>
+        </section>
+      )}
+      {data?.card && (
+        <details>
+          <summary className="cursor-pointer font-semibold">Ảnh phiếu trả lời trắc nghiệm</summary>
+          <img src={data.card} alt="Phiếu trả lời của em" className="mt-2 w-full rounded border" />
+        </details>
+      )}
+      {data?.card !== undefined && !!data.questions.length && (
+        <h3 className="font-semibold">Phần trắc nghiệm</h3>
+      )}
       {data?.questions.map((q, i) => (
         <ReviewQuestionCard key={i} label={data.labels[i] ?? `Câu ${i + 1}`} q={q} />
       ))}

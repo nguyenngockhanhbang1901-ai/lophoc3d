@@ -37,6 +37,8 @@ export interface ReviewQuestion {
   points: number;
   /** true when the key, points and solution were stripped on the server */
   hidden?: boolean;
+  /** hidden, but the points are told */
+  told?: boolean;
   earned: number;
   explanation: string;
 }
@@ -123,6 +125,33 @@ export function reviewShowsKey(
   if (review === "immediate" || review === "after_close") return true;
   return review === "paper_then_key" && now >= new Date(closesAt).getTime();
 }
+
+/**
+ * What a student sees of a marked paper exam. off: the score alone; marks: also the points of each
+ * question and the marked pages; key: the answers too. Exams from before this setting follow
+ * their old one.
+ */
+export function paperResult(
+  s: Pick<AssignmentSettings, "result" | "review">,
+): NonNullable<AssignmentSettings["result"]> {
+  return s.result ?? (s.review === "none" || s.review === "paper" ? "marks" : "key");
+}
+/** Marked in full (an unapproved written part leaves the score empty) and the exam is over. */
+export const paperResultOpen = (
+  s: Pick<AssignmentSettings, "result" | "review">,
+  score: number | null,
+  closesAt: string,
+  now: number,
+): boolean => paperResult(s) !== "off" && score !== null && now >= new Date(closesAt).getTime();
+
+/** How it went, without the answer. */
+export const withoutAnswer = (q: ReviewQuestion): ReviewQuestion => ({
+  ...withoutKey(q),
+  share: q.share,
+  earned: q.earned,
+  points: q.points,
+  told: true,
+});
 
 /** The question with its key, points and solution removed: only what the student saw and chose. */
 export function withoutKey(q: ReviewQuestion): ReviewQuestion {

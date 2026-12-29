@@ -22,7 +22,10 @@ import {
   itemLabels,
   reviewAllowed,
   reviewQuestion,
+  paperResult,
+  paperResultOpen,
   reviewShowsKey,
+  withoutAnswer,
   withoutKey,
   type AnswerEvent,
   type LoggedAnswer,
@@ -440,6 +443,8 @@ export interface HistoryEntry {
   scale: number;
   /** the written part is not marked yet, so there is no score */
   waitsEssay?: boolean;
+  /** done on paper: what is seen is the marked paper */
+  paper?: boolean;
   canReview: boolean;
   /** when the key becomes visible, if later */
   reviewFrom: string | null;
@@ -479,11 +484,16 @@ export async function studentHistory(studentId: string, now = Date.now()): Promi
     .map((r) => {
       const m = meta.get(r.assignment_id)!;
       const s = readSettings(m.settings);
-      const can = reviewAllowed(s.review, r.status, m.closes_at, now);
+      const score = r.score === null ? null : Number(r.score);
+      const can = s.paper
+        ? r.status !== "in_progress" && paperResultOpen(s, score, m.closes_at, now)
+        : reviewAllowed(s.review, r.status, m.closes_at, now);
       const later =
         !can &&
-        s.review === "after_close" &&
-        reviewAllowed(s.review, r.status, m.closes_at, Number.MAX_SAFE_INTEGER);
+        (s.paper
+          ? paperResultOpen(s, score, m.closes_at, Number.MAX_SAFE_INTEGER)
+          : s.review === "after_close" &&
+            reviewAllowed(s.review, r.status, m.closes_at, Number.MAX_SAFE_INTEGER));
       return {
         attemptId: r.id,
         assignmentId: r.assignment_id,
@@ -495,6 +505,7 @@ export async function studentHistory(studentId: string, now = Date.now()): Promi
         score: r.score === null ? null : Number(r.score),
         scale: s.scale,
         waitsEssay: hasEssay(s) && r.score === null && r.status === "submitted",
+        ...(s.paper ? { paper: true } : {}),
         canReview: can,
         reviewFrom: later ? m.closes_at : null,
       };
@@ -518,6 +529,9 @@ export async function studentReview(
   /** "Sửa bài" is on until then: no key meanwhile */
   fixUntil: string | null;
   questions: ReviewQuestion[];
+  /** a paper exam: the photo of the answer card and the marked written part */
+  card?: string | null;
+  marked?: Awaited<ReturnType<typeof import("@/lib/marking/marking.server").shownPaper>>;
 }> {
   const db = examDb();
   const { data } = await db
@@ -536,7 +550,15 @@ export async function studentReview(
   if (!a) throw new Error("Không tìm thấy bài được giao");
   const m = a as Pick<AssignmentMeta, "title" | "closes_at" | "settings">;
   const s = readSettings(m.settings);
-  if (!reviewAllowed(s.review, attempt.status, m.closes_at, now))
+  const level = s.paper ? paperResult(s) : null;
+  if (level) {
+    if (attempt.status === "in_progress" || !paperResultOpen(s, attempt.score, m.closes_at, now))
+      throw new Error(
+        level === "off"
+          ? "Giáo viên không cho xem lại bài này"
+          : "Em được xem kết quả sau khi thầy cô chấm xong và đóng bài",
+      );
+  } else if (!reviewAllowed(s.review, attempt.status, m.closes_at, now))
     throw new Error(
       s.review === "after_close"
         ? "Em được xem lại đáp án sau giờ đóng bài"
@@ -554,16 +576,34 @@ export async function studentReview(
   const again = row ? (await redoOf([row], attempt.student_id)).get(row.id) : undefined;
   const fixUntil = again ?? row?.closes_at ?? null;
   const fixing = fixUntil !== null && now < new Date(fixUntil).getTime();
-  const showKey = !fixing && reviewShowsKey(s.review, m.closes_at, now);
+  const showKey = !fixing && (level ? level === "key" : reviewShowsKey(s.review, m.closes_at, now));
+  const essay = await essayPart(attempt, s);
+  const [card, marked] = level
+    ? await Promise.all([
+        import("./paper.server").then((p) => p.scanPhotoUrl(attempt.owner_id, attempt.id)),
+        essay?.mark?.paper
+          ? import("@/lib/marking/marking.server").then((p) =>
+              p.shownPaper(
+                attempt.owner_id,
+                attempt.assignment_id,
+                essay.mark!.paper!,
+                attempt.student_id,
+              ),
+            )
+          : null,
+        // a picture that cannot be fetched does not hide the marks
+      ]).catch(() => [null, null] as const)
+    : [null, null];
   return {
     title: m.title,
     score: attempt.score === null ? null : Number(attempt.score),
     scale: s.scale,
-    essay: await essayPart(attempt, s),
+    essay,
     labels: itemLabels(attempt.items.map((i) => i.kind)),
     keyHidden: !showKey,
     fixUntil: fixing ? fixUntil : null,
-    keyFrom: !showKey && !fixing && s.review === "paper_then_key" ? m.closes_at : null,
-    questions: showKey ? questions : questions.map(withoutKey),
+    keyFrom: !level && !showKey && !fixing && s.review === "paper_then_key" ? m.closes_at : null,
+    questions: showKey ? questions : questions.map(level ? withoutAnswer : withoutKey),
+    ...(level ? { card, marked } : {}),
   };
 }

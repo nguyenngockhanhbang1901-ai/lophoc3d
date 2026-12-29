@@ -2,7 +2,7 @@
 // change): <owner>/list.json, <owner>/<job>/job.json, <owner>/<job>/papers/<paper>.json (one file
 // a paper, so the phone that takes pictures and the computer that marks never overwrite each
 // other) and the photos <owner>/<job>/img/<paper>-<code>.jpg.
-import { jobSchema, paperSchema, type Job, type JobSummary, type Paper } from "./marking";
+import { jobSchema, paperSchema, sheetFor, type Job, type JobSummary, type Paper } from "./marking";
 
 export const MARKING_BUCKET = "hand-marking";
 const LINK_SECONDS = 6 * 3600;
@@ -130,7 +130,7 @@ export async function dropTest(owner: string, test: string) {
 }
 
 const papersDir = (owner: string, id: string) => `${owner}/${id}/papers`;
-async function jobOf(owner: string, id: string): Promise<Job | null> {
+export async function jobOf(owner: string, id: string): Promise<Job | null> {
   const job = jobSchema.safeParse(await get(`${owner}/${id}/job.json`));
   return job.success ? job.data : null;
 }
@@ -178,6 +178,29 @@ export async function read(owner: string, id: string, links = true) {
     for (const r of data ?? []) if (r.path && r.signedUrl) urls[r.path] = r.signedUrl;
   }
   return { job: job.data, papers, urls };
+}
+
+/** A marked paper for its student: what is drawn, without the key it was marked by. */
+export async function shownPaper(owner: string, id: string, paper: string, student: string) {
+  const [p, job] = await Promise.all([readPaper(owner, id, paper), jobOf(owner, id)]);
+  if (!p?.checked || p.studentId !== student || !job) return null;
+  const { data } = await (
+    await bucket()
+  ).createSignedUrls(
+    p.pages.map((x) => x.path),
+    LINK_SECONDS,
+  );
+  const urls: Record<string, string> = {};
+  for (const r of data ?? []) if (r.path && r.signedUrl) urls[r.path] = r.signedUrl;
+  const items = (sheetFor(job.sheets, p.code)?.items ?? []).map((i) => ({
+    id: i.id,
+    kind: i.kind,
+    max: i.max,
+    key: "",
+    guide: "",
+    ...(i.steps ? { steps: i.steps.map((s) => ({ text: "", points: s.points })) } : {}),
+  }));
+  return { paper: p, items, urls };
 }
 
 /** Links for sending a paper's photos straight to Storage. */

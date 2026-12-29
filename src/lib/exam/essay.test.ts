@@ -203,6 +203,29 @@ describe("a paper exam with a written part", () => {
     expect(seen.essay).toMatchObject({ objective: 3.5, objectiveMax: 7, got: 2, points: 3 });
     expect(seen.essay!.mark!.items[0]!.notes).toEqual(["Thiếu điều kiện."]);
 
+    // what the student sees of it: the marked page without the key it was marked by
+    expect(seen.marked!.paper.id).toBe(PID);
+    expect(seen.marked!.items.every((i) => i.key === "" && i.guide === "")).toBe(true);
+    const row = db.rows("exam_assignments")[0]!;
+    const as = (v: object) => (row["settings"] = { ...settings, ...v });
+    as({ result: "marks" });
+    const plain = await studentReview(S1, "a1");
+    expect(plain.keyHidden).toBe(true);
+    expect(plain.questions[0]).toMatchObject({ told: true, correct: { choice: null } });
+    expect(plain.questions[0]!.points).toBeGreaterThan(0);
+    // exams given before this could be chosen, and those where only the score is to be seen
+    as({ review: "none" });
+    expect((await studentHistory(S1))[0]).toMatchObject({ canReview: true, paper: true });
+    as({ result: "off" });
+    expect((await studentHistory(S1))[0]).toMatchObject({ canReview: false, score: 5.5 });
+    await expect(studentReview(S1, "a1")).rejects.toThrow("không cho xem");
+    as({});
+    const closes = row["closes_at"];
+    row["closes_at"] = new Date(Date.now() + 3600_000).toISOString();
+    expect((await studentHistory(S1))[0]!.canReview).toBe(false);
+    await expect(studentReview(S1, "a1")).rejects.toThrow("sau khi thầy cô chấm xong");
+    row["closes_at"] = closes;
+
     // the teacher changes a mark afterwards
     const p = (await marking.readPaper(OWNER, EXAM, PID))!;
     await marking.savePaper(OWNER, EXAM, { ...p, results: [{ ...result, score: 3 }] });

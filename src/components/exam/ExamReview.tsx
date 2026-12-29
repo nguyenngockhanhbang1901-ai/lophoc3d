@@ -150,7 +150,23 @@ export function ReviewQuestionCard({
 function PaperQuestionCard({ label, q }: { label: string; q: ReviewQuestion }) {
   return (
     <article className="grid gap-2 rounded-lg border bg-card p-3">
-      <h3 className="font-semibold">{label}</h3>
+      <h3 className="flex flex-wrap items-center gap-2 font-semibold">
+        {label}
+        {q.told && (
+          <span
+            className={`rounded px-2 text-sm ${
+              q.share >= 1
+                ? "bg-green-100 text-green-800"
+                : q.earned > 0
+                  ? "bg-amber-100 text-amber-900"
+                  : "bg-red-100 text-red-800"
+            }`}
+          >
+            {q.share >= 1 ? "Đúng" : q.earned > 0 ? "Đúng một phần" : "Sai"} ·{" "}
+            {formatPoints(q.earned)}/{formatPoints(q.points)} điểm
+          </span>
+        )}
+      </h3>
       <ExamMath text={q.stem} />
       <QuestionMediaView media={q.media} />
       {q.kind === "mcq" && (

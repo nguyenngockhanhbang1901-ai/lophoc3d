@@ -816,5 +816,5 @@ export const reviewAttempt = createServerFn({ method: "POST" })
     const { sessionStudent } = await import("./db.server");
     const { studentReview } = await import("./review.server");
     const { student } = await sessionStudent(data.token);
-    return studentReview(student.id, data.attemptId);
+    return { ...(await studentReview(student.id, data.attemptId)), name: student.full_name };
   });
