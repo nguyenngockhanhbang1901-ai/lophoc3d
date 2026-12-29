@@ -4,6 +4,9 @@ import {
   byHand,
   confirmKey,
   guessStudent,
+  manyPapers,
+  paperBatches,
+  splitReply,
   jobSchema,
   keyProblem,
   newPaper,
@@ -153,6 +156,38 @@ describe("the AI's reply", () => {
       ),
     ])
       expect(applyReply(paper(), [sheet], t)?.results[0]).toMatchObject({ got: "D", score: 0.25 });
+  });
+  it("several papers in one reply: each gets its own, with the places on its own pages", () => {
+    const s: Sheet = { code: "", items: [it1("short", "5", 10, "1")] };
+    const two = [
+      { pages: [1, 2], code: "" },
+      { pages: [1, 2], code: "" },
+      { pages: [1], code: "" },
+    ];
+    expect(manyPapers(two)).toContain("BÀI 2: ảnh 3 đến ảnh 4");
+    const cau = (doc: string, trang: number) => [
+      { id: "1", doc, vi_tri: [{ trang, box: [1, 1, 9, 9] }] },
+    ];
+    const got = (bai: unknown) =>
+      splitReply(two, [s], JSON.stringify({ bai })).map((t) => t && JSON.parse(t).cau[0]);
+    const r = got([
+      { so: 2, cau: cau("6", 4) },
+      { so: 1, cau: cau("5", 2) },
+      { so: 3, cau: [] },
+    ]);
+    expect(r[0]).toMatchObject({ doc: "5", vi_tri: [{ trang: 2 }] });
+    expect(r[1]).toMatchObject({ doc: "6", vi_tri: [{ trang: 2 }] });
+    expect(r[2]).toBeNull();
+    // counted within the paper; told twice
+    expect(got([{ so: 2, cau: cau("6", 1) }])[1]).toMatchObject({ vi_tri: [{ trang: 1 }] });
+    expect(
+      got([
+        { so: 1, cau: cau("5", 1) },
+        { so: 1, cau: cau("6", 1) },
+      ])[0],
+    ).toBeNull();
+    const pages = (n: number) => ({ pages: Array(n).fill(0) });
+    expect(paperBatches([1, 1, 1, 1, 5, 4].map(pages)).map((b) => b.length)).toEqual([3, 2, 1]);
   });
   it("nothing usable", () => {
     expect(applyReply(paper(), [sheet], "xin lỗi")).toBeNull();

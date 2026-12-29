@@ -31,19 +31,23 @@ import {
   applyReply,
   doubts,
   guessStudent,
+  manyPapers,
   newPaper,
   outOfTen,
+  paperBatches,
   parseRubric,
   recheck,
   rubricText,
   sheetFor,
   keyProblem as problemOf,
   SOLVE_ALL,
+  splitReply,
   byHand,
   paperTotal,
   vn,
   type Job,
   type Paper,
+  type Sheet,
 } from "@/lib/marking/marking";
 import {
   askMarkingAi,
@@ -282,6 +286,8 @@ export function MarkingRoom({
         images: q.images,
         model: quick ? "gemini-3.5-flash-lite" : null,
         patient: !quick,
+        // the papers of several students, or a whole exam to solve
+        timeoutMs: 270_000,
         avoid,
         onStatus: setDoing,
         stopped: () => q.task === "paper" && stop.current,
@@ -349,80 +355,133 @@ export function MarkingRoom({
     }
     return b;
   };
-  const markOne = async (pid: string): Promise<string> => {
-    const start = now.current.find((p) => p.id === pid);
-    if (!start) return "";
-    setMarking((s) => new Set(s).add(pid));
+  const during = async (pids: string[], work: () => Promise<string>) => {
+    setMarking((s) => new Set([...s, ...pids]));
     try {
-      const j = jobNow.current!;
-      const images = [];
-      for (const p of start.pages) images.push(await base64Of(await photo(p.path)));
-      // a code the teacher chose wins over the one read
-      const set = start.code && start.status !== "new" ? sheetFor(j.sheets, start.code) : null;
-      const sheets = set ? [set] : j.sheets;
-      const q = {
-        task: "paper",
-        model: j.model,
-        prompt: rubricText(sheets, j.wishes),
-        images,
-      } as const;
-      let r = await ask(q);
-      // an answer that cannot be read: once more, from another model
-      if (!r.error && !applyReply(start, sheets, r.text))
-        r = await ask(q, r.by ? [r.by as FreeModel] : []);
-      if (r.stopped) return "";
-      if (r.spent) {
-        // nothing is wrong with this paper, it waits for its turn
-        stop.current = true;
-        return r.error;
-      }
-      const p = now.current.find((x) => x.id === pid);
-      if (!p) return "";
-      const done = r.error ? null : applyReply(p, sheets, r.text);
-      if (!done) {
-        const why = r.error || "AI trả lời không đúng dạng, hãy chấm lại bài này.";
-        // a paper already marked keeps its marks
-        put(p.status === "done" ? p : { ...p, status: "error", error: why.slice(0, 400) });
-        return why;
-      }
-      const taken = new Set(
-        now.current.flatMap((x) => (x.id !== pid && x.studentId ? [x.studentId] : [])),
-      );
-      put({
-        ...done,
-        code: set ? set.code : done.code,
-        studentId: p.studentId ?? guessStudent(done.name, roster, taken),
-        by: r.by,
-      });
-      return "";
-    } catch (e) {
-      const p = now.current.find((x) => x.id === pid);
-      if (p && p.status !== "done") put({ ...p, status: "error", error: message(e).slice(0, 400) });
-      return message(e);
+      return await work();
     } finally {
-      setMarking((s) => {
-        const n = new Set(s);
-        n.delete(pid);
-        return n;
-      });
+      setMarking((s) => new Set([...s].filter((x) => !pids.includes(x))));
     }
   };
+  const imagesOf = async (p: Paper) => {
+    const images = [];
+    for (const x of p.pages) images.push(await base64Of(await photo(x.path)));
+    return images;
+  };
+  /** a code the teacher chose wins over the one read */
+  const chosen = (p: Paper) =>
+    p.code && p.status !== "new" ? sheetFor(jobNow.current!.sheets, p.code) : null;
+  /** What the AI said about a paper goes on it; false when it cannot be read. */
+  const take = (pid: string, set: Sheet | null, text: string, by: string | undefined): boolean => {
+    const p = now.current.find((x) => x.id === pid);
+    if (!p) return true;
+    const done = applyReply(p, set ? [set] : jobNow.current!.sheets, text);
+    if (!done) return false;
+    const taken = new Set(
+      now.current.flatMap((x) => (x.id !== pid && x.studentId ? [x.studentId] : [])),
+    );
+    put({
+      ...done,
+      code: set ? set.code : done.code,
+      studentId: p.studentId ?? guessStudent(done.name, roster, taken),
+      by,
+    });
+    return true;
+  };
+  const markOne = (pid: string): Promise<string> =>
+    during([pid], async () => {
+      const start = now.current.find((p) => p.id === pid);
+      if (!start) return "";
+      let why: string;
+      try {
+        const j = jobNow.current!;
+        const set = chosen(start);
+        const q = {
+          task: "paper",
+          model: j.model,
+          prompt: rubricText(set ? [set] : j.sheets, j.wishes),
+          images: await imagesOf(start),
+        } as const;
+        let r = await ask(q);
+        if (!r.error && take(pid, set, r.text, r.by)) return "";
+        // an answer that cannot be read: once more, from another model
+        if (!r.error) r = await ask(q, r.by ? [r.by as FreeModel] : []);
+        if (!r.error && take(pid, set, r.text, r.by)) return "";
+        if (r.stopped) return "";
+        if (r.spent) {
+          // nothing is wrong with this paper, it waits for its turn
+          stop.current = true;
+          return r.error;
+        }
+        why = r.error || "AI trả lời không đúng dạng, hãy chấm lại bài này.";
+      } catch (e) {
+        why = message(e);
+      }
+      const p = now.current.find((x) => x.id === pid);
+      // a paper already marked keeps its marks
+      if (p && p.status !== "done") put({ ...p, status: "error", error: why.slice(0, 400) });
+      return why;
+    });
+  /** Papers of several students in one request; those it did not mark are given back. */
+  const markSome = async (list: Paper[]): Promise<{ left: string[]; why: string }> => {
+    const pids = list.map((p) => p.id);
+    let left = pids;
+    const why = await during(pids, async () => {
+      try {
+        const j = jobNow.current!;
+        const sets = list.map(chosen);
+        const papers = list.map((p, i) => ({ pages: p.pages, code: sets[i]?.code ?? "" }));
+        const r = await ask({
+          task: "paper",
+          model: j.model,
+          prompt: `${rubricText(j.sheets, j.wishes)}\n\n${manyPapers(papers)}`,
+          images: (await Promise.all(list.map(imagesOf))).flat(),
+        });
+        if (r.spent || r.stopped) {
+          stop.current = true;
+          return r.spent ? r.error : "";
+        }
+        if (!r.error) {
+          const parts = splitReply(papers, j.sheets, r.text);
+          left = pids.filter((pid, i) => !parts[i] || !take(pid, sets[i]!, parts[i]!, r.by));
+        }
+      } catch {
+        // a photo that does not open: one by one it shows whose
+      }
+      return "";
+    });
+    return { left, why };
+  };
   const markAll = async () => {
-    const list = now.current.filter((p) => p.status !== "done").map((p) => p.id);
+    const list = now.current.filter((p) => p.status !== "done");
     setError("");
     stop.current = false;
     let done = 0;
     let wrong = "";
     let row = 0;
-    setBusy(`Đang chấm 0/${list.length}…`);
-    await inParallel(list, 2, async (pid) => {
+    const tell = () => setBusy(`Đang chấm ${done}/${list.length}…`);
+    tell();
+    await inParallel(paperBatches(list), 2, async (some) => {
       if (stop.current) return;
-      const e = await markOne(pid);
-      if (e) wrong = e;
-      row = e ? row + 1 : 0;
-      // the same trouble again and again (a wrong key, no more requests today): stop asking
-      if (row >= 3) stop.current = true;
-      setBusy(`Đang chấm ${++done}/${list.length}…`);
+      let left = some.map((p) => p.id);
+      if (some.length > 1) {
+        const r = await markSome(some);
+        if (r.why) wrong = r.why;
+        left = r.left;
+        done += some.length - left.length;
+        if (left.length < some.length) row = 0;
+        tell();
+      }
+      for (const pid of left) {
+        if (stop.current) return;
+        const e = await markOne(pid);
+        if (e) wrong = e;
+        row = e ? row + 1 : 0;
+        // the same trouble again and again (a wrong key, no network): stop asking
+        if (row >= 3) stop.current = true;
+        done++;
+        tell();
+      }
     });
     setBusy("");
     const rest = now.current.filter((p) => p.status !== "done").length;

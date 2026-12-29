@@ -193,6 +193,8 @@ export interface FreeQuestion {
   avoid?: readonly FreeModel[];
   /** better a short wait for Flash than Flash-Lite, as for writing */
   patient?: boolean;
+  /** how long an answer may take: long ones need more than usual */
+  timeoutMs?: number;
   /** the answer is LaTeX or plain words, not JSON */
   plain?: boolean;
   onStatus?: (text: string) => void;
@@ -257,7 +259,7 @@ export function freeGemini(apiKey: string, tools: Tools = BROWSER) {
 
   async function send(key: string, model: FreeModel, q: FreeQuestion): Promise<Response> {
     const stop = new AbortController();
-    const timer = setTimeout(() => stop.abort(), TIMEOUT_MS);
+    const timer = setTimeout(() => stop.abort(), q.timeoutMs ?? TIMEOUT_MS);
     try {
       return await tools.fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,

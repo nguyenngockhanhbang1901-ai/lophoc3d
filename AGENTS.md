@@ -244,5 +244,5 @@ use the editor.
 
 ## Chấm bài viết tay: dùng hết các bản Gemini (29/12/2026)
 
-- MarkingRoom asks through freeGemini like the homework report (it used 3.8 Flash alone, about 20 a day, so a class of 21 could not get through). One paper a request, on purpose: written answers are read better. `patient` waits a little for Flash before Flash-Lite; `paper.by` tells who marked and the list says so when it was Flash-Lite.
+- MarkingRoom asks through freeGemini like the homework report (it used 3.8 Flash alone, about 20 a day, so a class of 21 could not get through). Papers go three (at most 8 photos) a request (paperBatches, manyPapers, splitReply); one that is missing or not marked in full in the reply is asked for alone, and "Chấm lại" on a paper always sends it alone. The clock's own essay marking still sends one paper a request: its calls live only minutes. `patient` waits a little for Flash before Flash-Lite; `paper.by` tells who marked and the list says so when it was Flash-Lite.
 - An unreadable reply is asked again once from another model. With nothing left today the run stops and the papers not marked keep their state (no error on them). askMarkingAi on the server is only for places Google does not serve.

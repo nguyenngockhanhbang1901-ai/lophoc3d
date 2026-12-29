@@ -40,13 +40,24 @@ const refused = {
 /** Google with so many requests left for each model; `odd`: the first reply is no JSON. */
 function google(left: Record<string, number>, odd = false) {
   const asked: string[] = [];
-  vi.stubGlobal("fetch", async (url: string) => {
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
     const model = /models\/([^:]+)/.exec(url)?.[1];
     if (!model) return new Response("photo");
     asked.push(model);
     if (!(left[model]! > 0)) return new Response(JSON.stringify(refused), { status: 429 });
     left[model]!--;
-    const text = odd && asked.length === 1 ? "xin lỗi" : '{"cau":[{"id":"1","doc":"5"}]}';
+    // several papers in one request: "BÀI 1: ảnh 1", … ; each is told by its own answer
+    const many = [...String(init?.body).matchAll(/BÀI (\d+): ảnh/g)].map((m) => Number(m[1]));
+    const one = { cau: [{ id: "1", doc: "5" }] };
+    const text =
+      odd && asked.length === 1
+        ? "xin lỗi"
+        : JSON.stringify(
+            // the last of three is forgotten when `odd`
+            many.length
+              ? { bai: many.filter((n) => !odd || n < 3).map((so) => ({ so, ...one })) }
+              : one,
+          );
     return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text }] } }] }));
   });
   return asked;
@@ -71,18 +82,18 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-it("21 papers get through when one model has nothing left", async () => {
+it("21 papers take seven requests, and other models when one has nothing left", async () => {
   const asked = google({
-    "gemini-3.6-flash": 8,
-    "gemini-3.8-flash": 0,
+    "gemini-3.6-flash": 3,
+    "gemini-3.8-flash": 2,
     "gemini-3.5-flash-lite": 500,
   });
   const saved = await markAll(21);
   expect(saved.filter((p) => p.status === "done")).toHaveLength(21);
-  expect(saved.filter((p) => p.by === "gemini-3.6-flash")).toHaveLength(8);
-  // refused at most once by each question under way
-  expect(asked.length).toBeLessThanOrEqual(25);
-  expect(screen.getAllByText(/3.5 Flash-Lite chấm vì bản tốt hơn đã hết lượt/)).toHaveLength(13);
+  expect(saved.filter((p) => p.by === "gemini-3.6-flash")).toHaveLength(9);
+  // seven, and the refusals
+  expect(asked.length).toBeLessThanOrEqual(11);
+  expect(screen.getAllByText(/3.5 Flash-Lite chấm vì bản tốt hơn đã hết lượt/)).toHaveLength(6);
 });
 
 it("an unreadable answer is asked again by itself, from another model", async () => {
@@ -91,9 +102,17 @@ it("an unreadable answer is asked again by itself, from another model", async ()
   expect(asked).toHaveLength(2);
 });
 
+it("a paper left out of the answer is asked for alone", async () => {
+  const asked = google({ "gemini-3.6-flash": 20 }, true);
+  const saved = await markAll(6);
+  expect(saved.filter((p) => p.status === "done")).toHaveLength(6);
+  // the first reply cannot be read: its three one by one; the second forgot one
+  expect(asked).toHaveLength(2 + 3 + 1);
+});
+
 it("nothing left at all: the papers not marked are not called wrong", async () => {
-  google({ "gemini-3.6-flash": 2 });
+  google({ "gemini-3.6-flash": 1 });
   const saved = await markAll(5);
-  expect(saved.map((p) => p.status)).toEqual(["done", "done"]);
-  expect(screen.getByRole("alert").textContent).toMatch(/hết lượt Gemini.*Còn 3 bài/);
+  expect(saved.map((p) => p.status)).toEqual(["done", "done", "done"]);
+  expect(screen.getByRole("alert").textContent).toMatch(/hết lượt Gemini.*Còn 2 bài/);
 });

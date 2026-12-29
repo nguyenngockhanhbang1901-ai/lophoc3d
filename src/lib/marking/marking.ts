@@ -424,6 +424,90 @@ export function rubricText(sheets: readonly Sheet[], wishes: string): string {
   return lines.join("\n");
 }
 
+/** Few and large requests, but never so many papers at once that they are mixed up. */
+export const PAPERS_A_REQUEST = 3;
+export const PHOTOS_A_REQUEST = 8;
+export function paperBatches<T extends { pages: readonly unknown[] }>(papers: readonly T[]): T[][] {
+  const out: T[][] = [];
+  let photos = 0;
+  for (const p of papers) {
+    const last = out.at(-1);
+    if (last && last.length < PAPERS_A_REQUEST && photos + p.pages.length <= PHOTOS_A_REQUEST) {
+      last.push(p);
+      photos += p.pages.length;
+    } else {
+      out.push([p]);
+      photos = p.pages.length;
+    }
+  }
+  return out;
+}
+/** Added after the key when one request carries the papers of several students. */
+export function manyPapers(papers: readonly { pages: readonly unknown[]; code: string }[]): string {
+  let at = 0;
+  const lines = papers.map((p, i) => {
+    const [a, b] = [at + 1, (at += p.pages.length)];
+    return (
+      `BÀI ${i + 1}: ${a === b ? `ảnh ${a}` : `ảnh ${a} đến ảnh ${b}`}` +
+      (p.code.trim() ? `, mã đề ${p.code.trim()}` : "")
+    );
+  });
+  return [
+    `Lần này có bài của ${papers.length} HỌC SINH KHÁC NHAU, ảnh đánh số liên tục:`,
+    ...lines,
+    "Chấm từng bài riêng, đủ mọi câu, kĩ như khi chỉ có một bài. Không lấy chữ của bài này sang bài khác, không so bài này với bài kia.",
+    '"trang" trong vi_tri là số ảnh theo cách đánh số trên.',
+    'Chỉ trả về JSON: {"bai":[{"so":1,"ma_de":"","ho_ten":"","cau":[…],"loi_phe":""},{"so":2,…}]}, mỗi phần tử của bai có cấu trúc như kết quả của một bài.',
+  ].join("\n");
+}
+/**
+ * The reply to several papers, one a paper, as applyReply takes it; null where the paper is missing,
+ * told twice or not marked in full: it is then asked for alone.
+ */
+export function splitReply(
+  papers: readonly { pages: readonly unknown[]; code: string }[],
+  sheets: readonly Sheet[],
+  text: string,
+): (string | null)[] {
+  const whole = readJson(text);
+  const list = (Array.isArray(whole) ? whole : arr(rec(whole)["bai"])).map(rec);
+  let before = 0;
+  return papers.map((p, i) => {
+    const [from, pages] = [before, p.pages.length];
+    before += pages;
+    const mine = list.filter((r) => num(r["so"]) === i + 1);
+    if (mine.length !== 1) return null;
+    const own = mine[0]!;
+    const cau = arr(own["cau"]).map(rec);
+    const sheet = sheetFor(sheets, p.code || str(own["ma_de"], 20));
+    const said = new Set(cau.map((c) => idOf(c["id"])));
+    if (!sheet || sheet.items.some((x) => !said.has(x.id))) return null;
+    const places = cau.flatMap((c) => [
+      ...arr(c["vi_tri"]),
+      ...arr(c["buoc"]).flatMap((b) => arr(rec(b)["vi_tri"])),
+    ]);
+    const at = places.map((v) => num(rec(v)["trang"]) ?? 0);
+    // counted within the paper after all, although told otherwise
+    const local = from > 0 && at.length > 0 && at.every((n) => n >= 1 && n <= pages && n <= from);
+    const turn = (v: unknown) =>
+      arr(v).map((x) => ({
+        ...rec(x),
+        // a place on somebody else's photo is no place
+        trang: local ? rec(x)["trang"] : (num(rec(x)["trang"]) ?? 0) - from,
+      }));
+    return JSON.stringify({
+      ...own,
+      cau: cau.map((c) => ({
+        ...c,
+        vi_tri: turn(c["vi_tri"]),
+        ...(Array.isArray(c["buoc"])
+          ? { buoc: c["buoc"].map((b) => ({ ...rec(b), vi_tri: turn(rec(b)["vi_tri"]) })) }
+          : {}),
+      })),
+    });
+  });
+}
+
 function readJson(text: string): unknown {
   const body = text
     .replace(/^\s*```(?:json)?/i, "")
