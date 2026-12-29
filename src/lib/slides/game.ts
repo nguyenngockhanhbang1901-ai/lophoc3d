@@ -131,7 +131,7 @@ export const PLAY_WAY_TEXT: Record<PlayWay, { icon: string; name: string; hint: 
   vote: {
     icon: "🗳️",
     name: "Đồng đội cùng làm",
-    hint: "Cả tổ cùng làm một câu, đáp án nhiều em chọn nhất là đáp án của tổ.",
+    hint: "Cả tổ cùng làm một câu, đáp án nhiều em chọn nhất là đáp án của tổ. Mỗi em thấy thứ tự A B C D khác nhau.",
   },
 };
 export const playWayOf = (g: Pick<SlideGame, "grouping" | "play">): PlayWay =>

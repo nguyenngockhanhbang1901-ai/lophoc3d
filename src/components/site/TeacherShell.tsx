@@ -17,6 +17,7 @@ import {
   Wallet,
   BookMarked,
   Database,
+  Dices,
   FileBarChart,
   FileText,
   FileOutput,
@@ -73,6 +74,7 @@ export type TeacherNavKey =
   | "homework"
   | "prep"
   | "maker"
+  | "names"
   | "solve"
   | "mix"
   | "pdf"
@@ -173,6 +175,7 @@ const GROUPS: { title?: string; items: Item[] }[] = [
   {
     title: "Tiện ích",
     items: [
+      { key: "names", label: "Gọi tên ngẫu nhiên", icon: Dices, href: "/goi-ten" },
       { key: "solve", label: "Giải bài bằng AI", icon: Lightbulb, href: "/giai-bai" },
       { key: "pdf", label: "PDF sang Word", icon: FileOutput, href: "/pdf-sang-word" },
       { key: "doctools", label: "Xử lý văn bản", icon: FileType2, href: "/xu-ly-van-ban" },

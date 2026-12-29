@@ -99,6 +99,7 @@ async function play(poll: boolean) {
   Object.assign(used, { asks: 0, bytes: 0, by: {} });
 
   const voted = new Set<string>();
+  const lettered = new Set<string>();
   let seconds = 0;
   let peak = 0;
   for (; seconds < 900; seconds++) {
@@ -116,12 +117,17 @@ async function play(poll: boolean) {
           // the last of a team thinks longest; five of six know the answer
           if ((seconds + i) % 7 !== 0 || voted.has(`${i}:${step}`)) return;
           voted.add(`${i}:${step}`);
-          const right = game.questions.findIndex((q) => q.stem === v.question!.data.stem) % 4;
+          const q = v.question.data;
+          if (q.kind !== "mcq") return;
+          const nth = game.questions.findIndex((x) => x.stem === q.stem) % 4;
+          // read on this phone: its letters are its own
+          const wanted = String((i % 6 ? nth : (nth + 1) % 4) + 1);
+          lettered.add(`${step}:${q.options.join("")}`);
           await answerGame(
             counted,
             access,
             p,
-            { runId: run.id, step, answer: "ABCD"[(i % 6 ? right : right + 1) % 4] },
+            { runId: run.id, step, answer: "ABCD"[q.options.indexOf(wanted)] },
             verify,
             now,
             poll,
@@ -133,7 +139,7 @@ async function play(poll: boolean) {
     if (db.rows("slide_game_players").filter((r) => r["completed_at"]).length >= 4) break;
   }
   const view = await teacherRun(counted, "o", run.id, T0 + (seconds + 1) * 1000);
-  return { ...used, seconds, peak, view };
+  return { ...used, seconds, peak, view, orders: lettered.size };
 }
 
 describe("a whole class playing at once", () => {
@@ -155,8 +161,13 @@ describe("a whole class playing at once", () => {
       for (const t of r.view.players) {
         expect(t.progress.completedAt).toBeTruthy();
         expect(t.goes!.every((q) => q.length >= 1)).toBe(true);
+        // most of every team chose the right words, whatever letters these had on their phones
+        expect(t.progress.answers).toEqual(
+          r.view.game.questions.map((q) => "ABCD"[q.data.kind === "mcq" ? q.data.correct! : 0]),
+        );
       }
     }
+    expect(now.orders).toBeGreaterThan(15 * 10);
     expect(now.seconds).toBeLessThan(old.seconds * 1.3);
     expect(now.bytes).toBeLessThan(old.bytes / 8);
   }, 60_000);

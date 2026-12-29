@@ -382,7 +382,8 @@ function VoteBanner({ vote }: { vote: Vote }) {
   if (vote.mine === null)
     return (
       <p className="rounded-xl bg-sky-50 px-3 py-2 text-sm text-sky-950">
-        Cả tổ cùng làm câu này, mỗi em tự chọn. Đáp án nhiều bạn chọn nhất là đáp án của tổ.
+        Cả tổ cùng làm câu này, mỗi em tự chọn. Đáp án nhiều bạn chọn nhất là đáp án của tổ. Máy mỗi
+        bạn xếp A, B, C, D khác nhau nên hãy đọc nội dung, đừng hỏi chữ cái.
         {vote.done ? ` Đã có ${vote.done}/${all} bạn làm xong.` : ""}
       </p>
     );
@@ -419,6 +420,11 @@ function VoteResult({ last }: { last: Vote["last"] }) {
           ? `Câu ${last.step + 1}: đáp án của tổ là ${last.answer}${last.ok === null ? "" : last.ok ? " · Đúng ✓" : " · Sai ✗"}`
           : `Câu ${last.step + 1}: cả tổ chưa ai trả lời`}
       </b>
+      {last.text ? (
+        <span>
+          <ExamMath text={last.text} />
+        </span>
+      ) : null}
       {last.counts.length ? (
         <span>{last.counts.map((c) => `${c.count} bạn chọn ${c.answer}`).join(" · ")}</span>
       ) : null}

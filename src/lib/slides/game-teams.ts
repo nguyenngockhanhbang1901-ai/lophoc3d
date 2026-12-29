@@ -131,7 +131,7 @@ export const MAX_WRONG = 6;
 /** "Sinh tồn" keeps its own rule: the picked member's wrong answer puts the team out. */
 export const passesOn = (game: Pick<SlideGame, "style">) => game.style !== "survival";
 
-function hash(text: string): number {
+export function textHash(text: string): number {
   let h = 2166136261;
   for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619) >>> 0;
   h = Math.imul(h ^ (h >>> 15), 0x85ebca6b) >>> 0;
@@ -160,7 +160,7 @@ export function pickMember(
   const fresh = list.filter((id) => tried(id) === fewest);
   const least = Math.min(...fresh.map(all));
   const last = fresh.filter((id) => all(id) === least);
-  return last[hash(`${seed}:${step}:${here.length}`) % last.length]!;
+  return last[textHash(`${seed}:${step}:${here.length}`) % last.length]!;
 }
 
 /** Members who may be picked: those whose device is in, or everyone present while nobody is. */

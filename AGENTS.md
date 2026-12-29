@@ -236,3 +236,8 @@ use the editor.
 
 - 41 phones once fetched the whole game, the lesson and everybody's rows every 2 s and the database stood still. Polls now go through src/lib/slides/game-cache.ts (values kept about 1 s per server instance, never promises: Cloudflare forbids waiting on another request's fetch); questions are read again only when `shown_at`/`started_at` changes, so whatever changes `slide_game_runs.game` must move one of them. Answers always read the team's rows fresh.
 - `usePolling` asks again only after the last answer, with jitter and backoff, and not from a hidden screen. game-load.test.ts plays a class of 41 and fails when a poll gets expensive again.
+
+## Đảo đáp án khi chơi đồng đội, Gọi tên ở Tiện ích (29/12/2026)
+
+- "Đồng đội cùng làm": each member sees A–D (and the four statements) in an order of their own (src/lib/slides/game-order.ts, fixed by run, start, member and question). Rows, votes and the teacher's screen keep the question's own order; only studentGame/answerGame translate. Choices that speak of each other ("Cả A và B") are not moved.
+- "Gọi tên" is one component (NameCaller) on slides, board and /goi-ten (Tiện ích). Its panel may be seen by the class: ways of calling are numbers there, words only after "Các số là gì?". History: app-data `<owner>/call-log/<class>.json`; the countdown is `plan.seconds` + use-clock.ts.

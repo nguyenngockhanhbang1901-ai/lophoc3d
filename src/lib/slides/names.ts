@@ -31,8 +31,20 @@ export interface CallPlan {
   kind: CallKind;
   /** "list": called in this order, once each; then evenly */
   chosen: string[];
+  /** time to answer, started when the names stand; 0: none */
+  seconds: number;
 }
-export const DEFAULT_PLAN: CallPlan = { count: 1, repeat: false, kind: "even", chosen: [] };
+/** Offered at one press; any other number in the settings. */
+export const ANSWER_SECONDS = [10, 15, 30, 60, 90, 120, 180, 300];
+export const MAX_SECONDS = 3600;
+export const secondsText = (s: number) => (s < 60 || s % 60 ? `${s} giây` : `${s / 60} phút`);
+export const DEFAULT_PLAN: CallPlan = {
+  count: 1,
+  repeat: false,
+  kind: "even",
+  chosen: [],
+  seconds: 0,
+};
 
 export function shuffled<T>(list: readonly T[], random: () => number = Math.random): T[] {
   const a = [...list];
@@ -185,6 +197,7 @@ export function readNames(): NameStore {
           ...p,
           kind: CALL_KINDS.includes(p.kind) ? p.kind : "even",
           count: Math.max(1, Math.round(p.count) || 1),
+          seconds: Math.min(MAX_SECONDS, Math.max(0, Math.round(p.seconds ?? 0) || 0)),
         },
       ]),
     );

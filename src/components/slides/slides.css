@@ -1380,3 +1380,70 @@
 .ppt-taught button:hover {
   background: var(--muted);
 }
+
+/* "Gọi tên": countdown, settings and history inside the panel */
+.slide-presenter-panel .call-clock {
+  margin: 4px 0 10px;
+}
+.slide-presenter-panel .call-more {
+  max-height: 42vh;
+  margin-top: 10px;
+  padding-top: 10px;
+  overflow-y: auto;
+  border-top: 1px solid rgba(255, 255, 255, 0.2);
+  font-size: 14px;
+  text-align: left;
+}
+.slide-presenter-panel .call-more p {
+  margin-top: 8px;
+  text-align: center;
+}
+.slide-presenter-panel .call-more button[aria-pressed="true"] {
+  background: #15803d;
+}
+.slide-presenter-panel .call-more ol {
+  margin: 8px 0 0 1.4em;
+  list-style: decimal;
+}
+.slide-presenter-panel .call-more li[data-on] {
+  font-weight: 700;
+}
+.slide-presenter-panel .call-more ul li {
+  padding: 2px 0;
+}
+.slide-presenter-panel .call-more ul b {
+  display: block;
+  margin-top: 6px;
+}
+/* the page of its own: the same panel, big */
+.names-stage {
+  display: grid;
+  min-height: 400px;
+  border-radius: 16px;
+  background: #111827;
+}
+.names-stage .slide-presenter-panel,
+.names-stage .slide-presenter-panel[data-wide] {
+  display: grid;
+  align-content: center;
+  width: 100%;
+  max-width: none;
+  padding: 28px 20px;
+  font-size: 18px;
+}
+.names-stage .slide-presenter-panel .names:not([data-many]) {
+  font-size: clamp(38px, 7vw, 92px);
+}
+.names-stage .slide-presenter-panel .names[data-many="true"] {
+  font-size: clamp(26px, 4vw, 52px);
+}
+.names-stage .slide-presenter-panel .clock {
+  font-size: clamp(56px, 9vw, 120px);
+}
+.names-stage .slide-presenter-panel .call-more {
+  width: min(720px, 100%);
+  margin-inline: auto;
+}
+.names-stage select {
+  color: #111827;
+}

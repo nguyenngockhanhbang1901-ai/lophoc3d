@@ -17,6 +17,7 @@ import {
   X,
   Zap,
 } from "lucide-react";
+import { chime } from "./use-clock";
 import { INK_H, INK_W, clockText, eraseAt, strokePath, type Stroke } from "@/lib/slides/ink";
 
 export type Tool = "pen" | "mark" | "erase" | "laser" | null;
@@ -240,25 +241,6 @@ export function ToolButtons({
       <i className="slide-presenter-sep" />
     </>
   );
-}
-
-function chime() {
-  try {
-    const ctx = new AudioContext();
-    [0, 0.35, 0.7].forEach((t) => {
-      const o = ctx.createOscillator();
-      const g = ctx.createGain();
-      o.frequency.value = 880;
-      g.gain.setValueAtTime(0.3, ctx.currentTime + t);
-      g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + t + 0.3);
-      o.connect(g).connect(ctx.destination);
-      o.start(ctx.currentTime + t);
-      o.stop(ctx.currentTime + t + 0.3);
-    });
-    window.setTimeout(() => void ctx.close(), 1500);
-  } catch {
-    // no sound on this machine: the clock still turns red
-  }
 }
 
 /** The clock keeps going while the slides move on. */

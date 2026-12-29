@@ -16,6 +16,12 @@ vi.mock("@/lib/gradebook/gradebook.functions", () => ({
   recordBehavior: record,
   undoBehavior: async () => ({}),
 }));
+const kept: { id: string; who: { name: string }[] }[] = [];
+vi.mock("@/lib/slides/call-log.functions", () => ({
+  readCalls: async () => [...kept],
+  addCall: async ({ data }: { data: { call: (typeof kept)[number] } }) => kept.unshift(data.call),
+  dropCalls: async () => ({}),
+}));
 const { NameCaller } = await import("./NameCaller");
 const { forgetAll } = await import("@/lib/remembered");
 const { readNames } = await import("@/lib/slides/names");
@@ -25,6 +31,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   window.localStorage.clear();
   forgetAll();
+  kept.length = 0;
 });
 
 describe("Gọi tên", () => {
@@ -49,6 +56,23 @@ describe("Gọi tên", () => {
     fireEvent.keyDown(window, { key: "3" });
     expect(readNames().plans["c"]!.kind).toBe("weak");
     expect(container.textContent).not.toMatch(/điểm|yếu|ưu tiên/i);
+  });
+  it("starts the countdown with the name when asked to, and keeps the history", async () => {
+    render(<NameCaller onClose={() => undefined} />);
+    await settle();
+    fireEvent.click(screen.getByText("Cài đặt"));
+    fireEvent.click(screen.getAllByText("15 giây").at(-1)!);
+    fireEvent.click(screen.getByText("Cài đặt"));
+    fireEvent.click(screen.getByText("Gọi tên"));
+    await settle();
+    expect(screen.getByRole("timer").textContent).toMatch(/0:1[45]/);
+    expect(kept).toHaveLength(1);
+    await act(async () => void (await vi.advanceTimersByTimeAsync(16_000)));
+    expect(screen.getByRole("timer").textContent).toMatch(/0:00/);
+    fireEvent.click(screen.getByText("Lịch sử"));
+    await settle();
+    expect(screen.getByText("Hôm nay")).toBeTruthy();
+    expect(screen.getAllByText(new RegExp(kept[0]!.who[0]!.name)).length).toBeGreaterThan(1);
   });
   it("splits the class into groups", async () => {
     render(<NameCaller onClose={() => undefined} />);

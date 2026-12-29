@@ -49,6 +49,7 @@ import { advanceVote, openVotes, rank, wasLevel, type Vote, type VoteContext } f
 import { normalizeShortInput } from "@/lib/exam/questions";
 import { shuffled } from "./names";
 import { forget, shared } from "./game-cache";
+import { optionText, orderFor, toShown, toStored, turnQuestion, type Order } from "./game-order";
 import {
   afterAnswer,
   isOut,
@@ -709,12 +710,18 @@ async function requestPlayer(
 const missText = (q: SlideGame["questions"][number], a: string) =>
   a && q.data.kind === "tf" ? `${answerText(q, a)}: đúng ${tfRight(q, a)}/4 ý` : answerText(q, a);
 
+/** Fixed for a member, a question and one handing out, so any server instance finds the same. */
+const voteOrder = (run: RunRow, game: SlideGame, member: string, step: number): Order =>
+  orderFor(game.questions[step]!, `${run.id}|${run.started_at}|${member}|${step}`);
+
 function myVote(
   game: SlideGame,
   c: VoteContext,
   s: TeamState,
   me: string,
   nameOf: (id: string) => string,
+  /** how this member's screen letters a question */
+  order: (step: number) => Order,
 ): MyVote {
   const { progress } = s;
   const votes = progress.completedAt ? [] : openVotes(c, s);
@@ -723,21 +730,24 @@ function myVote(
   if (lastStep >= 0) {
     const q = game.questions[lastStep]!;
     const cast = s.turns[lastStep] ?? [];
+    const as = (a: string) => answerText(q, toShown(q, a, order(lastStep)));
     last = {
       step: lastStep,
-      answer: answerText(q, progress.answers[lastStep]),
+      answer: as(progress.answers[lastStep] ?? ""),
+      text: optionText(q, progress.answers[lastStep] ?? ""),
       ok: isCorrect(q, progress.answers[lastStep]),
       level: wasLevel(q, cast),
       counts: rank(
         cast,
         Date.parse(progress.timings[lastStep]?.started_at ?? ""),
         normalizeShortInput,
-      ).map((r) => ({ answer: answerText(q, r.answer), count: r.count })),
+      ).map((r) => ({ answer: as(r.answer), count: r.count })),
     };
   }
   const mine = votes.find((v) => v.id === me)?.answer;
+  const open = game.questions[progress.step]!;
   return {
-    mine: mine ? answerText(game.questions[progress.step]!, mine) : null,
+    mine: mine ? answerText(open, toShown(open, mine, order(progress.step))) : null,
     done: votes.length,
     waiting: c.pool.filter((id) => !votes.some((v) => v.id === id)).map(nameOf),
     last,
@@ -794,6 +804,8 @@ export type MyVote = {
   last: {
     step: number;
     answer: string;
+    /** the chosen option in words */
+    text: string;
     ok: boolean | null;
     /** the two best choices were level: speed decided */
     level: boolean;
@@ -853,6 +865,7 @@ export async function studentGame(
   let progress: StepProgress | null = null;
   let turn: MyTurn | null = null;
   let pick: SquadPick | null = null;
+  let orderOf: (step: number) => Order = () => null;
   if (squad) {
     let rows = await (poll ? recentRows : rowsOf)(db, run.id);
     let me = await memberOf(run, squad, rows, player);
@@ -894,7 +907,9 @@ export async function studentGame(
             row = await persistTeam(db, config.count, row, (s) => advanceVote(v, s, now));
           state = readTeam(row, config.count);
           progress = state.progress;
-          vote = myVote(game, v, state, me.member.id, name);
+          const member = me.member.id;
+          orderOf = (k) => voteOrder(run, game, member, k);
+          vote = myVote(game, v, state, member, name, orderOf);
         } else {
           const c = turnContext(run, game, squad, me.team.number, rows);
           if (!run.answers_shown)
@@ -933,7 +948,7 @@ export async function studentGame(
   const waiting = progress ? waitMs(progress, now) > 0 : false;
   const question =
     phase === "running" && step !== null && !waiting
-      ? { step, data: publicQuestion(game.questions[step]!) }
+      ? { step, data: turnQuestion(publicQuestion(game.questions[step]!), orderOf(step)) }
       : null;
   let feedback: StyleFeedback | null = null;
   if (row && progress && game.style) {
@@ -1298,7 +1313,12 @@ export async function answerGame(
     const own = rows.find((r) => r.player_key === memberKey(me.member.id))!;
     saved = await castVote(db, run, game, squad, me.team.number, row, own, rows, now, {
       step: submission.step,
-      answer,
+      // pressed on a screen with its own order of the choices
+      answer: toStored(
+        game.questions[submission.step]!,
+        answer,
+        voteOrder(run, game, me.member.id, submission.step),
+      ),
     });
   } else if (squad && me) {
     const c = turnContext(run, game, squad, me.team.number, rows);

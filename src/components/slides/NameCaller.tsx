@@ -2,29 +2,76 @@
 // only a small number in its corner, which the digit keys change.
 import { useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { Minus, Plus, X } from "lucide-react";
+import { Minus, Pause, Play, Plus, Timer, X } from "lucide-react";
 import { listBooks, recordBehavior, undoBehavior } from "@/lib/gradebook/gradebook.functions";
+import { dayOf } from "@/lib/slides/call-log";
+import { clockText } from "@/lib/slides/ink";
 import {
+  ANSWER_SECONDS,
   CALL_KINDS,
+  CALL_LABEL,
   pickNames,
+  secondsText,
   shuffled,
   splitGroups,
   today,
   type Person,
 } from "@/lib/slides/names";
 import { NumberInput } from "../exam/NumberInput";
+import { callTime } from "./CallHistory";
+import { useCallLog, type CallLog } from "./use-call-log";
+import { useClock } from "./use-clock";
 import { useNames } from "./use-names";
 
-export function NameCaller({
+const dayText = (at: number) =>
+  new Date(at).toLocaleDateString("vi-VN", {
+    timeZone: "Asia/Ho_Chi_Minh",
+    day: "2-digit",
+    month: "2-digit",
+  });
+
+type Names = ReturnType<typeof useNames>;
+/** On the slide show and the board; the page "Gọi tên ngẫu nhiên" shares its own state with it. */
+export function NameCaller(props: {
+  onClose?: () => void;
+  order?: number;
+  names?: Names;
+  calls?: CallLog;
+}) {
+  const { names, calls } = props;
+  return names && calls ? (
+    <Caller {...props} names={names} calls={calls} />
+  ) : (
+    <OwnCaller {...props} />
+  );
+}
+function OwnCaller(props: { onClose?: () => void; order?: number }) {
+  const names = useNames();
+  const [seen, setSeen] = useState(false);
+  const calls = useCallLog(names.classId, seen);
+  return <Caller {...props} names={names} calls={calls} onHistory={() => setSeen(true)} />;
+}
+
+function Caller({
   onClose,
   order = 0,
+  names: n,
+  calls,
+  onHistory,
 }: {
-  onClose: () => void;
+  onClose?: () => void;
+  names: Names;
+  calls: CallLog;
+  /** the history is opened here: it has to be read */
+  onHistory?: () => void;
   /** goes up when the phone asks for a name */
   order?: number;
 }) {
-  const n = useNames();
   const { plan, present, classId } = n;
+  const clock = useClock();
+  const [more, setMore] = useState<"settings" | "history" | null>(null);
+  /** what the numbers of the ways to call mean: the class may be looking */
+  const [explain, setExplain] = useState(false);
   const loadBooks = useServerFn(listBooks);
   const record = useServerFn(recordBehavior);
   const undo = useServerFn(undoBehavior);
@@ -38,6 +85,8 @@ export function NameCaller({
   const [saved, setSaved] = useState<Record<string, string>>({});
   const [error, setError] = useState("");
   const timer = useRef<number | undefined>(undefined);
+  const stopClock = useRef(clock.stop);
+  stopClock.current = clock.stop;
   const fail = (e: unknown) => setError(e instanceof Error ? e.message : "Có lỗi, hãy thử lại");
   useEffect(() => {
     loadBooks()
@@ -52,6 +101,7 @@ export function NameCaller({
     setGroups(null);
     setSaved({});
     turn.current++;
+    stopClock.current();
   }, [classId]);
   const setPlan = useRef(n.setPlan);
   setPlan.current = n.setPlan;
@@ -89,9 +139,12 @@ export function NameCaller({
     setSaved({});
     turn.current++;
     setError("");
+    clock.stop();
     roll(r.who.length, () => {
       setWho(r.who);
       n.setCalled(r.called);
+      calls.add({ id: crypto.randomUUID(), at: Date.now(), who: r.who, kind: plan.kind });
+      if (plan.seconds) clock.start(plan.seconds);
     });
   };
   // asked from the phone: as soon as the class list is there
@@ -183,11 +236,14 @@ export function NameCaller({
     <section
       className="slide-presenter-panel"
       aria-label="Gọi tên ngẫu nhiên"
+      data-over={clock.over || undefined}
       data-wide={groups || shown.length > 8 ? "true" : undefined}
     >
-      <button type="button" className="close" aria-label="Đóng gọi tên" onClick={onClose}>
-        <X />
-      </button>
+      {onClose && (
+        <button type="button" className="close" aria-label="Đóng gọi tên" onClick={onClose}>
+          <X />
+        </button>
+      )}
       <span className="kind" aria-label={`Kiểu gọi ${CALL_KINDS.indexOf(plan.kind) + 1}`}>
         {CALL_KINDS.indexOf(plan.kind) + 1}
       </span>
@@ -252,6 +308,30 @@ export function NameCaller({
           })}
         </ul>
       )}
+      {clock.on && (
+        <div className="call-clock">
+          <p className="clock" role="timer">
+            {clockText(clock.left)}
+          </p>
+          <div className="row">
+            {!clock.over && (
+              <button
+                type="button"
+                aria-label={clock.paused ? "Chạy tiếp" : "Tạm dừng"}
+                onClick={clock.pause}
+              >
+                {clock.paused ? <Play /> : <Pause />}
+              </button>
+            )}
+            <button type="button" onClick={() => clock.more(30)}>
+              +30 giây
+            </button>
+            <button type="button" onClick={clock.stop}>
+              Tắt giờ
+            </button>
+          </div>
+        </div>
+      )}
       <div className="row">
         <button
           type="button"
@@ -269,6 +349,16 @@ export function NameCaller({
         >
           {splitting ? "Về gọi tên" : "Chia nhóm…"}
         </button>
+        {!clock.on && (
+          <button
+            type="button"
+            title="Đếm ngược ngay trên bảng gọi tên"
+            onClick={() => clock.start(plan.seconds || 30)}
+          >
+            <Timer />
+            &nbsp;{secondsText(plan.seconds || 30)}
+          </button>
+        )}
       </div>
       {!splitting && !!present?.length && (
         <div className="foot">
@@ -291,6 +381,86 @@ export function NameCaller({
               )}
             </>
           )}
+        </div>
+      )}
+      <div className="foot">
+        <button
+          type="button"
+          aria-expanded={more === "settings"}
+          onClick={() => setMore(more === "settings" ? null : "settings")}
+        >
+          Cài đặt
+        </button>
+        <button
+          type="button"
+          aria-expanded={more === "history"}
+          onClick={() => {
+            onHistory?.();
+            setMore(more === "history" ? null : "history");
+          }}
+        >
+          Lịch sử
+        </button>
+      </div>
+      {more === "settings" && (
+        <div className="call-more">
+          <p>Kiểu gọi</p>
+          <div className="row">
+            {CALL_KINDS.map((k, i) => (
+              <button
+                key={k}
+                type="button"
+                aria-label={`Kiểu gọi số ${i + 1}`}
+                aria-pressed={plan.kind === k}
+                onClick={() => n.setPlan({ kind: k })}
+              >
+                {i + 1}
+              </button>
+            ))}
+            <button type="button" onClick={() => setExplain((s) => !s)}>
+              {explain ? "Giấu nghĩa" : "Các số là gì?"}
+            </button>
+          </div>
+          {explain && (
+            <ol>
+              {CALL_KINDS.map((k) => (
+                <li key={k} data-on={plan.kind === k || undefined}>
+                  {CALL_LABEL[k]}
+                </li>
+              ))}
+            </ol>
+          )}
+          <p>Gọi xong tự đếm ngược</p>
+          <div className="row">
+            {[0, ...ANSWER_SECONDS].map((s) => (
+              <button
+                key={s}
+                type="button"
+                aria-pressed={plan.seconds === s}
+                onClick={() => n.setPlan({ seconds: s })}
+              >
+                {s ? secondsText(s) : "Không"}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+      {more === "history" && (
+        <div className="call-more">
+          {!calls.log && <p>{calls.error || "Đang tải…"}</p>}
+          {calls.log?.length === 0 && <p>Chưa gọi ai ở lớp này.</p>}
+          <ul>
+            {calls.log?.slice(0, 30).map((c, i, all) => (
+              <li key={c.id}>
+                {(i === 0 || dayOf(all[i - 1]!.at) !== dayOf(c.at)) && (
+                  <b>{dayOf(c.at) === today() ? "Hôm nay" : dayText(c.at)}</b>
+                )}
+                <span>
+                  {callTime.format(new Date(c.at))} · {c.who.map((w) => w.name).join(", ")}
+                </span>
+              </li>
+            ))}
+          </ul>
         </div>
       )}
       {(error || n.error) && <p className="text-red-300">{error || n.error}</p>}

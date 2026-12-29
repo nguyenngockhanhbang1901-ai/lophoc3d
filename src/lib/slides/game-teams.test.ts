@@ -271,11 +271,28 @@ describe("cả tổ cùng làm: the majority answers", () => {
     const p: Record<string, PlayerAccess> = {};
     for (const id of ids) p[id] = await x.join(id);
     await startRun(x.client, OWNER, x.run.id, T0);
-    const say = (id: string, step: number, answer: string, now: number) =>
-      answerGame(x.client, device, p[id]!, { runId: x.run.id, step, answer }, verify, now);
-    return { ...x, p, say };
+    /** the letters this member has to press for an answer given in the question's own order */
+    const own = async (id: string, answer: string, now: number) => {
+      const q = (await x.see(p[id]!, now)).question?.data;
+      if (q?.kind === "mcq") return "ABCD"[q.options.indexOf(word(answer))]!;
+      return q?.kind === "tf"
+        ? q.statements.map((s) => answer["abcd".indexOf(s)]).join("")
+        : answer;
+    };
+    const say = async (id: string, step: number, answer: string, now: number) =>
+      answerGame(
+        x.client,
+        device,
+        p[id]!,
+        { runId: x.run.id, step, answer: await own(id, answer, now) },
+        verify,
+        now,
+      );
+    return { ...x, p, say, own };
   };
   const Q0 = T0 + 3000;
+  /** choices are "1".."4": the words of a letter, the same on every phone */
+  const word = (letter: string) => String("ABCD".indexOf(letter) + 1);
 
   it("takes the most chosen, level: the quicker voters (as the teacher wrote it)", () => {
     const v = (answers: string, times: number[]) =>
@@ -292,17 +309,22 @@ describe("cả tổ cùng làm: the majority answers", () => {
   });
 
   it("waits for everyone, opens the next question for all at the same moment", async () => {
-    const { client, run, p, see, say } = await open();
+    const { client, run, p, see, say, own } = await open();
     expect((await see(p["a"]!, T0 + 1000)).question).toBeNull(); // opens for everybody at 3 s
     const views = await Promise.all(Object.values(p).map((x) => see(x, Q0)));
     expect(views.every((v) => v.question?.step === 0 && v.turn?.mine)).toBe(true);
     const l = letters(views[0]!.question!.data.stem);
+    const mineA = await own("a", l.right, Q0 + 1000);
     // all at the very same moment: nobody's answer is lost
     await Promise.all(
       ["a", "b", "c", "d"].map((id, i) => say(id, 0, i < 2 ? l.right : l.wrong, Q0 + 2000)),
     );
     const waiting = await see(p["a"]!, Q0 + 2500);
-    expect(waiting.turn?.vote).toMatchObject({ mine: l.right, done: 4, waiting: ["Bạn e"] });
+    expect(waiting.turn?.vote).toMatchObject({
+      mine: mineA,
+      done: 4,
+      waiting: ["Bạn e"],
+    });
     expect(waiting.turn?.mine).toBe(false);
     await expect(say("a", 0, l.wrong, Q0 + 2600)).rejects.toThrow("đợi các bạn");
     expect((await teacherRun(client, OWNER, run.id, Q0 + 2600)).players[0]!.vote).toEqual({
@@ -313,13 +335,10 @@ describe("cả tổ cùng làm: the majority answers", () => {
     const after = await see(p["b"]!, Q0 + 5500);
     expect(after.question).toBeNull();
     expect(after.turn?.vote?.last).toMatchObject({
-      answer: l.right,
+      text: word(l.right),
       ok: true,
       level: false,
-      counts: [
-        { answer: l.right, count: 3 },
-        { answer: l.wrong, count: 2 },
-      ],
+      counts: [{ count: 3 }, { count: 2 }],
     });
     expect((await see(p["b"]!, Q0 + 8000)).question?.step).toBe(1);
     const t = await teacherRun(client, OWNER, run.id, Q0 + 8000);
@@ -333,7 +352,7 @@ describe("cả tổ cùng làm: the majority answers", () => {
     const l = letters((await see(p["a"]!, Q0)).question!.data.stem);
     await say("a", 0, l.wrong, Q0 + 4000);
     const v = await see(p["b"]!, Q0 + 30_000);
-    expect(v.turn?.vote?.last).toMatchObject({ answer: l.wrong, ok: false });
+    expect(v.turn?.vote?.last).toMatchObject({ text: word(l.wrong), ok: false });
     const l1 = letters((await see(p["b"]!, Q0 + 33_000)).question!.data.stem);
     await say("b", 1, l1.right, Q0 + 34_000);
     await passTeamTurn(client, OWNER, run.id, 1, Q0 + 35_000);
