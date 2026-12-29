@@ -96,9 +96,13 @@ export function StudentGame({
   const read = useServerFn(readStudentGame);
   const [runId, setRunId] = useState<string | null>(null);
   const [player, setPlayer] = useState<PlayerAccess | null>(null);
+  /** just answered: the next look must show it */
+  const saved = useRef(false);
   const poll = usePolling(
     async () => {
-      const v = await read({ data: { access, player } });
+      const mine = saved.current;
+      saved.current = false;
+      const v = await read({ data: { access, player, ...(mine ? { saved: true } : {}) } });
       if (v.run && v.run.id !== runId) {
         setRunId(v.run.id);
         const p = savedPlayer(v.run.id);
@@ -106,7 +110,7 @@ export function StudentGame({
       }
       return v;
     },
-    2000,
+    2500,
     true,
     [access.code, access.number, access.key, player?.playerId],
   );
@@ -149,7 +153,11 @@ export function StudentGame({
           dropPlayer(view.run.id, access.code);
           setPlayer(null);
         }}
-        onChanged={poll.refresh}
+        onChanged={() => poll.refresh()}
+        onSent={() => {
+          saved.current = true;
+          poll.refresh();
+        }}
       />
     </section>
   );
@@ -163,6 +171,7 @@ function GameScreen({
   onJoined,
   onLeft,
   onChanged,
+  onSent,
 }: {
   view: ActiveView;
   slide: ReturnType<typeof allSlides>[number] | null;
@@ -172,6 +181,8 @@ function GameScreen({
   /** the wrong name was chosen */
   onLeft: () => void;
   onChanged: () => void;
+  /** an answer of this device was saved */
+  onSent: () => void;
 }) {
   const answer = useServerFn(answerStudentGame);
   const run = view.run;
@@ -355,7 +366,7 @@ function GameScreen({
             disabled={run.seconds !== null && left <= 0}
             send={async (a) => {
               await answer({ data: { access, player, runId: run.id, step, ...a } });
-              onChanged();
+              onSent();
             }}
           />
         )}

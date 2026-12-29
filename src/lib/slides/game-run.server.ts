@@ -48,6 +48,7 @@ import {
 import { advanceVote, openVotes, rank, wasLevel, type Vote, type VoteContext } from "./game-vote";
 import { normalizeShortInput } from "@/lib/exam/questions";
 import { shuffled } from "./names";
+import { forget, shared } from "./game-cache";
 import {
   afterAnswer,
   isOut,
@@ -60,14 +61,8 @@ import {
 } from "./game-styles";
 
 type Db = Pick<SupabaseClient, "from">;
-type RoomRow = {
-  id: string;
-  owner_id: string;
-  code: string;
-  closed: boolean;
-  lesson_key: string;
-  lesson_content: unknown;
-};
+type RoomLite = { id: string; owner_id: string; code: string; closed: boolean };
+type RoomRow = RoomLite & { lesson_key: string; lesson_content: unknown };
 export type RunRow = {
   id: string;
   classroom_id: string;
@@ -100,6 +95,24 @@ async function rowsOf(db: Db, runId: string): Promise<FullPlayer[]> {
     .order("created_at");
   return (data ?? []) as FullPlayer[];
 }
+/** One team's work and its members' devices: all that an answer needs. */
+async function teamRows(
+  db: Db,
+  runId: string,
+  team: Squad["teams"][number],
+): Promise<FullPlayer[]> {
+  const { data } = await db
+    .from("slide_game_players")
+    .select("*")
+    .eq("run_id", runId)
+    .in("player_key", [playerKeys.team(team.number), ...team.members.map((m) => memberKey(m.id))])
+    .order("created_at");
+  return (data ?? []) as FullPlayer[];
+}
+/** For polls: at most a second old, shared by the whole class. */
+const ROWS_MS = 1000;
+const recentRows = (db: Db, runId: string) =>
+  shared(db, `rows:${runId}`, ROWS_MS, () => rowsOf(db, runId));
 const joinedIn = (rows: readonly FullPlayer[]) =>
   new Set(rows.flatMap((r) => memberIdOf(r.player_key) ?? []));
 const nameIn = (squad: Squad) => (id: string) =>
@@ -192,12 +205,45 @@ export async function roomGames(db: Db, room: RoomRow): Promise<Record<string, S
   return out;
 }
 
+/** The lesson itself (with its pictures) is big and not needed to run a game. */
+async function ownedLite(db: Db, ownerId: string, roomId: string): Promise<RoomLite> {
+  const { data } = await db
+    .from("classrooms")
+    .select("id,owner_id,code,closed")
+    .eq("id", roomId)
+    .maybeSingle();
+  const room = data as RoomLite | null;
+  if (!room || room.owner_id !== ownerId) throw new Error("Không tìm thấy lớp học");
+  return room;
+}
 async function runOf(db: Db, ownerId: string, runId: string) {
   const { data } = await db.from("slide_game_runs").select("*").eq("id", runId).maybeSingle();
   const run = data as RunRow | null;
   if (!run) throw new Error("Không tìm thấy lượt bài tập");
-  const room = await ownedRoom(db, ownerId, run.classroom_id);
+  const room = await ownedLite(db, ownerId, run.classroom_id);
   return { run, room };
+}
+
+const RUN_LITE = "id,classroom_id,slide_id,visible,shown_at,started_at,answers_shown";
+/**
+ * A run with its questions kept in memory: they are fetched again only when the run was opened,
+ * shared out or handed out anew (every such change moves shown_at or started_at).
+ */
+async function withGameOf(db: Db, lite: Omit<RunRow, "game">): Promise<RunRow> {
+  const version = `game:${lite.id}:${lite.shown_at}:${lite.started_at}`;
+  const game = await shared(db, version, 3_600_000, async () => {
+    const { data } = await db
+      .from("slide_game_runs")
+      .select("game,shown_at,started_at")
+      .eq("id", lite.id)
+      .maybeSingle();
+    const got = data as Pick<RunRow, "game" | "shown_at" | "started_at"> | null;
+    // changed in between: the next poll asks again
+    if (!got || got.shown_at !== lite.shown_at || got.started_at !== lite.started_at)
+      throw new Error("Trò chơi vừa thay đổi, đang tải lại…");
+    return got.game;
+  });
+  return { ...lite, game };
 }
 
 /** Teacher reached a slide with an activity: the class now sees its cover. */
@@ -297,7 +343,11 @@ export async function saveSquad(db: Db, ownerId: string, runId: string, squad: S
   const { turns: _turns, vote: _vote, ...plain } = game;
   await db
     .from("slide_game_runs")
-    .update({ game: next ? { ...(run.game as object), squad: next } : plain })
+    // a new shown_at tells every device that the game is to be read again
+    .update({
+      game: next ? { ...(run.game as object), squad: next } : plain,
+      shown_at: new Date(Math.max(Date.now(), Date.parse(run.shown_at) + 1)).toISOString(),
+    })
     .eq("id", run.id);
 }
 
@@ -339,7 +389,7 @@ export async function passTeamTurn(
 
 /** Teacher left the activity slide: students go back to the lesson (clocks keep running). */
 export async function hideRuns(db: Db, ownerId: string, roomId: string) {
-  await ownedRoom(db, ownerId, roomId);
+  await ownedLite(db, ownerId, roomId);
   await db.from("slide_game_runs").update({ visible: false }).eq("classroom_id", roomId);
 }
 
@@ -575,10 +625,10 @@ type Verify = (
 async function studentRoom(db: Db, access: TeamAccess, verify: Verify) {
   const { data } = await db
     .from("classrooms")
-    .select("id,owner_id,code,closed,lesson_key,lesson_content")
+    .select("id,owner_id,code,closed")
     .eq("code", access.code.toUpperCase())
     .maybeSingle();
-  const room = data as RoomRow | null;
+  const room = data as RoomLite | null;
   if (!room) throw new Error("Mã lớp không đúng");
   const { data: t } = await db
     .from("classroom_teams")
@@ -590,6 +640,26 @@ async function studentRoom(db: Db, access: TeamAccess, verify: Verify) {
   if (!team || !(await verify(room, team, access.key)))
     throw new Error("Thông tin tham gia không hợp lệ");
   return room;
+}
+
+/** A device let in a moment ago is not checked again on every poll; "Kết thúc" shows within this. */
+const recentRoom = (db: Db, access: TeamAccess, verify: Verify) =>
+  shared(db, `room:${access.code}:${access.number}:${access.key}`, 6000, () =>
+    studentRoom(db, access, verify),
+  );
+async function recentRun(db: Db, roomId: string): Promise<RunRow | null> {
+  const lite = await shared(db, `run:${roomId}`, 1000, async () => {
+    const { data } = await db
+      .from("slide_game_runs")
+      .select(RUN_LITE)
+      .eq("classroom_id", roomId)
+      .eq("visible", true)
+      .order("shown_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    return data as Omit<RunRow, "game"> | null;
+  });
+  return lite && withGameOf(db, lite);
 }
 
 async function visibleRun(db: Db, roomId: string): Promise<RunRow | null> {
@@ -769,9 +839,11 @@ export async function studentGame(
   player: PlayerAccess | null,
   verify: Verify,
   now = Date.now(),
+  /** a poll: what the class just asked is shared (game-cache.ts); "saved": this device just answered */
+  poll: boolean | "saved" = false,
 ): Promise<StudentGameView> {
-  const room = await studentRoom(db, access, verify);
-  const run = room.closed ? null : await visibleRun(db, room.id);
+  const room = await (poll ? recentRoom : studentRoom)(db, access, verify);
+  const run = room.closed ? null : await (poll ? recentRun : visibleRun)(db, room.id);
   if (!run) return { run: null, serverNow: now };
   const game = gameOf(run);
   const config = gameStepConfig(game);
@@ -782,8 +854,23 @@ export async function studentGame(
   let turn: MyTurn | null = null;
   let pick: SquadPick | null = null;
   if (squad) {
-    const rows = await rowsOf(db, run.id);
-    const me = await memberOf(run, squad, rows, player);
+    let rows = await (poll ? recentRows : rowsOf)(db, run.id);
+    let me = await memberOf(run, squad, rows, player);
+    const moves = () => {
+      const team = me && rows.find((r) => r.player_key === playerKeys.team(me!.team.number));
+      if (!me || !team || !run.started_at || run.answers_shown) return false;
+      const s = readTeam(team, config.count);
+      const next =
+        squad.play === "vote"
+          ? advanceVote(voteContext(run, game, squad, me.team.number, rows), s, now)
+          : advance(turnContext(run, game, squad, me.team.number, rows), s, now);
+      return JSON.stringify(next) !== JSON.stringify(s);
+    };
+    // just joined, or a question about to close: decided on what is stored now, not a second ago
+    if (poll && (poll === "saved" || (player && !me) || moves())) {
+      rows = await shared(db, `now:${run.id}`, 150, () => rowsOf(db, run.id));
+      me = await memberOf(run, squad, rows, player);
+    }
     row = me ? (rows.find((r) => r.player_key === playerKeys.team(me.team.number)) ?? null) : null;
     const joined = joinedIn(rows);
     if (!me)
@@ -1140,7 +1227,11 @@ async function castVote(
   if (error) throw new Error("Không lưu được câu trả lời");
   // the same member's second press: the first one is kept
   if (!data) throw new Error("Em đã trả lời câu này, đợi các bạn trong tổ");
-  const fresh = await rowsOf(db, run.id);
+  const fresh = await teamRows(
+    db,
+    run.id,
+    squad.teams.find((t) => t.number === team)!,
+  );
   const v = voteContext(run, game, squad, team, fresh);
   return persistTeam(db, count, fresh.find((r) => r.id === teamRow.id) ?? teamRow, (s) =>
     advanceVote(v, s, now),
@@ -1161,22 +1252,30 @@ export async function answerGame(
   },
   verify: Verify,
   now = Date.now(),
+  /** the room and the questions may be the ones already in memory; the work is always read fresh */
+  poll = false,
 ): Promise<StepProgress> {
-  const room = await studentRoom(db, access, verify);
+  const room = await (poll ? recentRoom : studentRoom)(db, access, verify);
   if (room.closed) throw new Error("Lớp học đã đóng");
   const { data } = await db
     .from("slide_game_runs")
-    .select("*")
+    .select(poll ? RUN_LITE : "*")
     .eq("id", submission.runId)
     .eq("classroom_id", room.id)
     .maybeSingle();
-  const run = data as RunRow | null;
+  const lite = data as RunRow | null;
+  const run = lite && poll ? await withGameOf(db, lite) : lite;
   if (!run || !run.started_at) throw new Error("Chờ giáo viên giao bài");
   if (run.answers_shown) throw new Error("Giáo viên đã hiện đáp án · Không thể gửi thêm");
   const game = gameOf(run);
   const squad = game.grouping === "team" ? squadOf(run.game) : null;
-  const rows = squad ? await rowsOf(db, run.id) : [];
-  const me = squad ? await memberOf(run, squad, rows, player) : null;
+  let rows = squad ? await (poll ? recentRows : rowsOf)(db, run.id) : [];
+  let me = squad ? await memberOf(run, squad, rows, player) : null;
+  if (squad && poll) {
+    // who this is may come from memory; the team's work never does
+    if (!me) me = await memberOf(run, squad, await rowsOf(db, run.id), player);
+    if (me) rows = await teamRows(db, run.id, me.team);
+  }
   if (squad && !me) throw new Error("Hãy chọn tên của em để vào tổ");
   const row = me
     ? (rows.find((r) => r.player_key === playerKeys.team(me.team.number)) ?? null)
@@ -1224,6 +1323,7 @@ export async function answerGame(
       step: submission.step,
       answer,
     });
+  forget(db, `rows:${run.id}`);
   if (photoId) {
     const { error } = await db.from("slide_game_photos").insert({
       id: photoId,

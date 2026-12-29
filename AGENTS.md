@@ -231,3 +231,8 @@ use the editor.
 ## Cách chơi trò chơi (29/12/2026)
 
 - Three ways, picked on /choi before the class and in GameDialog: Cá nhân, Theo tổ: từng em một, Đồng đội cùng làm (`PLAY_WAY_TEXT`, `withPlayWay` in game.ts). Stored in the game as `grouping` + `play`; SquadDialog starts from it.
+
+## Trò chơi cả lớp cùng chơi (29/12/2026)
+
+- 41 phones once fetched the whole game, the lesson and everybody's rows every 2 s and the database stood still. Polls now go through src/lib/slides/game-cache.ts (values kept about 1 s per server instance, never promises: Cloudflare forbids waiting on another request's fetch); questions are read again only when `shown_at`/`started_at` changes, so whatever changes `slide_game_runs.game` must move one of them. Answers always read the team's rows fresh.
+- `usePolling` asks again only after the last answer, with jitter and backoff, and not from a hidden screen. game-load.test.ts plays a class of 41 and fails when a poll gets expensive again.

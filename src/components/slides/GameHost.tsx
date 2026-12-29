@@ -109,7 +109,7 @@ export function GameHost({
     };
   }, [roomId, slide.id, open, hide]);
 
-  const poll = usePolling(() => read({ data: { runId: runId as string } }), 2000, Boolean(runId), [
+  const poll = usePolling(() => read({ data: { runId: runId as string } }), 2500, Boolean(runId), [
     runId,
   ]);
   const view = poll.value?.run.id === runId ? poll.value : null;

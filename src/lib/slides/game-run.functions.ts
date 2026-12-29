@@ -167,10 +167,19 @@ export const readGamePhoto = createServerFn({ method: "POST" })
   });
 
 export const readStudentGame = createServerFn({ method: "POST" })
-  .inputValidator(z.object({ access: teamAccess, player: playerAccess }))
+  .inputValidator(
+    z.object({ access: teamAccess, player: playerAccess, saved: z.boolean().optional() }),
+  )
   .handler(async ({ data }) => {
     const s = await import("./game-run.server");
-    return s.studentGame(await admin(), data.access, data.player, verifyTeam);
+    return s.studentGame(
+      await admin(),
+      data.access,
+      data.player,
+      verifyTeam,
+      Date.now(),
+      data.saved ? "saved" : true,
+    );
   });
 
 export const joinStudentGame = createServerFn({ method: "POST" })
@@ -215,5 +224,7 @@ export const answerStudentGame = createServerFn({ method: "POST" })
       data.player,
       { runId: data.runId, step: data.step, answer: data.answer, photo: data.photo },
       verifyTeam,
+      Date.now(),
+      true,
     );
   });

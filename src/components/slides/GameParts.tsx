@@ -139,23 +139,51 @@ export function usePolling<T>(
   useEffect(() => {
     if (!active) return;
     let alive = true;
-    const run = () =>
-      load().then(
-        (v) => {
-          if (alive) {
-            setValue(v);
-            setError("");
-          }
-        },
-        (e: unknown) => {
-          if (alive) setError(e instanceof Error ? e.message : "Mất kết nối, đang thử lại…");
-        },
-      );
-    void run();
-    const t = setInterval(run, ms);
+    let t = 0;
+    let misses = 0;
+    // The next ask starts after this one is answered: a slow server gets fewer asks, not a pile of
+    // them. Not all phones in the same instant, and none from a screen nobody looks at.
+    const later = () => {
+      if (!alive) return;
+      const wait = Math.min(20_000, ms * 2 ** Math.min(misses, 4));
+      t = window.setTimeout(run, wait * (0.9 + Math.random() * 0.3));
+    };
+    const run = (): void => {
+      if (document.visibilityState === "hidden") return later();
+      void ask().then(later);
+    };
+    let asking = false;
+    const ask = () => {
+      asking = true;
+      return load()
+        .then(
+          (v) => {
+            misses = 0;
+            if (alive) {
+              setValue(v);
+              setError("");
+            }
+          },
+          (e: unknown) => {
+            misses++;
+            if (alive) setError(e instanceof Error ? e.message : "Mất kết nối, đang thử lại…");
+          },
+        )
+        .finally(() => {
+          asking = false;
+        });
+    };
+    void ask().then(later);
+    const back = () => {
+      if (document.visibilityState !== "visible" || asking) return;
+      window.clearTimeout(t);
+      void ask().then(later);
+    };
+    document.addEventListener("visibilitychange", back);
     return () => {
       alive = false;
-      clearInterval(t);
+      window.clearTimeout(t);
+      document.removeEventListener("visibilitychange", back);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active, ms, tick, ...deps]);

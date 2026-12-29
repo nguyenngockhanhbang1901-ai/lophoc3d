@@ -4,20 +4,15 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireOwner } from "@/lib/owner-middleware";
+import { shared } from "./game-cache";
 import { stillPlaying, gameRoomsSchema, type GameRoom } from "./game-rooms";
 
 const file = (owner: string) => `${owner}/game-rooms.json`;
 
+const memory = {};
 /** Asked by every phone of a class: one reading serves them all for some seconds. */
-const recent = new Map<string, { until: number; list: Promise<GameRoom[]> }>();
-function openSoon(owner: string): Promise<GameRoom[]> {
-  const known = recent.get(owner);
-  if (known && known.until > Date.now()) return known.list;
-  const list = kept(owner).then((l) => open(owner, l));
-  recent.set(owner, { until: Date.now() + 8_000, list });
-  list.catch(() => recent.delete(owner));
-  return list;
-}
+const openSoon = (owner: string): Promise<GameRoom[]> =>
+  shared(memory, owner, 8_000, async () => open(owner, await kept(owner)));
 
 async function kept(owner: string): Promise<GameRoom[]> {
   const { readKept } = await import("@/lib/kept/kept.server");
