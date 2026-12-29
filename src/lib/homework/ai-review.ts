@@ -29,6 +29,8 @@ export const MODE_LABEL: Record<Mode, string> = {
 
 export const saySchema = z.object({
   mode: z.enum(MODES),
+  /** "Sửa bài": the right answers (not the worked solutions) are shown while it is being done */
+  keyNow: z.boolean().optional(),
   answers: recordSchema.shape.answers,
   judged: recordSchema.shape.judged,
   /** by pair of photos; "ask" = not decided after all */
@@ -43,6 +45,7 @@ export function applySay(s: Say, p: SayPatch): Say {
   for (const [k, list] of Object.entries(p.judged ?? {})) judged[k] = { ...judged[k], ...list };
   return {
     mode: p.mode ?? s.mode,
+    ...((p.keyNow ?? s.keyNow) === undefined ? {} : { keyNow: p.keyNow ?? s.keyNow }),
     answers: { ...s.answers, ...p.answers },
     judged,
     twins: { ...s.twins, ...p.twins },

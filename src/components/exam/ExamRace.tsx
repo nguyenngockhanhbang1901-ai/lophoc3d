@@ -57,8 +57,12 @@ export function ExamRace({ assignmentId, title }: { assignmentId: string; title:
 
   useEffect(() => {
     let stop = false;
-    const tick = () =>
-      load({ data: { assignmentId } })
+    // a slow answer is waited for: questions piling up only make a busy server slower
+    let busy = false;
+    const tick = () => {
+      if (busy) return;
+      busy = true;
+      void load({ data: { assignmentId } })
         .then((b) => {
           if (stop) return;
           setOffset(new Date(b.serverNow).getTime() - Date.now());
@@ -76,8 +80,12 @@ export function ExamRace({ assignmentId, title }: { assignmentId: string; title:
           setBoard(b);
           setError("");
         })
-        .catch((e) => !stop && setError(message(e)));
-    void tick();
+        .catch((e) => !stop && setError(message(e)))
+        .finally(() => {
+          busy = false;
+        });
+    };
+    tick();
     const t = window.setInterval(tick, POLL_MS);
     const c = window.setInterval(() => setNow(Date.now()), 500);
     return () => {

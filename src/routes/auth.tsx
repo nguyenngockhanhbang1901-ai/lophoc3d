@@ -4,7 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
 import { studentLogin } from "@/lib/exam/student.functions";
 import { writeStudentToken } from "@/lib/exam/student-token";
-import { getDeviceId } from "@/lib/exam/device-id";
+import { signInPatiently } from "@/lib/exam/sign-in";
 import { LoginScreen, type LoginRole } from "@/components/site/LoginScreen";
 import "@lovable.dev/cloud-auth-js/styles.css";
 
@@ -43,7 +43,7 @@ function Auth() {
     <LoginScreen
       initialRole={role}
       onStudentLogin={async (username, password) => {
-        const r = await login({ data: { username, password, deviceId: await getDeviceId() } });
+        const r = await signInPatiently(login, username, password);
         writeStudentToken(r.token);
         await navigate({ to: "/hoc-sinh" });
       }}

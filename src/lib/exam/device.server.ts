@@ -1,7 +1,7 @@
 // Server side of device login control. The binding rules themselves run inside the
 // exam_device_login database function (one transaction, advisory locks), so two sign-ins
 // at the same moment can never both pass; this module only prepares its arguments.
-import { examDb, passwordKey } from "./db.server";
+import { SERVER_BUSY, examDb, passwordKey } from "./db.server";
 import {
   type DeviceRefusal,
   type DeviceSettings,
@@ -79,7 +79,7 @@ export async function deviceLogin(args: {
     p_lock_hours: args.settings.lockHours,
     p_require_approval: args.settings.requireApproval,
   });
-  if (error || !data) throw new Error("Không kiểm tra được thiết bị, hãy thử lại");
+  if (error || !data) throw new Error(SERVER_BUSY);
   const r = data as { ok: boolean; reason?: DeviceRefusal; locked_until?: string | null };
   if (r.ok) return { ok: true, lockedUntil: r.locked_until ?? null };
   return {

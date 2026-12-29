@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import type { AssignmentSummary } from "@/lib/exam/assignments.functions";
-import { SHOW_KEY, SHOW_KEY_LABEL, type ShowKey } from "@/lib/homework/homework";
+import type { ShowKey } from "@/lib/homework/homework";
 import { MODE_LABEL, MODES, type Mode } from "@/lib/homework/ai-review";
 import { fromLocalInput, toLocalInput } from "./local-time";
 
@@ -30,6 +30,8 @@ export function CorrectionDialog({
     closesAt: string;
     note: string;
     showKey: ShowKey;
+    /** the right answers already while correcting */
+    keyNow: boolean;
     mode: Mode;
     /** "Tự trừ điểm không làm bài" when turning it on */
     penalty: boolean;
@@ -37,7 +39,14 @@ export function CorrectionDialog({
 }) {
   const [closesAt, setClosesAt] = useState(a.correction?.closesAt ?? defaultDeadline(a.closesAt));
   const [note, setNote] = useState(a.correction?.note ?? "");
-  const [showKey, setShowKey] = useState<ShowKey>(a.correction?.showKey ?? "after_close");
+  // new ones show the right answers at once: the teacher may choose otherwise
+  const [show, setShow] = useState<ShowKey | "now" | "only">(() => {
+    const c = a.correction;
+    if (!c) return "now";
+    return c.keyNow ? (c.showKey === "never" ? "only" : "now") : c.showKey;
+  });
+  const keyNow = show === "now" || show === "only";
+  const showKey: ShowKey = show === "never" || show === "only" ? "never" : "after_close";
   const [mode, setMode] = useState<Mode>(a.correction?.mode ?? "tell");
   const [penalty, setPenalty] = useState(true);
   return (
@@ -80,15 +89,20 @@ export function CorrectionDialog({
             Đáp án, lời giải ở phần sửa bài
             <select
               className="entry-select"
-              value={showKey}
-              onChange={(e) => setShowKey(e.target.value as ShowKey)}
+              value={show}
+              onChange={(e) => setShow(e.target.value as typeof show)}
             >
-              {SHOW_KEY.map((k) => (
-                <option key={k} value={k}>
-                  {k === "after_close" ? "Cho xem sau hạn nộp" : SHOW_KEY_LABEL[k]}
-                </option>
-              ))}
+              <option value="now">Hiện đáp án đúng ngay, lời giải sau hạn nộp</option>
+              <option value="only">Chỉ hiện đáp án đúng, không hiện lời giải</option>
+              <option value="after_close">Không hiện khi đang sửa, cho xem sau hạn nộp</option>
+              <option value="never">Không cho xem</option>
             </select>
+            {keyNow ? (
+              <span className="text-xs text-muted-foreground">
+                Ở câu làm sai, em thấy đáp án đúng để dò lại (câu đúng/sai: từng ý đúng hay sai),
+                rồi tự viết lời giải và chụp gửi.
+              </span>
+            ) : null}
           </label>
           <label className="grid gap-1 text-sm">
             Lời nhắn cho học sinh (không bắt buộc)
@@ -118,7 +132,7 @@ export function CorrectionDialog({
             </Button>
             <Button
               disabled={busy}
-              onClick={() => onSave({ closesAt, note, showKey, mode, penalty })}
+              onClick={() => onSave({ closesAt, note, showKey, keyNow, mode, penalty })}
             >
               {busy ? "Đang lưu…" : a.correction ? "Lưu" : "Bật sửa bài tập"}
             </Button>

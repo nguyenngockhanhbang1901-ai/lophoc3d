@@ -69,6 +69,9 @@ export async function studentsInClass(classId: string, ids: string[]): Promise<s
   return (data ?? []).map((r: { id: string }) => r.id);
 }
 
+/** The server could not look; worded so that the screens ask again by themselves (request.ts). */
+export const SERVER_BUSY = "Không tải được dữ liệu, máy chủ đang bận. Web sẽ tự thử lại.";
+
 export interface StudentSession {
   tokenHash: string;
   student: ExamStudentRow;
@@ -78,34 +81,25 @@ export interface StudentSession {
 export async function sessionStudent(token: string): Promise<StudentSession> {
   const tokenHash = await hashToken(token);
   const db = examDb();
-  // one round trip: the session together with its student (falls back to two if the join is refused)
-  const joined = await db
-    .from("exam_student_sessions")
-    .select("student_id,expires_at,last_seen_at,student:exam_students(*)")
-    .eq("token_hash", tokenHash)
-    .maybeSingle();
-  let session = joined.data as {
+  type Row = {
     student_id: string;
     expires_at: string;
     last_seen_at: string;
     student?: ExamStudentRow | ExamStudentRow[] | null;
-  } | null;
-  if (joined.error) {
-    const plain = await db
+  };
+  // one round trip: the session together with its student
+  const read = () =>
+    db
       .from("exam_student_sessions")
-      .select("student_id,expires_at,last_seen_at")
+      .select("student_id,expires_at,last_seen_at,student:exam_students(*)")
       .eq("token_hash", tokenHash)
       .maybeSingle();
-    session = plain.data as typeof session;
-    if (session) {
-      const { data: s } = await db
-        .from("exam_students")
-        .select("*")
-        .eq("id", session.student_id)
-        .maybeSingle();
-      session.student = (s as ExamStudentRow | null) ?? null;
-    }
-  }
+  let got = await read();
+  if (got.error) got = await read();
+  // A database that did not answer says nothing about the session: calling it over would sign a
+  // whole class out at the very moment the server is busiest.
+  if (got.error) throw new Error(SERVER_BUSY);
+  const session = got.data as Row | null;
   if (!session || new Date(session.expires_at).getTime() < Date.now())
     throw new Error("SESSION_EXPIRED");
   const student = session.student;

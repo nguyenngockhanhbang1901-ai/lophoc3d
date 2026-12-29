@@ -1019,9 +1019,16 @@ export async function openMyHomework(student: StudentLike, id: string): Promise<
   const reveal = state === "closed" && hw.show_key === "after_close";
   const exam = hw.correction ? (await correctionExams([id], student.id)).get(id) : undefined;
   const wrong = exam?.students.get(student.id);
-  const [full, back] = await Promise.all([
+  const [full, back, keyNow] = await Promise.all([
     exam && wrong ? wrongInFull(exam, wrong) : null,
     myBacks([hw], student.id).then((m) => m.get(id)),
+    // the teacher lets the right answers be seen while correcting (never the worked solutions)
+    exam
+      ? readSay(hw.owner_id, id, "tell").then(
+          (s) => !!s.keyNow,
+          () => false,
+        )
+      : false,
   ]);
   // what is being done again is not told yet
   const mayRead = (questionId: string) => reveal && !canRedo(back, questionId);
@@ -1062,7 +1069,7 @@ export async function openMyHomework(student: StudentLike, id: string): Promise<
           answer: null,
           photos: minePhotos(q.id),
           back: mineBack(q.id, true),
-          key: mayRead(q.id) ? correctText(r.correct) || null : null,
+          key: mayRead(q.id) || keyNow ? correctText(r.correct) || null : null,
           explanation: mayRead(q.id) ? r.explanation || null : null,
           share: null,
           fix: {

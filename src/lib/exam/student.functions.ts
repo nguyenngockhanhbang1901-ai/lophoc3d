@@ -22,23 +22,34 @@ export interface StudentProfile {
   teacherName: string;
 }
 
-async function profileOf(student: import("./db.server").ExamStudentRow): Promise<StudentProfile> {
-  const { examDb } = await import("./db.server");
-  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const { data: cls } = await examDb()
-    .from("exam_classes")
-    .select("name,school_year,subject")
-    .eq("id", student.class_id)
-    .maybeSingle();
-  let teacherName = "";
+/** Names of teachers change rarely; asking the sign-in service for every student is slow. */
+const teachers = new Map<string, { name: string; until: number }>();
+async function teacherNameOf(ownerId: string): Promise<string> {
+  const known = teachers.get(ownerId);
+  if (known && known.until > Date.now()) return known.name;
   try {
-    const { data } = await supabaseAdmin.auth.admin.getUserById(student.owner_id);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data } = await supabaseAdmin.auth.admin.getUserById(ownerId);
     const meta = (data.user?.user_metadata ?? {}) as Record<string, unknown>;
     const { DISPLAY_NAME_KEY, providerName } = await import("@/lib/teacher-profile");
-    teacherName = String(meta[DISPLAY_NAME_KEY] ?? "").trim() || providerName(meta, null);
+    const name = String(meta[DISPLAY_NAME_KEY] ?? "").trim() || providerName(meta, null);
+    if (data.user) teachers.set(ownerId, { name, until: Date.now() + 600_000 });
+    return name;
   } catch {
-    teacherName = "";
+    return known?.name ?? "";
   }
+}
+
+async function profileOf(student: import("./db.server").ExamStudentRow): Promise<StudentProfile> {
+  const { examDb } = await import("./db.server");
+  const [{ data: cls }, teacherName] = await Promise.all([
+    examDb()
+      .from("exam_classes")
+      .select("name,school_year,subject")
+      .eq("id", student.class_id)
+      .maybeSingle(),
+    teacherNameOf(student.owner_id),
+  ]);
   const c = (cls ?? { name: "", school_year: "", subject: "" }) as {
     name: string;
     school_year: string;
@@ -66,48 +77,60 @@ export const studentLogin = createServerFn({ method: "POST" })
     }),
   )
   .handler(async ({ data }): Promise<{ token: string; profile: StudentProfile }> => {
-    const { examDb, requestUserAgent } = await import("./db.server");
+    const { examDb, requestUserAgent, SERVER_BUSY } = await import("./db.server");
     const { verifyPassword, newSessionToken, hashToken, SESSION_DAYS } = await import("./secrets");
     const db = examDb();
     const username = normalizeLoginName(data.username).slice(0, 64);
     const userAgent = requestUserAgent();
     if (inAppBrowser(userAgent)) throw new Error(IN_APP_MESSAGE);
     const since = new Date(Date.now() - FAILED_WINDOW_MS).toISOString();
-    const { count } = await db
-      .from("exam_login_logs")
-      .select("id", { count: "exact", head: true })
-      .eq("username", username)
-      .eq("success", false)
-      .gte("at", since);
-    if ((count ?? 0) >= FAILED_LIMIT)
+    // Everything that can be asked together is: right after an exam a whole class signs in at once.
+    // A question the database did not answer is "busy" (the page asks again), never "wrong".
+    const [failed, found] = await Promise.all([
+      db
+        .from("exam_login_logs")
+        .select("id", { count: "exact", head: true })
+        .eq("username", username)
+        .eq("success", false)
+        .gte("at", since),
+      db.from("exam_students").select("*").eq("username", username).maybeSingle(),
+    ]);
+    if ((failed.count ?? 0) >= FAILED_LIMIT)
       throw new Error(
         "Đăng nhập sai quá nhiều lần. Hãy thử lại sau 10 phút hoặc hỏi giáo viên mật khẩu.",
       );
-
-    const { data: row } = await db
-      .from("exam_students")
-      .select("*")
-      .eq("username", username)
-      .maybeSingle();
-    const student = row as import("./db.server").ExamStudentRow | null;
+    if (found.error) throw new Error(SERVER_BUSY);
+    const student = found.data as import("./db.server").ExamStudentRow | null;
     const ok = student ? await verifyPassword(data.password, student.password_hash) : false;
-    await db.from("exam_login_logs").insert({
-      student_id: student?.id ?? null,
-      username,
-      success: ok && !student?.locked,
-      user_agent: userAgent,
-    });
+    const noted = db
+      .from("exam_login_logs")
+      .insert({
+        student_id: student?.id ?? null,
+        username,
+        success: ok && !student?.locked,
+        user_agent: userAgent,
+      })
+      .then(
+        () => undefined,
+        () => undefined,
+      );
+    if (!student || !ok || student.locked) await noted;
     if (!student || !ok) throw new Error("Tên đăng nhập hoặc mật khẩu không đúng");
     if (student.locked) throw new Error("Tài khoản đang bị khóa. Hãy liên hệ giáo viên.");
     // a paper being taken right now stays on its device: no second login meanwhile
     const { DEVICE_TAKEOVER_MS } = await import("./anticheat");
-    const { data: busy } = await db
-      .from("exam_attempts")
-      .select("id")
-      .eq("student_id", student.id)
-      .eq("status", "in_progress")
-      .gte("last_heartbeat_at", new Date(Date.now() - DEVICE_TAKEOVER_MS).toISOString())
-      .limit(1);
+    const { classDeviceSettings, deviceLogin } = await import("./device.server");
+    const [{ data: busy }, settings] = await Promise.all([
+      db
+        .from("exam_attempts")
+        .select("id")
+        .eq("student_id", student.id)
+        .eq("status", "in_progress")
+        .gte("last_heartbeat_at", new Date(Date.now() - DEVICE_TAKEOVER_MS).toISOString())
+        .limit(1),
+      classDeviceSettings(student.owner_id, student.class_id),
+      noted,
+    ]);
     if (busy?.length)
       throw new Error(
         "Tài khoản đang làm bài trên một thiết bị khác. Nếu đó là máy của em vừa bị tắt, hãy chờ 30 giây rồi đăng nhập lại.",
@@ -116,8 +139,6 @@ export const studentLogin = createServerFn({ method: "POST" })
     const sessionToken = newSessionToken();
     const tokenHash = await hashToken(sessionToken);
     const expiresAt = new Date(Date.now() + SESSION_DAYS * 86400_000).toISOString();
-    const { classDeviceSettings, deviceLogin } = await import("./device.server");
-    const settings = await classDeviceSettings(student.owner_id, student.class_id);
     if (settings.enabled) {
       // binding check and session creation happen in one locked database transaction
       if (!data.deviceId) throw new Error(refusalMessage("no_device"));
@@ -138,15 +159,18 @@ export const studentLogin = createServerFn({ method: "POST" })
         user_agent: userAgent,
         expires_at: expiresAt,
       });
-      if (error) throw new Error("Không đăng nhập được, hãy thử lại");
+      if (error) throw new Error(SERVER_BUSY);
     }
     // Drop expired sessions of this student while we are here.
-    await db
-      .from("exam_student_sessions")
-      .delete()
-      .eq("student_id", student.id)
-      .lt("expires_at", new Date().toISOString());
-    return { token: sessionToken, profile: await profileOf(student) };
+    const [profile] = await Promise.all([
+      profileOf(student),
+      db
+        .from("exam_student_sessions")
+        .delete()
+        .eq("student_id", student.id)
+        .lt("expires_at", new Date().toISOString()),
+    ]);
+    return { token: sessionToken, profile };
   });
 
 export const studentLogout = createServerFn({ method: "POST" })

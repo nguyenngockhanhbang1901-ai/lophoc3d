@@ -30,7 +30,17 @@ interface Row {
   completed_all_at: string | null;
   finished_at: string | null;
   correct_count: number | null;
-  items: unknown[];
+}
+
+/** How many questions a paper has: read once, not with every look (a paper is a large document). */
+const lengths = new Map<string, number>();
+async function lengthsOf(ids: string[]): Promise<void> {
+  const unknown = ids.filter((id) => !lengths.has(id));
+  if (!unknown.length) return;
+  if (lengths.size > 5000) lengths.clear();
+  const { data } = await examDb().from("exam_attempts").select("id,items").in("id", unknown);
+  for (const r of (data ?? []) as { id: string; items: unknown[] }[])
+    lengths.set(r.id, r.items.length);
 }
 
 const CANCELLED: AttemptStatus[] = ["cancelled_network", "cancelled_edit"];
@@ -60,7 +70,7 @@ export async function teacherRace(
     db
       .from("exam_attempts")
       .select(
-        "id,student_id,attempt_no,status,started_at,deadline_at,reached_index,reached_at,completed_all_at,finished_at,correct_count,items",
+        "id,student_id,attempt_no,status,started_at,deadline_at,reached_index,reached_at,completed_all_at,finished_at,correct_count",
       )
       .eq("assignment_id", assignment.id),
   ]);
@@ -80,6 +90,7 @@ export async function teacherRace(
     const byId = new Map(done.filter(Boolean).map((r) => [r!.id, r as unknown as Row]));
     attempts = attempts.map((r) => byId.get(r.id) ?? r);
   }
+  await lengthsOf(attempts.map((r) => r.id));
   // one lane per student: the paper being taken, else the latest one handed in
   const current = new Map<string, Row>();
   for (const r of attempts) {
@@ -102,7 +113,7 @@ export async function teacherRace(
       reachedAt: r.reached_at ?? null,
       completedAllAt: r.completed_all_at,
       finishedAt: r.finished_at,
-      total: r.items.length,
+      total: lengths.get(r.id) ?? 0,
       correct: r.correct_count,
     }),
   );

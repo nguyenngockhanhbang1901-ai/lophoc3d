@@ -44,7 +44,7 @@ import { myInfo } from "@/lib/homeroom/care.functions";
 import type { MyInfoData } from "@/components/homeroom/MyInfo";
 import { myGameRooms } from "@/lib/slides/game-rooms.functions";
 import { readStudentToken, writeStudentToken } from "@/lib/exam/student-token";
-import { getDeviceId } from "@/lib/exam/device-id";
+import { signInPatiently } from "@/lib/exam/sign-in";
 import { LoginScreen } from "@/components/site/LoginScreen";
 import { AuthorCredit, SiteLogo } from "@/components/site/brand";
 import { LessonList } from "./StudentLessons";
@@ -161,6 +161,7 @@ function Portal() {
   const loadProfile = useServerFn(studentProfile);
   const [token, setToken] = useState<string | null>(null);
   const [profile, setProfile] = useState<StudentProfile | null>(null);
+  const [slow, setSlow] = useState(false);
   const [openAssignment, setOpenAssignment] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
   const [info, setInfo] = useState<MyInfoData | null | undefined>(undefined);
@@ -193,7 +194,10 @@ function Portal() {
         .then((p) => !stop && setProfile(p))
         .catch(async (e) => {
           if (stop) return;
-          if (!isNetworkError(e)) return signOut(message(e));
+          // only these two mean "sign in again"; a busy server must not empty a whole class
+          const text = e instanceof Error ? e.message : "";
+          if (text === "SESSION_EXPIRED" || text === "ACCOUNT_LOCKED") return signOut(message(e));
+          setSlow(true);
           // no network: a paper being taken on this device goes on; otherwise keep trying
           const here = await unfinishedHere().catch(() => null);
           if (stop) return;
@@ -203,7 +207,7 @@ function Portal() {
             );
             setOpenAssignment((x) => x ?? here.assignmentId);
           }
-          window.setTimeout(() => !stop && void load(), 4_000);
+          window.setTimeout(() => !stop && void load(), 4_000 + Math.random() * 4_000);
         });
     void load();
     return () => {
@@ -280,7 +284,13 @@ function Portal() {
   const unread = (notices ?? []).filter((n) => !n.read).length;
 
   if (token === null || (token && !profile))
-    return <p className="p-6 text-muted-foreground">Đang tải…</p>;
+    return (
+      <p className="p-6 text-muted-foreground" role="status">
+        {slow
+          ? "Máy chủ đang bận hoặc mạng yếu, web đang tự thử lại. Em chờ một chút, không cần đăng nhập lại."
+          : "Đang tải…"}
+      </p>
+    );
 
   if (!token || !profile) {
     return (
@@ -288,7 +298,7 @@ function Portal() {
         initialRole="student"
         notice={notice}
         onStudentLogin={async (username, password) => {
-          const r = await login({ data: { username, password, deviceId: await getDeviceId() } });
+          const r = await signInPatiently(login, username, password);
           writeToken(r.token);
           setToken(r.token);
           setProfile(r.profile);
@@ -619,7 +629,7 @@ function Overview({
       );
     };
     look();
-    const t = window.setInterval(look, 15_000);
+    const t = window.setInterval(look, 25_000 + Math.random() * 10_000);
     document.addEventListener("visibilitychange", look);
     return () => {
       stop = true;
@@ -638,7 +648,7 @@ function Overview({
             for (const a of r.assignments) if (!stop) await mixAhead(token, profile.username, a);
           })();
         })
-        .catch(() => !stop && setRows([]));
+        .catch(() => !stop && setRows((x) => x ?? []));
     void load();
     void loadHomework({ data: { token } })
       .then((r) => !stop && setHomework(r))
@@ -646,7 +656,11 @@ function Overview({
     void loadHistory({ data: { token } })
       .then((r) => !stop && setHistory(r.history))
       .catch(() => !stop && setHistory([]));
-    const t = window.setInterval(load, 30_000);
+    // not all phones of a class at the same second
+    const t = window.setInterval(
+      () => document.visibilityState !== "hidden" && void load(),
+      40_000 + Math.random() * 20_000,
+    );
     return () => {
       stop = true;
       window.clearInterval(t);

@@ -256,6 +256,7 @@ export const saveCorrection = createServerFn({ method: "POST" })
       closesAt: iso,
       note: z.string().max(2000),
       showKey: z.enum(SHOW_KEY),
+      keyNow: z.boolean().default(false),
       mode: z.enum(MODES),
     }),
   )

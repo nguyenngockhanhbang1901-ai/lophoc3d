@@ -143,6 +143,8 @@ export interface CorrectionInput {
   closesAt: string;
   note: string;
   showKey: ShowKey;
+  /** the right answers are shown while the questions are being corrected */
+  keyNow: boolean;
   mode: Mode;
 }
 
@@ -186,14 +188,15 @@ export async function saveCorrection(ownerId: string, input: CorrectionInput): P
       });
   if (error) throw new Error("Không lưu được phần sửa bài");
   const say = await readSay(ownerId, exam.id, "tell");
-  if (say.mode !== input.mode)
-    await writeSay(ownerId, exam.id, applySay(say, { mode: input.mode }));
+  if (say.mode !== input.mode || !!say.keyNow !== input.keyNow)
+    await writeSay(ownerId, exam.id, applySay(say, { mode: input.mode, keyNow: input.keyNow }));
 }
 
 export interface CorrectionState {
   closesAt: string;
   note: string;
   showKey: ShowKey;
+  keyNow: boolean;
   mode: Mode;
   /** students who have sent at least one photo */
   sent: number;
@@ -220,12 +223,13 @@ export async function correctionStates(ids: string[]): Promise<Map<string, Corre
     ).map(async (r) => {
       const [{ data: photos }, say] = await Promise.all([
         db.from("hw_photos").select("student_id").eq("assignment_id", r.id),
-        readSay(r.owner_id, r.id, "tell").catch(() => ({ mode: "tell" as const })),
+        readSay(r.owner_id, r.id, "tell").catch(() => ({ mode: "tell" as const, keyNow: false })),
       ]);
       out.set(r.id, {
         closesAt: r.closes_at,
         note: r.note,
         showKey: r.show_key,
+        keyNow: !!say.keyNow,
         mode: say.mode,
         sent: new Set(((photos ?? []) as { student_id: string }[]).map((p) => p.student_id)).size,
       });

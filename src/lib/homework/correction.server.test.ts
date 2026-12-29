@@ -131,6 +131,7 @@ const on = (over = {}) =>
     closesAt: at(48 * hour),
     note: "Trình bày rõ",
     showKey: "after_close",
+    keyNow: false,
     mode: "score" as const,
     ...over,
   });
@@ -155,6 +156,19 @@ describe("Sửa bài tập", () => {
     expect(view.items[1]!.fix!.mistake).toContain("đúng 2/4 ý");
     expect(view.items.every((i) => i.key === null && i.explanation === null)).toBe(true);
     expect(JSON.stringify(view)).not.toContain("LOI GIAI");
+  });
+
+  it("shows the right answers while correcting when the teacher says so, never the solutions", async () => {
+    await on({ keyNow: true });
+    expect((await correctionStates([EXAM])).get(EXAM)!.keyNow).toBe(true);
+    const view = await hw.openMyHomework(S1, EXAM);
+    // as lettered on this student's own paper
+    expect(view.items[0]!.key).toBe("D");
+    expect(view.items[1]!.key).toBeTruthy();
+    expect(JSON.stringify(view)).not.toContain("LOI GIAI");
+    // and off again
+    await on({ keyNow: false });
+    expect((await hw.openMyHomework(S1, EXAM)).items.every((i) => i.key === null)).toBe(true);
   });
 
   it("takes photos for wrong questions only, and shows them to the teacher to mark", async () => {
@@ -216,6 +230,7 @@ describe("Sửa bài tập", () => {
         closesAt: at(hour),
         note: "",
         showKey: "never",
+        keyNow: false,
         mode: "score" as const,
       }),
     ).rejects.toThrow("Không tìm thấy bài thi");

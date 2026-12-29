@@ -8,6 +8,17 @@ import { stillPlaying, gameRoomsSchema, type GameRoom } from "./game-rooms";
 
 const file = (owner: string) => `${owner}/game-rooms.json`;
 
+/** Asked by every phone of a class: one reading serves them all for some seconds. */
+const recent = new Map<string, { until: number; list: Promise<GameRoom[]> }>();
+function openSoon(owner: string): Promise<GameRoom[]> {
+  const known = recent.get(owner);
+  if (known && known.until > Date.now()) return known.list;
+  const list = kept(owner).then((l) => open(owner, l));
+  recent.set(owner, { until: Date.now() + 8_000, list });
+  list.catch(() => recent.delete(owner));
+  return list;
+}
+
 async function kept(owner: string): Promise<GameRoom[]> {
   const { readKept } = await import("@/lib/kept/kept.server");
   const r = gameRoomsSchema.safeParse(await readKept(file(owner)));
@@ -87,6 +98,6 @@ export const myGameRooms = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const { sessionStudent } = await import("@/lib/exam/db.server");
     const { student } = await sessionStudent(data.token);
-    const mine = (await kept(student.owner_id)).filter((r) => r.classId === student.class_id);
-    return (await open(student.owner_id, mine)).map((r) => ({ code: r.code, title: r.title }));
+    const mine = (await openSoon(student.owner_id)).filter((r) => r.classId === student.class_id);
+    return mine.map((r) => ({ code: r.code, title: r.title }));
   });
