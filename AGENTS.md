@@ -227,3 +227,7 @@ use the editor.
 - `classWasSilent` (attempt.server.ts): many papers of an exam silent together = the server's fault; no drop is written or charged.
 - cron.job_run_details (late start, run longer than 9.1 s) shows when the database stood still.
 - Word exams keep their tự luận questions (word-import.ts `essay`: under a heading with "Tự luận", where a)–d) stay parts of one question, or no options and no key outside a "trả lời ngắn" part; "Câu 17 (1 điểm)" gives `points`). They are never exam_questions: app-data `<owner>/word-exam-essay/<matrix>.json` (word-essay.ts schema, written by createWordExam, dropped with the exam). A new assignment of such an exam starts as a paper exam with that written part; saveAssignment copies the questions into `exam-essay-de/<assignment>.json` only while it has none. Online assignments give only the on-screen part.
+
+## Cách chơi trò chơi (29/12/2026)
+
+- Three ways, picked on /choi before the class and in GameDialog: Cá nhân, Theo tổ: từng em một, Đồng đội cùng làm (`PLAY_WAY_TEXT`, `withPlayWay` in game.ts). Stored in the game as `grouping` + `play`; SquadDialog starts from it.

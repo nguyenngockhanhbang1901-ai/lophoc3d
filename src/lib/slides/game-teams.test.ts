@@ -386,3 +386,18 @@ describe("comments on the race", () => {
     expect(boardCheers(rows, T0 + 1000).size).toBe(2);
   });
 });
+
+describe("the way of playing", () => {
+  it("is kept with the game and read back", async () => {
+    const { canVote, newStyledGame, playWayOf, slideGameSchema, withPlayWay } =
+      await import("./game");
+    const g = newStyledGame("relay", "individual");
+    expect(playWayOf(g)).toBe("alone");
+    const v = slideGameSchema.parse(withPlayWay(g, "vote"));
+    expect(v.grouping).toBe("team");
+    expect(playWayOf(v)).toBe("vote");
+    expect(playWayOf(withPlayWay(v, "alone"))).toBe("alone");
+    expect(playWayOf(newStyledGame("relay"))).toBe("turn");
+    expect(canVote(v)).toBe(true);
+  });
+});

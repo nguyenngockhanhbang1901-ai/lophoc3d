@@ -19,7 +19,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { ExamMath, QuestionMediaView, QuestionView } from "@/components/exam/ExamMath";
-import { asExamBody, gameSummary, gameTitle, type SlideGame } from "@/lib/slides/game";
+import { canVote, asExamBody, gameSummary, gameTitle, type SlideGame } from "@/lib/slides/game";
 import { latestEvent } from "@/lib/slides/game-styles";
 import { sharedQuestion } from "@/lib/goal-progress";
 import {
@@ -59,6 +59,9 @@ function inOrder<T>(fn: () => Promise<T>): Promise<T> {
   queue = next.catch(() => undefined);
   return next;
 }
+
+const asksTeams = (g: SlideGame) =>
+  g.grouping === "team" && (g.kind === "race" || g.play === "vote");
 
 export function GameHost({
   roomId,
@@ -116,8 +119,7 @@ export function GameHost({
     if (!askTeams || asked.current || !view) return;
     asked.current = true;
     const g = view.game;
-    if (view.run.phase === "cover" && g.grouping === "team" && g.kind === "race" && !view.squad)
-      setSharing(true);
+    if (view.run.phase === "cover" && asksTeams(g) && !view.squad) setSharing(true);
   }, [askTeams, view]);
 
   const act = async (fn: () => Promise<unknown>) => {
@@ -137,7 +139,7 @@ export function GameHost({
   // a race between teams first asks who is in which tổ; the next one in this room keeps them
   const handOut = () => {
     if (!runId || view?.run.phase !== "cover" || sharing) return undefined;
-    if (view.game.grouping === "team" && view.game.kind === "race" && !view.squad) setSharing(true);
+    if (asksTeams(view.game) && !view.squad) setSharing(true);
     else return begin();
     return undefined;
   };
@@ -179,7 +181,12 @@ export function GameHost({
         {shown.grouping === "team" && view && !view.run.answersShown
           ? (phase === "cover" || view.squad) && (
               <Button size="sm" variant="outline" disabled={busy} onClick={() => setSharing(true)}>
-                <Users /> {phase !== "cover" ? "Điểm danh" : view.squad ? "Sửa chia tổ" : "Chia tổ"}
+                <Users />{" "}
+                {phase !== "cover"
+                  ? "Điểm danh"
+                  : view.squad
+                    ? "Sửa chia tổ, cách chơi"
+                    : "Chia tổ, cách chơi"}
               </Button>
             )
           : null}
@@ -238,6 +245,8 @@ export function GameHost({
           runId={runId}
           squad={view.squad ?? null}
           joined={view.joined ?? []}
+          play={view.game.play ?? "turn"}
+          votes={canVote(view.game)}
           started={phase !== "cover"}
           onClose={() => setSharing(false)}
           onSaved={(go) => {

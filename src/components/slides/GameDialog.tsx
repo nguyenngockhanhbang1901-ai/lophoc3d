@@ -13,6 +13,11 @@ import { ImportWord } from "@/components/exam/ImportWord";
 import { QuestionEditor } from "@/components/exam/QuestionEditor";
 import { ExamMath, QuestionMediaView, QuestionView } from "@/components/exam/ExamMath";
 import {
+  PLAY_WAYS,
+  PLAY_WAY_TEXT,
+  canVote,
+  playWayOf,
+  withPlayWay,
   DEFAULT_SECONDS,
   GAME_COVER_LABEL,
   GAME_KINDS,
@@ -229,16 +234,13 @@ export function GameDialog({
               ) : null}
               <Segmented
                 label="Hình thức"
-                value={game.grouping}
-                options={[
-                  {
-                    value: "team",
-                    label: "Theo tổ",
-                    hint: "Chia tổ trước khi giao bài: ngẫu nhiên hoặc thầy/cô chọn",
-                  },
-                  { value: "individual", label: "Cá nhân" },
-                ]}
-                onChange={(grouping) => set({ grouping })}
+                value={playWayOf(game)}
+                options={PLAY_WAYS.filter((w) => w !== "vote" || canVote(game)).map((w) => ({
+                  value: w,
+                  label: PLAY_WAY_TEXT[w].name,
+                  hint: PLAY_WAY_TEXT[w].hint,
+                }))}
+                onChange={(way) => set(withPlayWay(game, way))}
               />
               {game.grouping === "individual" ? (
                 <Segmented
@@ -252,9 +254,7 @@ export function GameDialog({
                 />
               ) : (
                 <p className="self-end text-xs text-muted-foreground">
-                  Lúc dạy, bấm “Chia tổ” để chọn số tổ và thành viên. Máy cả tổ đều hiện câu hỏi,
-                  web chọn ngẫu nhiên một em được trả lời; sai thì chuyển lượt cho bạn khác. Không
-                  chia tổ thì mỗi tổ nộp một bài.
+                  {PLAY_WAY_TEXT[playWayOf(game)].hint} Số tổ và thành viên chọn lúc giao trò chơi.
                 </p>
               )}
               <div className="grid gap-1">

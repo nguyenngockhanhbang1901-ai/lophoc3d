@@ -230,6 +230,9 @@ export async function openRun(
       ? null
       : ((existing && squadOf(existing.game)) ??
         (game.kind === "race" && !existing ? await lastSquad(db, roomId) : null));
+  // the way of playing chosen with the game, unless this run already follows it
+  if (kept && game.play && (!existing || gameOf(existing).play !== game.play))
+    kept.play = game.play;
   const stored = kept ? { ...game, squad: kept } : game;
   if (existing) {
     // a run already handed out keeps the questions it was given

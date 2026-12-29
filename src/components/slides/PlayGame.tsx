@@ -8,7 +8,16 @@ import { Button } from "@/components/ui/button";
 import { createClassroom, findClassroom, joinClassroom } from "@/lib/classroom.functions";
 import { defaultClassroomTitle } from "@/lib/classroom-title";
 import { listExamClasses } from "@/lib/exam/classes.functions";
-import { gameIssues, gameSummary } from "@/lib/slides/game";
+import {
+  PLAY_WAYS,
+  PLAY_WAY_TEXT,
+  canVote,
+  gameIssues,
+  gameSummary,
+  playWayOf,
+  withPlayWay,
+  type PlayWay,
+} from "@/lib/slides/game";
 import { findGame, restored } from "@/lib/slides/game-library";
 import { endGameRoom, giveGameRoom, listGameRooms } from "@/lib/slides/game-rooms.functions";
 import type { GameRoom } from "@/lib/slides/game-rooms";
@@ -45,6 +54,8 @@ export function TeacherPlay({ userId, lessonKey }: { userId: string; lessonKey: 
   const [room, setRoom] = useState<GameRoom | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState("");
+  /** null: as the game was made */
+  const [chosen, setChosen] = useState<PlayWay | null>(null);
 
   const load = useCallback(async () => {
     setError("");
@@ -74,11 +85,31 @@ export function TeacherPlay({ userId, lessonKey }: { userId: string; lessonKey: 
   }, [load, classesOf, roomsOf, lessonKey]);
 
   const found = lesson && findGame(lesson.content);
+  const votes = !!found && canVote(found.game);
+  const wanted = chosen ?? (found ? playWayOf(found.game) : "turn");
+  const way: PlayWay = wanted === "vote" && !votes ? "turn" : wanted;
   const play = async (cls: { id: string; name: string } | null) => {
     if (!lesson || busy) return;
     setBusy(cls?.id ?? "ma");
     setError("");
     try {
+      // the game itself keeps how it is played: the class page and the run read it from there
+      if (found && way !== playWayOf(found.game)) {
+        const next = {
+          ...lesson,
+          content: {
+            ...lesson.content,
+            activities: lesson.content.activities.map((a) => ({
+              ...a,
+              slides: a.slides.map((s) =>
+                s.id === found.slide.id ? { ...s, game: withPlayWay(found.game, way) } : s,
+              ),
+            })),
+          },
+        };
+        await saveSlideLesson(supabase, userId, next);
+        setLesson(next);
+      }
       // the class the teams are made from, and whose names are called
       if (cls) writeNames({ ...readNames(), classId: cls.id });
       const going = rooms.find((r) => r.classId === (cls?.id ?? null));
@@ -208,7 +239,31 @@ export function TeacherPlay({ userId, lessonKey }: { userId: string; lessonKey: 
         </p>
       ) : (
         <section className="grid gap-3">
-          <h2 className="text-lg font-semibold">Giao trò chơi cho lớp nào?</h2>
+          <h2 className="text-lg font-semibold">1. Chơi theo cách nào?</h2>
+          <div className="grid gap-2 sm:grid-cols-3" role="radiogroup" aria-label="Cách chơi">
+            {PLAY_WAYS.map((w) => {
+              const t = PLAY_WAY_TEXT[w];
+              const off = w === "vote" && !votes;
+              return (
+                <button
+                  key={w}
+                  type="button"
+                  role="radio"
+                  aria-checked={way === w}
+                  disabled={off || busy !== null}
+                  onClick={() => setChosen(w)}
+                  className={`rounded-xl border-2 p-3 text-left disabled:opacity-60 ${way === w ? "border-primary bg-primary/5" : "bg-background hover:border-primary"}`}
+                >
+                  <span className="text-2xl">{t.icon}</span>
+                  <b className="block">{t.name}</b>
+                  <span className="text-sm text-muted-foreground">
+                    {off ? "Không dùng được vì trò chơi có câu tự luận." : t.hint}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          <h2 className="mt-2 text-lg font-semibold">2. Giao trò chơi cho lớp nào?</h2>
           {classes === null ? (
             <p className="text-sm text-muted-foreground">Đang tải danh sách lớp…</p>
           ) : (

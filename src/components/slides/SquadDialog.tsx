@@ -41,6 +41,10 @@ export function SquadDialog(props: {
   runId: string;
   squad: Squad | null;
   joined: string[];
+  /** chosen with the game */
+  play: Squad["play"];
+  /** false: written questions, which have no majority */
+  votes: boolean;
   started: boolean;
   onClose: () => void;
   /** saved; `go`: hand the game out now */
@@ -141,10 +145,14 @@ function RollCall({
 function Share({
   runId,
   squad,
+  play: chosen,
+  votes,
   onSaved,
 }: {
   runId: string;
   squad: Squad | null;
+  play: Squad["play"];
+  votes: boolean;
   onSaved: (go: boolean) => void;
 }) {
   const n = useNames();
@@ -154,7 +162,7 @@ function Share({
     load({ data: { classId: n.classId } }),
   );
   const [mode, setMode] = useState<Squad["mode"]>(squad?.mode ?? "random");
-  const [play, setPlay] = useState<Squad["play"]>(squad?.play ?? "turn");
+  const [play, setPlay] = useState<Squad["play"]>(votes ? (squad?.play ?? chosen) : "turn");
   const [count, setCount] = useState(squad?.teams.length ?? 4);
   const [of, setOf] = useState<Of>({});
   const { students, away, classId } = n;
@@ -224,7 +232,7 @@ function Share({
 
   return (
     <>
-      <DialogTitle>Chia tổ</DialogTitle>
+      <DialogTitle>Cách chơi và chia tổ</DialogTitle>
       <DialogDescription>
         Chọn cách trả lời, rồi chia các em vào tổ. Mỗi em tự chọn tên mình trên máy.
       </DialogDescription>
@@ -247,11 +255,14 @@ function Share({
             key={id}
             type="button"
             aria-pressed={play === id}
-            className={`rounded-xl border-2 p-3 text-left ${play === id ? "border-primary bg-primary/5" : "hover:bg-muted"}`}
+            disabled={id === "vote" && !votes}
+            className={`rounded-xl border-2 p-3 text-left disabled:opacity-60 ${play === id ? "border-primary bg-primary/5" : "hover:bg-muted"}`}
             onClick={() => setPlay(id)}
           >
             <b className="block">{name}</b>
-            <span className="text-sm text-muted-foreground">{hint}</span>
+            <span className="text-sm text-muted-foreground">
+              {id === "vote" && !votes ? "Không dùng được vì trò chơi có câu tự luận." : hint}
+            </span>
           </button>
         ))}
       </div>

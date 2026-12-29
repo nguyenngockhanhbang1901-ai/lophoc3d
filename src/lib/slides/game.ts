@@ -98,6 +98,8 @@ export const slideGameSchema = z.object({
   title: z.string().max(150).default(""),
   cover: z.enum(["figure", "title"]).default("figure"),
   grouping: z.enum(["team", "individual"]),
+  /** how a tổ answers, chosen with the game (the "Chia tổ" window starts from it) */
+  play: z.enum(["turn", "vote"]).optional(),
   entry: z.enum(["code_name", "exam_account"]).default("code_name"),
   /** seconds per question; null = no time limit (only for "answer") */
   seconds: z.number().int().min(10).max(1800).nullable(),
@@ -115,6 +117,30 @@ export const slideGameSchema = z.object({
   vote: z.boolean().optional(),
 });
 export type SlideGame = z.infer<typeof slideGameSchema>;
+
+/** The three ways a game is played, as the teacher picks them. */
+export const PLAY_WAYS = ["alone", "turn", "vote"] as const;
+export type PlayWay = (typeof PLAY_WAYS)[number];
+export const PLAY_WAY_TEXT: Record<PlayWay, { icon: string; name: string; hint: string }> = {
+  alone: { icon: "🙋", name: "Cá nhân", hint: "Mỗi em tự chơi, tự tính điểm của mình." },
+  turn: {
+    icon: "🎯",
+    name: "Theo tổ: từng em một",
+    hint: "Web chọn ngẫu nhiên một em trả lời; sai thì chuyển lượt cho bạn khác trong tổ.",
+  },
+  vote: {
+    icon: "🗳️",
+    name: "Đồng đội cùng làm",
+    hint: "Cả tổ cùng làm một câu, đáp án nhiều em chọn nhất là đáp án của tổ.",
+  },
+};
+export const playWayOf = (g: Pick<SlideGame, "grouping" | "play">): PlayWay =>
+  g.grouping === "individual" ? "alone" : (g.play ?? "turn");
+export const withPlayWay = (g: SlideGame, way: PlayWay): SlideGame =>
+  way === "alone" ? { ...g, grouping: "individual" } : { ...g, grouping: "team", play: way };
+/** A written answer has no majority. */
+export const canVote = (g: Pick<SlideGame, "questions">): boolean =>
+  !g.questions.some((q) => q.data.kind === "essay");
 
 export function newGame(kind: GameKind = "answer"): SlideGame {
   return {
@@ -252,7 +278,9 @@ export function keywordLetterCount(keyword: string): number {
 export function gameSummary(game: SlideGame): string {
   const who =
     game.grouping === "team"
-      ? "theo tổ"
+      ? game.play === "vote"
+        ? "đồng đội cùng làm"
+        : "theo tổ"
       : game.entry === "exam_account"
         ? "cá nhân (tài khoản thi)"
         : "cá nhân (mã lớp + họ tên)";
