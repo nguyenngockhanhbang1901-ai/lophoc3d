@@ -220,3 +220,9 @@ use the editor.
 - `settings.essay.points` (assignment.ts) of the scale belong to the written part, the rest to the answer card (`objectiveScale`, src/lib/exam/essay.ts). `exam_attempts.score` stays null until the teacher approves the written part, then holds both parts; so nothing half-marked reaches a gradebook, statistics or a student. Never grade with `settings.scale` directly.
 - The marking room is "Chấm bài viết tay" with a job of the exam's own id (`exam: true` in its list). A paper with `checked` = approved: savePaper/removePaper tell `essayChanged` (essay-room.server.ts), which keeps one mark a student in app-data `<owner>/exam-essay/<exam>/<student>.json`, grades again and syncs the gradebook. Printed questions: `<owner>/exam-essay-de/<exam>.json`.
 - After closing, `essayTick` (essay-job.server.ts, called by /api/public/cham-bai when no homework waits) marks photographed papers one at a time once the key is confirmed; three unusable answers and it leaves the paper to the teacher. The AI never approves.
+
+## Máy chủ dữ liệu bị nghẽn giờ thi (29/12/2026)
+
+- The database is the smallest size (free plan). On 28/12 it stood still for 10–20 s at a time from 14:11 (13 minutes into an exam of 41): even pg_sleep(9) of the clock took 17 s, no query was heavy. So every request of an exam screen counts: a paper on the device signals every 12–14 s (`LOCAL_HEARTBEAT_MS`), never two at once, and its session is remembered 25 s (`recentStudent`, only for the signal).
+- `classWasSilent` (attempt.server.ts): many papers of an exam silent together = the server's fault; no drop is written or charged.
+- cron.job_run_details (late start, run longer than 9.1 s) shows when the database stood still.

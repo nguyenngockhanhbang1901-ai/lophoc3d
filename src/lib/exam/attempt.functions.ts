@@ -134,10 +134,15 @@ async function studentAndAssignment(tokenValue: string, assignmentId: string) {
   return { student, assignment: data as Assignment };
 }
 
-async function ownAttempt(tokenValue: string, attemptId: string, deviceKey?: string) {
-  const { sessionStudent, examDb } = await import("./db.server");
+async function ownAttempt(
+  tokenValue: string,
+  attemptId: string,
+  deviceKey?: string,
+  signal = false,
+) {
+  const { sessionStudent, recentStudent, examDb } = await import("./db.server");
   const { finishIfExpired, touchAttempt, GRACE_MS } = await import("./attempt.server");
-  const { student } = await sessionStudent(tokenValue);
+  const { student } = await (signal ? recentStudent : sessionStudent)(tokenValue);
   const { data } = await examDb()
     .from("exam_attempts")
     .select("*")
@@ -713,7 +718,7 @@ export const attemptPulse = createServerFn({ method: "POST" })
     async ({
       data,
     }): Promise<{ status: AttemptStatus; serverNow: string; drop: DropInfo | null }> => {
-      const { attempt, drop } = await ownAttempt(data.token, data.attemptId, data.device);
+      const { attempt, drop } = await ownAttempt(data.token, data.attemptId, data.device, true);
       // "chạy trạm": the teacher's live table follows the clock even when nobody answers
       const { syncStation } = await import("./attempt.server");
       await Promise.all([

@@ -10,8 +10,18 @@ import { normalizeShortInput } from "./questions";
 export const DROP_THRESHOLD_MS = 15_000;
 /** How often the exam screen reports that it is still there. */
 export const HEARTBEAT_MS = 5_000;
+/** A paper on the student's device loses nothing by silence: it reports less often. */
+export const LOCAL_HEARTBEAT_MS = 12_000;
+export const LOCAL_DROP_MS = 30_000;
 /** Another device may take over an attempt only after the first has been silent this long. */
 export const DEVICE_TAKEOVER_MS = 30_000;
+
+/**
+ * Many papers of the same exam silent at the same moment: the server (or the school's network)
+ * stood still, not one student's connection. Nobody pays for that.
+ */
+export const wholeClassSilent = (silent: number, others: number): boolean =>
+  silent >= 4 && silent >= others * 0.4;
 
 export type DropOutcome = "continue" | "new_exam" | "new_exam_counted";
 

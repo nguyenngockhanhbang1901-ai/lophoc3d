@@ -40,6 +40,7 @@ import {
   DROP_OUTCOME_LABEL,
   DROP_THRESHOLD_MS,
   HEARTBEAT_MS,
+  LOCAL_HEARTBEAT_MS,
   hasChatBubbles,
   isMobileUserAgent,
   isPhoneUserAgent,
@@ -1061,7 +1062,11 @@ function ExamRunner({
   useEffect(() => {
     if (!active) return;
     let stopped = false;
+    // a slow answer is waited for, never asked for again on top
+    let asking = false;
     const beat = () => {
+      if (asking) return;
+      asking = true;
       const told = takeOpens();
       withTimeout(pulseFn({ data: { token, attemptId, device, ...told.data } }), REQUEST_MS)
         .then((r) => {
@@ -1083,9 +1088,16 @@ function ExamRunner({
           const text = message(e);
           if (/thiết bị khác/i.test(text)) setError(text);
           else if (!isRefusal(e)) noNetwork();
+        })
+        .finally(() => {
+          asking = false;
         });
     };
-    const t = window.setInterval(beat, HEARTBEAT_MS);
+    // not all phones of a class in the same second
+    const t = window.setInterval(
+      beat,
+      local ? LOCAL_HEARTBEAT_MS + Math.random() * 2_000 : HEARTBEAT_MS,
+    );
     window.addEventListener("offline", noNetwork);
     window.addEventListener("online", beat);
     return () => {

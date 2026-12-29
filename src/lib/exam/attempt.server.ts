@@ -21,8 +21,10 @@ import {
   inAppBrowser,
   isMobileUserAgent,
   isPhoneUserAgent,
+  LOCAL_DROP_MS,
   networkDecision,
   retakeState,
+  wholeClassSilent,
   type DropOutcome,
   type ViolationKind,
 } from "./anticheat";
@@ -761,6 +763,38 @@ export interface DropReport {
   outcome: DropOutcome;
 }
 
+/** Were the others taking this exam cut off during this very silence too? */
+async function classWasSilent(attempt: AttemptRow, last: string, now: number): Promise<boolean> {
+  const { data } = await examDb()
+    .from("exam_attempts")
+    .select("id,last_heartbeat_at")
+    .eq("assignment_id", attempt.assignment_id)
+    .eq("status", "in_progress");
+  const others = ((data ?? []) as { id: string; last_heartbeat_at: string | null }[]).filter(
+    (r) => r.id !== attempt.id && r.last_heartbeat_at,
+  );
+  const from = new Date(last).getTime();
+  // still not heard of since about then, or back only within the last seconds of it
+  const silent = others.filter((r) => {
+    const at = new Date(r.last_heartbeat_at!).getTime();
+    const paused = now - at > DROP_THRESHOLD_MS && at > from - DROP_THRESHOLD_MS;
+    return (
+      paused ||
+      cameBack
+        .get(r.id)
+        ?.some((x) => Math.abs(x.end - now) < 30_000 && x.start < now - DROP_THRESHOLD_MS)
+    );
+  });
+  noteBack(attempt.id, from, now);
+  return wholeClassSilent(silent.length, others.length);
+}
+/** Papers heard of again a moment ago, as far as this server instance knows. */
+const cameBack = new Map<string, { start: number; end: number }[]>();
+function noteBack(id: string, start: number, end: number) {
+  if (cameBack.size > 500) cameBack.clear();
+  cameBack.set(id, [...(cameBack.get(id) ?? []).slice(-2), { start, end }]);
+}
+
 /**
  * Every request from the exam screen passes through here. It keeps the paper on one device
  * (another may take over only after the first has gone silent), notices a lost connection from
@@ -810,7 +844,9 @@ export async function touchAttempt(
       counted: false,
       at,
     });
-  if (silence <= DROP_THRESHOLD_MS) return { attempt: row, drop: null };
+  const local = isLocalAttempt(row);
+  if (silence <= (local ? LOCAL_DROP_MS : DROP_THRESHOLD_MS)) return { attempt: row, drop: null };
+  if (await classWasSilent(row, last, now)) return { attempt: row, drop: null };
 
   const [{ data: a }, { count }] = await Promise.all([
     db.from("exam_assignments").select("settings").eq("id", attempt.assignment_id).maybeSingle(),
@@ -823,9 +859,7 @@ export async function touchAttempt(
   const settings = readSettings((a as { settings: unknown } | null)?.settings);
   const dropNumber = (count ?? 0) + 1;
   // a paper on the student's device goes on without a connection: the gap is only noted
-  const outcome = isLocalAttempt(row)
-    ? "continue"
-    : networkDecision(silence, dropNumber, settings.network);
+  const outcome = local ? "continue" : networkDecision(silence, dropNumber, settings.network);
   await db.from("exam_connection_events").insert({
     attempt_id: attempt.id,
     assignment_id: attempt.assignment_id,

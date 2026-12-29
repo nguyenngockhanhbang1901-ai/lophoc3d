@@ -278,6 +278,31 @@ describe("anti-cheat", () => {
     await expect(beginAttempt(STUDENT, a, "", T0 + 12 * 60_000, DEV)).resolves.toBeTruthy();
   });
 
+  it("charges nobody when the whole class falls silent at once: the server stood still", async () => {
+    const id = await beginAttempt(STUDENT, a, "", T0, DEV);
+    await touchAttempt(attempt(id), DEV, T0 + 60_000 - 50_000);
+    const mates = Array.from({ length: 6 }, (_, i) => ({
+      ...attempt(id),
+      id: `mate-${i}`,
+      student_id: `s-${i}`,
+      last_heartbeat_at: new Date(T0 + 9_000 + i * 300).toISOString(),
+    }));
+    db.rows("exam_attempts").push(...(mates as never[]));
+    // everybody comes back within a few seconds, long after "a lost connection"
+    let r = await touchAttempt(attempt(id), DEV, T0 + 100_000);
+    expect(r.drop).toBeNull();
+    for (const [i, m] of mates.entries()) {
+      r = await touchAttempt(attempt(m.id), DEV, T0 + 100_500 + i * 300);
+      expect(r.drop).toBeNull();
+    }
+    expect(db.rows("exam_connection_events")).toHaveLength(0);
+    // one student alone is still a lost connection
+    for (const m of [...mates.slice(1), { id }])
+      attempt(m.id).last_heartbeat_at = new Date(T0 + 299_000).toISOString();
+    r = await touchAttempt(attempt("mate-0"), DEV, T0 + 300_000);
+    expect(r.drop?.outcome).toBe("new_exam");
+  });
+
   it("stops automatic retakes after the limit", async () => {
     a.settings = { scale: 10, autoRetakes: 1 };
     db.rows("exam_assignments")[0]!["settings"] = a.settings;

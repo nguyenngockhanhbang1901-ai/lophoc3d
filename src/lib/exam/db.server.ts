@@ -77,6 +77,21 @@ export interface StudentSession {
   student: ExamStudentRow;
 }
 
+/**
+ * For the exam screen's own signal, sent every few seconds by every phone: the same session is not
+ * looked up each time. A locked account is noticed at most this much later.
+ */
+const REMEMBER_MS = 25_000;
+const remembered = new Map<string, { at: number; session: StudentSession }>();
+export async function recentStudent(token: string): Promise<StudentSession> {
+  const had = remembered.get(token);
+  if (had && Date.now() - had.at < REMEMBER_MS) return had.session;
+  const session = await sessionStudent(token);
+  if (remembered.size > 500) remembered.clear();
+  remembered.set(token, { at: Date.now(), session });
+  return session;
+}
+
 /** Student behind a session token, or an error the page turns into "please sign in again". */
 export async function sessionStudent(token: string): Promise<StudentSession> {
   const tokenHash = await hashToken(token);

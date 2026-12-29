@@ -2071,7 +2071,7 @@ function sentLate(a: StudentResult["attempts"][number]): number {
 function LiveCell({ attempt, now }: { attempt: StudentResult["attempts"][number]; now: number }) {
   const left = Math.max(0, new Date(attempt.deadlineAt).getTime() - now);
   const seen = attempt.lastSeenAt ? now - new Date(attempt.lastSeenAt).getTime() : Infinity;
-  const online = seen < 20_000;
+  const online = seen < (attempt.local ? 40_000 : 20_000);
   if (attempt.local && left === 0)
     return (
       <div className="grid gap-0.5">
