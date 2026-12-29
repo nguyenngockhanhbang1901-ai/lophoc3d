@@ -3,6 +3,7 @@
 // that have a key are compared here, and every total is added up here. Pure.
 import { z } from "zod";
 import { stripMarks } from "@/lib/exam/accounts";
+import { texJson } from "@/lib/exam/similar";
 import { TF_SHARES_THPT, shortAnswerMatches } from "@/lib/exam/grading";
 
 export const KINDS = ["mcq", "tf", "short", "essay"] as const;
@@ -138,6 +139,8 @@ export const paperSchema = z.object({
   /** the mark the student's copy carries now */
   sent: points.nullable().optional(),
   comment: z.string().max(1200),
+  /** the Gemini that marked it */
+  by: z.string().max(40).optional(),
   /** the teacher has looked it through */
   checked: z.boolean(),
 });
@@ -434,7 +437,8 @@ function readJson(text: string): unknown {
     try {
       return a >= 0 && b > a ? JSON.parse(body.slice(a, b + 1)) : null;
     } catch {
-      return null;
+      // "\sqrt" and the like, written with a single stroke
+      return texJson(body);
     }
   }
 }
@@ -534,8 +538,11 @@ function boxOf(paper: Paper, v: unknown): Pick<Mark, "page" | "x0" | "y0" | "x1"
 
 /** What the AI read on a paper → its marks; null when the reply cannot be used. */
 export function applyReply(paper: Paper, sheets: readonly Sheet[], text: string): Paper | null {
-  const root = rec(readJson(text));
-  const said = arr(root["cau"]);
+  const whole = readJson(text);
+  // some models leave out the object around it: [{"cau": […]}] or the questions alone
+  const first = rec(arr(whole)[0]);
+  const root = !Array.isArray(whole) ? rec(whole) : "cau" in first ? first : { cau: whole };
+  const said = arr(root["cau"]).filter((c) => rec(c)["id"] !== undefined);
   if (!said.length) return null;
   const code = str(root["ma_de"], 20);
   const sheet = sheetFor(sheets, code);

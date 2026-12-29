@@ -18,7 +18,15 @@ import {
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { compareByGivenName } from "@/lib/exam/accounts";
-import { askMarking, type MarkingAiInput, type MarkingAiResult } from "@/lib/marking/ai";
+import {
+  FREE,
+  freeGemini,
+  PlaceError,
+  QuotaError,
+  StoppedError,
+  type FreeModel,
+} from "@/lib/ai/gemini-free";
+import { askMarking, SYSTEMS, type MarkingAiInput, type MarkingAiResult } from "@/lib/marking/ai";
 import {
   applyReply,
   doubts,
@@ -116,6 +124,8 @@ export function MarkingRoom({
   const [said, setSaid] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState("");
+  /** what Gemini is at, while papers are marked */
+  const [doing, setDoing] = useState("");
   const [saving, setSaving] = useState(0);
   const [camera, setCamera] = useState<{ key: string; adding: boolean } | null>(null);
   /** pages on their way to the server, by frame (a student, or a paper without a class) */
@@ -256,9 +266,35 @@ export function MarkingRoom({
   };
 
   // ---- AI
-  const ask = async (q: Omit<MarkingAiInput, "apiKey">): Promise<MarkingAiResult> => {
+  // the free models take turns, and the spare keys: 3.8 Flash alone takes only about 20 a day
+  const ask = async (
+    q: Omit<MarkingAiInput, "apiKey">,
+    avoid: FreeModel[] = [],
+  ): Promise<MarkingAiResult> => {
     const main = ai.apiKey.trim();
     if (!main) return { text: "", error: "Hãy nhập API key Gemini trước." };
+    const quick = q.model === "quick" && !avoid.length;
+    try {
+      const r = await freeGemini(main).ask({
+        task: q.task === "paper" ? "photo" : q.task === "mistakes" ? "check" : "solve",
+        system: SYSTEMS[q.task],
+        prompt: q.prompt || "Tài liệu ở các ảnh sau.",
+        images: q.images,
+        model: quick ? "gemini-3.5-flash-lite" : null,
+        patient: !quick,
+        avoid,
+        onStatus: setDoing,
+        stopped: () => q.task === "paper" && stop.current,
+      });
+      return { text: r.text, error: "", by: r.model };
+    } catch (e) {
+      if (e instanceof StoppedError) return { text: "", error: e.message, stopped: true };
+      if (e instanceof QuotaError) return { text: "", error: e.message, spent: true };
+      // Google does not serve this place: the server asks
+      if (!(e instanceof PlaceError)) return { text: "", error: message(e) };
+    } finally {
+      setDoing("");
+    }
     for (let i = 0; ; i++) {
       const r = await withKeys(main, async (apiKey) => {
         const data = { ...q, apiKey };
@@ -324,12 +360,22 @@ export function MarkingRoom({
       // a code the teacher chose wins over the one read
       const set = start.code && start.status !== "new" ? sheetFor(j.sheets, start.code) : null;
       const sheets = set ? [set] : j.sheets;
-      const r = await ask({
+      const q = {
         task: "paper",
         model: j.model,
         prompt: rubricText(sheets, j.wishes),
         images,
-      });
+      } as const;
+      let r = await ask(q);
+      // an answer that cannot be read: once more, from another model
+      if (!r.error && !applyReply(start, sheets, r.text))
+        r = await ask(q, r.by ? [r.by as FreeModel] : []);
+      if (r.stopped) return "";
+      if (r.spent) {
+        // nothing is wrong with this paper, it waits for its turn
+        stop.current = true;
+        return r.error;
+      }
       const p = now.current.find((x) => x.id === pid);
       if (!p) return "";
       const done = r.error ? null : applyReply(p, sheets, r.text);
@@ -346,6 +392,7 @@ export function MarkingRoom({
         ...done,
         code: set ? set.code : done.code,
         studentId: p.studentId ?? guessStudent(done.name, roster, taken),
+        by: r.by,
       });
       return "";
     } catch (e) {
@@ -378,7 +425,11 @@ export function MarkingRoom({
       setBusy(`Đang chấm ${++done}/${list.length}…`);
     });
     setBusy("");
-    if (wrong) setError(wrong);
+    const rest = now.current.filter((p) => p.status !== "done").length;
+    if (wrong)
+      setError(
+        rest ? `${wrong} Còn ${rest} bài chưa chấm, các bài đã chấm vẫn giữ nguyên.` : wrong,
+      );
   };
 
   // ---- photos
@@ -888,6 +939,15 @@ export function MarkingRoom({
                 Trên giấy ghi: {p.name}, hãy kiểm tra
               </span>
             )}
+            {p.status === "done" &&
+              !p.checked &&
+              job.model === "careful" &&
+              p.by &&
+              FREE[p.by as FreeModel]?.strong === false && (
+                <span className="block text-xs text-amber-800">
+                  Bản {FREE[p.by as FreeModel].name} chấm vì bản tốt hơn đã hết lượt, nên xem kĩ
+                </span>
+              )}
             {p.status === "error" && !marking.has(p.id) && (
               <span className="block text-xs text-destructive">{p.error}</span>
             )}
@@ -1190,6 +1250,11 @@ export function MarkingRoom({
                   </button>
                 )}
               </div>
+            )}
+            {marking.size > 0 && doing && (
+              <p className="text-sm text-muted-foreground" role="status">
+                {doing}
+              </p>
             )}
             {returned && !test && (
               <p className="rounded-md border border-green-300 bg-green-50 p-2 text-sm text-green-900">

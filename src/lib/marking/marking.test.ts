@@ -142,6 +142,18 @@ describe("the AI's reply", () => {
     expect(p.status).toBe("error");
     expect(p.error).toContain("999");
   });
+  it("reads a reply without its object, or with single strokes in formulas", () => {
+    const one = { id: "I.1", doc: "D", vi_tri: [] };
+    for (const t of [
+      JSON.stringify([one]),
+      JSON.stringify([{ ma_de: "104", cau: [one] }]),
+      String.raw`{"ma_de":"104","cau":[{"id":"I.1","doc":"D","nhan_xet":"$\sqrt{2}$"}]}`.replace(
+        "\\\\",
+        "\\",
+      ),
+    ])
+      expect(applyReply(paper(), [sheet], t)?.results[0]).toMatchObject({ got: "D", score: 0.25 });
+  });
   it("nothing usable", () => {
     expect(applyReply(paper(), [sheet], "xin lỗi")).toBeNull();
     expect(applyReply(paper(), [sheet], '{"cau":[]}')).toBeNull();

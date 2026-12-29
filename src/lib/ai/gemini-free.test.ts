@@ -72,6 +72,14 @@ const q = (p: Partial<FreeQuestion> = {}): FreeQuestion => ({
   prompt: "p",
   ...p,
 });
+it("two questions at once keep the distance, and wait for Flash rather than take Flash-Lite", async () => {
+  const { w, g } = world((m, n) => (n <= 2 ? perMinute : ok()));
+  const ask = () => g.ask(q({ task: "photo", patient: true }));
+  const got = await Promise.all([ask(), ask(), ask()]);
+  expect(got.every((a) => /flash$/.test(a.model))).toBe(true);
+  const at = w.sent.filter((s) => s.model === "gemini-3.6-flash").map((s) => s.at);
+  at.slice(1).forEach((t, i) => expect(t - at[i]!).toBeGreaterThanOrEqual(12_000));
+});
 const models = (w: { sent: { model: string }[] }) => w.sent.map((s) => s.model.slice(7));
 
 describe("Gemini on the free tier", () => {

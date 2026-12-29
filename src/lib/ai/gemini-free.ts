@@ -191,6 +191,8 @@ export interface FreeQuestion {
   only?: boolean;
   /** asked only when no other can: the second look at a text should not be its writer's */
   avoid?: readonly FreeModel[];
+  /** better a short wait for Flash than Flash-Lite, as for writing */
+  patient?: boolean;
   /** the answer is LaTeX or plain words, not JSON */
   plain?: boolean;
   onStatus?: (text: string) => void;
@@ -319,7 +321,10 @@ export function freeGemini(apiKey: string, tools: Tools = BROWSER) {
       const seat = alive.find((s) => stateOf(s).coolUntil <= now);
       // for writing, a short wait for Flash is better than a question from Flash-Lite
       const worth =
-        q.task === "write" && seat && seat.model !== q.model && !FREE[seat.model].strong
+        (q.task === "write" || q.patient) &&
+        seat &&
+        seat.model !== q.model &&
+        !FREE[seat.model].strong
           ? alive.filter(
               (s) =>
                 FREE[s.model].strong &&
@@ -337,7 +342,9 @@ export function freeGemini(apiKey: string, tools: Tools = BROWSER) {
       const { model, key } = seat;
       const nth = keys.indexOf(key);
       const gap = Math.ceil(60_000 / FREE[model].perMinute) + 500;
-      await pause(stateOf(seat).lastAt + gap - tools.now(), q, "Chờ đến lượt gửi tiếp");
+      // several questions at once: whoever waited beside this one may just have gone first
+      for (let left; (left = stateOf(seat).lastAt + gap - tools.now()) > 0;)
+        await pause(left, q, "Chờ đến lượt gửi tiếp");
       if (q.stopped?.()) throw new StoppedError();
       change(key, model, (u) => ({ ...u, used: u.used + 1, lastAt: tools.now() }));
       q.onStatus?.(`Gemini ${FREE[model].name}${nth ? ` (khóa dự phòng ${nth})` : ""} đang làm…`);

@@ -241,3 +241,8 @@ use the editor.
 
 - "Đồng đội cùng làm": each member sees A–D (and the four statements) in an order of their own (src/lib/slides/game-order.ts, fixed by run, start, member and question). Rows, votes and the teacher's screen keep the question's own order; only studentGame/answerGame translate. Choices that speak of each other ("Cả A và B") are not moved.
 - "Gọi tên" is one component (NameCaller) on slides, board and /goi-ten (Tiện ích). Its panel may be seen by the class: ways of calling are numbers there, words only after "Các số là gì?". History: app-data `<owner>/call-log/<class>.json`; the countdown is `plan.seconds` + use-clock.ts.
+
+## Chấm bài viết tay: dùng hết các bản Gemini (29/12/2026)
+
+- MarkingRoom asks through freeGemini like the homework report (it used 3.8 Flash alone, about 20 a day, so a class of 21 could not get through). One paper a request, on purpose: written answers are read better. `patient` waits a little for Flash before Flash-Lite; `paper.by` tells who marked and the list says so when it was Flash-Lite.
+- An unreadable reply is asked again once from another model. With nothing left today the run stops and the papers not marked keep their state (no error on them). askMarkingAi on the server is only for places Google does not serve.

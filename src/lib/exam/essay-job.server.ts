@@ -160,6 +160,7 @@ async function work(
           prompt,
           images,
           model: job.model === "quick" ? "gemini-3.5-flash-lite" : null,
+          patient: job.model !== "quick",
           stopped: () => now() - start > WORK_MS + 30_000,
         });
         // the paper as it stands now: the teacher may have written on it or added a page
@@ -178,7 +179,7 @@ async function work(
         }
         const studentId = last.studentId ?? guessStudent(read.name, roster, taken);
         if (studentId) taken.add(studentId);
-        await m.savePaper(owner, exam.id, { ...read, studentId });
+        await m.savePaper(owner, exam.id, { ...read, studentId, by: answer.model });
         marked += 1;
       }
       const left = due.length - marked;

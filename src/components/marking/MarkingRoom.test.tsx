@@ -1,0 +1,99 @@
+// @vitest-environment jsdom
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { newPaper, type Job, type Paper } from "@/lib/marking/marking";
+
+const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+const kept = vi.hoisted(() => ({ papers: [] as unknown[], saved: new Map<string, unknown>() }));
+vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
+vi.mock("@/lib/exam/essay.functions", () => ({}));
+vi.mock("@/lib/offline/offline.functions", () => ({}));
+vi.mock("@/components/ai/KeyManager", () => ({ AiKeyField: () => null }));
+vi.mock("../homeroom/AiDraft", () => ({ useHomeroomAi: () => ({ apiKey: "AIza-test" }) }));
+vi.mock("./photos", () => ({ base64Of: async () => "x".repeat(200) }));
+vi.mock("./MistakesDialog", () => ({ MistakesDialog: () => null }));
+vi.mock("@/lib/marking/marking.functions", () => ({
+  readMarking: async () => ({
+    job: {
+      title: "15 phút",
+      classId: null,
+      wishes: "",
+      model: "careful",
+      confirmed: true,
+      sheets: [{ code: "", items: [{ id: "1", kind: "short", max: 10, key: "5", guide: "" }] }],
+    } satisfies Job,
+    papers: kept.papers,
+    urls: {},
+  }),
+  saveMarkedPaper: async ({ data }: { data: { paper: Paper } }) =>
+    void kept.saved.set(data.paper.id, data.paper),
+  askMarkingAi: vi.fn(),
+}));
+import { MarkingRoom } from "./MarkingRoom";
+
+const refused = {
+  error: {
+    status: "RESOURCE_EXHAUSTED",
+    details: [{ violations: [{ quotaId: "GenerateRequestsPerDayPerModel", quotaValue: "20" }] }],
+  },
+};
+/** Google with so many requests left for each model; `odd`: the first reply is no JSON. */
+function google(left: Record<string, number>, odd = false) {
+  const asked: string[] = [];
+  vi.stubGlobal("fetch", async (url: string) => {
+    const model = /models\/([^:]+)/.exec(url)?.[1];
+    if (!model) return new Response("photo");
+    asked.push(model);
+    if (!(left[model]! > 0)) return new Response(JSON.stringify(refused), { status: 429 });
+    left[model]!--;
+    const text = odd && asked.length === 1 ? "xin lỗi" : '{"cau":[{"id":"1","doc":"5"}]}';
+    return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text }] } }] }));
+  });
+  return asked;
+}
+async function markAll(n: number) {
+  kept.saved.clear();
+  kept.papers = Array.from({ length: n }, (_, i) =>
+    newPaper(uuid(i + 1), [{ path: `p${i}`, w: 10, h: 10 }], i),
+  );
+  render(<MarkingRoom id={uuid(999)} onBack={() => undefined} />);
+  await act(() => vi.advanceTimersByTimeAsync(100));
+  fireEvent.click(screen.getByRole("button", { name: `Chấm ${n} bài` }));
+  await act(() => vi.advanceTimersByTimeAsync(20 * 60_000));
+  return [...kept.saved.values()] as Paper[];
+}
+beforeEach(() => {
+  localStorage.clear();
+  vi.useFakeTimers();
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+it("21 papers get through when one model has nothing left", async () => {
+  const asked = google({
+    "gemini-3.6-flash": 8,
+    "gemini-3.8-flash": 0,
+    "gemini-3.5-flash-lite": 500,
+  });
+  const saved = await markAll(21);
+  expect(saved.filter((p) => p.status === "done")).toHaveLength(21);
+  expect(saved.filter((p) => p.by === "gemini-3.6-flash")).toHaveLength(8);
+  // refused at most once by each question under way
+  expect(asked.length).toBeLessThanOrEqual(25);
+  expect(screen.getAllByText(/3.5 Flash-Lite chấm vì bản tốt hơn đã hết lượt/)).toHaveLength(13);
+});
+
+it("an unreadable answer is asked again by itself, from another model", async () => {
+  const asked = google({ "gemini-3.6-flash": 9, "gemini-3.8-flash": 9 }, true);
+  expect((await markAll(1))[0]).toMatchObject({ status: "done", by: "gemini-3.8-flash" });
+  expect(asked).toHaveLength(2);
+});
+
+it("nothing left at all: the papers not marked are not called wrong", async () => {
+  google({ "gemini-3.6-flash": 2 });
+  const saved = await markAll(5);
+  expect(saved.map((p) => p.status)).toEqual(["done", "done"]);
+  expect(screen.getByRole("alert").textContent).toMatch(/hết lượt Gemini.*Còn 3 bài/);
+});

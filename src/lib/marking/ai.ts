@@ -21,8 +21,14 @@ export interface MarkingAiResult {
   locationBlocked?: boolean;
   /** too many questions for now: wait and ask again */
   busy?: boolean;
+  /** the Gemini that answered */
+  by?: string;
+  /** nothing left today with any key and any model: asking on is no use */
+  spent?: boolean;
+  /** the teacher pressed Dừng */
+  stopped?: boolean;
 }
-const SYSTEMS = {
+export const SYSTEMS = {
   rubric: RUBRIC_SYSTEM,
   paper: PAPER_SYSTEM,
   mistakes: MISTAKES_SYSTEM,
