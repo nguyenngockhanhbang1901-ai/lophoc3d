@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Minus, Pause, Play, Plus, Timer, X } from "lucide-react";
-import { listBooks, recordBehavior, undoBehavior } from "@/lib/gradebook/gradebook.functions";
+import { listBooks } from "@/lib/gradebook/gradebook.functions";
+import { addRecord, undoRecord } from "@/lib/gradebook/outbox";
 import { dayOf } from "@/lib/slides/call-log";
 import { clockText } from "@/lib/slides/ink";
 import {
@@ -73,8 +74,7 @@ function Caller({
   /** what the numbers of the ways to call mean: the class may be looking */
   const [explain, setExplain] = useState(false);
   const loadBooks = useServerFn(listBooks);
-  const record = useServerFn(recordBehavior);
-  const undo = useServerFn(undoBehavior);
+
   const [subjects, setSubjects] = useState<{ classId: string; subject: string }[]>([]);
   const [who, setWho] = useState<Person[]>([]);
   const [rolling, setRolling] = useState<string[] | null>(null);
@@ -181,11 +181,15 @@ function Caller({
       while (!!booked.current.get(key) !== !!wanted.current.get(key)) {
         const had = booked.current.get(key);
         if (had) {
-          await undo({ data: { id: had } });
+          await undoRecord(had);
           booked.current.delete(key);
         } else {
-          const ev = await record({
-            data: { classId, studentId: p.id, kind: "phat_bieu", subject, day: today(), note: "" },
+          const ev = await addRecord({
+            classId,
+            studentId: p.id,
+            kind: "phat_bieu",
+            subject,
+            day: today(),
           });
           booked.current.set(key, ev.id);
         }

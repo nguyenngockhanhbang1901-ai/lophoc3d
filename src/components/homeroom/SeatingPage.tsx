@@ -18,7 +18,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { TeacherShell } from "@/components/site/TeacherShell";
 import { useTeacher } from "@/components/slides/use-teacher";
 import { useBehind } from "@/components/gradebook/use-behind";
-import { recordBehavior, undoBehavior } from "@/lib/gradebook/gradebook.functions";
+import { addRecord, undoRecord } from "@/lib/gradebook/outbox";
 import { formatNumber, labelOf, type BehaviorKind } from "@/lib/gradebook/scores";
 import {
   KIND_LABEL,
@@ -144,11 +144,9 @@ export function Seating({ classId, name }: { classId: string; name: string }) {
   const load = useServerFn(seatingData);
   const save = useServerFn(saveSeating);
   const mark = useServerFn(markSeat);
-  const record = useServerFn(recordBehavior);
-  const undo = useServerFn(undoBehavior);
+
   const { later } = useBehind();
-  /** ids given here, and the ones the server gave for them ("" = it never got there) */
-  const real = useRef(new Map<string, string>());
+
   const day = vnToday();
   const [data, setData] = useState<SeatingData | null>(null);
   const [plan, setPlan] = useState<SeatPlan | null>(null);
@@ -246,16 +244,13 @@ export function Seating({ classId, name }: { classId: string; name: string }) {
     );
   // shown at once, sent behind it
   function add(studentId: string, kind: BehaviorKind) {
-    const id = `cho-${crypto.randomUUID()}`;
+    const id: string = crypto.randomUUID();
     setError("");
     setEvents((l) => [...l, { id, studentId, kind }]);
     later(studentId, async () => {
       try {
-        const e = await record({ data: { classId, studentId, kind, subject, day, note: "" } });
-        real.current.set(id, e.id);
-        setEvents((l) => l.map((x) => (x.id === id ? { ...x, id: e.id } : x)));
+        await addRecord({ classId, studentId, kind, subject, day }, id);
       } catch (e) {
-        real.current.set(id, "");
         setEvents((l) => l.filter((x) => x.id !== id));
         setError(`Chưa ghi được cho ${byId.get(studentId)?.fullName ?? "em này"}. ${errorText(e)}`);
       }
@@ -264,14 +259,11 @@ export function Seating({ classId, name }: { classId: string; name: string }) {
   function takeBack(ev: SeatingData["subjects"][number]["events"][number]) {
     setError("");
     setEvents((l) => l.filter((x) => x.id !== ev.id));
-    later(ev.studentId, async () => {
-      const id = real.current.get(ev.id) ?? ev.id;
-      if (!id) return;
-      setEvents((l) => l.filter((x) => x.id !== id));
+    later(`${ev.studentId}|bo`, async () => {
       try {
-        await undo({ data: { id } });
+        await undoRecord(ev.id);
       } catch (e) {
-        setEvents((l) => [...l, { ...ev, id }]);
+        setEvents((l) => [...l, ev]);
         setError(errorText(e));
       }
     });

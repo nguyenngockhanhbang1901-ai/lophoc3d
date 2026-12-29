@@ -5,13 +5,8 @@ import { useServerFn } from "@tanstack/react-start";
 import { Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import {
-  behaviorOfDay,
-  recordBehavior,
-  setBehaviorCount,
-  undoBehavior,
-  type BehaviorEvent,
-} from "@/lib/gradebook/gradebook.functions";
+import { behaviorOfDay, type BehaviorEvent } from "@/lib/gradebook/gradebook.functions";
+import { addRecord, countRecords, undoRecord, useOutbox, waitingFor } from "@/lib/gradebook/outbox";
 import {
   BEHAVIOR_LABEL,
   bookItems,
@@ -40,6 +35,12 @@ const SHORT: Record<BuiltInKind, string> = {
 const buttonText = (i: BonusItem) =>
   i.label === BEHAVIOR_LABEL[i.kind as BuiltInKind] ? SHORT[i.kind as BuiltInKind] : i.label;
 const USUAL = bookItems(null);
+const CLOCK = (at: string) =>
+  new Date(at).toLocaleTimeString("vi-VN", {
+    timeZone: "Asia/Ho_Chi_Minh",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
 
 export function BehaviorPanel({
   classId,
@@ -61,9 +62,7 @@ export function BehaviorPanel({
   items?: BonusItem[];
 }) {
   const load = useServerFn(behaviorOfDay);
-  const record = useServerFn(recordBehavior);
-  const undo = useServerFn(undoBehavior);
-  const setCount = useServerFn(setBehaviorCount);
+  const outbox = useOutbox();
   const [day, setDay] = useState(vnToday());
   const [events, setEvents] = useState<BehaviorEvent[]>([]);
   const [last, setLast] = useState<(BehaviorEvent & { name: string }) | null>(null);
@@ -100,8 +99,7 @@ export function BehaviorPanel({
   shown.current = `${classId}|${subject}|${day}`;
   /** a load that ran while taps were on their way may lack them */
   const stale = useRef(false);
-  /** ids given here, and the ones the server gave for them ("" = it never got there) */
-  const real = useRef(new Map<string, string>());
+
   const pending = useRef(0);
   pending.current = waiting;
   const fetchDay = useCallback(async () => {
@@ -109,7 +107,9 @@ export function BehaviorPanel({
     try {
       const rows = await load({ data: { classId, subject, day } });
       if (shown.current !== `${classId}|${subject}|${day}`) return;
-      setEvents(rows);
+      const has = new Set(rows.map((r) => r.id));
+      // marks an earlier page could not send are on their way, not gone
+      setEvents([...rows, ...waitingFor(classId, subject, day).filter((e) => !has.has(e.id))]);
       setError("");
     } catch (e) {
       setError(errorText(e));
@@ -134,8 +134,9 @@ export function BehaviorPanel({
     return m;
   }, [events]);
 
+  const nameOf = useMemo(() => new Map(roster.map((s) => [s.id, s.fullName])), [roster]);
   const draft = (studentId: string, kind: BehaviorKind): BehaviorEvent => ({
-    id: `cho-${crypto.randomUUID()}`,
+    id: crypto.randomUUID(),
     studentId,
     kind,
     createdAt: new Date().toISOString(),
@@ -153,12 +154,11 @@ export function BehaviorPanel({
     setError("");
     later(studentId, async () => {
       try {
-        const got = await record({ data: { classId, studentId, kind, subject, day } });
-        real.current.set(ev.id, got.id);
+        const got = await addRecord({ classId, studentId, kind, subject, day }, ev.id);
+
         setEvents((x) => x.map((e) => (e.id === ev.id ? got : e)));
         setLast((l) => (l?.id === ev.id ? { ...got, name } : l));
       } catch (e) {
-        real.current.set(ev.id, "");
         setEvents((x) => x.filter((y) => y.id !== ev.id));
         setLast((l) => (l?.id === ev.id ? null : l));
         failed(name, e);
@@ -169,13 +169,11 @@ export function BehaviorPanel({
   function takeBack(ev: BehaviorEvent & { name: string }) {
     setLast(null);
     setEvents((x) => x.filter((e) => e.id !== ev.id));
-    later(ev.studentId, async () => {
-      const id = real.current.get(ev.id) ?? ev.id;
-      if (!id) return;
-      // it may have come back under its real id meanwhile
-      setEvents((x) => x.filter((e) => e.id !== id));
+    // put in line at once, behind the mark itself: a closed page cannot forget it
+    later(`${ev.studentId}|bo`, async () => {
       try {
-        await undo({ data: { id } });
+        await undoRecord(ev.id);
+        setEvents((x) => x.filter((e) => e.id !== ev.id));
       } catch (e) {
         failed(ev.name, e);
       }
@@ -192,11 +190,12 @@ export function BehaviorPanel({
     setError("");
     later(studentId, async () => {
       try {
-        const rows = await setCount({ data: { classId, studentId, kind, subject, day, count } });
+        const rows = await countRecords({ classId, studentId, kind, subject, day, count });
         if (shown.current !== here) return;
         // taps made after the number was typed are still on their way
+        const late = new Set(waitingFor(classId, subject, day).map((e) => e.id));
         setEvents((x) => [
-          ...x.filter((e) => !mine(e) || (e.id.startsWith("cho-") && !own.has(e.id))),
+          ...x.filter((e) => !mine(e) || (late.has(e.id) && !rows.some((r) => r.id === e.id))),
           ...rows,
         ]);
       } catch (e) {
@@ -218,7 +217,11 @@ export function BehaviorPanel({
         />
         <span className="text-sm text-muted-foreground">
           {weekdayName(day)}, {displayDay(day)} · môn {subject} · {events.length} lượt ghi nhận
-          {waiting ? " · đang lưu" : ""}
+          {outbox.length ? (
+            <b className="text-amber-700"> · đang lưu {outbox.length} lượt</b>
+          ) : events.length ? (
+            <b className="text-emerald-700"> · đã lưu hết</b>
+          ) : null}
         </span>
         {day !== vnToday() ? (
           <span className="rounded bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-900">
@@ -236,6 +239,28 @@ export function BehaviorPanel({
         {items !== USUAL && "Muốn đổi tên, thêm hay bỏ mục nào thì vào Cài đặt sổ."}
       </p>
       {error ? <p className="text-sm text-destructive">{error}</p> : null}
+      {events.length > 0 && (
+        <details className="site-card px-3 py-2 text-sm">
+          <summary className="cursor-pointer font-medium">
+            Xem lại {events.length} lượt đã ghi ngày {displayDay(day)}
+          </summary>
+          <ol className="mt-2 grid gap-1 sm:grid-cols-2">
+            {[...events]
+              .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+              .map((e) => (
+                <li key={e.id} className="flex gap-2">
+                  <span className="tabular-nums text-muted-foreground">{CLOCK(e.createdAt)}</span>
+                  <span className="min-w-0 flex-1">
+                    {nameOf.get(e.studentId) ?? "Học sinh khác"} – {labelOf(e.kind, items)}
+                    {outbox.some((x) => x.id === e.id) && (
+                      <b className="text-amber-700"> (chưa gửi được)</b>
+                    )}
+                  </span>
+                </li>
+              ))}
+          </ol>
+        </details>
+      )}
       <ol className="site-card divide-y">
         {students.map((s, n) => {
           const c = counts.get(s.id) ?? {};

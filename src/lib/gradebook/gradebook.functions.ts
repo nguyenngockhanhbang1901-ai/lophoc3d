@@ -902,6 +902,8 @@ export const recordBehavior = createServerFn({ method: "POST" })
       subject: z.string().trim().max(60),
       day,
       note: z.string().trim().max(200).default(""),
+      /** given by the browser: the same mark sent twice is one mark */
+      id: uuid.optional(),
     }),
   )
   .handler(async ({ data, context }): Promise<BehaviorEvent> => {
@@ -909,11 +911,11 @@ export const recordBehavior = createServerFn({ method: "POST" })
     const { studentsInClass } = await import("@/lib/exam/db.server");
     if (!(await studentsInClass(data.classId, [data.studentId])).length)
       throw new Error("Học sinh không thuộc lớp này");
-    const { data: row, error } = await (
-      await db()
-    )
+    const d = await db();
+    const made = await d
       .from("hr_behavior_events")
       .insert({
+        ...(data.id ? { id: data.id } : {}),
         class_id: data.classId,
         student_id: data.studentId,
         owner_id: context.userId,
@@ -924,7 +926,17 @@ export const recordBehavior = createServerFn({ method: "POST" })
       })
       .select("id,created_at")
       .single();
-    if (error || !row) throw new Error(NOT_READY);
+    // it had arrived, only the answer was lost
+    const { data: row, error } =
+      data.id && made.error?.code === "23505"
+        ? await d
+            .from("hr_behavior_events")
+            .select("id,created_at")
+            .eq("id", data.id)
+            .eq("owner_id", context.userId)
+            .single()
+        : made;
+    if (error || !row) throw new Error("Máy chủ chưa nhận được, hãy thử lại");
     const r = row as { id: string; created_at: string };
     await settleSubject(context.userId, data.classId, data.subject, data.studentId);
     return { id: r.id, studentId: data.studentId, kind: data.kind, createdAt: r.created_at };

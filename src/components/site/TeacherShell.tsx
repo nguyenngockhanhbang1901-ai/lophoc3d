@@ -55,6 +55,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { RecordsWaiting } from "../gradebook/RecordsWaiting";
 import { AuthorCredit, SiteLogo } from "./brand";
 import { GlobalSearch } from "./GlobalSearch";
 import { ProfileDialog, TeacherAvatar } from "./ProfileDialog";
@@ -343,6 +344,7 @@ export function TeacherShell({
         </SheetContent>
       </Sheet>
       <div className="flex min-h-screen min-w-0 flex-col">
+        <RecordsWaiting />
         <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b bg-card/85 px-4 backdrop-blur md:px-6">
           <button
             type="button"

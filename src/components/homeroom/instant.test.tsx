@@ -1,6 +1,7 @@
 import type { ComponentProps } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { forgetOutbox } from "@/lib/gradebook/outbox";
 import { apply, bookSchema, emptyBook, type FeeBook, type Op } from "@/lib/homeroom/fees";
 
 const m = vi.hoisted(() => ({
@@ -35,6 +36,7 @@ let server: FeeBook;
 const ctx = { cls: { id: "c", name: "11A1" } } as unknown as ComponentProps<typeof FeesPage>;
 beforeEach(() => {
   localStorage.clear();
+  forgetOutbox();
   vi.clearAllMocks();
   server = bookSchema.parse({ ...emptyBook(), rev: 1, fees: [fee] });
   m.getFees.mockImplementation(async () => ({
@@ -97,12 +99,12 @@ describe("tick phát biểu", () => {
   const tap = (n: string) => fireEvent.click(screen.getByLabelText(`Phát biểu – ${n}`));
   it("đếm lên ngay từng lần bấm, tải lại sổ một lần sau cùng", async () => {
     const waits: (() => void)[] = [];
-    let n = 0;
+    m.undo.mockResolvedValue({ ok: true });
     m.record.mockImplementation(
       ({ data }) =>
         new Promise((r) =>
           waits.push(() =>
-            r({ id: `r${++n}`, studentId: data.studentId, kind: data.kind, createdAt: "" }),
+            r({ id: data.id, studentId: data.studentId, kind: data.kind, createdAt: "" }),
           ),
         ),
     );
@@ -121,12 +123,22 @@ describe("tick phát biểu", () => {
     for (let i = 0; i < 4; i++) await act(async () => waits.splice(0).forEach((f) => f()));
     expect(m.record).toHaveBeenCalledTimes(3);
     expect(m.undo).toHaveBeenCalledTimes(1);
-    expect(m.undo.mock.calls[0]![0].data.id).toMatch(/^r\d$/);
+    expect(m.undo.mock.calls[0]![0].data.id).toBe(
+      m.record.mock.calls.find((c) => c[0].data.studentId === BINH)![0].data.id,
+    );
     expect(count("Nguyễn Văn An")).toBe("2");
     await waitFor(() => expect(done).toHaveBeenCalledTimes(1), { timeout: 2000 });
   });
-  it("không ghi được thì bỏ dấu và báo tên em", async () => {
+  it("mất mạng thì giữ dấu và báo đang chờ gửi, không bỏ lặng lẽ", async () => {
     m.record.mockRejectedValue(new Error("mất mạng"));
+    render(<BehaviorPanel classId="c" subject="Toán" roster={students} />);
+    await act(async () => {});
+    tap("Nguyễn Văn An");
+    expect(await screen.findByText(/đang lưu 1 lượt/)).toBeTruthy();
+    expect(count("Nguyễn Văn An")).toBe("1");
+  });
+  it("máy chủ từ chối hẳn thì bỏ dấu và báo tên em", async () => {
+    m.record.mockRejectedValue(new Error("Học sinh không thuộc lớp này"));
     render(<BehaviorPanel classId="c" subject="Toán" roster={students} />);
     await act(async () => {});
     tap("Nguyễn Văn An");
