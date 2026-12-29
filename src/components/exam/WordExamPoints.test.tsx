@@ -68,4 +68,47 @@ describe("Word exam points", () => {
     const thpt = onCreate.mock.calls[1]![0] as typeof sent;
     expect(thpt.questions[10]).toMatchObject({ points: 5, statementPoints: null });
   });
+
+  it("keeps tự luận questions apart: not in the points of the screen part, sent as the essay", async () => {
+    const onCreate = vi.fn().mockResolvedValue(undefined);
+    const essay = (stem: string): QuestionBody => ({
+      stem,
+      media: null,
+      explanation: `Giải ${stem}`,
+      data: { kind: "short", mode: "number", answers: [""], tolerance: null },
+    });
+    const questions = [
+      { level: "nb" as const, body: mcq(1) },
+      { level: "nb" as const, body: essay("Tìm giao tuyến."), essay: true, points: 1 },
+      { level: "nb" as const, body: essay("Tính giới hạn."), essay: true, points: null },
+    ];
+    render(
+      <Dialog open>
+        <DialogContent>
+          <ExamSettings
+            picked={{ questions: questions as never, fileName: "de.docx" }}
+            busy={false}
+            onBack={() => undefined}
+            onCreate={onCreate}
+          />
+        </DialogContent>
+      </Dialog>,
+    );
+    expect(screen.getByText("Phần tự luận (2 câu)")).toBeTruthy();
+    expect(screen.queryByLabelText(/Phần III/)).toBeNull();
+    // 1 from the file + 1 for the question that says nothing
+    expect((screen.getByLabelText("Điểm phần tự luận") as HTMLInputElement).value).toBe("2");
+    fireEvent.change(screen.getByLabelText("Điểm phần tự luận"), { target: { value: "3" } });
+    fireEvent.click(screen.getByRole("button", { name: "Tạo đề và giao bài" }));
+    const sent = onCreate.mock.calls[0]![0] as {
+      questions: unknown[];
+      essay: { points: number; questions: { stem: string; solution: string }[] };
+    };
+    expect(sent.questions).toHaveLength(1);
+    expect(sent.essay.points).toBe(3);
+    expect(sent.essay.questions).toEqual([
+      { stem: "(1 điểm) Tìm giao tuyến.", media: null, solution: "Giải Tìm giao tuyến." },
+      { stem: "Tính giới hạn.", media: null, solution: "Giải Tính giới hạn." },
+    ]);
+  });
 });

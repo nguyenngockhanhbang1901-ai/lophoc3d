@@ -27,10 +27,12 @@ export const createExamFromWord = createServerFn({ method: "POST" })
       shuffleOptions: z.boolean(),
       shuffleOrder: z.boolean(),
       shuffleStatements: z.boolean(),
+      essay: z.unknown().optional(),
     }),
   )
   .handler(async ({ data, context }) => {
     const { createWordExam } = await import("./word-exam.server");
+    const { wordEssaySchema } = await import("./word-essay");
     const { questionBodySchema } = await import("./questions");
     return {
       id: await createWordExam(context.userId, {
@@ -41,6 +43,7 @@ export const createExamFromWord = createServerFn({ method: "POST" })
           statementPoints: q.statementPoints ?? null,
           body: questionBodySchema.parse(q.body),
         })),
+        essay: data.essay ? wordEssaySchema.parse(data.essay) : null,
       }),
     };
   });
@@ -76,4 +79,14 @@ export const getSlotQuestions = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { slotQuestions } = await import("./word-exam.server");
     return slotQuestions(context.userId, data.matrixId);
+  });
+
+/** How big the tự luận part of a Word exam is (null: none), to set up a paper exam from it. */
+export const getWordExamEssay = createServerFn({ method: "POST" })
+  .middleware([requireOwner])
+  .inputValidator(z.object({ matrixId: uuid }))
+  .handler(async ({ data, context }) => {
+    const { readWordEssay } = await import("./word-exam.server");
+    const essay = await readWordEssay(context.userId, data.matrixId);
+    return essay ? { points: essay.points, count: essay.questions.length } : null;
   });

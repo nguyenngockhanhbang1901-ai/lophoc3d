@@ -235,7 +235,7 @@ export const saveAssignment = createServerFn({ method: "POST" })
 
     const { data: matrix } = await db
       .from("exam_matrices")
-      .select("id,slots,shuffle_options,shuffle_order,shuffle_statements")
+      .select("id,slots,shuffle_options,shuffle_order,shuffle_statements,purpose")
       .eq("id", data.matrixId)
       .eq("owner_id", context.userId)
       .maybeSingle();
@@ -259,6 +259,18 @@ export const saveAssignment = createServerFn({ method: "POST" })
       if (seconds / 60 > 300) throw new Error("Tổng thời gian chạy trạm dài quá 300 phút");
       data.durationMinutes = Math.min(300, Math.max(1, Math.ceil(seconds / 60)));
     }
+
+    // a paper exam with a written part, given from a Word exam: the file's tự luận questions become
+    // its printed questions (only while it has none, so the teacher's own edits stay)
+    const fillEssay = async (assignmentId: string) => {
+      if (!hasEssay(data.settings) || (matrix as { purpose?: string }).purpose !== "word_exam")
+        return;
+      const { readEssayText, writeEssayText } = await import("./essay-marks.server");
+      if ((await readEssayText(context.userId, assignmentId)).questions.length) return;
+      const { readWordEssay } = await import("./word-exam.server");
+      const essay = await readWordEssay(context.userId, data.matrixId);
+      if (essay) await writeEssayText(context.userId, assignmentId, { questions: essay.questions });
+    };
 
     const common = {
       title: data.title,
@@ -345,6 +357,7 @@ export const saveAssignment = createServerFn({ method: "POST" })
       const { regradeAssignment, syncGradebook } = await import("./regrade.server");
       const regraded = started ? await regradeAssignment(data.id) : 0;
       if (!started) await syncGradebook(data.id);
+      await fillEssay(data.id).catch(() => undefined);
       return { id: data.id, regraded };
     }
     const { data: row, error } = await db
@@ -353,6 +366,7 @@ export const saveAssignment = createServerFn({ method: "POST" })
       .select("id,title,class_id,owner_id,opens_at,closes_at")
       .single();
     if (error || !row) throw new Error("Không giao được bài");
+    await fillEssay((row as { id: string }).id).catch(() => undefined);
     const { notifyNewAssignment } = await import("./retakes.server");
     // a failed notice must not undo the assignment
     await notifyNewAssignment(

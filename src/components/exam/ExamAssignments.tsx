@@ -25,7 +25,7 @@ import {
 import { PointsEditor } from "./PointsEditor";
 import { NumberInput } from "./NumberInput";
 import { BonusTiersEditor, defaultTiers, editableTiers, tiersProblem } from "./BonusTiersEditor";
-import { getSlotQuestions } from "@/lib/exam/word-exam.functions";
+import { getSlotQuestions, getWordExamEssay } from "@/lib/exam/word-exam.functions";
 import type { QuestionBody } from "@/lib/exam/questions";
 import { stationTotalSeconds } from "@/lib/exam/station";
 import {
@@ -1129,6 +1129,25 @@ function AssignmentForm({
   }, [s.station.enabled, v.matrixId, slotBodies?.id, loadSlotQuestions]);
   const givenPlan = useMemo(() => planFromSlots(sourceSlots), [sourceSlots]);
   const [plan, setPlan] = useState<PointsPlan>(givenPlan);
+  // a Word exam may carry tự luận questions: they become the written part of a paper exam
+  const loadWordEssay = useServerFn(getWordExamEssay);
+  const isWordExam = matrices.find((m) => m.id === v.matrixId)?.purpose === "word_exam";
+  const [wordEssay, setWordEssay] = useState<{
+    id: string;
+    info: { points: number; count: number } | null;
+  }>();
+  useEffect(() => {
+    if (!isWordExam || wordEssay?.id === v.matrixId) return;
+    let live = true;
+    loadWordEssay({ data: { matrixId: v.matrixId } })
+      .then((info) => live && setWordEssay({ id: v.matrixId, info }))
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [isWordExam, v.matrixId, wordEssay?.id, loadWordEssay]);
+  const fileEssay = isWordExam && wordEssay?.id === v.matrixId ? wordEssay.info : null;
+  const presetEssay = useRef<string | null>(null);
   useEffect(() => {
     // given again: the points it had, as long as the exam still has the same questions
     const same =
@@ -1160,6 +1179,18 @@ function AssignmentForm({
     if (stationMinutes !== null && !locked && stationMinutes !== v.durationMinutes)
       set({ durationMinutes: stationMinutes });
   }, [stationMinutes, locked, v.durationMinutes]);
+  // a new assignment of a Word exam with tự luận starts as a paper exam with that written part
+  // (the teacher may still pick "online": then only the questions answered on screen are given)
+  useEffect(() => {
+    if (initial || again || !fileEssay || presetEssay.current === v.matrixId) return;
+    presetEssay.current = v.matrixId;
+    setS({
+      paper: true,
+      essay: { points: fileEssay.points },
+      scale: scaleWith(planSum || suggestedScale(sourceSlots), fileEssay.points),
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initial, again, fileEssay, v.matrixId]);
   return (
     <>
       <DialogTitle>
@@ -1213,6 +1244,13 @@ function AssignmentForm({
             </option>
           </select>
         </label>
+        {fileEssay && !s.paper && (
+          <p className="rounded bg-amber-50 px-2 py-1 text-xs text-amber-900">
+            Đề này có {fileEssay.count} câu tự luận ({showPoints(fileEssay.points)} điểm). Thi
+            online học sinh chỉ làm phần trắc nghiệm trên máy; chọn “Thi trên giấy” để có cả phần tự
+            luận.
+          </p>
+        )}
         {s.paper && (
           <p className="rounded bg-blue-50 px-2 py-1 text-xs text-blue-900">
             Học sinh không thấy bài này trên máy. Sau khi lưu, bấm “In đề” để bốc đề riêng cho từng
@@ -1228,7 +1266,7 @@ function AssignmentForm({
                 className="size-4"
                 checked={!!s.essay}
                 onChange={(e) => {
-                  const essay = e.target.checked ? { points: 3 } : null;
+                  const essay = e.target.checked ? { points: fileEssay?.points ?? 3 } : null;
                   setS({
                     essay,
                     scale: scaleWith(planSum || suggestedScale(sourceSlots), essay?.points ?? null),
@@ -1245,6 +1283,7 @@ function AssignmentForm({
                     value={s.essay.points}
                     min={0.25}
                     max={99}
+                    step={0.25}
                     onChange={(points) =>
                       setS({
                         essay: { points },
@@ -1258,7 +1297,9 @@ function AssignmentForm({
                   </p>
                 </div>
                 <p className="text-xs text-muted-foreground">
-                  Phiếu tô quét như cũ. Sau khi lưu, bấm “Tự luận” ở bài này để nhập đề, lập đáp án
+                  {fileEssay
+                    ? `${fileEssay.count} câu tự luận lấy sẵn từ file Word, in sau phần trắc nghiệm. Phiếu tô quét như cũ. Sau khi lưu, bấm “Tự luận” ở bài này để xem lại đề, lập đáp án`
+                    : "Phiếu tô quét như cũ. Sau khi lưu, bấm “Tự luận” ở bài này để nhập đề, lập đáp án"}{" "}
                   và chụp bài viết của từng em. Đóng bài xong AI tự chấm, thầy cô duyệt thì điểm mới
                   cộng vào bài thi. Khi chưa duyệt, bài thi chưa có điểm.
                 </p>

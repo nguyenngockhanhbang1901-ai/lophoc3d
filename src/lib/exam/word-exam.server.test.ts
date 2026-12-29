@@ -5,6 +5,13 @@ import type { StudentAnswer } from "./grading";
 
 let db: FakeDb;
 vi.mock("./db.server", () => ({ examDb: () => db }));
+const kept = new Map<string, unknown>();
+vi.mock("@/lib/kept/kept.server", () => ({
+  readKept: async (path: string) => kept.get(path) ?? null,
+  writeKept: async (path: string, v: unknown) => void kept.set(path, v),
+  dropKept: async (paths: string[]) => paths.forEach((p) => kept.delete(p)),
+  namesKept: async () => [],
+}));
 
 const {
   createWordExam,
@@ -191,5 +198,23 @@ describe("points per question and per statement", () => {
         questions: [{ level: "nb", body: mcq(1), points: 0 }],
       }),
     ).rejects.toThrow("lớn hơn 0");
+  });
+
+  it("keeps the file's tự luận part with the exam and drops it with the exam", async () => {
+    kept.clear();
+    const essay = {
+      points: 3,
+      questions: [
+        { stem: "(1 điểm) Tìm giao tuyến.", media: null, solution: "SO" },
+        { stem: "Tính giới hạn.", media: null, solution: "" },
+      ],
+    };
+    const id = await createWordExam(OWNER, { ...input([mcq(1), tf]), essay });
+    expect(kept.get(`${OWNER}/word-exam-essay/${id}.json`)).toEqual(essay);
+    const view = await wordExamQuestions(OWNER, id);
+    expect(view.essay).toEqual(essay);
+    expect(view.questions).toHaveLength(2);
+    await deleteWordExam(OWNER, id);
+    expect(kept.size).toBe(0);
   });
 });

@@ -4,6 +4,8 @@
 import { examDb } from "./db.server";
 import { KIND_ORDER, matrixSlotsSchema, type MatrixSlot } from "./matrix";
 import { examPointsProblem, pinnedSlots } from "./word-points";
+import { wordEssaySchema, type WordEssay } from "./word-essay";
+import { dropKept, readKept, writeKept } from "@/lib/kept/kept.server";
 export { pinnedSlots } from "./word-points";
 import {
   questionBodySchema,
@@ -28,6 +30,17 @@ export interface WordExamInput {
   shuffleOptions: boolean;
   shuffleOrder: boolean;
   shuffleStatements: boolean;
+  /** the file's tự luận questions, kept for a paper exam's written part */
+  essay?: WordEssay | null | undefined;
+}
+
+// app-data (no schema change): the tự luận part of a Word exam, copied into an assignment's
+// printed questions (<owner>/exam-essay-de/<assignment>.json) when it is given on paper
+const essayFile = (owner: string, exam: string) => `${owner}/word-exam-essay/${exam}.json`;
+/** The exam's tự luận part; null when the file had none (or it cannot be read). */
+export async function readWordEssay(owner: string, exam: string): Promise<WordEssay | null> {
+  const v = wordEssaySchema.safeParse(await readKept(essayFile(owner, exam)).catch(() => null));
+  return v.success ? v.data : null;
 }
 
 /** Every question must be complete before an exam can be made from it. */
@@ -46,6 +59,7 @@ export async function createWordExam(ownerId: string, input: WordExamInput): Pro
   const problems = wordExamProblems(input.questions);
   if (problems.length)
     throw new Error(`Đề còn câu chưa hoàn chỉnh: ${problems.slice(0, 3).join("; ")}`);
+  const essay = input.essay ? wordEssaySchema.parse(input.essay) : null;
   const db = examDb();
   const title = input.title.trim().slice(0, 150) || "Đề từ file Word";
   const now = new Date().toISOString();
@@ -62,6 +76,7 @@ export async function createWordExam(ownerId: string, input: WordExamInput): Pro
     .single();
   if (bankError || !bank) throw new Error("Không tạo được đề");
   const bankId = (bank as { id: string }).id;
+  let matrixId: string | null = null;
   try {
     const rows = input.questions.map((q, i) => {
       const body = questionBodySchema.parse(q.body);
@@ -106,8 +121,11 @@ export async function createWordExam(ownerId: string, input: WordExamInput): Pro
       .select("id")
       .single();
     if (error || !matrix) throw new Error("Không tạo được đề");
-    return (matrix as { id: string }).id;
+    matrixId = (matrix as { id: string }).id;
+    if (essay) await writeKept(essayFile(ownerId, matrixId), essay);
+    return matrixId;
   } catch (e) {
+    if (matrixId) await db.from("exam_matrices").delete().eq("id", matrixId);
     await db.from("exam_banks").delete().eq("id", bankId);
     throw e;
   }
@@ -153,6 +171,7 @@ export async function deleteWordExam(ownerId: string, id: string) {
   const db = examDb();
   await db.from("exam_matrices").delete().eq("id", id);
   if (exam.source_bank_id) await db.from("exam_banks").delete().eq("id", exam.source_bank_id);
+  await dropKept([essayFile(ownerId, id)]).catch(() => undefined);
   return { ok: true };
 }
 
@@ -177,6 +196,7 @@ export async function wordExamQuestions(ownerId: string, id: string) {
   const { started } = await usage(id);
   return {
     locked: started,
+    essay: await readWordEssay(ownerId, id),
     questions: slots.map((s) => ({
       id: s.questionId ?? "",
       points: s.points,

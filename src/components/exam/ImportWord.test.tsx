@@ -170,4 +170,54 @@ describe("ImportWord for a slide activity or homework", () => {
     fireEvent.click(screen.getByText("Thêm 2 câu vào bài tập"));
     expect(onSave).toHaveBeenCalledTimes(1);
   });
+
+  it("exam mode keeps Phần III Tự luận as written questions and lets the exam be made", async () => {
+    const { zipSync, strToU8 } = await import("fflate");
+    const p = (t: string, key = "") =>
+      `<w:p><w:r><w:t xml:space="preserve">${t}</w:t></w:r>${key ? `<w:r><w:rPr><w:u w:val="single"/></w:rPr><w:t>${key}</w:t></w:r><w:r><w:t xml:space="preserve"> rest</w:t></w:r>` : ""}</w:p>`;
+    const docXml = `<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${[
+      p("PHẦN I. TRẮC NGHIỆM"),
+      p("Câu 1. 1 + 1 bằng"),
+      p("", "A."),
+      p("B. 3 C. 4 D. 5"),
+      p("PHẦN III. TỰ LUẬN"),
+      p("Câu 1 (1 điểm). Tìm giao tuyến của hai mặt phẳng (SAC) và (SBD)."),
+      p("Câu 2 (0,5 điểm). Tính giới hạn lim (2n)/(n+5)."),
+    ].join("")}</w:body></w:document>`;
+    const docx = zipSync({ "word/document.xml": strToU8(docXml) });
+    const onSave = vi.fn();
+    render(
+      <Dialog open>
+        <DialogContent>
+          <ImportWord
+            mode="exam"
+            userId="u"
+            bankTitle=""
+            defaultTopic=""
+            busy={false}
+            onSave={onSave}
+            onClose={() => undefined}
+          />
+        </DialogContent>
+      </Dialog>,
+    );
+    const file = new File([docx], "de.docx");
+    Object.defineProperty(file, "arrayBuffer", {
+      value: () => Promise.resolve(docx.buffer.slice(0)),
+    });
+    fireEvent.change(document.querySelector('input[type="file"]') as HTMLInputElement, {
+      target: { files: [file] },
+    });
+    await waitFor(() => expect(document.body.textContent).toContain("Tách được 3 câu"));
+    expect(document.body.textContent).toContain("0 trả lời ngắn, 2 tự luận");
+    expect(document.body.textContent).toContain("Không có câu nào cần xem lại");
+    expect(document.body.textContent).not.toContain("chưa nhận dạng được đầy đủ");
+    fireEvent.click(screen.getByText("Tiếp tục với 3 câu"));
+    const saved = onSave.mock.calls[0]![0] as { essay?: boolean; points?: number | null }[];
+    expect(saved.map((q) => [q.essay, q.points])).toEqual([
+      [false, null],
+      [true, 1],
+      [true, 0.5],
+    ]);
+  });
 });

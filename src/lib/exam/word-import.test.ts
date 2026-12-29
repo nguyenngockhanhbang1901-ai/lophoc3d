@@ -371,3 +371,88 @@ describe("figures placed after the options", () => {
     expect(q!.optionMediaPaths).toEqual(["word/media/1.png", null, "word/media/3.png", null]);
   });
 });
+
+describe("Word import: tự luận", () => {
+  const docOf = (lines: string[]) =>
+    readDocx(
+      zipSync({
+        "word/document.xml": strToU8(
+          `<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${lines
+            .map(
+              (t) =>
+                `<w:p>${t
+                  .split("|")
+                  .map((part, i) =>
+                    i % 2
+                      ? `<w:r><w:rPr><w:u w:val="single"/></w:rPr><w:t xml:space="preserve">${part}</w:t></w:r>`
+                      : `<w:r><w:t xml:space="preserve">${part}</w:t></w:r>`,
+                  )
+                  .join("")}</w:p>`,
+            )
+            .join("")}</w:body></w:document>`,
+        ),
+      }),
+    ).paragraphs;
+
+  it("reads Phần III Tự luận as written questions, a)–b) parts and points included", () => {
+    const qs = splitQuestions(
+      docOf([
+        "PHẦN I. TRẮC NGHIỆM",
+        "Câu 1. 1 + 1 bằng",
+        "|A.| 2 B. 3 C. 4 D. 5",
+        "PHẦN II. ĐÚNG SAI",
+        "Câu 1. Xét các mệnh đề",
+        "|a)| 1 &lt; 2 b) 2 &lt; 1 |c)| 3 &gt; 2 d) 0 &gt; 1",
+        "PHẦN III. TỰ LUẬN",
+        "Câu 1 (1 điểm). Cho hình chóp S.ABCD.",
+        "a) Tìm giao tuyến của (SAC) và (SBD).",
+        "b) Tìm giao tuyến của (SAB) và (SCD).",
+        "Lời giải",
+        "a) SO với O là giao điểm của AC và BD.",
+        "Câu 2. (0,5 điểm) Tính giới hạn của dãy số.",
+        "Đáp số: 2",
+      ]),
+    );
+    expect(qs.map((q) => [q.body.data.kind, q.essay])).toEqual([
+      ["mcq", false],
+      ["tf", false],
+      ["short", true],
+      ["short", true],
+    ]);
+    const [, , a, b] = qs;
+    expect(a!.points).toBe(1);
+    expect(a!.body.stem).toBe(
+      "Cho hình chóp S.ABCD.\na) Tìm giao tuyến của (SAC) và (SBD).\nb) Tìm giao tuyến của (SAB) và (SCD).",
+    );
+    expect(a!.body.explanation).toContain("SO với O");
+    expect(a!.issues).toEqual([]);
+    expect(b!.points).toBe(0.5);
+    expect(b!.body.stem).toBe("Tính giới hạn của dãy số.");
+    expect(b!.body.explanation).toBe("Đáp số: 2");
+    expect(b!.issues).toEqual([]);
+  });
+
+  it("four parts a)–d) under Tự luận stay one written question, not đúng/sai", () => {
+    const [q] = splitQuestions(
+      docOf(["III. Tự luận", "Câu 17. Giải: a) x+1=0 b) x-1=0 c) 2x=0 d) x^2=0"]),
+    );
+    expect(q!.essay).toBe(true);
+    expect(q!.body.data.kind).toBe("short");
+  });
+
+  it("a question without options or key outside a short-answer part is tự luận; with a key it is not", () => {
+    const qs = splitQuestions(
+      docOf([
+        "Câu 1. Chứng minh rằng tổng ba góc của tam giác bằng 180 độ.",
+        "PHẦN III. TRẢ LỜI NGẮN",
+        "Câu 1. Tính 2 + 3.",
+        "Đáp án: 5",
+        "Câu 2. Tính 2 + 4.",
+      ]),
+    );
+    expect(qs.map((q) => q.essay)).toEqual([true, false, false]);
+    expect(qs[1]!.body.data).toMatchObject({ kind: "short", answers: ["5"] });
+    // a short answer still waiting for its key is not taken for an essay
+    expect(qs[2]!.issues.join(" ")).toContain("Không thấy phương án");
+  });
+});

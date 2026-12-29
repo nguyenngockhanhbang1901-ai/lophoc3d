@@ -50,6 +50,12 @@ import type { ImportedForSave } from "./ImportWord";
 import { PointsEditor } from "./PointsEditor";
 import type { Editing } from "./QuestionEditor";
 import { ownPart } from "@/lib/lazy-part";
+import {
+  MAX_ESSAYS,
+  essayPointsFromFile,
+  essayQuestionsFrom,
+  type WordEssay,
+} from "@/lib/exam/word-essay";
 
 const ImportWord = ownPart(
   () => import("./ImportWord"),
@@ -63,6 +69,35 @@ const QuestionView = ownPart(
   () => import("./ExamMath"),
   (m) => m.QuestionView,
 );
+const ExamMathText = ownPart(
+  () => import("./ExamMath"),
+  (m) => m.ExamMath,
+);
+const MediaView = ownPart(
+  () => import("./ExamMath"),
+  (m) => m.QuestionMediaView,
+);
+
+/** The written questions of a Word exam: shown for the teacher, printed on paper exams. */
+function EssayList({ questions }: { questions: WordEssay["questions"] }) {
+  return (
+    <ol className="grid gap-2">
+      {questions.map((q, i) => (
+        <li key={i} className="rounded border p-2 text-sm">
+          <div className="mb-1 text-xs text-muted-foreground">Tự luận · câu {i + 1}</div>
+          <ExamMathText text={q.stem} />
+          <MediaView media={q.media} />
+          {q.solution.trim() && (
+            <details className="mt-1 text-xs">
+              <summary className="cursor-pointer text-muted-foreground">Hướng dẫn giải</summary>
+              <ExamMathText text={q.solution} />
+            </details>
+          )}
+        </li>
+      ))}
+    </ol>
+  );
+}
 
 function message(e: unknown): string {
   return e instanceof Error ? e.message : "Có lỗi, hãy thử lại";
@@ -306,6 +341,7 @@ interface CreateValues {
   shuffleOptions: boolean;
   shuffleOrder: boolean;
   shuffleStatements: boolean;
+  essay: WordEssay | null;
 }
 
 export function ExamSettings({
@@ -319,7 +355,11 @@ export function ExamSettings({
   onBack: () => void;
   onCreate: (v: CreateValues) => Promise<void>;
 }) {
-  const kinds = useMemo(() => picked.questions.map((q) => q.body.data.kind), [picked]);
+  // tự luận questions are not answered on screen: they wait with the exam for a paper exam
+  const objective = useMemo(() => picked.questions.filter((q) => !q.essay), [picked]);
+  const essays = useMemo(() => picked.questions.filter((q) => q.essay), [picked]);
+  const kinds = useMemo(() => objective.map((q) => q.body.data.kind), [objective]);
+  const [essayPoints, setEssayPoints] = useState(() => essayPointsFromFile(essays));
   const [title, setTitle] = useState(picked.fileName.replace(/\.docx$/i, "").slice(0, 150));
   const kindsUsed = KIND_ORDER.filter((k) => kinds.includes(k));
   const [plan, setPlan] = useState<PointsPlan>(() =>
@@ -337,17 +377,30 @@ export function ExamSettings({
         ? "Tổng điểm của đề không quá 100"
         : "";
   const scores = useMemo(() => planScores(plan), [plan]);
+  const essayProblem = !essays.length
+    ? ""
+    : essays.length > MAX_ESSAYS
+      ? `Phần tự luận nhiều nhất ${MAX_ESSAYS} câu: hãy bỏ chọn bớt câu tự luận`
+      : !(essayPoints >= 0.25 && essayPoints <= 99)
+        ? "Điểm phần tự luận từ 0,25 đến 99"
+        : "";
+  const problem = !objective.length
+    ? "Đề cần ít nhất một câu trắc nghiệm, đúng/sai hoặc trả lời ngắn để làm trên máy hay tô phiếu"
+    : totalProblem || essayProblem;
   return (
     <form
       className="grid gap-3"
       onSubmit={(e) => {
         e.preventDefault();
         setError("");
-        if (totalProblem) return setError(totalProblem);
+        if (problem) return setError(problem);
         onCreate({
           title,
           sourceFile: picked.fileName,
-          questions: picked.questions.map((q, i) => ({
+          essay: essays.length
+            ? { points: essayPoints, questions: essayQuestionsFrom(essays) }
+            : null,
+          questions: objective.map((q, i) => ({
             level: q.level,
             body: q.body,
             points: scores[i]!.points,
@@ -361,8 +414,12 @@ export function ExamSettings({
     >
       <DialogTitle>Cài đặt đề</DialogTitle>
       <DialogDescription>
-        {picked.questions.length} câu từ file {picked.fileName}. Tạo xong, màn hình giao bài mở ra
-        để chọn lớp, giờ và các luật làm bài như mọi bài giao khác.
+        {picked.questions.length} câu từ file {picked.fileName}
+        {essays.length
+          ? ` (${objective.length} câu làm trên máy hoặc tô phiếu, ${essays.length} câu tự luận)`
+          : ""}
+        . Tạo xong, màn hình giao bài mở ra để chọn lớp, giờ và các luật làm bài như mọi bài giao
+        khác.
       </DialogDescription>
       <label className="grid gap-1 text-sm">
         Tên đề
@@ -382,6 +439,34 @@ export function ExamSettings({
           </p>
         )}
       </div>
+      {essays.length > 0 && (
+        <div className="grid gap-2 rounded-md border p-3 text-sm">
+          <span className="font-medium">Phần tự luận ({essays.length} câu)</span>
+          <label className="flex flex-wrap items-center gap-2">
+            Điểm phần tự luận
+            <Input
+              className="h-8 w-24"
+              inputMode="decimal"
+              aria-label="Điểm phần tự luận"
+              defaultValue={showPoints(essayPoints)}
+              onChange={(e) => setEssayPoints(parsePoints(e.target.value) ?? NaN)}
+            />
+            <span className="text-muted-foreground">
+              (lấy theo điểm ghi trong file, câu không ghi điểm tính 1 điểm)
+            </span>
+          </label>
+          <p className="text-muted-foreground">
+            Giao bài <b>thi trên giấy</b>: các câu này in sau phần trắc nghiệm, AI lập đáp án và
+            chấm từ ảnh bài viết, thầy cô duyệt rồi mới cộng điểm. Giao bài <b>thi online</b>: học
+            sinh chỉ làm phần trắc nghiệm trên máy.
+          </p>
+          {essayProblem && <p className="text-destructive">{essayProblem}</p>}
+          <details>
+            <summary className="cursor-pointer text-muted-foreground">Xem các câu tự luận</summary>
+            <EssayList questions={essayQuestionsFrom(essays)} />
+          </details>
+        </div>
+      )}
       <div className="grid gap-1 rounded-md border p-3 text-sm">
         <span className="font-medium">Đảo đề cho từng học sinh</span>
         <label className="flex items-center gap-2">
@@ -410,7 +495,7 @@ export function ExamSettings({
         </label>
       </div>
       <Preview
-        questions={picked.questions}
+        questions={objective}
         scores={scores}
         shuffle={{ shuffleOptions, shuffleOrder, shuffleStatements }}
       />
@@ -419,7 +504,7 @@ export function ExamSettings({
         <Button type="button" variant="outline" disabled={busy} onClick={onBack}>
           Quay lại duyệt câu
         </Button>
-        <Button disabled={busy || !title.trim() || !!totalProblem}>
+        <Button disabled={busy || !title.trim() || !!problem}>
           {busy ? "Đang tạo đề…" : "Tạo đề và giao bài"}
         </Button>
       </div>
@@ -511,6 +596,7 @@ function ExamQuestions({
   const fix = useServerFn(fixWordExamQuestion);
   const [data, setData] = useState<{
     locked: boolean;
+    essay: WordEssay | null;
     questions: {
       id: string;
       points: number;
@@ -570,6 +656,18 @@ function ExamQuestions({
             </li>
           ))}
         </ol>
+      )}
+      {data?.essay && (
+        <div className="grid gap-2">
+          <h3 className="font-semibold">
+            Phần tự luận: {data.essay.questions.length} câu, {showPoints(data.essay.points)} điểm
+          </h3>
+          <p className="text-sm text-muted-foreground">
+            Dùng khi giao bài thi trên giấy có tự luận: in sau phần trắc nghiệm và để AI lập đáp án.
+            Sửa câu tự luận ở mục “Tự luận” của bài đã giao.
+          </p>
+          <EssayList questions={data.essay.questions} />
+        </div>
       )}
       <Dialog open={editing !== null} onOpenChange={(o) => !o && !busy && setEditing(null)}>
         <DialogContent className="max-h-[92vh] max-w-5xl overflow-y-auto">

@@ -60,6 +60,12 @@ vi.mock("@/lib/exam/matrix-store", () => ({
         { bankId: "b", kind: "tf", level: null, points: 1 },
       ],
     },
+    {
+      id: "m3",
+      title: "Đề cuối kì có tự luận",
+      purpose: "word_exam",
+      slots: [{ bankId: "w", kind: "mcq", level: "nb", points: 7, questionId: "q1" }],
+    },
   ]),
 }));
 vi.mock("./WordExams", () => ({ WordExams: () => null }));
@@ -67,6 +73,7 @@ vi.mock("./PaperExam", () => ({ PaperPrint: () => null, PaperScanner: () => null
 vi.mock("@/lib/exam/paper.functions", () => ({ paperScanPhoto: async () => ({ url: null }) }));
 vi.mock("@/lib/exam/word-exam.functions", () => ({
   getSlotQuestions: vi.fn().mockResolvedValue([]),
+  getWordExamEssay: vi.fn().mockResolvedValue({ points: 3, count: 4 }),
 }));
 
 const { ExamAssignments } = await import("./ExamAssignments");
@@ -200,6 +207,24 @@ describe("assignment points and Lấy điểm", () => {
       { points: 4, statementPoints: [1, 1, 1, 1] },
     ]);
     expect(sent.settings.scale).toBe(10);
+  });
+
+  it("gives a Word exam with tự luận on paper with the file's written part", async () => {
+    window.history.replaceState(null, "", "/giao-bai?taoDe=m3");
+    render(<ExamAssignments userId="t" />);
+    expect(await screen.findByRole("dialog")).toBeTruthy();
+    expect(await screen.findByText(/4 câu tự luận lấy sẵn từ file Word/)).toBeTruthy();
+    expect((screen.getByLabelText("Hình thức") as HTMLSelectElement).value).toBe("paper");
+    // online instead: only the part answered on screen, and the teacher is told so
+    fireEvent.change(screen.getByLabelText("Hình thức"), { target: { value: "online" } });
+    expect(screen.getByText(/Đề này có 4 câu tự luận/)).toBeTruthy();
+    // back to paper: ticking the written part takes the file's points
+    fireEvent.change(screen.getByLabelText("Hình thức"), { target: { value: "paper" } });
+    fireEvent.click(screen.getByLabelText("Có thêm phần tự luận"));
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Giao bài" })));
+    const sent = fns.saveAssignment.mock.calls.at(-1)![0].data;
+    expect(sent.matrixId).toBe("m3");
+    expect(sent.settings).toMatchObject({ paper: true, essay: { points: 3 }, scale: 10 });
   });
 
   it("puts the exam into a sub-score of a column made of them", async () => {

@@ -32,6 +32,23 @@ export interface ImportedQuestion {
   issues: string[];
   /** the question as read from the file, for side-by-side review */
   source: string;
+  /** tự luận: no options, no key, and not under a "trả lời ngắn" heading (or under "Tự luận") */
+  essay: boolean;
+  /** points written in the file, "Câu 17 (1 điểm)" / "Câu 17. (1,0 điểm)"; null when not said */
+  points: number | null;
+}
+
+/** A part of the file: the kind its heading names, and whether it says "tự luận"/"trả lời ngắn". */
+type Section = { kind: QuestionKind; essay: boolean; short: boolean };
+
+/** "(1 điểm)", "1,5 điểm", "(0.5đ)": the points a question is worth. */
+const POINTS =
+  /^[ \t\u00a0]*[([]?[ \t]*(\d{1,2}(?:[.,]\d{1,2})?)[ \t]*(?:điểm|đ)[ \t]*[)\]]?[ \t]*[.:]?[ \t]*/i;
+function pointsOf(text: string): { points: number; length: number } | null {
+  const m = POINTS.exec(text);
+  if (!m) return null;
+  const points = Number(m[1]!.replace(",", "."));
+  return points > 0 && points <= 99 ? { points, length: m[0].length } : null;
 }
 
 type Tok =
@@ -197,9 +214,19 @@ function blockQuestion(
   paragraphs: Tok[][],
   number: number | null,
   tag: string | undefined,
-  hintKind: QuestionKind | null,
+  section: Section | null,
 ): ImportedQuestion {
   const issues: string[] = [];
+  const hintKind = section?.kind ?? null;
+  // "Câu 17 (1 điểm)": the tag is points, not a level; "Câu 17. (1 điểm) …": points open the stem
+  let points = tag ? (pointsOf(tag)?.points ?? null) : null;
+  if (points === null && paragraphs[0]) {
+    const lead = pointsOf(plain(paragraphs[0]));
+    if (lead) {
+      points = lead.points;
+      paragraphs = [paragraphs[0].slice(lead.length), ...paragraphs.slice(1)];
+    }
+  }
   const all = paragraphs.flatMap((p, i) =>
     i ? [{ k: "c", ch: "\n", marked: false } as Tok, ...p] : p,
   );
@@ -234,13 +261,11 @@ function blockQuestion(
   if (toks.some((t) => t.k === "bad" && t.what === "image-format"))
     issues.push("Có hình dạng WMF/EMF không hiển thị được trên web, cần chèn lại ảnh PNG/JPG");
 
-  const mcq = markerChain(text, ["A", "B", "C", "D"], MCQ_PATTERN());
-  const tf = mcq ? null : markerChain(text, ["a", "b", "c", "d"], TF_PATTERN());
+  // under "Tự luận" a), b), c), d) are parts of one written question, never đúng/sai statements
+  const written = !!section?.essay;
+  const mcq = written ? null : markerChain(text, ["A", "B", "C", "D"], MCQ_PATTERN());
+  const tf = mcq || written ? null : markerChain(text, ["a", "b", "c", "d"], TF_PATTERN());
   const kind: QuestionKind = mcq ? "mcq" : tf ? "tf" : "short";
-  if (hintKind && hintKind !== kind)
-    issues.push(
-      `Câu nằm trong phần ${hintKind === "mcq" ? "trắc nghiệm" : hintKind === "tf" ? "đúng/sai" : "trả lời ngắn"} nhưng được nhận là ${kind === "mcq" ? "trắc nghiệm" : kind === "tf" ? "đúng/sai" : "trả lời ngắn"}`,
-    );
 
   const stemEnd = mcq?.[0]?.start ?? tf?.[0]?.start ?? toks.length;
   const imagesAt = toks.map((t, i) => (t.k === "img" ? i : -1)).filter((i) => i >= 0);
@@ -273,6 +298,7 @@ function blockQuestion(
   const mediaPath = pathAt(figureAt);
 
   let body: QuestionBody;
+  let essay = false;
   if (mcq) {
     const options = mcq.map((m, i) =>
       render(toks.slice(m.end, mcq[i + 1]?.start ?? toks.length)),
@@ -326,6 +352,15 @@ function blockQuestion(
         correct: correct as [boolean | null, boolean | null, boolean | null, boolean | null],
       },
     };
+  } else if (written || (!hint && !section?.short)) {
+    // tự luận: marked from the student's writing; an "Đáp số" line joins the solution
+    essay = true;
+    body = {
+      stem,
+      media: null,
+      explanation: [hint ? `Đáp số: ${hint}` : "", explanation].filter(Boolean).join("\n\n"),
+      data: { kind: "short", mode: "number", answers: [""], tolerance: null },
+    };
   } else {
     const answers = (hint ?? "")
       .split(/\s*(?:;|\bhoặc\b)\s*/i)
@@ -349,12 +384,17 @@ function blockQuestion(
     };
   }
 
+  if (hintKind && hintKind !== kind)
+    issues.push(
+      `Câu nằm trong phần ${hintKind === "mcq" ? "trắc nghiệm" : hintKind === "tf" ? "đúng/sai" : section?.essay ? "tự luận" : "trả lời ngắn"} nhưng được nhận là ${kind === "mcq" ? "trắc nghiệm" : kind === "tf" ? "đúng/sai" : essay ? "tự luận" : "trả lời ngắn"}`,
+    );
+
   // options holding only a picture are filled (the picture is attached by the importer)
   const pictureFlags = optionMediaPaths?.map((p) =>
     p ? { kind: "image" as const, src: p } : null,
   ) as QuestionBody["optionMedia"];
   for (const gap of questionGaps({ ...body, optionMedia: pictureFlags ?? null }))
-    if (!issues.some((i) => i.includes(gap))) {
+    if (!(essay && gap === "Chưa có đáp án") && !issues.some((i) => i.includes(gap))) {
       if (
         gap === "Chưa chọn đáp án đúng" ||
         gap.startsWith("Chưa chọn Đúng/Sai") ||
@@ -371,6 +411,8 @@ function blockQuestion(
     optionMediaPaths: optionMediaPaths?.some(Boolean) ? optionMediaPaths : null,
     issues,
     source,
+    essay,
+    points,
   };
 }
 
@@ -388,6 +430,14 @@ function headingKind(text: string): QuestionKind | null {
   if (/trả[ \t]+lời[ \t]+ngắn|tự[ \t]+luận|điền/i.test(words)) return "short";
   if (/trắc[ \t]+nghiệm/i.test(words)) return "mcq";
   return null;
+}
+
+/** What a part heading says about its questions without options: written, or short answers. */
+function partWords(text: string): { essay: boolean; short: boolean } {
+  return {
+    essay: /tự[ \t]+luận/i.test(text),
+    short: /trả[ \t]+lời[ \t]+ngắn|điền/i.test(text),
+  };
 }
 
 /** "ĐÁP ÁN VÀ HƯỚNG DẪN GIẢI", "HƯỚNG DẪN GIẢI", "LỜI GIẢI CHI TIẾT", "BẢNG ĐÁP ÁN" on a line alone. */
@@ -450,11 +500,11 @@ function attachSolution(q: ImportedQuestion, sol: Solution): void {
 /** All questions in the file, in order. */
 export function splitQuestions(paragraphs: DocParagraph[]): ImportedQuestion[] {
   const questions: ImportedQuestion[] = [];
-  let section: QuestionKind | null = null;
+  let section: Section | null = null;
   let current: {
     number: number;
     tag: string | undefined;
-    section: QuestionKind | null;
+    section: Section | null;
     paragraphs: Tok[][];
   } | null = null;
   // after "ĐÁP ÁN VÀ HƯỚNG DẪN GIẢI": solutions, keyed by number and occurrence of that number
@@ -520,14 +570,14 @@ export function splitQuestions(paragraphs: DocParagraph[]): ImportedQuestion[] {
       const sec = SECTION.exec(text);
       if (sec && !QUESTION_START.test(text)) {
         flush();
-        section = sectionKind(sec);
+        section = { kind: sectionKind(sec), ...partWords(text) };
         continue;
       }
       const named = headingKind(text);
       if (named) {
         // "II - Trắc nghiệm đúng sai" is a heading, not the end of the option above it
         flush();
-        section = named;
+        section = { kind: named, ...partWords(text) };
         continue;
       }
       const start = QUESTION_START.exec(text);

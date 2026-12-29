@@ -30,12 +30,20 @@ interface Item {
   edited: boolean;
   /** the same question is already in these exams / dạng toán, or earlier in this file */
   copyOf: string[];
+  /** the file reads it as tự luận (no options, no key, not a short-answer part) */
+  essay: boolean;
+  /** points written after its number in the file */
+  points: number | null;
 }
 
 export interface ImportedForSave {
   level: QuestionLevel;
   topic: string;
   body: QuestionBody;
+  /** exam mode: a tự luận question (kept apart from the questions answered on screen) */
+  essay?: boolean;
+  /** points written in the file ("Câu 17 (1 điểm)"), null when not said */
+  points?: number | null;
 }
 
 /**
@@ -47,10 +55,19 @@ function isEssayBody(body: QuestionBody): boolean {
   return body.data.kind === "short" && !body.data.answers.some((a) => a.trim());
 }
 const NO_KEY_ISSUE = /^Không thấy phương án A–D/;
-/** The file's problems with a question; "no key" is no problem for an essay. */
-function openIssues(q: { body: QuestionBody; issues: string[] }, slide: boolean): string[] {
-  return slide && isEssayBody(q.body) ? q.issues.filter((i) => !NO_KEY_ISSUE.test(i)) : q.issues;
+const NO_KEY_GAP = "Chưa có đáp án";
+/** An essay in this mode: in a slide any question without options and key; in an exam the ones
+ *  the file reads as tự luận (until a key is typed in); the bank has no essays. */
+function essayIn(mode: "bank" | "exam" | "slide", q: { body: QuestionBody; essay: boolean }) {
+  return mode === "slide" ? isEssayBody(q.body) : mode === "exam" && q.essay && isEssayBody(q.body);
 }
+/** The file's problems with a question; "no key" is no problem for an essay. */
+function openIssues(q: { body: QuestionBody; issues: string[] }, essay: boolean): string[] {
+  return essay ? q.issues.filter((i) => !NO_KEY_ISSUE.test(i)) : q.issues;
+}
+/** What the editor's checks still find; an essay needs a stem, not a key. */
+const gapsOf = (body: QuestionBody, essay: boolean) =>
+  questionGaps(body).filter((g) => !(essay && g === NO_KEY_GAP));
 
 export function ImportWord({
   userId,
@@ -103,6 +120,11 @@ export function ImportWord({
       const inFile = new Map<string, number>();
       for (const [i, q] of found.entries()) {
         const issues = [...q.issues];
+        // the question bank keeps no essays: it stays a short answer waiting for its key
+        if (mode === "bank" && q.essay)
+          issues.push(
+            "Không thấy phương án A–D hay ý a)–d), và không có dòng “Đáp án: …” — đã để là câu trả lời ngắn",
+          );
         let body = q.body;
         const picture = async (path: string): Promise<string | null> => {
           const bytes = doc.media.get(path);
@@ -153,6 +175,8 @@ export function ImportWord({
           issues,
           source: q.source,
           edited: false,
+          essay: q.essay,
+          points: q.points,
         });
       }
       setItems(next);
@@ -166,26 +190,29 @@ export function ImportWord({
   const stats = useMemo(() => {
     const list = items ?? [];
     const count = (k: string) => list.filter((q) => q.body.data.kind === k).length;
-    const essays = slide ? list.filter((q) => isEssayBody(q.body)).length : 0;
+    const essays = list.filter((q) => essayIn(mode, q)).length;
     return {
       total: list.length,
       mcq: count("mcq"),
       tf: count("tf"),
       short: count("short") - essays,
       essay: essays,
-      issues: list.filter((q) => openIssues(q, slide).length && !q.edited).length,
+      issues: list.filter((q) => openIssues(q, essayIn(mode, q)).length && !q.edited).length,
       chosen: list.filter((q) => q.include).length,
     };
-  }, [items, slide]);
+  }, [items, mode]);
 
   const update = (key: number, patch: Partial<Item>) =>
     setItems((list) => list?.map((q) => (q.key === key ? { ...q, ...patch } : q)) ?? null);
   const shown = (items ?? []).filter(
-    (q) => !onlyIssues || (openIssues(q, slide).length && !q.edited),
+    (q) => !onlyIssues || (openIssues(q, essayIn(mode, q)).length && !q.edited),
   );
   /** what still has to be fixed (exam mode): kept questions with an open problem */
   const blocking = (items ?? []).filter(
-    (q) => q.include && (questionGaps(q.body).length > 0 || (!q.edited && q.issues.length > 0)),
+    (q) =>
+      q.include &&
+      (gapsOf(q.body, essayIn(mode, q)).length > 0 ||
+        (!q.edited && openIssues(q, essayIn(mode, q)).length > 0)),
   );
 
   return (
@@ -205,7 +232,9 @@ export function ImportWord({
         giải bắt đầu bằng “Câu n.”) đều được ghép đúng câu.
         {slide
           ? " Câu không có phương án và không có dòng “Đáp án” được hiểu là câu tự luận; hướng dẫn giải là đáp án hiện khi chữa bài."
-          : ""}
+          : exam
+            ? " Câu tự luận (nằm dưới tiêu đề “Tự luận”, hoặc không có phương án và không có dòng “Đáp án”) được giữ cùng đề, in sau phần trắc nghiệm khi thi trên giấy; ghi điểm ngay sau số câu, ví dụ “Câu 17 (1 điểm).”, hướng dẫn giải dùng để lập đáp án chấm."
+            : ""}
       </DialogDescription>
       <div className="flex flex-wrap items-center gap-3">
         <label className="inline-flex cursor-pointer items-center gap-2 rounded-md border px-3 py-1.5 text-sm hover:bg-muted">
@@ -245,7 +274,7 @@ export function ImportWord({
             <span>
               Tách được <strong>{stats.total}</strong> câu: {stats.mcq} trắc nghiệm, {stats.tf}{" "}
               đúng/sai, {stats.short} trả lời ngắn
-              {slide ? `, ${stats.essay} tự luận` : ""}.
+              {slide || exam ? `, ${stats.essay} tự luận` : ""}.
             </span>
             {stats.issues > 0 ? (
               <span className="text-amber-800">
@@ -298,10 +327,8 @@ export function ImportWord({
 
           <ol className="grid max-h-[55vh] gap-3 overflow-y-auto pr-1">
             {shown.map((q) => {
-              const essay = slide && isEssayBody(q.body);
-              const pending = q.edited
-                ? questionGaps(q.body).filter(() => !essay)
-                : openIssues(q, slide);
+              const essay = essayIn(mode, q);
+              const pending = q.edited ? gapsOf(q.body, essay) : openIssues(q, essay);
               return (
                 <li
                   key={q.key}
@@ -319,6 +346,11 @@ export function ImportWord({
                     <span className="rounded bg-muted px-1.5 py-0.5">
                       {essay ? "Tự luận" : KIND_LABEL[q.body.data.kind]}
                     </span>
+                    {exam && q.points !== null && (
+                      <span className="rounded bg-muted px-1.5 py-0.5">
+                        {String(q.points).replace(".", ",")} điểm
+                      </span>
+                    )}
                     <select
                       className="rounded border bg-background px-1 py-0.5"
                       value={q.level}
@@ -369,7 +401,9 @@ export function ImportWord({
                       <QuestionView body={q.body} showAnswer={!essay} />
                       {essay && (
                         <p className="mt-1 text-xs text-emerald-700">
-                          Câu tự luận: học sinh làm ra giấy, chụp ảnh gửi lên.
+                          {exam
+                            ? "Câu tự luận: in sau phần trắc nghiệm khi thi trên giấy, chấm từ ảnh bài viết."
+                            : "Câu tự luận: học sinh làm ra giấy, chụp ảnh gửi lên."}
                         </p>
                       )}
                     </div>
@@ -397,7 +431,12 @@ export function ImportWord({
                 onSave(
                   (items ?? [])
                     .filter((q) => q.include)
-                    .map((q) => ({ level: q.level, topic, body: q.body })),
+                    .map((q) => ({
+                      level: q.level,
+                      topic,
+                      body: q.body,
+                      ...(exam ? { essay: essayIn(mode, q), points: q.points } : {}),
+                    })),
                   fileName,
                 )
               }
