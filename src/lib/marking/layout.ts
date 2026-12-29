@@ -6,7 +6,9 @@ import {
   byHand,
   paperTotal,
   partOf,
+  pointsBeside,
   totalOf,
+  underlined,
   vn,
   type Item,
   type Mark,
@@ -121,6 +123,13 @@ export function layoutPaper(
     }),
   );
   const notes: Note[][] = paper.pages.map(() => []);
+  /** where the line to a remark begins: past the sign and the points beside it */
+  const beside = (m: Mark, h: number) => {
+    const { x, y } = signAt(m, h);
+    const worth = pointsBeside(paper, m);
+    const text = worth === null ? "" : `${m.points ? "+" : ""}${vn(Math.abs(worth))}`;
+    return { x: x + 40 + (text ? measure(text, 28, true, false) + 4 : 0), y };
+  };
   let lastPage = 0;
   let lastY = 0;
   const told = new Set<string>();
@@ -135,7 +144,7 @@ export function layoutPaper(
       lastPage = m.page;
       lastY = m.y0 * photoH(m.page);
     }
-    const from = m && paper.pages[m.page] ? signAt(m, photoH(m.page)) : null;
+    const from = m && paper.pages[m.page] ? beside(m, photoH(m.page)) : null;
     const part = partOf(i.id);
     if (short.has(part) && !told.has(part)) {
       told.add(part);
@@ -180,7 +189,7 @@ export function layoutPaper(
         const lost = (i.steps![n]?.points ?? 0) - s.score;
         notes[lastPage]!.push({
           at: lastY,
-          from: sign && paper.pages[sign.page] ? signAt(sign, photoH(sign.page)) : null,
+          from: sign && paper.pages[sign.page] ? beside(sign, photoH(sign.page)) : null,
           label: "",
           score: "",
           good: lost <= 0.001,
@@ -207,7 +216,7 @@ export function layoutPaper(
     const h = (paper.pages[m.page]!.h / paper.pages[m.page]!.w) * PHOTO;
     notes[m.page]!.push({
       at: m.y0 * h,
-      from: signAt(m, h),
+      from: beside(m, h),
       label: "",
       score: "",
       good: m.kind === "check",
@@ -323,19 +332,19 @@ export function layoutPaper(
       if (m.kind === "check") draw(tick(x, top + y, 1));
       else if (m.kind === "cross") {
         draw(cross(x, top + y, 1));
-        const x0 = m.x0 * PHOTO;
-        const x1 = Math.min(x - 4, m.x1 * PHOTO);
-        if (x1 - x0 > 14) draw(wave(x0, x1, top + m.y1 * photoH + 3), 2.4);
       } else draw(ask(x, top + y, 1.1));
+      if (underlined(m)) {
+        const [x0, x1, under] = [m.x0 * PHOTO, m.x1 * PHOTO, top + m.y1 * photoH + 3];
+        draw(m.kind === "check" ? `M${x0} ${under}H${x1}` : wave(x0, x1, under), 2.6);
+      }
       // the points earned at this step, beside the sign as a teacher writes them
-      const stamp = m.step === undefined ? (m.points ?? 0) : 0;
-      const earned = m.step === undefined ? 0 : (byId.get(m.item)?.steps?.[m.step]?.score ?? 0);
-      if (earned > 0 || stamp)
+      const worth = pointsBeside(paper, m);
+      if (worth !== null)
         shapes.push({
           t: "text",
           x: Math.min(PHOTO - 48, x + (m.kind === "check" ? 38 : 28)),
           y: top + y + 20,
-          s: stamp ? `${stamp > 0 ? "+" : "−"}${vn(Math.abs(stamp))}` : vn(earned),
+          s: m.points ? `${worth > 0 ? "+" : "−"}${vn(Math.abs(worth))}` : vn(worth),
           size: 28,
           color: RED,
           hand: true,
@@ -386,14 +395,13 @@ export function layoutPaper(
           }),
         );
         if (k.from) {
-          const [fx, fy] = [k.from.x + 40, top + k.from.y + 10];
-          if (fx < PHOTO + 4)
-            shapes.push({
-              t: "path",
-              d: `M${fx} ${fy}H${PHOTO + 6}L${x + 2} ${y + 14}`,
-              color: "#e8919a",
-              w: 1.5,
-            });
+          const [fx, fy] = [Math.min(PHOTO, k.from.x), top + k.from.y + 10];
+          shapes.push({
+            t: "path",
+            d: `M${fx} ${fy}H${PHOTO + 6}L${x + 2} ${y + 14}`,
+            color: "#e8919a",
+            w: 1.5,
+          });
         }
         y += tall + 8;
       }

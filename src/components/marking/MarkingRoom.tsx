@@ -91,7 +91,12 @@ import { base64Of, photosFrom, readSources, turned, type Photo } from "./photos"
 
 const BUCKET = "hand-marking";
 const message = (e: unknown) =>
-  e instanceof Error && e.message ? e.message : "Có lỗi, hãy thử lại";
+  e instanceof Error && e.message
+    ? // the list of a schema's complaints is for nobody's eyes
+      e.message.trimStart().startsWith("[")
+      ? "Trong bài có chỗ máy chủ không nhận nên chưa lưu được"
+      : e.message
+    : "Có lỗi, hãy thử lại";
 const day = new Intl.DateTimeFormat("vi-VN", {
   timeZone: "Asia/Ho_Chi_Minh",
   day: "2-digit",
@@ -113,6 +118,13 @@ export interface TestPapers {
   list: { studentId: string; url: string; score: number | null }[];
   /** only this student's paper, straight away */
   only: string | null;
+}
+
+interface Spin {
+  /** the photo on the server */
+  from: Paper["pages"][0];
+  k: number;
+  sent?: Promise<Paper["pages"][0]>;
 }
 
 export function MarkingRoom({
@@ -139,6 +151,9 @@ export function MarkingRoom({
   /** what Gemini is at, while papers are marked */
   const [doing, setDoing] = useState("");
   const [saving, setSaving] = useState(0);
+  /** changes the server has not taken: kept here and sent again, never called saved */
+  const failed = useRef(new Map<string, () => Promise<unknown>>());
+  const [unsaved, setUnsaved] = useState(0);
   const [camera, setCamera] = useState<{ key: string; adding: boolean } | null>(null);
   /** pages on their way to the server, by frame (a student, or a paper without a class) */
   const [coming, setComing] = useState<Record<string, number>>({});
@@ -159,12 +174,16 @@ export function MarkingRoom({
   const [rest, setRest] = useState<string[]>([]);
   /** the key was changed after papers had been marked */
   const [stale, setStale] = useState(false);
+  /** turned photos not on the server yet, by the name they have until then */
+  const spins = useRef(new Map<string, Spin>());
+  const turnsOn = useRef<Promise<unknown>>(Promise.resolve());
+  const settle = useRef<(pid: string) => Promise<Paper | undefined>>(async () => undefined);
   const stop = useRef(false);
   const ai = useHomeroomAi();
 
-  // the newest papers, for work that goes on while the teacher edits
+  // the newest papers, for work that goes on while the teacher edits; set together with the state,
+  // never while drawing: a drawing may be of a moment before
   const now = useRef(papers);
-  now.current = papers;
   const jobNow = useRef(job);
   jobNow.current = job;
 
@@ -179,6 +198,7 @@ export function MarkingRoom({
         if (gone) return;
         setEssay(e);
         setJob(r.job);
+        now.current = r.papers;
         setPapers(r.papers);
         setUrls(r.urls);
         setTab(test || r.job.sheets.length ? "papers" : "key");
@@ -224,39 +244,61 @@ export function MarkingRoom({
           .then(async () => {
             for (let i = 0; ; i++)
               try {
-                return await send();
+                await send();
+                failed.current.delete(key);
+                return;
               } catch (e) {
                 if (i >= 2) throw e;
                 await wait(1500 * (i + 1));
               }
           })
-          .catch((e) => setError(message(e)))
-          .finally(() => setSaving((n) => n - 1));
+          .catch((e) => {
+            failed.current.set(key, send);
+            setError(message(e));
+          })
+          .finally(() => {
+            setUnsaved(failed.current.size);
+            setSaving((n) => n - 1);
+          });
         lines.current.set(key, run);
       }, ms),
     );
   }, []);
   useEffect(() => {
-    if (!saving) return;
+    if (!saving && !unsaved) return;
     const hold = (e: BeforeUnloadEvent) => e.preventDefault();
     window.addEventListener("beforeunload", hold);
     return () => window.removeEventListener("beforeunload", hold);
-  }, [saving]);
+  }, [saving, unsaved]);
+  const sendAgain = useCallback(() => {
+    for (const [key, send] of failed.current) later(key, send, 0);
+  }, [later]);
+  useEffect(() => {
+    if (!unsaved || saving) return;
+    const t = window.setTimeout(sendAgain, 20_000);
+    return () => window.clearTimeout(t);
+  }, [unsaved, saving, sendAgain]);
 
   const put = useCallback(
     (given: Paper, renewed = false) => {
       const p = test ? { ...given, behind: !renewed } : given;
+      const was = now.current.find((x) => x.id === p.id);
       now.current = now.current.map((x) => (x.id === p.id ? p : x));
       setPapers(now.current);
-      later(`p:${p.id}`, async () => {
-        const last = now.current.find((x) => x.id === p.id);
-        if (last) await saveMarkedPaper({ data: { id, paper: last } });
-      });
+      later(
+        `p:${p.id}`,
+        async () => {
+          const last = await settle.current(p.id);
+          if (last) await saveMarkedPaper({ data: { id, paper: last } });
+        },
+        // an approval is not left waiting
+        was?.checked !== p.checked ? 0 : 900,
+      );
     },
     [id, later, test],
   );
   // the web marks these papers by itself after the exam: what it did meanwhile is fetched
-  const idle = exam && !!job && !busy && !saving && !open && !camera && !marking.size;
+  const idle = exam && !!job && !busy && !saving && !unsaved && !open && !camera && !marking.size;
   useEffect(() => {
     if (!idle) return;
     let gone = false;
@@ -358,7 +400,25 @@ export function MarkingRoom({
     }
   };
   const blobs = useRef(new Map<string, Promise<Blob>>());
-  const photo = (path: string) => {
+  const sentSpin = (pid: string, path: string) => {
+    const spin = spins.current.get(path)!;
+    // a few at a time: a whole class may be turned at once
+    spin.sent ??= turnsOn.current = turnsOn.current.then(async () => {
+      if (!now.current.some((p) => p.pages.some((x) => x.path === path))) return spin.from;
+      return (await send(pid, [await turned(await photo(spin.from.path), spin.k)]))[0]!;
+    }) as Promise<Paper["pages"][0]>;
+    const sent = spin.sent;
+    turnsOn.current = sent.catch(() => undefined);
+    // once more when it is asked for again
+    sent.catch(() => delete spin.sent);
+    return sent;
+  };
+  const photo = (path: string): Promise<Blob> => {
+    const spin = spins.current.get(path);
+    if (spin)
+      return photo(spin.from.path)
+        .then((b) => turned(b, spin.k))
+        .then((r) => r.blob);
     let b = blobs.current.get(path);
     if (!b) {
       b = fetch(urls[path] ?? "").then((r) => {
@@ -682,42 +742,55 @@ export function MarkingRoom({
     }
   };
   /** Photos turned by quarters; marks and strokes turn with them, so nothing is marked anew. */
-  const turn = async (turns: Turns) => {
+  /** Photos turned by quarters, shown at once; the turned files are made and sent behind that. */
+  const turn = (turns: Turns) => {
     setError("");
-    const list = Object.entries(turns).filter(([, k]) => k % 4);
-    try {
-      for (const [i, [path, k]] of list.entries()) {
-        setBusy(list.length > 1 ? `Đang xoay ảnh ${i + 1}/${list.length}…` : "Đang xoay…");
-        const of = () => now.current.find((p) => p.pages.some((x) => x.path === path));
-        const p = of();
-        if (!p) continue;
-        const [next] = await send(p.id, [await turned(await photo(path), k)]);
-        const last = of();
-        if (last)
-          put(
-            turnPage(
-              last,
-              last.pages.findIndex((x) => x.path === path),
-              k,
-              next!,
-            ),
-          );
+    for (const [path, k] of Object.entries(turns)) {
+      if (!(k % 4)) continue;
+      const p = now.current.find((x) => x.pages.some((y) => y.path === path));
+      if (!p) continue;
+      const n = p.pages.findIndex((x) => x.path === path);
+      const old = p.pages[n]!;
+      const had = spins.current.get(path);
+      const spin: Spin = { from: had?.from ?? old, k: ((had?.k ?? 0) + k) % 4 };
+      // round and back again: the photo as it was
+      const next = spin.k
+        ? {
+            path: `xoay-${crypto.randomUUID()}`,
+            ...(k % 2 ? { w: old.h, h: old.w } : { w: old.w, h: old.h }),
+          }
+        : spin.from;
+      if (spin.k) {
+        spins.current.set(next.path, spin);
+        setUrls((u) => ({ ...u, [next.path]: u[spin.from.path] ?? "" }));
       }
-    } catch (e) {
-      setError(message(e));
-    } finally {
-      setBusy("");
+      put(turnPage(p, n, k, next));
     }
   };
+  /** The paper with every turned photo in its place on the server. */
+  const settled = async (pid: string): Promise<Paper | undefined> => {
+    for (;;) {
+      const p = now.current.find((x) => x.id === pid);
+      const page = p?.pages.find((x) => spins.current.has(x.path));
+      if (!p || !page) return p;
+      const real = await sentSpin(pid, page.path);
+      now.current = now.current.map((x) =>
+        x.id === pid ? { ...x, pages: x.pages.map((y) => (y.path === page.path ? real : y)) } : x,
+      );
+      setPapers(now.current);
+    }
+  };
+  settle.current = settled;
   /** The paper belongs to another student; whose place it takes gets the place it had. */
   const moveTo = async (p: Paper, studentId: string | null) => {
     setError("");
     setBusy("Đang chuyển bài…");
     try {
-      const last = now.current.find((x) => x.id === p.id) ?? p;
-      const there = studentId
+      const other = studentId
         ? now.current.find((x) => x.id !== p.id && x.studentId === studentId)
         : undefined;
+      const last = (await settled(p.id)) ?? p;
+      const there = other && (await settled(other.id));
       // one after the other: an approved paper also moves its points in the exam
       for (const next of [
         { ...last, studentId },
@@ -852,7 +925,7 @@ export function MarkingRoom({
       (k) => last[k] === p[k],
     );
     put({ ...last, sent: score }, same);
-    await saveMarkedPaper({ data: { id, paper: now.current.find((x) => x.id === p.id)! } });
+    await saveMarkedPaper({ data: { id, paper: (await settled(p.id))! } });
   };
   const renewAll = async () => {
     setError("");
@@ -1046,6 +1119,7 @@ export function MarkingRoom({
               <img
                 key={x.path}
                 src={urls[x.path]}
+                style={{ transform: `rotate(${(spins.current.get(x.path)?.k ?? 0) * 90}deg)` }}
                 alt=""
                 loading="lazy"
                 className="h-14 w-11 rounded border object-cover"
@@ -1148,7 +1222,7 @@ export function MarkingRoom({
           title="Xoay ảnh"
           aria-label={`Xoay ảnh bài ${name}`}
           disabled={!!busy}
-          onClick={() => void turn(Object.fromEntries(p.pages.map((x) => [x.path, 1])))}
+          onClick={() => turn(Object.fromEntries(p.pages.map((x) => [x.path, 1])))}
         >
           <RotateCw />
         </Button>
@@ -1185,13 +1259,32 @@ export function MarkingRoom({
   return (
     <div className="mx-auto grid max-w-5xl gap-4">
       <div className="flex flex-wrap items-center gap-2">
-        <Button variant="ghost" size="sm" disabled={!!busy || saving > 0} onClick={onBack}>
+        <Button
+          variant="ghost"
+          size="sm"
+          disabled={!!busy || saving > 0}
+          onClick={() => {
+            if (
+              !unsaved ||
+              window.confirm("Còn thay đổi chưa lưu được, rời trang là mất. Vẫn rời trang?")
+            )
+              onBack();
+          }}
+        >
           <ArrowLeft />
           {exam ? "Bài đã giao" : "Danh sách"}
         </Button>
         <h2 className="min-w-0 flex-1 truncate text-lg font-semibold">{job.title}</h2>
         <span className="text-sm text-muted-foreground" role="status">
-          {saving > 0 ? "Đang lưu…" : "Đã lưu"}
+          {saving > 0 ? (
+            "Đang lưu…"
+          ) : unsaved ? (
+            <Button size="sm" variant="destructive" onClick={sendAgain}>
+              Chưa lưu được {unsaved} thay đổi, bấm để lưu lại
+            </Button>
+          ) : (
+            "Đã lưu"
+          )}
         </span>
       </div>
       <div className="flex gap-1 rounded-lg bg-muted p-1" role="tablist">
@@ -1529,18 +1622,27 @@ export function MarkingRoom({
       {seen && (
         <PaperReview
           paper={seen}
+          latest={() => now.current.find((p) => p.id === seen.id) ?? seen}
           job={job}
           head={headFor(seen)}
           urls={urls}
+          spun={(path) => spins.current.get(path)?.k ?? 0}
           roster={roster}
           position={{ at: shown + 1, of: papers.length }}
           busy={marking.has(seen.id)}
           {...(exam ? { finish: "Duyệt" } : {})}
           onChange={(p) => put(p)}
-          onStudent={(s) => (test ? put({ ...seen, studentId: s }) : void moveTo(seen, s))}
-          onTurn={(n, k) => void turn({ [seen.pages[n]!.path]: k })}
+          onStudent={(s) =>
+            test
+              ? put({ ...(now.current.find((p) => p.id === seen.id) ?? seen), studentId: s })
+              : void moveTo(seen, s)
+          }
+          onTurn={(n, k) => turn({ [seen.pages[n]!.path]: k })}
           turning={!!busy}
-          problem={error}
+          problem={
+            unsaved ? `Chưa lưu được ${unsaved} thay đổi, web đang tự gửi lại. ${error}` : error
+          }
+          exam={exam}
           onMove={(s) => setOpen(papers[shown + s]?.id ?? seen.id)}
           onAgain={() => {
             setError("");
@@ -1596,10 +1698,11 @@ export function MarkingRoom({
         <TurnDialog
           papers={papers}
           urls={urls}
+          spun={(path) => spins.current.get(path)?.k ?? 0}
           nameOf={nameFor}
           onSave={(t) => {
             setTurning(false);
-            void turn(t);
+            turn(t);
           }}
           onClose={() => setTurning(false)}
         />

@@ -12,12 +12,15 @@ export type Turns = Record<string, number>;
 export function TurnDialog({
   papers,
   urls,
+  spun,
   nameOf,
   onSave,
   onClose,
 }: {
   papers: Paper[];
   urls: Record<string, string>;
+  /** quarters a photo is shown turned already */
+  spun: (path: string) => number;
   nameOf: (p: Paper) => string;
   onSave: (turns: Turns) => void;
   onClose: () => void;
@@ -51,7 +54,9 @@ export function TurnDialog({
                         alt=""
                         loading="lazy"
                         className="size-full object-contain transition-transform"
-                        style={{ transform: `rotate(${(turns[x.path] ?? 0) * 90}deg)` }}
+                        style={{
+                          transform: `rotate(${(spun(x.path) + (turns[x.path] ?? 0)) * 90}deg)`,
+                        }}
                       />
                       <RotateCw className="absolute right-1 top-1 size-6 rounded-full bg-background/90 p-1" />
                     </span>

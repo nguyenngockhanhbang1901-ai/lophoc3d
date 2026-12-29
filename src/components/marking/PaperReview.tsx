@@ -6,6 +6,7 @@ import {
   ChevronLeft,
   ChevronRight,
   CircleHelp,
+  MapPin,
   RefreshCw,
   RotateCcw,
   RotateCw,
@@ -19,6 +20,7 @@ import {
   recheck,
   setStep,
   sheetFor,
+  underlined,
   vn,
   type Job,
   type Mark,
@@ -37,6 +39,7 @@ import { NumberInput } from "../exam/NumberInput";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Textarea } from "../ui/textarea";
+import { LineButton, SignRow } from "./SignRow";
 import { PhrasePicker } from "../site/PhrasePicker";
 import { fontsReady, measure } from "./paint";
 import { COLORS, PenBar, WIDTHS, type Tool } from "./PenBar";
@@ -50,9 +53,11 @@ const SIGNS = [
 
 export function PaperReview({
   paper,
+  latest,
   job,
   head,
   urls,
+  spun,
   roster,
   position,
   busy,
@@ -65,12 +70,17 @@ export function PaperReview({
   onTurn,
   turning,
   problem,
+  exam,
   onClose,
 }: {
   paper: Paper;
+  /** the paper with every change so far, also those not drawn yet: changes start from it */
+  latest: () => Paper;
   job: Job;
   head: Heading;
   urls: Record<string, string>;
+  /** quarters the photo still has to be turned when shown */
+  spun: (path: string) => number;
   roster: { id: string; fullName: string }[];
   position: { at: number; of: number };
   busy: boolean;
@@ -86,6 +96,8 @@ export function PaperReview({
   turning: boolean;
   /** what went wrong in the room behind this screen */
   problem: string;
+  /** approved papers count in an exam */
+  exam: boolean;
   /** what the button that ends the look says */
   finish?: string;
   onClose: () => void;
@@ -94,30 +106,50 @@ export function PaperReview({
   /** the own mark while it is being typed ("7," is not a number yet) */
   const [typed, setTyped] = useState<string | null>(null);
   const [item, setItem] = useState<string | null>(null);
-  const [tool, setTool] = useState<Tool & { item?: string }>({ t: "move" });
+  const [tool, setTool] = useState<Tool & { item?: string; step?: number }>({ t: "move" });
   const [color, setColor] = useState<string>(COLORS[0][0]);
   const [width, setWidth] = useState(WIDTHS[1]!);
   const [zoom, setZoom] = useState(1);
   const [wide, setWide] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
-  const pen = usePen(paper, onChange, tool, setTool, { color, w: width }, scroller);
-  /** the remark being written, opened by a tap on it */
-  const [words, setWords] = useState<About | null>(null);
-  /** opened to be written in, not just because a sign was put down */
-  const typing = useRef(true);
-  const write = (a: About) => {
-    typing.current = true;
-    setWords(a);
+  const pen = usePen(paper, latest, onChange, tool, setTool, { color, w: width }, scroller);
+  /** the box beside the paper to go to: opened by a tap on a sign or a remark */
+  const [goal, setGoal] = useState<{ id: string; type: boolean } | null>(null);
+  const write = (a: About, type = true) => {
+    if (a !== "comment" && "item" in a) setItem(a.item);
+    setWide(false);
+    setGoal({
+      id:
+        a === "comment"
+          ? "rv-comment"
+          : "mark" in a
+            ? `rv-${a.mark}`
+            : `rv-${a.item}-${a.step ?? "all"}`,
+      type,
+    });
   };
+  useEffect(() => {
+    if (!goal) return;
+    const box = document.getElementById(goal.id);
+    box?.scrollIntoView?.({ block: "center" });
+    if (goal.type) box?.focus({ preventScroll: true });
+    setGoal(null);
+  }, [goal]);
+  const [notice, setNotice] = useState("");
   const [picked, setPicked] = useState<string | null>(null);
-  const drag = useRef<{ id: string; x: number; y: number; from: Mark; moved?: boolean } | null>(
-    null,
-  );
+  const drag = useRef<{
+    id: string;
+    x: number;
+    y: number;
+    from: Mark;
+    moved?: boolean;
+    end?: "x0" | "x1" | "new";
+  } | null>(null);
   useEffect(() => void fontsReady().then(() => setReady(true)), []);
   useEffect(() => {
     setItem(null);
     setPicked(null);
-    setWords(null);
+    setNotice("");
     // the pen stays in hand from one paper to the next
     setTool((t) => (t.item ? { t: "move" } : t));
     scroller.current?.scrollTo(0, 0);
@@ -131,25 +163,21 @@ export function PaperReview({
   );
   const total = paperTotal(paper, items);
   const by = new Map(paper.results.map((r) => [r.id, r]));
-  const change = (v: Partial<Paper>) => onChange({ ...paper, ...v });
+  const change = (v: Partial<Paper>) => onChange({ ...latest(), ...v });
   const setResult = (id: string, v: Partial<Paper["results"][number]>) => {
-    const had = by.get(id) ?? { id, got: "", score: 0, note: "", sure: true };
-    const next = { ...had, sure: true, ...v };
-    change({
-      results: by.has(id)
-        ? paper.results.map((r) => (r.id === id ? next : r))
-        : [...paper.results, next],
-    });
+    const { results } = latest();
+    const had = results.find((r) => r.id === id);
+    const next = { ...(had ?? { id, got: "", score: 0, note: "" }), sure: true, ...v };
+    change({ results: had ? results.map((r) => (r === had ? next : r)) : [...results, next] });
   };
   const drop = (id: string) => {
-    pen.change({ marks: paper.marks.filter((m) => m.id !== id) });
+    pen.change({ marks: latest().marks.filter((m) => m.id !== id) });
     setPicked(null);
   };
 
   const step = (e: React.KeyboardEvent) => {
     if ((e.target as HTMLElement).closest("input,textarea,select")) return;
-    if (e.key === "Escape" && words) setWords(null);
-    else if (e.key === "Escape") {
+    if (e.key === "Escape") {
       if (tool.t !== "move") setTool({ t: "move" });
       else onClose();
     } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") pen.undo();
@@ -162,28 +190,10 @@ export function PaperReview({
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => root.current?.focus(), []);
 
-  const sign = words && words !== "comment" && "mark" in words ? words.mark : null;
-  const signed = paper.marks.find((m) => m.id === sign);
-  const step1 = words && words !== "comment" && "item" in words ? words : null;
-  const about = step1 && items.find((i) => i.id === step1.item);
-  const said =
-    words === "comment"
-      ? paper.comment
-      : sign
-        ? (signed?.note ?? "")
-        : !step1
-          ? ""
-          : ((step1.step === undefined
-              ? by.get(step1.item)?.note
-              : by.get(step1.item)?.steps?.[step1.step]?.note) ?? "");
-  const say = (text: string) => {
-    if (words === "comment") change({ comment: text });
-    else if (sign)
-      change({ marks: paper.marks.map((m) => (m.id === sign ? { ...m, note: text } : m)) });
-    else if (step1 && step1.step === undefined) setResult(step1.item, { note: text });
-    else if (about) onChange(setStep(paper, about, step1!.step!, { note: text }));
-  };
-  const most = words === "comment" ? 1200 : step1 && step1.step === undefined ? 1000 : 600;
+  const setMark = (m: Mark) =>
+    change({ marks: latest().marks.map((x) => (x.id === m.id ? m : x)) });
+  /** signs of the teacher's own, that belong to no question or step */
+  const loose = paper.marks.filter((m) => "mark" in aboutMark(paper, m));
 
   return (
     <div
@@ -198,7 +208,14 @@ export function PaperReview({
         <Button size="icon" variant="ghost" aria-label="Đóng" onClick={onClose}>
           <X />
         </Button>
-        <span className="min-w-0 flex-1 truncate font-semibold">{head.name || "Chưa rõ tên"}</span>
+        <span className="min-w-0 flex-1 truncate font-semibold">
+          {head.name || "Chưa rõ tên"}
+          {paper.checked && (
+            <span className="ml-2 text-sm font-normal text-green-700">
+              {exam ? "đã duyệt" : "đã xem"}
+            </span>
+          )}
+        </span>
         <Button
           size="icon"
           variant="ghost"
@@ -223,8 +240,13 @@ export function PaperReview({
         <Button
           onClick={() => {
             // marked by hand: from now on it counts as marked
+            setNotice("");
+            if (exam && !paper.studentId)
+              return setNotice("Chưa duyệt được: hãy chọn học sinh cho bài này trước.");
+            if (exam && paper.status !== "done" && !byHand(paper) && !paper.results.length)
+              return setNotice("Chưa duyệt được: bài này chưa có điểm.");
             if (paper.status === "done" || byHand(paper) || paper.results.length) {
-              const next: Paper = { ...paper, checked: true, status: "done", error: "" };
+              const next: Paper = { ...latest(), checked: true, status: "done", error: "" };
               onChange(next);
               if (onFinish?.(next)) return;
             }
@@ -235,6 +257,11 @@ export function PaperReview({
           <Check />
           {finish}
         </Button>
+        {(notice || problem) && (
+          <p className="error-note basis-full" role="alert">
+            {notice || problem}
+          </p>
+        )}
       </header>
       <PenBar
         tool={tool}
@@ -292,29 +319,43 @@ export function PaperReview({
                   const { x, y } = pen.at(e, e.currentTarget, s);
                   if (x > PHOTO || y < 0 || y > s.photoH || paper.marks.length >= 300) return;
                   const id = `m-${crypto.randomUUID().slice(0, 8)}`;
-                  const at = { x: (x - 20) / PHOTO, y: y / s.photoH };
+                  const at = { x: Math.max(0, (x - 20) / PHOTO), y: y / s.photoH };
+                  const m: Mark = {
+                    id,
+                    item: tool.item ?? "",
+                    page: n,
+                    kind: tool.kind,
+                    x0: at.x,
+                    x1: at.x,
+                    y0: at.y,
+                    y1: at.y,
+                    ...(tool.points ? { points: tool.points } : {}),
+                    ...(tool.step === undefined ? {} : { step: tool.step }),
+                  };
                   pen.change({
                     marks: [
-                      ...paper.marks,
-                      {
-                        id,
-                        item: tool.item ?? "",
-                        page: n,
-                        kind: tool.kind,
-                        x0: at.x,
-                        x1: at.x,
-                        y0: at.y,
-                        y1: at.y,
-                        ...(tool.points ? { points: tool.points } : {}),
-                      },
+                      // a step has one sign: put down again, it moves here
+                      ...latest().marks.filter(
+                        (k) =>
+                          tool.step === undefined || k.item !== tool.item || k.step !== tool.step,
+                      ),
+                      m,
                     ],
                   });
+                  // pulled along before it is let go: the place is underlined
+                  if (!tool.points) {
+                    e.currentTarget.setPointerCapture(e.pointerId);
+                    drag.current = {
+                      id,
+                      x: e.clientX,
+                      y: e.clientY,
+                      from: { ...m, x0: x / PHOTO, x1: x / PHOTO },
+                      end: "new",
+                    };
+                  }
                   setPicked(id);
                   // a sign can carry a remark at once; points stamped one after another do not ask
-                  if (!tool.points && !tool.item) {
-                    typing.current = false;
-                    setWords({ mark: id });
-                  }
+                  if (!tool.item) write({ mark: id }, false);
                   // a sign for one question is placed once, a stamp goes on and on
                   if (tool.item) setTool({ t: "move" });
                 }}
@@ -327,25 +368,44 @@ export function PaperReview({
                   const dy = (((e.clientY - d.y) / r.height) * s.h) / s.photoH;
                   if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 4) return;
                   d.moved = true;
+                  const { from } = d;
+                  const on = (v: number) => Math.min(1, Math.max(0, v));
+                  let to: Partial<Mark>;
+                  if (d.end) {
+                    // one end stays, the other follows the finger, also past the first
+                    const [stay, go] =
+                      d.end === "x0" ? [from.x1, from.x0 + dx] : [from.x0, from.x1 + dx];
+                    to = {
+                      x0: on(Math.min(stay, go)),
+                      x1: on(Math.max(stay, go)),
+                      line: true,
+                    };
+                  } else {
+                    // whole, and never off the photo
+                    const sx = Math.max(
+                      Math.min(0, -from.x0),
+                      Math.min(Math.max(0, 1 - from.x1), dx),
+                    );
+                    const sy = Math.max(
+                      Math.min(0, -from.y0),
+                      Math.min(Math.max(0, 1 - from.y1), dy),
+                    );
+                    to = {
+                      x0: from.x0 + sx,
+                      x1: from.x1 + sx,
+                      y0: from.y0 + sy,
+                      y1: from.y1 + sy,
+                    };
+                  }
                   change({
-                    marks: paper.marks.map((m) =>
-                      m.id === d.id
-                        ? {
-                            ...m,
-                            x0: d.from.x0 + dx,
-                            x1: d.from.x1 + dx,
-                            y0: d.from.y0 + dy,
-                            y1: d.from.y1 + dy,
-                          }
-                        : m,
-                    ),
+                    marks: latest().marks.map((m) => (m.id === d.id ? { ...m, ...to } : m)),
                   });
                 }}
                 onPointerUp={(e) => {
                   const d = drag.current;
                   drag.current = null;
                   // a tap on a sign: what it says
-                  if (d && !d.moved) write(aboutMark(paper, d.from));
+                  if (d && !d.moved && !d.end) write(aboutMark(paper, d.from));
                   pen.up(e);
                 }}
                 onPointerCancel={(e) => {
@@ -353,12 +413,11 @@ export function PaperReview({
                   pen.up(e);
                 }}
               >
-                <image
+                <Photo
                   href={urls[paper.pages[n]!.path]}
-                  x={0}
+                  turns={spun(paper.pages[n]!.path)}
                   y={s.head}
-                  width={PHOTO}
-                  height={s.photoH}
+                  h={s.photoH}
                 />
                 {s.shapes.map((x, i) =>
                   x.t === "text" ? (
@@ -414,6 +473,27 @@ export function PaperReview({
                     </g>
                   ),
                 )}
+                {paper.marks
+                  .filter((m) => m.id === picked && m.page === n && underlined(m))
+                  .flatMap((m) =>
+                    (["x0", "x1"] as const).map((end) => (
+                      <circle
+                        key={end}
+                        className="line-end"
+                        aria-label={end === "x0" ? "Đầu gạch chân" : "Cuối gạch chân"}
+                        cx={m[end] * PHOTO}
+                        cy={s.head + m.y1 * s.photoH + 5}
+                        r={11}
+                        // the box being written in stays the one written in
+                        onMouseDown={(e) => e.preventDefault()}
+                        onPointerDown={(e) => {
+                          e.stopPropagation();
+                          e.currentTarget.ownerSVGElement?.setPointerCapture(e.pointerId);
+                          drag.current = { id: m.id, x: e.clientX, y: e.clientY, from: m, end };
+                        }}
+                      />
+                    )),
+                  )}
                 <path
                   ref={(el) => {
                     pen.lines.current[n] = el;
@@ -430,37 +510,6 @@ export function PaperReview({
             </div>
           ))}
         </div>
-        {words && (!sign || signed) && (
-          <div className="review-words" role="group" aria-label="Sửa lời trên bài">
-            <div className="flex items-center gap-2">
-              <b className="flex-1">
-                {words === "comment"
-                  ? "Lời phê chung"
-                  : sign
-                    ? `Ghi chú cho ${SIGNS.find((x) => x.kind === signed!.kind)!.label.toLowerCase()}`
-                    : `Nhận xét câu ${step1!.item}${step1!.step === undefined ? "" : `, bước ${step1!.step + 1}`}`}
-              </b>
-              <Button size="sm" variant="ghost" disabled={!said} onClick={() => say("")}>
-                Xóa lời này
-              </Button>
-              <Button size="sm" onClick={() => setWords(null)}>
-                Xong
-              </Button>
-            </div>
-            <Textarea
-              key={sign ?? "text"}
-              autoFocus={typing.current}
-              rows={3}
-              className="bg-background"
-              placeholder="Ghi chú hiện ở lề, có gạch nối tới dấu. Bỏ trống thì chỉ có dấu."
-              aria-label="Lời trên bài"
-              maxLength={most}
-              value={said}
-              onChange={(e) => say(e.target.value)}
-            />
-            <PhrasePicker value={said} maxLength={most} onChange={say} />
-          </div>
-        )}
         <aside className="review-side grid content-start gap-3 p-3 text-sm">
           <div className="flex items-end gap-3">
             <p className="text-3xl font-bold text-red-700">
@@ -506,11 +555,7 @@ export function PaperReview({
                 : "đang dùng điểm bạn ghi; xóa ô này để tự cộng"}
             </span>
           </div>
-          {problem && (
-            <p className="error-note" role="alert">
-              {problem}
-            </p>
-          )}
+
           {paper.status === "error" && <p className="error-note">{paper.error}</p>}
           <label className="grid gap-1">
             Học sinh {paper.name && `(trên giấy: ${paper.name})`}
@@ -536,7 +581,7 @@ export function PaperReview({
                 value={sheet?.code ?? ""}
                 onChange={(e) => {
                   const next = job.sheets.find((s) => s.code === e.target.value);
-                  if (next) onChange(recheck({ ...paper, code: next.code }, next.items));
+                  if (next) onChange(recheck({ ...latest(), code: next.code }, next.items));
                 }}
               >
                 {!sheet && <option value="">Chưa rõ</option>}
@@ -551,6 +596,7 @@ export function PaperReview({
           <label className="grid gap-1">
             Lời phê
             <Textarea
+              id="rv-comment"
               rows={4}
               maxLength={1200}
               value={paper.comment}
@@ -565,12 +611,25 @@ export function PaperReview({
           <p className="text-muted-foreground">
             Chọn bút để viết lên bài, bấm +0,25 rồi chạm vào bài để cho điểm.
             {items.length > 0 && " Bấm một câu để sửa điểm."} Bấm vào dấu ✓ ✗ hoặc lời ghi trên bài
-            để viết, sửa ghi chú. Dấu đỏ kéo được bằng công cụ bàn tay.
+            để tới ô ghi chú của chỗ đó. Dấu đỏ kéo được bằng công cụ bàn tay; bấm vào dấu có gạch
+            chân thì hiện hai chấm xanh, kéo để gạch dài hay ngắn.
           </p>
-          {picked && (
-            <Button size="sm" variant="outline" onClick={() => drop(picked)}>
-              Xóa dấu đang chọn
-            </Button>
+          {loose.length > 0 && (
+            <section className="grid gap-2">
+              <b>Dấu thầy cô đặt thêm</b>
+              <ul className="grid gap-2">
+                {loose.map((m) => (
+                  <SignRow
+                    key={m.id}
+                    mark={m}
+                    picked={m.id === picked}
+                    onPick={() => setPicked(m.id)}
+                    onChange={setMark}
+                    onDrop={() => drop(m.id)}
+                  />
+                ))}
+              </ul>
+            </section>
           )}
           {items.length > 0 && (
             <ul className="divide-y rounded-md border">
@@ -619,6 +678,9 @@ export function PaperReview({
                             {i.steps.map((s, n) => {
                               const x = r?.steps?.[n] ?? { got: "", score: 0, note: "" };
                               const full = x.score >= s.points;
+                              const sign = paper.marks.find((m) => m.item === i.id && m.step === n);
+                              const placing =
+                                tool.t === "sign" && tool.item === i.id && tool.step === n;
                               return (
                                 <li key={n} className="grid gap-1 rounded-md bg-background p-2">
                                   <p className="whitespace-pre-line">
@@ -636,7 +698,7 @@ export function PaperReview({
                                       step={0.05}
                                       value={x.score}
                                       onChange={(score) =>
-                                        onChange(setStep(paper, i, n, { score }))
+                                        onChange(setStep(latest(), i, n, { score }))
                                       }
                                     />
                                     <span className={full ? "text-green-700" : "text-red-700"}>
@@ -647,7 +709,7 @@ export function PaperReview({
                                       variant={full ? "default" : "outline"}
                                       className="ml-auto h-8"
                                       onClick={() =>
-                                        onChange(setStep(paper, i, n, { score: s.points }))
+                                        onChange(setStep(latest(), i, n, { score: s.points }))
                                       }
                                     >
                                       Đúng
@@ -656,31 +718,73 @@ export function PaperReview({
                                       size="sm"
                                       variant={!x.score ? "default" : "outline"}
                                       className="h-8"
-                                      onClick={() => onChange(setStep(paper, i, n, { score: 0 }))}
+                                      onClick={() =>
+                                        onChange(setStep(latest(), i, n, { score: 0 }))
+                                      }
                                     >
                                       Sai
                                     </Button>
                                   </div>
-                                  {!full && (
-                                    <>
-                                      <Textarea
-                                        rows={2}
-                                        aria-label={`Nhận xét bước ${n + 1} câu ${i.id}`}
-                                        placeholder="Nhận xét bên lề cho bước này"
-                                        maxLength={600}
-                                        value={x.note}
-                                        onChange={(e) =>
-                                          onChange(setStep(paper, i, n, { note: e.target.value }))
-                                        }
-                                      />
-                                      <PhrasePicker
-                                        value={x.note}
-                                        maxLength={600}
-                                        onChange={(note) =>
-                                          onChange(setStep(paper, i, n, { note }))
-                                        }
-                                      />
-                                    </>
+                                  <Textarea
+                                    id={`rv-${i.id}-${n}`}
+                                    rows={2}
+                                    aria-label={`Ghi chú bước ${n + 1} câu ${i.id}`}
+                                    placeholder="Ghi chú cho bước này (không bắt buộc)"
+                                    maxLength={600}
+                                    value={x.note}
+                                    onChange={(e) =>
+                                      onChange(setStep(latest(), i, n, { note: e.target.value }))
+                                    }
+                                  />
+                                  <PhrasePicker
+                                    value={x.note}
+                                    maxLength={600}
+                                    onChange={(note) => onChange(setStep(latest(), i, n, { note }))}
+                                  />
+                                  <div className="flex flex-wrap items-center gap-1">
+                                    <Button
+                                      size="sm"
+                                      variant={placing ? "default" : "outline"}
+                                      className="h-8"
+                                      onClick={() =>
+                                        setTool(
+                                          placing
+                                            ? { t: "move" }
+                                            : {
+                                                t: "sign",
+                                                kind: full ? "check" : "cross",
+                                                item: i.id,
+                                                step: n,
+                                              },
+                                        )
+                                      }
+                                    >
+                                      <MapPin /> {sign ? "Đặt lại dấu" : "Đặt dấu"}
+                                    </Button>
+                                    {sign && (
+                                      <>
+                                        <LineButton
+                                          mark={sign}
+                                          onChange={(m) => {
+                                            setMark(m);
+                                            setPicked(m.id);
+                                          }}
+                                        />
+                                        <Button
+                                          size="sm"
+                                          variant="ghost"
+                                          className="h-8"
+                                          onClick={() => drop(sign.id)}
+                                        >
+                                          Xóa dấu
+                                        </Button>
+                                      </>
+                                    )}
+                                  </div>
+                                  {placing && (
+                                    <p className="text-primary">
+                                      Chạm vào bài để đặt dấu, hoặc kéo ngang để gạch chân luôn.
+                                    </p>
                                   )}
                                 </li>
                               );
@@ -715,28 +819,44 @@ export function PaperReview({
                               </Button>
                             </>
                           )}
-                          {SIGNS.map((t) => (
-                            <Button
-                              key={t.kind}
-                              size="icon"
-                              className="size-8"
-                              variant={
-                                tool.t === "sign" && tool.item === i.id && tool.kind === t.kind
-                                  ? "default"
-                                  : "outline"
-                              }
-                              title={`${t.label}: bấm rồi chạm vào chỗ cần đánh dấu`}
-                              aria-label={t.label}
-                              onClick={() => setTool({ t: "sign", kind: t.kind, item: i.id })}
-                            >
-                              <t.icon />
-                            </Button>
-                          ))}
+                          {!i.steps?.length &&
+                            SIGNS.map((t) => (
+                              <Button
+                                key={t.kind}
+                                size="icon"
+                                className="size-8"
+                                variant={
+                                  tool.t === "sign" && tool.item === i.id && tool.kind === t.kind
+                                    ? "default"
+                                    : "outline"
+                                }
+                                title={`${t.label}: bấm rồi chạm vào chỗ cần đánh dấu`}
+                                aria-label={t.label}
+                                onClick={() => setTool({ t: "sign", kind: t.kind, item: i.id })}
+                              >
+                                <t.icon />
+                              </Button>
+                            ))}
                         </div>
-                        {tool.t === "sign" && tool.item === i.id && (
+                        {tool.t === "sign" && tool.item === i.id && tool.step === undefined && (
                           <p className="text-primary">Chạm vào bài để đặt dấu.</p>
                         )}
+                        {paper.marks
+                          .filter(
+                            (m) => m.item === i.id && m.step === undefined && !loose.includes(m),
+                          )
+                          .map((m) => (
+                            <LineButton
+                              key={m.id}
+                              mark={m}
+                              onChange={(k) => {
+                                setMark(k);
+                                setPicked(k.id);
+                              }}
+                            />
+                          ))}
                         <Textarea
+                          id={`rv-${i.id}-all`}
                           rows={3}
                           className="bg-background"
                           aria-label={`Nhận xét câu ${i.id}`}
@@ -761,5 +881,31 @@ export function PaperReview({
         </aside>
       </div>
     </div>
+  );
+}
+
+/** The photo in its place; one just turned is drawn turned until its new file is there. */
+function Photo({
+  href,
+  turns,
+  y,
+  h,
+}: {
+  href: string | undefined;
+  turns: number;
+  y: number;
+  h: number;
+}) {
+  const [w0, h0] = turns % 2 ? [h, PHOTO] : [PHOTO, h];
+  return (
+    <image
+      href={href}
+      x={-w0 / 2}
+      y={-h0 / 2}
+      width={w0}
+      height={h0}
+      preserveAspectRatio="none"
+      transform={`translate(${PHOTO / 2} ${y + h / 2}) rotate(${turns * 90})`}
+    />
   );
 }

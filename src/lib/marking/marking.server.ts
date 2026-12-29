@@ -32,7 +32,12 @@ async function put(path: string, value: unknown) {
   if (error) throw new Error("Không lưu được bài chấm");
 }
 async function get(path: string): Promise<unknown> {
-  const { data } = await (await bucket()).download(path);
+  const { data, error } = await (await bucket()).download(path);
+  // "not there" is an answer, a database that is too busy is not: the list would look empty
+  if (error && !/not.?found|not exist/i.test(error.message)) {
+    const status = Number((error as { status?: unknown }).status);
+    if (status !== 404 && status !== 400) throw new Error("Máy chủ đang bận, hãy thử lại");
+  }
   if (!data) return null;
   try {
     return JSON.parse(await data.text());

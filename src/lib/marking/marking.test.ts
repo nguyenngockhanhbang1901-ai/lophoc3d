@@ -19,6 +19,8 @@ import {
   setScore,
   turnPage,
   aboutMark,
+  markSchema,
+  pointsBeside,
   essayKey,
   outdated,
   rubricText,
@@ -571,5 +573,35 @@ describe("a remark for every sign", () => {
     expect(draw("Vẽ hình đẹp").shapes).toContainEqual(
       expect.objectContaining({ s: "Vẽ hình đẹp", about: { mark: "m" } }),
     );
+  });
+});
+
+describe("signs", () => {
+  it("one pulled off the photo does not keep the paper from being saved", () => {
+    const m = { id: "m", item: "", page: 0, kind: "cross", x0: -0.7, x1: 0.1, y0: 0.5, y1: 9 };
+    expect(markSchema.parse(m)).toMatchObject({ x0: -0.2, y1: 1.2 });
+  });
+  it("a tick always tells its points, a cross only what is left", () => {
+    const at = { page: 0, x0: 0.1, x1: 0.3, y0: 0.5, y1: 0.5 };
+    const tick = { id: "a", item: "I.1", kind: "check" as const, ...at };
+    const none = { id: "b", item: "1", step: 0, kind: "cross" as const, ...at };
+    const p = {
+      ...paper(),
+      marks: [tick, none],
+      results: [
+        { id: "I.1", got: "D", score: 0.25, note: "", sure: true },
+        {
+          id: "1",
+          got: "",
+          score: 0,
+          note: "",
+          sure: true,
+          steps: [{ got: "", score: 0, note: "" }],
+        },
+      ],
+    };
+    expect(pointsBeside(p, tick)).toBe(0.25);
+    expect(pointsBeside(p, none)).toBeNull();
+    expect(pointsBeside(p, { ...none, kind: "check" })).toBe(0);
   });
 });

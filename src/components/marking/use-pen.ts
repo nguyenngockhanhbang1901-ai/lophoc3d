@@ -15,6 +15,7 @@ const round = (v: number) => Math.round(v * 10) / 10;
 
 export function usePen(
   paper: Paper,
+  now: () => Paper,
   onChange: (p: Paper) => void,
   tool: Tool,
   setTool: (t: Tool) => void,
@@ -27,8 +28,6 @@ export function usePen(
   const penSeen = useRef(false);
   const past = useRef<Pick<Paper, "ink" | "marks">[]>([]);
   const [steps, setSteps] = useState(0);
-  const latest = useRef(paper);
-  latest.current = paper;
   // a photo that was turned: what is remembered belongs to the old one
   const photos = paper.pages.map((x) => x.path).join();
   useEffect(() => {
@@ -37,17 +36,16 @@ export function usePen(
   }, [paper.id, photos]);
 
   /** Every change made on the paper itself goes through here, so it can be taken back. */
-  const change = (v: Pick<Partial<Paper>, "ink" | "marks">, from: Paper = latest.current) => {
+  const change = (v: Pick<Partial<Paper>, "ink" | "marks">, from: Paper = now()) => {
     past.current = [...past.current.slice(-59), { ink: from.ink, marks: from.marks }];
     setSteps(past.current.length);
-    const next = { ...latest.current, ...v };
-    latest.current = next;
+    const next = { ...now(), ...v };
     onChange(next);
   };
   const undo = () => {
     const last = past.current.pop();
     setSteps(past.current.length);
-    if (last) onChange({ ...latest.current, ...last });
+    if (last) onChange({ ...now(), ...last });
   };
 
   const at = (e: { clientX: number; clientY: number }, el: Element, s: Sheet1) => {
@@ -64,11 +62,10 @@ export function usePen(
     if (l) show(l.page, "");
   };
   const rub = (n: number, x: number, y: number) => {
-    const had = latest.current.ink ?? [];
+    const had = now().ink ?? [];
     const left = had.filter((s) => s.page !== n || !onStroke(s, x, y));
     if (left.length === had.length) return;
-    latest.current = { ...latest.current, ink: left };
-    onChange(latest.current);
+    onChange({ ...now(), ink: left });
   };
 
   /** true: the pen took it, nothing else should happen */
@@ -98,7 +95,7 @@ export function usePen(
       id: e.pointerId,
       page: n,
       p: [x, y],
-      rub: tool.t === "erase" ? latest.current : null,
+      rub: tool.t === "erase" ? now() : null,
     };
     if (tool.t === "erase") rub(n, x, y);
     return true;
@@ -136,11 +133,11 @@ export function usePen(
     if (!l || l.id !== e.pointerId) return;
     cancel();
     if (l.rub) {
-      if (latest.current.ink !== l.rub.ink) change({}, l.rub);
+      if (now().ink !== l.rub.ink) change({}, l.rub);
       return;
     }
     if (e.type === "pointercancel") return;
-    const had = latest.current.ink ?? [];
+    const had = now().ink ?? [];
     if (had.length >= MAX_INK) return;
     const soft = tool.t === "marker";
     const stroke: Ink = {

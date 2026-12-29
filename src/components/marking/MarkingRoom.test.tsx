@@ -7,6 +7,7 @@ const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0
 const kept = vi.hoisted(() => ({
   papers: [] as unknown[],
   classId: null as string | null,
+  refuse: false,
   saved: new Map<string, unknown>(),
 }));
 vi.mock("@/integrations/supabase/client", () => ({
@@ -27,6 +28,12 @@ vi.mock("./photos", () => ({
   base64Of: async () => "x".repeat(200),
   turned: async (_: Blob, k: number) => ({ blob: new Blob(), url: `turned-${k}`, w: 10, h: 10 }),
 }));
+vi.mock("./paint", () => ({
+  fontsReady: async () => undefined,
+  measure: (t: string) => t.length * 10,
+  paperPdf: vi.fn(),
+}));
+vi.mock("../site/PhrasePicker", () => ({ PhrasePicker: () => null }));
 vi.mock("./MistakesDialog", () => ({ MistakesDialog: () => null }));
 vi.mock("@/lib/marking/marking.functions", () => ({
   readMarking: async () => ({
@@ -41,8 +48,10 @@ vi.mock("@/lib/marking/marking.functions", () => ({
     papers: kept.papers,
     urls: {},
   }),
-  saveMarkedPaper: async ({ data }: { data: { paper: Paper } }) =>
-    void kept.saved.set(data.paper.id, data.paper),
+  saveMarkedPaper: async ({ data }: { data: { paper: Paper } }) => {
+    if (kept.refuse) throw new Error('[{"code":"too_small"}]');
+    kept.saved.set(data.paper.id, data.paper);
+  },
   askMarkingAi: vi.fn(),
   markingPhotoSlots: async () => [{ path: "new", token: "t" }],
 }));
@@ -91,6 +100,7 @@ async function markAll(n: number) {
   return [...kept.saved.values()] as Paper[];
 }
 beforeEach(() => {
+  Element.prototype.scrollTo = () => undefined;
   kept.classId = null;
   localStorage.clear();
   vi.useFakeTimers();
@@ -213,4 +223,37 @@ it("a marked paper is turned without losing its marks", async () => {
   expect(saved(1)).toMatchObject({ status: "done", checked: true, pages: [{ path: "new" }] });
   expect(saved(1).marks[0]!.x1).toBeCloseTo(0.9);
   expect(saved(2)).toBeUndefined();
+});
+
+it("a turned photo is seen at once, and turned back it is the photo it was", async () => {
+  // the photo never arrives
+  vi.stubGlobal("fetch", () => new Promise(() => undefined));
+  await openClass();
+  const turn = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
+  fireEvent.click(screen.getByText("Nguyễn An"));
+  await act(() => vi.advanceTimersByTimeAsync(100));
+  turn("Xoay phải trang 1");
+  turn("Xoay phải trang 1");
+  const drawn = () => document.querySelector(".marked-paper image")!.getAttribute("transform");
+  expect(drawn()).toContain("rotate(180)");
+  turn("Xoay trái trang 1");
+  turn("Xoay trái trang 1");
+  expect(drawn()).toContain("rotate(0)");
+  await act(() => vi.advanceTimersByTimeAsync(3000));
+  expect(saved(1).pages[0]!.path).toBe("p0");
+  expect(saved(1).marks[0]!.x0).toBeCloseTo(0.1);
+});
+
+it("a paper the server refuses is never called saved, and is sent again", async () => {
+  await openClass();
+  kept.refuse = true;
+  fireEvent.click(screen.getByRole("button", { name: "Điều chỉnh điểm" }));
+  fireEvent.click(screen.getByRole("button", { name: "+0,25" }));
+  await act(() => vi.advanceTimersByTimeAsync(8000));
+  expect(screen.queryByText("Đã lưu")).toBeNull();
+  expect(screen.getByText(/Chưa lưu được 2 thay đổi/)).toBeTruthy();
+  kept.refuse = false;
+  await act(() => vi.advanceTimersByTimeAsync(25_000));
+  expect(screen.getByText("Đã lưu")).toBeTruthy();
+  expect(saved(1).results[0]!.score).toBe(4.25);
 });

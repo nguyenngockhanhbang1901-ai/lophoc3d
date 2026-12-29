@@ -66,7 +66,8 @@ export const jobSchema = z.object({
 });
 export type Job = z.infer<typeof jobSchema>;
 
-const share = z.number().min(-0.2).max(1.4);
+/** A place off the photo is brought back: one sign must never keep a whole paper from being saved. */
+const share = z.number().transform((v) => Math.min(1.2, Math.max(-0.2, v)));
 export const markSchema = z.object({
   id: z.string().max(40),
   item: z.string().max(20),
@@ -81,10 +82,14 @@ export const markSchema = z.object({
   step: z.number().int().min(0).max(19).optional(),
   /** points the teacher stamped here, given or taken; they are added to the total */
   points: z.number().min(-10).max(10).optional(),
+  /** underlined from x0 to x1; as it is by nature when missing (crosses are) */
+  line: z.boolean().optional(),
   /** a remark on just this place, beside those of the question and its steps */
   note: z.string().max(600).optional(),
 });
 export type Mark = z.infer<typeof markSchema>;
+export const underlined = (m: Mark): boolean =>
+  (m.line ?? m.kind === "cross") && m.x1 - m.x0 > 0.014;
 export const resultSchema = z.object({
   id: z.string().max(20),
   /** what the student wrote, as read */
@@ -844,6 +849,18 @@ export function turnPage(p: Paper, page: number, quarters: number, next: Paper["
     ...(ink ? { ink } : {}),
     pages: p.pages.map((x, i) => (i === page ? next : x)),
   };
+}
+
+/** The points written beside a sign: stamped, or those of the step or question it stands for. */
+export function pointsBeside(p: Paper, m: Mark): number | null {
+  if (m.points) return m.points;
+  const r = p.results.find((x) => x.id === m.item);
+  if (!r) return null;
+  const first = p.marks.find((x) => x.item === m.item);
+  const got =
+    m.step !== undefined ? r.steps?.[m.step]?.score : first === m && !r.steps ? r.score : null;
+  // a tick always says what it is worth, a cross only when something is left
+  return got === undefined || got === null || (!got && m.kind !== "check") ? null : got;
 }
 
 /** Which remark a sign carries: its step's, its question's when it is the only sign there, or its own. */
