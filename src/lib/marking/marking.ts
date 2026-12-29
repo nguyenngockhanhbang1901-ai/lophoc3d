@@ -150,6 +150,8 @@ export interface JobSummary {
   classId: string | null;
   /** belongs to a test of "Chấm điểm & trả bài" (same id), not listed on its own */
   test?: boolean;
+  /** the written part of a paper exam (same id): approved papers count in the exam */
+  exam?: boolean;
 }
 
 export const newPaper = (id: string, pages: Paper["pages"], at: number): Paper => ({

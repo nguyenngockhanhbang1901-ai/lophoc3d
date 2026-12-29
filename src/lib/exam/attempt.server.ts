@@ -26,6 +26,8 @@ import {
   type DropOutcome,
   type ViolationKind,
 } from "./anticheat";
+import { objectiveScale, wholeScore } from "./essay";
+import { essayMarkOf } from "./essay-marks.server";
 import type { StudentAnswer } from "./grading";
 import { drawExam, matrixSlotsSchema, type DrawnItem, type MatrixSlot } from "./matrix";
 import { questionBodySchema, type QuestionBody } from "./questions";
@@ -192,8 +194,10 @@ export async function finishAttempt(
     items,
     items.map((i) => bodies.get(i.questionId) ?? null),
     answers,
-    settings.scale,
+    objectiveScale(settings),
   );
+  // with a written part there is a score once the teacher approved that part too
+  const score = wholeScore(settings, graded.score, await essayMarkOf(settings, attempt));
   const finishedAt = new Date(
     Math.min(now, new Date(attempt.deadline_at).getTime() + GRACE_MS),
   ).toISOString();
@@ -204,7 +208,7 @@ export async function finishAttempt(
       status,
       items,
       finished_at: finishedAt,
-      score: noScore ? null : graded.score,
+      score: noScore ? null : score,
       correct_count: noScore ? null : graded.correctCount,
       results: graded.results,
       ...(options.counts === undefined ? {} : { counts_toward_attempts: options.counts }),

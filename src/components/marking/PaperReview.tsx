@@ -42,6 +42,7 @@ export function PaperReview({
   onMove,
   onAgain,
   onFinish,
+  finish = "Xong",
   onClose,
 }: {
   paper: Paper;
@@ -57,6 +58,8 @@ export function PaperReview({
   onAgain: () => void;
   /** "Xong" on a paper that was marked; true: this was the only one, stay here no longer */
   onFinish?: ((p: Paper) => boolean) | undefined;
+  /** what the button that ends the look says */
+  finish?: string;
   onClose: () => void;
 }) {
   const [ready, setReady] = useState(false);
@@ -167,7 +170,7 @@ export function PaperReview({
           }}
         >
           <Check />
-          Xong
+          {finish}
         </Button>
       </header>
       <PenBar

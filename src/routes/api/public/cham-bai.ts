@@ -17,10 +17,22 @@ export const Route = createFileRoute("/api/public/cham-bai")({
           return 0;
         });
         const work = Promise.all([
-          tick().catch((e: unknown) => {
-            console.error("cham-bai", e);
-            return "loi";
-          }),
+          tick()
+            .catch((e: unknown) => {
+              console.error("cham-bai", e);
+              return "loi";
+            })
+            .then(async (said) => {
+              // homework first; the written parts of paper exams when there is none to mark
+              if (said !== "ok") return said;
+              const { essayTick } = await import("@/lib/exam/essay-job.server");
+              return (
+                (await essayTick().catch((e: unknown) => {
+                  console.error("cham-tu-luan", e);
+                  return "loi-tu-luan";
+                })) || said
+              );
+            }),
           penalty,
         ]).then(([said]) => said);
         (request as Request & { waitUntil?: (p: Promise<unknown>) => void }).waitUntil?.(work);

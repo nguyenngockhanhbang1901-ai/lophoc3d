@@ -300,6 +300,9 @@ export function PrintedSheet({ sheet, bundle }: { sheet: PaperSheetView; bundle:
     return body ? studentQuestion(body, item) : null;
   });
   let part: QuestionKind | null = null;
+  // the written part comes after the last part of the card
+  const essay = bundle.assignment.essay;
+  const essayPart = kinds.includes("short") ? "IV" : kinds.includes("tf") ? "III" : "II";
   return (
     <section
       className={
@@ -347,6 +350,21 @@ export function PrintedSheet({ sheet, bundle }: { sheet: PaperSheetView; bundle:
               </tr>
             );
           })}
+          {essay?.questions.map((q, i) => (
+            <tr key={`tl${i}`}>
+              <td>
+                {i === 0 && (
+                  <h3 className="paper-part">
+                    PHẦN {essayPart}. Tự luận ({fmt(essay.points)} điểm)
+                  </h3>
+                )}
+                <PrintedQuestion
+                  n={i + 1}
+                  q={{ kind: "short", stem: q.stem, media: q.media } as StudentQuestion}
+                />
+              </td>
+            </tr>
+          ))}
         </tbody>
       </table>
     </section>
@@ -1030,7 +1048,7 @@ export function PaperScanner({
                 <b className="text-lg">{pending.sheet.fullName}</b>
                 <span className="text-sm text-neutral-600">Mã phiếu {pending.sheet.code}</span>
                 <span className="ml-auto text-lg font-bold text-blue-700">
-                  {fmt(preview.graded.score)} điểm
+                  {fmt(preview.graded.score)} điểm{bundle?.assignment.essay ? " trắc nghiệm" : ""}
                 </span>
               </div>
               <p className="text-xs text-neutral-600">
@@ -1106,7 +1124,9 @@ export function PaperScanner({
         <ul className="max-h-28 overflow-auto bg-neutral-900 p-2 text-xs">
           {done.map((d) => (
             <li key={d.sheetId}>
-              ✓ {d.fullName}: {fmt(d.score)} điểm ({d.correctCount ?? 0}/{d.total} câu đúng)
+              ✓ {d.fullName}: {fmt(d.score ?? d.objective)} điểm
+              {d.score === null && d.objective !== null ? " trắc nghiệm" : ""} (
+              {d.correctCount ?? 0}/{d.total} câu đúng)
               {d.replaced ? " · đã ghi đè bài cũ" : ""}
             </li>
           ))}

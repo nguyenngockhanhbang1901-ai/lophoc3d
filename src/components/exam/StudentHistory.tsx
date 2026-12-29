@@ -6,6 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { myHistory, reviewAttempt } from "@/lib/exam/attempt.functions";
 import { ATTEMPT_LABEL } from "@/lib/exam/assignment";
+import { EssayResult } from "./EssayResult";
+import type { EssayPart } from "@/lib/exam/review.server";
 import { formatPoints } from "@/lib/exam/matrix";
 import type { HistoryEntry } from "@/lib/exam/review.server";
 import type { ReviewQuestion } from "@/lib/exam/review";
@@ -91,7 +93,15 @@ export function HistoryList({ token, withChart = false }: { token: string; withC
                 <td className="p-2 whitespace-nowrap">{time(h.finishedAt)}</td>
                 <td className="p-2">{ATTEMPT_LABEL[h.status]}</td>
                 <td className="p-2 font-semibold">
-                  {h.score === null ? "" : `${formatPoints(h.score)}/${h.scale}`}
+                  {h.score !== null ? (
+                    `${formatPoints(h.score)}/${h.scale}`
+                  ) : h.waitsEssay ? (
+                    <span className="text-xs font-normal text-muted-foreground">
+                      Chờ chấm tự luận
+                    </span>
+                  ) : (
+                    ""
+                  )}
                 </td>
                 <td className="p-2">
                   {h.canReview ? (
@@ -125,6 +135,7 @@ export function ReviewView({ token, attemptId }: { token: string; attemptId: str
     title: string;
     score: number | null;
     scale: number;
+    essay: EssayPart | null;
     labels: string[];
     keyHidden: boolean;
     keyFrom: string | null;
@@ -158,6 +169,7 @@ export function ReviewView({ token, attemptId }: { token: string; attemptId: str
               : "Giáo viên chỉ cho xem lại bài làm, không hiện đáp án và đúng/sai."}
         </p>
       )}
+      {data?.essay && <EssayResult essay={data.essay} />}
       {data?.questions.map((q, i) => (
         <ReviewQuestionCard key={i} label={data.labels[i] ?? `Câu ${i + 1}`} q={q} />
       ))}

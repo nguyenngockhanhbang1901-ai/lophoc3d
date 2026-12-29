@@ -10,7 +10,7 @@ const server = () => import("./marking.server");
 export const listMarking = createServerFn({ method: "POST" })
   .middleware([requireOwner])
   .handler(async ({ context }) =>
-    (await (await server()).listOf(context.userId)).filter((j) => !j.test),
+    (await (await server()).listOf(context.userId)).filter((j) => !j.test && !j.exam),
   );
 
 export const createMarking = createServerFn({ method: "POST" })

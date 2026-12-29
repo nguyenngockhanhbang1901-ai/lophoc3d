@@ -1,0 +1,295 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { FakeDb } from "@/test/fake-supabase";
+import { newPaper, type Paper } from "@/lib/marking/marking";
+import { DEFAULT_SETTINGS } from "./assignment";
+import { essayPoints, objectiveScale, scaleWith, wholeScore, type EssayMark } from "./essay";
+
+const files = new Map<string, unknown>();
+const kept = new Map<string, unknown>();
+let db: FakeDb;
+vi.mock("./db.server", () => ({ examDb: () => db, passwordKey: () => "k" }));
+vi.mock("@/lib/kept/kept.server", () => ({
+  readKept: async (p: string) => structuredClone(kept.get(p) ?? null),
+  writeKept: async (p: string, v: unknown) => void kept.set(p, structuredClone(v)),
+  dropKept: async (l: string[]) => l.forEach((p) => kept.delete(p)),
+  namesKept: async (f: string) =>
+    [...kept.keys()].filter((k) => k.startsWith(`${f}/`)).map((k) => k.slice(f.length + 1)),
+  claim: async () => true,
+}));
+vi.mock("@/lib/ai/keys.server", () => ({
+  keyOwners: async () => [OWNER],
+  readAiKeys: async () => ["key-1"],
+}));
+vi.mock("@/integrations/supabase/client.server", () => ({
+  supabaseAdmin: {
+    storage: {
+      getBucket: async () => ({ data: { id: "x" } }),
+      from: () => ({
+        upload: async (p: string, b: Blob) => {
+          const text = await new Promise<string>((done) => {
+            const r = new FileReader();
+            r.onload = () => done(String(r.result));
+            r.readAsText(b);
+          });
+          files.set(p, text);
+          return { error: null };
+        },
+        download: async (p: string) => ({
+          data: files.has(p)
+            ? { text: async () => files.get(p), arrayBuffer: async () => new ArrayBuffer(4) }
+            : null,
+        }),
+        list: async (f: string) => ({
+          data: [...files.keys()]
+            .filter((k) => k.startsWith(`${f}/`))
+            .map((k) => ({ name: k.slice(f.length + 1) })),
+        }),
+        createSignedUrls: async () => ({ data: [] }),
+        remove: async (l: string[]) => (l.forEach((p) => files.delete(p)), { error: null }),
+      }),
+    },
+  },
+}));
+
+const OWNER = "aaaaaaaa-0000-4000-8000-000000000000";
+const EXAM = "dddddddd-0000-4000-8000-000000000000";
+const CLASS = "eeeeeeee-0000-4000-8000-000000000000";
+const S1 = "c1c1c1c1-0000-4000-8000-000000000000";
+const S2 = "c2c2c2c2-0000-4000-8000-000000000000";
+const Q1 = "f1f1f1f1-0000-4000-8000-000000000000";
+const Q2 = "f2f2f2f2-0000-4000-8000-000000000000";
+const PID = "aaaaaaaa-0000-4000-8000-000000000001";
+const room = await import("./essay-room.server");
+const { essayTick, essaysDue } = await import("./essay-job.server");
+const marking = await import("@/lib/marking/marking.server");
+const { countedScores } = await import("./counted.server");
+const { studentHistory, studentReview } = await import("./review.server");
+const { finishAttempt } = await import("./attempt.server");
+
+const settings = {
+  ...DEFAULT_SETTINGS,
+  paper: true,
+  review: "immediate" as const,
+  essay: { points: 3 },
+};
+const item = (id: string) => ({ slot: 0, questionId: id, kind: "mcq", points: 1 });
+const job = {
+  title: "Tự luận",
+  classId: CLASS,
+  wishes: "",
+  model: "careful" as const,
+  confirmed: true,
+  sheets: [
+    {
+      code: "",
+      items: [
+        {
+          id: "1",
+          kind: "essay" as const,
+          max: 3,
+          key: "x = 2",
+          guide: "",
+          steps: [
+            { text: "Điều kiện", points: 1 },
+            { text: "Giải", points: 2 },
+          ],
+        },
+      ],
+    },
+  ],
+};
+const photo = `${OWNER}/${EXAM}/img/${PID}-abcdefgh.jpg`;
+const paper = (over: Partial<Paper> = {}): Paper => ({
+  ...newPaper(PID, [{ path: photo, w: 100, h: 140 }], 1000),
+  studentId: S1,
+  ...over,
+});
+const result = {
+  id: "1",
+  got: "x = 2",
+  score: 2,
+  note: "",
+  sure: true,
+  steps: [
+    { got: "", score: 0, note: "Thiếu điều kiện." },
+    { got: "x = 2", score: 2, note: "" },
+  ],
+};
+const scoreOf = () => db.rows("exam_attempts").find((r) => r["student_id"] === S1)!["score"];
+
+beforeEach(async () => {
+  files.clear();
+  kept.clear();
+  db = new FakeDb();
+  db.rows("exam_students").push(
+    { id: S1, class_id: CLASS, owner_id: OWNER, full_name: "Nguyễn Văn An" },
+    { id: S2, class_id: CLASS, owner_id: OWNER, full_name: "Trần Thị Bình" },
+  );
+  db.rows("exam_assignments").push({
+    id: EXAM,
+    owner_id: OWNER,
+    class_id: CLASS,
+    title: "Giữa kì",
+    closes_at: new Date(Date.now() - 60_000).toISOString(),
+    slots: [],
+    settings,
+  });
+  for (const id of [Q1, Q2])
+    db.rows("exam_questions").push({
+      id,
+      owner_id: OWNER,
+      kind: "mcq",
+      body: {
+        stem: "Câu",
+        media: null,
+        explanation: "",
+        data: { kind: "mcq", options: ["a", "b", "c", "d"], correct: 0 },
+      },
+    });
+  // one of two right on the card: 3,5 of its 7 points
+  const row = {
+    id: "a1",
+    owner_id: OWNER,
+    assignment_id: EXAM,
+    student_id: S1,
+    attempt_no: 1,
+    status: "in_progress",
+    counts_toward_attempts: true,
+    items: [item(Q1), item(Q2)],
+    started_at: new Date().toISOString(),
+    deadline_at: new Date(Date.now() + 60_000).toISOString(),
+    score: null,
+  };
+  db.rows("exam_attempts").push(row);
+  db.rows("exam_answers").push(
+    { attempt_id: "a1", item_index: 0, answer: { kind: "mcq", choice: 0 } },
+    { attempt_id: "a1", item_index: 1, answer: { kind: "mcq", choice: 2 } },
+  );
+  await finishAttempt(row as never, "submitted");
+  await room.openEssay(OWNER, EXAM);
+  await marking.saveJob(OWNER, EXAM, job);
+  files.set(photo, "jpg");
+});
+
+describe("the points of both parts", () => {
+  it("shares the scale and waits for the written part", () => {
+    expect(objectiveScale(settings)).toBe(7);
+    const m = { got: 1.5, max: 2 } as EssayMark;
+    expect(essayPoints(settings, m)).toBe(2.25);
+    expect(wholeScore(settings, 5.5, m)).toBe(7.75);
+    expect(wholeScore(settings, 5.5, null)).toBeNull();
+    expect(wholeScore({ ...settings, essay: null }, 5.5, null)).toBe(5.5);
+  });
+  it("makes room for it in the scale", () => {
+    expect(scaleWith(7, 3)).toBe(10);
+    expect(scaleWith(10, 3)).toBe(10);
+    expect(scaleWith(10, null)).toBe(10);
+    expect(scaleWith(15, 5)).toBe(20);
+  });
+});
+
+describe("a paper exam with a written part", () => {
+  it("has no score until the teacher approves, then both parts together", async () => {
+    expect(scoreOf()).toBeNull();
+    expect((await countedScores(EXAM, settings)).size).toBe(0);
+    expect((await studentHistory(S1))[0]).toMatchObject({ score: null, waitsEssay: true });
+
+    await marking.savePaper(OWNER, EXAM, paper({ status: "done", results: [result] }));
+    expect(scoreOf()).toBeNull();
+    expect(await room.approveEssays(OWNER, EXAM, [PID])).toBe(1);
+    expect(scoreOf()).toBe(5.5);
+    const seen = await studentReview(S1, "a1");
+    expect(seen.score).toBe(5.5);
+    expect(seen.essay).toMatchObject({ objective: 3.5, objectiveMax: 7, got: 2, points: 3 });
+    expect(seen.essay!.mark!.items[0]!.notes).toEqual(["Thiếu điều kiện."]);
+
+    // the teacher changes a mark afterwards
+    const p = (await marking.readPaper(OWNER, EXAM, PID))!;
+    await marking.savePaper(OWNER, EXAM, { ...p, results: [{ ...result, score: 3 }] });
+    expect(scoreOf()).toBe(6.5);
+    // given to another student by mistake no longer: the first one waits again
+    await marking.savePaper(OWNER, EXAM, { ...p, studentId: S2 });
+    expect(scoreOf()).toBeNull();
+    await marking.savePaper(OWNER, EXAM, p);
+    expect(scoreOf()).toBe(5.5);
+    await marking.removePaper(OWNER, EXAM, PID, false);
+    expect(scoreOf()).toBeNull();
+  });
+
+  it("gives 0 to those without a written part when the teacher says so", async () => {
+    await marking.savePaper(OWNER, EXAM, paper({ studentId: S2 }));
+    expect(await room.noEssays(OWNER, EXAM)).toBe(1);
+    expect(scoreOf()).toBe(3.5);
+    expect((await room.essayStates(OWNER, [EXAM]))[EXAM]).toMatchObject({
+      papers: 1,
+      approved: 1,
+      key: true,
+    });
+  });
+});
+
+describe("marking by itself after the exam closed", () => {
+  const reply = {
+    ho_ten: "Nguyen Van An",
+    cau: [
+      {
+        id: "1",
+        doc: "x = 2",
+        chac: true,
+        buoc: [
+          { doc: "x ≥ 1", diem: 1 },
+          { doc: "x = 2", diem: 1, nhan_xet: "Sai dấu." },
+        ],
+      },
+    ],
+  };
+  const ask = vi.fn(async (..._: unknown[]) =>
+    Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify(reply) }] } }] }),
+  );
+  beforeEach(() => {
+    ask.mockClear();
+    vi.stubGlobal("fetch", ask);
+  });
+
+  it("marks what was photographed, but nothing counts before the teacher's yes", async () => {
+    await marking.savePaper(OWNER, EXAM, paper({ studentId: null }));
+    expect(await essayTick()).toBe("tu-luan 1/1");
+    const p = (await marking.readPaper(OWNER, EXAM, PID))!;
+    expect(p).toMatchObject({ status: "done", checked: false, studentId: S1 });
+    expect(p.results[0]!.score).toBe(2);
+    expect(scoreOf()).toBeNull();
+    // done: not asked again
+    expect(await essayTick()).toBe("");
+    expect(ask).toHaveBeenCalledTimes(1);
+  });
+
+  it("waits for the exam to close and for a confirmed key", async () => {
+    await marking.savePaper(OWNER, EXAM, paper());
+    await marking.saveJob(OWNER, EXAM, { ...job, confirmed: false });
+    expect(await essayTick()).toBe("");
+    await marking.saveJob(OWNER, EXAM, job);
+    db.rows("exam_assignments")[0]!["closes_at"] = new Date(Date.now() + 60_000).toISOString();
+    expect(await essayTick()).toBe("");
+    expect(ask).not.toHaveBeenCalled();
+  });
+
+  it("gives a paper up after three answers that cannot be used", async () => {
+    ask.mockImplementation(async () =>
+      Response.json({ candidates: [{ content: { parts: [{ text: "{}" }] } }] }),
+    );
+    await marking.savePaper(OWNER, EXAM, paper());
+    // ten minutes apart, so that the requests need no waiting for each other
+    for (let i = 0; i < 5; i++) {
+      const at = Date.now() + i * 600_000;
+      await essayTick(() => at);
+    }
+    expect(ask).toHaveBeenCalledTimes(3);
+    expect((await marking.readPaper(OWNER, EXAM, PID))!.status).toBe("error");
+  });
+
+  it("leaves fresh photos alone for a moment: a second page may follow", () => {
+    expect(essaysDue([paper({ at: 1000 })], {}, 2000)).toEqual([]);
+    expect(essaysDue([paper({ at: 1000 })], {}, 1_000_000)).toHaveLength(1);
+    expect(essaysDue([paper({ at: 1000, checked: true })], {}, 1_000_000)).toEqual([]);
+  });
+});

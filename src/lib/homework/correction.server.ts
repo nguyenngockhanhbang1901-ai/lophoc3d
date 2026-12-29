@@ -10,6 +10,7 @@ import {
   type ItemResult,
 } from "@/lib/exam/assignment";
 import type { AttemptRow } from "@/lib/exam/attempt.server";
+import { objectiveScale } from "@/lib/exam/essay";
 import { NO_SCORE } from "@/lib/exam/counted.server";
 import { examDb } from "@/lib/exam/db.server";
 import { everyRow } from "@/lib/exam/rows";
@@ -124,7 +125,7 @@ export async function wrongInFull(
   w: WrongList,
 ): Promise<Map<string, FixQuestion>> {
   const { questionsOf } = await import("@/lib/exam/review.server");
-  const all = await questionsOf(w.attempt, exam.settings.scale);
+  const all = await questionsOf(w.attempt, objectiveScale(exam.settings));
   const labels = itemLabels(w.attempt.items.map((i) => i.kind));
   return new Map(
     w.indexes.map((i) => [w.attempt.items[i]!.questionId, { label: labels[i]!, review: all[i]! }]),

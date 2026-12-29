@@ -954,7 +954,11 @@ function Overview({
                       </small>
                     </span>
                     <span className="shrink-0 text-sm font-bold text-emerald-600">
-                      {h.score !== null ? `${formatPoints(h.score)}/${h.scale} điểm` : "—"}
+                      {h.score !== null
+                        ? `${formatPoints(h.score)}/${h.scale} điểm`
+                        : h.waitsEssay
+                          ? "Chờ chấm tự luận"
+                          : "—"}
                     </span>
                   </li>
                 ))}

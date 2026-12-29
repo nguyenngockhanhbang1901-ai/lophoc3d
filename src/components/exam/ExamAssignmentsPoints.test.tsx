@@ -8,6 +8,7 @@ const fns = vi.hoisted(() => ({
   setGradebookLink: vi.fn(),
   gradebookTargets: vi.fn(),
 }));
+vi.mock("@/lib/exam/essay.functions", () => ({ essayStates: async () => ({}) }));
 vi.mock("@/lib/push/push.functions", () => ({ remindExam: vi.fn() }));
 vi.mock("@/lib/homework/homework.functions", () => ({
   deleteHomework: vi.fn(),

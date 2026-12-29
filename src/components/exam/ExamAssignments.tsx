@@ -14,6 +14,7 @@ import {
   ImageDown,
   ScanLine,
   Trophy,
+  PenLine,
   Pencil,
   Plus,
   RefreshCw,
@@ -45,6 +46,9 @@ import { PenaltyTick, usePenaltyPicks } from "@/components/homework/PenaltyTick"
 // the print view and the camera scanner (QR reader) load only when a paper exam needs them
 const HomeworkResults = lazy(() =>
   import("@/components/homework/TeacherHomework").then((m) => ({ default: m.HomeworkResults })),
+);
+const MarkingRoom = lazy(() =>
+  import("@/components/marking/MarkingRoom").then((m) => ({ default: m.MarkingRoom })),
 );
 const PaperPrint = lazy(() => import("./PaperExam").then((m) => ({ default: m.PaperPrint })));
 const ScanPhotos = lazy(() => import("./ScanPhotos").then((m) => ({ default: m.ScanPhotos })));
@@ -91,6 +95,9 @@ import {
   type BonusTier,
   type GradebookMode,
 } from "@/lib/exam/assignment";
+import { essayStates } from "@/lib/exam/essay.functions";
+import { hasEssay, objectiveScale, scaleWith, type EssayState } from "@/lib/exam/essay";
+import { essayWords } from "./EssayResult";
 import { formatPoints, suggestedScale } from "@/lib/exam/matrix";
 import { ownPart } from "@/lib/lazy-part";
 
@@ -196,6 +203,24 @@ export function ExamAssignments({ userId }: { userId: string }) {
   /** "Sửa bài tập": the deadline dialog, or what students sent */
   const [correcting, setCorrecting] = useState<AssignmentSummary | null>(null);
   const [corrections, setCorrections] = useState<AssignmentSummary | null>(null);
+  /** the exam whose written part is open */
+  const [essayOf, setEssayOf] = useState<string | null>(null);
+  const [essays, setEssays] = useState<Record<string, EssayState>>({});
+  const essayStatesFn = useServerFn(essayStates);
+  const withEssay = (assignments ?? [])
+    .filter((a) => hasEssay(a.settings))
+    .map((a) => a.id)
+    .join();
+  useEffect(() => {
+    if (!withEssay || essayOf) return;
+    let gone = false;
+    essayStatesFn({ data: { ids: withEssay.split(",") } })
+      .then((r) => !gone && setEssays(r))
+      .catch(() => undefined);
+    return () => {
+      gone = true;
+    };
+  }, [withEssay, essayOf, essayStatesFn]);
   const correctFn = useServerFn(saveCorrection);
   const correctOff = useServerFn(deleteHomework);
   const picks = useAutoPicks();
@@ -273,6 +298,20 @@ export function ExamAssignments({ userId }: { userId: string }) {
   }
 
   if (assignments === null) return <p className="text-muted-foreground">Đang tải…</p>;
+  if (essayOf)
+    return (
+      <Suspense fallback={<p className="text-muted-foreground">Đang mở…</p>}>
+        <MarkingRoom
+          key={essayOf}
+          id={essayOf}
+          exam
+          onBack={() => {
+            setEssayOf(null);
+            void run(load);
+          }}
+        />
+      </Suspense>
+    );
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
@@ -355,7 +394,7 @@ export function ExamAssignments({ userId }: { userId: string }) {
                     {a.title}
                     <div className="text-xs font-normal text-muted-foreground">
                       {a.settings.paper
-                        ? `${a.questionCount} câu · thi trên giấy`
+                        ? `${a.questionCount} câu · thi trên giấy${a.settings.essay ? " · có tự luận" : ""}`
                         : `${a.questionCount} câu · ${a.maxAttempts} lần làm`}
                     </div>
                     <label
@@ -424,7 +463,8 @@ export function ExamAssignments({ userId }: { userId: string }) {
                     {a.correction && (
                       <div className="flex flex-wrap items-center gap-x-2 text-xs font-normal">
                         <span className="text-muted-foreground">
-                          hạn {formatTime(a.correction.closesAt)}
+                          hạn {formatTime(a.correction.closesAt)},{" "}
+                          {a.correction.keyNow ? "đang hiện đáp án" : "không hiện đáp án khi sửa"}
                         </span>
                         <button
                           type="button"
@@ -442,7 +482,7 @@ export function ExamAssignments({ userId }: { userId: string }) {
                             setCorrecting(a);
                           }}
                         >
-                          Đổi hạn
+                          Đổi hạn, đáp án
                         </button>
                       </div>
                     )}
@@ -486,6 +526,9 @@ export function ExamAssignments({ userId }: { userId: string }) {
                         .map((t) => (
                           <div key={String(t)}>{t}</div>
                         ))}
+                      {a.settings.essay && (
+                        <EssayLine state={essays[a.id]} students={a.studentCount} />
+                      )}
                     </div>
                   </td>
                   <td className="p-2">
@@ -521,6 +564,16 @@ export function ExamAssignments({ userId }: { userId: string }) {
                             <ScanLine />
                             Quét bài
                           </Button>
+                          {a.settings.essay && (
+                            <Button
+                              size="sm"
+                              title="Đề, đáp án, bài viết tay của từng em; duyệt bài AI chấm"
+                              onClick={() => setEssayOf(a.id)}
+                            >
+                              <PenLine />
+                              Tự luận
+                            </Button>
+                          )}
                           <Button
                             size="sm"
                             variant="outline"
@@ -1141,7 +1194,18 @@ function AssignmentForm({
             disabled={locked}
             aria-label="Hình thức"
             value={s.paper ? "paper" : "online"}
-            onChange={(e) => setS({ paper: e.target.value === "paper" })}
+            onChange={(e) =>
+              setS(
+                e.target.value === "paper"
+                  ? { paper: true }
+                  : {
+                      paper: false,
+                      essay: null,
+                      // the written part's points leave the scale with it
+                      ...(s.essay ? { scale: planSum || suggestedScale(sourceSlots) } : {}),
+                    },
+              )
+            }
           >
             <option value="online">Thi online trên máy</option>
             <option value="paper">
@@ -1155,6 +1219,52 @@ function AssignmentForm({
             em và in (mỗi đề có phiếu tô ở đầu trang), rồi “Quét bài” để chấm bằng camera. Quét xong
             bài làm mới hiện trong trang của học sinh. Các mục chống gian lận online không áp dụng.
           </p>
+        )}
+        {s.paper && (
+          <fieldset className="grid gap-2 rounded-md border p-3 text-sm">
+            <label className="flex items-center gap-2 font-medium">
+              <input
+                type="checkbox"
+                className="size-4"
+                checked={!!s.essay}
+                onChange={(e) => {
+                  const essay = e.target.checked ? { points: 3 } : null;
+                  setS({
+                    essay,
+                    scale: scaleWith(planSum || suggestedScale(sourceSlots), essay?.points ?? null),
+                  });
+                }}
+              />
+              Có thêm phần tự luận
+            </label>
+            {s.essay && (
+              <>
+                <div className="flex flex-wrap items-end gap-4">
+                  <NumberField
+                    label="Điểm tự luận"
+                    value={s.essay.points}
+                    min={0.25}
+                    max={99}
+                    onChange={(points) =>
+                      setS({
+                        essay: { points },
+                        scale: scaleWith(planSum || suggestedScale(sourceSlots), points),
+                      })
+                    }
+                  />
+                  <p className="pb-2">
+                    Trắc nghiệm <b>{showPoints(objectiveScale(s))}</b> + tự luận{" "}
+                    <b>{showPoints(s.essay.points)}</b> = thang điểm <b>{showPoints(s.scale)}</b>
+                  </p>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Phiếu tô quét như cũ. Sau khi lưu, bấm “Tự luận” ở bài này để nhập đề, lập đáp án
+                  và chụp bài viết của từng em. Đóng bài xong AI tự chấm, thầy cô duyệt thì điểm mới
+                  cộng vào bài thi. Khi chưa duyệt, bài thi chưa có điểm.
+                </p>
+              </>
+            )}
+          </fieldset>
         )}
         <label className="grid gap-1 text-sm">
           Giao cho
@@ -1213,7 +1323,15 @@ function AssignmentForm({
                 set({
                   matrixId: e.target.value,
                   ...(m && !initial
-                    ? { settings: { ...v.settings, scale: suggestedScale(m.slots) } }
+                    ? {
+                        settings: {
+                          ...v.settings,
+                          scale: scaleWith(
+                            suggestedScale(m.slots),
+                            v.settings.paper ? (v.settings.essay?.points ?? null) : null,
+                          ),
+                        },
+                      }
                     : {}),
                   ...(m && (!v.title || matrices.some((x) => x.title === v.title))
                     ? { title: m.title }
@@ -1522,7 +1640,13 @@ function AssignmentForm({
                     const next = update(p);
                     // the scale follows the exam's new total, so a full paper scores it
                     const total = planTotal(next);
-                    if (total >= 1 && total <= 100) setS({ scale: Math.round(total * 100) / 100 });
+                    if (total >= 1 && total <= 100)
+                      setS({
+                        scale: scaleWith(
+                          Math.round(total * 100) / 100,
+                          s.paper ? (s.essay?.points ?? null) : null,
+                        ),
+                      });
                     return next;
                   })
                 }
@@ -1799,6 +1923,14 @@ function Results({ assignment }: { assignment: AssignmentSummary }) {
                       </td>
                       <td className="p-2 font-semibold">
                         {r.score !== null ? formatPoints(r.score) : ""}
+                        {last?.objective !== null && last?.objective !== undefined && (
+                          <div className="whitespace-nowrap text-xs font-normal text-muted-foreground">
+                            TN {formatPoints(last.objective)}
+                            {last.score === null
+                              ? ", chờ duyệt tự luận"
+                              : ` + TL ${formatPoints(Math.round((last.score - last.objective) * 100) / 100)}`}
+                          </div>
+                        )}
                         {r.countedAttemptId &&
                           lostPapers.some((x) => x.id === r.countedAttemptId) && (
                             <div
@@ -1913,6 +2045,20 @@ function Results({ assignment }: { assignment: AssignmentSummary }) {
 function lostFor(ms: number): string {
   const s = Math.round(ms / 1000);
   return s < 60 ? `${s} giây` : `${Math.floor(s / 60)} phút ${s % 60} giây`;
+}
+
+/** How far the written part of a paper exam is, under the number of papers. */
+function EssayLine({ state, students }: { state: EssayState | undefined; students: number }) {
+  if (!state) return null;
+  return (
+    <div className="mt-1 max-w-[13rem] whitespace-normal">
+      Tự luận: {state.papers} bài đã chụp, {state.approved}/{students} em có điểm
+      {!state.key && ", chưa có đáp án"}
+      {state.approved < students && state.text && (
+        <div className="text-amber-800">{state.text}</div>
+      )}
+    </div>
+  );
 }
 
 /** Minutes between the end of a paper done without a network and its arrival, past half an hour. */
@@ -2091,6 +2237,11 @@ function AttemptDetailView({
             <dt className="text-muted-foreground">Điểm</dt>
             <dd className="font-semibold">
               {detail.score === null ? "—" : `${formatPoints(detail.score)}/${detail.scale}`}
+              {detail.essay && (
+                <span className="block text-xs font-normal text-muted-foreground">
+                  {essayWords(detail.essay)}
+                </span>
+              )}
             </dd>
             <dt className="text-muted-foreground">{paper ? "Quét lúc" : "Bắt đầu"}</dt>
             <dd>

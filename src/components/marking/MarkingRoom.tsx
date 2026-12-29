@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft,
   Camera,
+  CheckCheck,
   Download,
   FileUp,
   ImagePlus,
@@ -53,6 +54,7 @@ import {
   replaceOfflinePaper,
   restoreOfflinePaper,
 } from "@/lib/offline/offline.functions";
+import { approveEssays, noEssays, openEssayMarking } from "@/lib/exam/essay.functions";
 import { inParallel } from "@/lib/offline/offline";
 import { paperFileNames, safeFileName, saveBlob, zipPapers } from "@/lib/offline/download";
 import { AiKeyField } from "@/components/ai/KeyManager";
@@ -60,6 +62,7 @@ import { useHomeroomAi } from "../homeroom/AiDraft";
 import { Button } from "../ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../ui/dialog";
 import { CameraCapture, MOST_PAGES, type Frame } from "./CameraCapture";
+import { EssayTextEditor } from "./EssayTextEditor";
 import { KeyEditor } from "./KeyEditor";
 import { MistakesDialog } from "./MistakesDialog";
 import { PaperReview } from "./PaperReview";
@@ -74,6 +77,11 @@ const day = new Intl.DateTimeFormat("vi-VN", {
   day: "2-digit",
   month: "2-digit",
   year: "numeric",
+});
+const clock = new Intl.DateTimeFormat("vi-VN", {
+  timeZone: "Asia/Ho_Chi_Minh",
+  hour: "2-digit",
+  minute: "2-digit",
 });
 const isoDay = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh" });
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -90,17 +98,22 @@ export interface TestPapers {
 export function MarkingRoom({
   id,
   test,
+  exam = false,
   onBack,
 }: {
   id: string;
   test?: TestPapers;
+  /** the written part of the paper exam with this id: approved papers count in the exam */
+  exam?: boolean;
   onBack: () => void;
 }) {
   const [job, setJob] = useState<Job | null>(null);
   const [papers, setPapers] = useState<Paper[]>([]);
   const [urls, setUrls] = useState<Record<string, string>>({});
   const [roster, setRoster] = useState<{ id: string; fullName: string }[]>([]);
-  const [tab, setTab] = useState<"key" | "papers">("papers");
+  const [tab, setTab] = useState<"text" | "key" | "papers">("papers");
+  const [essay, setEssay] = useState<Awaited<ReturnType<typeof openEssayMarking>> | null>(null);
+  const [said, setSaid] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState("");
   const [saving, setSaving] = useState(0);
@@ -128,15 +141,20 @@ export function MarkingRoom({
 
   useEffect(() => {
     let gone = false;
-    (test ? openTestMarking({ data: { testId: id } }) : Promise.resolve())
-      .then(() => readMarking({ data: { id } }))
-      .then(async (r) => {
+    const opening = exam
+      ? openEssayMarking({ data: { id } })
+      : (test ? openTestMarking({ data: { testId: id } }) : Promise.resolve()).then(() => null);
+    opening
+      .then(async (e) => ({ e, r: await readMarking({ data: { id } }) }))
+      .then(async ({ e, r }) => {
         if (gone) return;
+        setEssay(e);
         setJob(r.job);
         setPapers(r.papers);
         setUrls(r.urls);
         setTab(test || r.job.sheets.length ? "papers" : "key");
-        if (r.job.classId) {
+        if (e) setRoster(e.students);
+        else if (r.job.classId) {
           const c = await offlineQrRoster({ data: { classId: r.job.classId } });
           if (!gone)
             setRoster(
@@ -208,6 +226,28 @@ export function MarkingRoom({
     },
     [id, later, test],
   );
+  // the web marks these papers by itself after the exam: what it did meanwhile is fetched
+  const idle = exam && !!job && !busy && !saving && !open && !camera && !marking.size;
+  useEffect(() => {
+    if (!idle) return;
+    let gone = false;
+    const t = window.setInterval(() => {
+      if (document.visibilityState === "hidden") return;
+      readMarking({ data: { id } })
+        .then((r) => {
+          if (gone) return;
+          now.current = r.papers;
+          setPapers(r.papers);
+          setUrls((u) => ({ ...r.urls, ...u }));
+        })
+        .catch(() => undefined);
+    }, 20_000);
+    return () => {
+      gone = true;
+      window.clearInterval(t);
+    };
+  }, [idle, id]);
+
   const changeJob = (next: Job) => {
     jobNow.current = next;
     setJob(next);
@@ -547,6 +587,54 @@ export function MarkingRoom({
   const pdfOf = (p: Paper) => paperPdf(p, itemsFor(p), headFor(p), photo);
   const done = papers.filter((p) => p.status === "done");
   const left = papers.length - done.length;
+  /** read clearly, waiting for the teacher's yes */
+  const ready = exam ? done.filter((p) => !p.checked && p.studentId && !doubts(p)) : [];
+  const toApprove = exam ? done.filter((p) => !p.checked).length : 0;
+  const approveAll = async () => {
+    if (
+      !window.confirm(
+        `Duyệt ${ready.length} bài AI đọc rõ? Điểm tự luận của các em này được cộng vào điểm bài thi.`,
+      )
+    )
+      return;
+    setError("");
+    setBusy(`Đang duyệt ${ready.length} bài…`);
+    try {
+      const list = ready.map((p) => p.id);
+      for (let i = 0; i < list.length; i += 8) {
+        const some = list.slice(i, i + 8);
+        await approveEssays({ data: { id, papers: some } });
+        now.current = now.current.map((p) => (some.includes(p.id) ? { ...p, checked: true } : p));
+        setPapers(now.current);
+        setBusy(`Đang duyệt ${Math.min(list.length, i + 8)}/${list.length} bài…`);
+      }
+      setSaid(`Đã duyệt ${list.length} bài, điểm đã cộng vào bài thi.`);
+    } catch (e) {
+      setError(message(e));
+    } finally {
+      setBusy("");
+    }
+  };
+  const nothingIn = async (names: string[]) => {
+    if (
+      !window.confirm(
+        `${names.length} em chưa có ảnh bài tự luận: ${names.join(", ")}. Tính 0 điểm tự luận cho các em này?`,
+      )
+    )
+      return;
+    setError("");
+    setBusy("Đang lưu…");
+    try {
+      const r = await noEssays({ data: { id } });
+      setSaid(
+        `Đã tính 0 điểm tự luận cho ${r.students} em. Có bài sau thì chụp và duyệt, điểm được tính lại.`,
+      );
+    } catch (e) {
+      setError(message(e));
+    } finally {
+      setBusy("");
+    }
+  };
   const behind = test
     ? papers.filter((p) => p.behind && p.studentId && (byHand(p) || p.results.length > 0))
     : [];
@@ -689,6 +777,7 @@ export function MarkingRoom({
     }
   };
 
+  const keyProblem = job ? problemOf(job) : "";
   if (!job || (test?.only && !papers.some((p) => p.studentId === test.only)))
     return error ? (
       <p className="error-note" role="alert">
@@ -698,7 +787,7 @@ export function MarkingRoom({
       <p className="text-muted-foreground">{busy || "Đang mở…"}</p>
     );
 
-  const keyProblem = problemOf(job);
+  const keyTotal = job.sheets[0] ? job.sheets[0].items.reduce((s, i) => s + i.max, 0) : null;
   const shown = papers.findIndex((p) => p.id === open);
   const seen = papers[shown];
   const unsure = done.filter((p) => doubts(p) > 0).length;
@@ -809,7 +898,11 @@ export function MarkingRoom({
             {n} chỗ cần xem
           </span>
         )}
-        {p.checked && <span className="text-xs text-green-700">đã xem</span>}
+        {p.checked ? (
+          <span className="text-xs text-green-700">{exam ? "đã duyệt" : "đã xem"}</span>
+        ) : (
+          exam && p.status === "done" && <span className="text-xs text-amber-800">chờ duyệt</span>
+        )}
         {p.status === "done" ? (
           <>
             {/* a page that was forgotten: the paper is marked again with it */}
@@ -886,7 +979,7 @@ export function MarkingRoom({
       <div className="flex flex-wrap items-center gap-2">
         <Button variant="ghost" size="sm" disabled={!!busy || saving > 0} onClick={onBack}>
           <ArrowLeft />
-          Danh sách
+          {exam ? "Bài đã giao" : "Danh sách"}
         </Button>
         <h2 className="min-w-0 flex-1 truncate text-lg font-semibold">{job.title}</h2>
         <span className="text-sm text-muted-foreground" role="status">
@@ -896,6 +989,7 @@ export function MarkingRoom({
       <div className="flex gap-1 rounded-lg bg-muted p-1" role="tablist">
         {(
           [
+            ...(exam ? [["text", "Đề in kèm"] as const] : []),
             ["key", `Đáp án${job.sheets.length > 1 ? ` (${job.sheets.length} mã)` : ""}`],
             ["papers", `Bài làm (${papers.length})`],
           ] as const
@@ -935,7 +1029,35 @@ export function MarkingRoom({
         </div>
       )}
 
-      {tab === "key" ? (
+      {said && (
+        <p
+          className="rounded-md border border-green-300 bg-green-50 p-2 text-sm text-green-900"
+          role="status"
+        >
+          {said}
+        </p>
+      )}
+      {essay && !keyProblem && keyTotal !== null && Math.abs(keyTotal - essay.points) > 0.001 && (
+        <p className="rounded-md border border-amber-300 bg-amber-50 p-2 text-sm text-amber-900">
+          Đáp án cộng được {vn(keyTotal)} điểm, phần tự luận của bài thi là {vn(essay.points)} điểm:
+          điểm được quy về {vn(essay.points)}.
+        </p>
+      )}
+
+      {tab === "text" && essay ? (
+        <EssayTextEditor
+          id={id}
+          owner={essay.owner}
+          text={essay.text}
+          points={essay.points}
+          busy={busy}
+          onSaved={(text) => setEssay({ ...essay, text })}
+          onKey={(words) => {
+            setTab("key");
+            void readKey([], words, true);
+          }}
+        />
+      ) : tab === "key" ? (
         <KeyEditor job={job} busy={busy} onRead={readKey} onChange={changeJob} />
       ) : (
         <>
@@ -944,6 +1066,14 @@ export function MarkingRoom({
               <p className="text-sm text-muted-foreground">
                 Bấm vào bài để sửa điểm, viết hoặc che dấu cũ. Xong một bài là bài trả cho em đó và
                 điểm được cập nhật ngay. Muốn AI chấm thì vào thẻ Đáp án trước.
+              </p>
+            )}
+            {essay && (
+              <p className="text-sm text-muted-foreground">
+                Chụp phần tự luận của từng em. Sau giờ đóng bài (
+                {day.format(new Date(essay.closesAt))}, {clock.format(new Date(essay.closesAt))}),
+                AI tự chấm các bài đã chụp, không cần mở trang này. Bài AI chấm chỉ là gợi ý: thầy
+                cô duyệt rồi điểm mới cộng vào bài thi.
               </p>
             )}
             {!test && (
@@ -1016,7 +1146,22 @@ export function MarkingRoom({
                     Lỗi của lớp
                   </Button>
                 )}
-                {test ? (
+                {exam && (
+                  <Button
+                    variant="outline"
+                    disabled={!!busy || saving > 0 || !ready.length}
+                    title="Chỉ các bài không có chỗ nào AI đọc không chắc. Bài còn lại hãy mở ra xem."
+                    onClick={() => void approveAll()}
+                  >
+                    <CheckCheck />
+                    {ready.length
+                      ? `Duyệt ${ready.length} bài đọc rõ`
+                      : toApprove
+                        ? `${toApprove} bài cần mở ra xem`
+                        : "Không có bài chờ duyệt"}
+                  </Button>
+                )}
+                {exam ? null : test ? (
                   <Button
                     variant="outline"
                     disabled={!!busy || !behind.length}
@@ -1076,6 +1221,18 @@ export function MarkingRoom({
               <h3 className="text-sm font-semibold">
                 Cả lớp: {roster.length - without} em có bài
                 {without > 0 && `, ${without} em chưa có`}
+                {essay && without > 0 && Date.parse(essay.closesAt) < Date.now() && (
+                  <button
+                    type="button"
+                    className="ml-2 font-normal text-primary underline"
+                    disabled={!!busy || saving > 0}
+                    onClick={() =>
+                      void nothingIn(frames.filter((f) => !f.pages).map((f) => f.name))
+                    }
+                  >
+                    Không nộp tự luận: tính 0 điểm
+                  </button>
+                )}
               </h3>
               <ul className="divide-y rounded-lg border bg-card" aria-label="Bài theo tên">
                 {roster.map((s) => {
@@ -1121,6 +1278,7 @@ export function MarkingRoom({
           roster={roster}
           position={{ at: shown + 1, of: papers.length }}
           busy={marking.has(seen.id)}
+          {...(exam ? { finish: "Duyệt" } : {})}
           onChange={(p) => put(p)}
           onMove={(s) => setOpen(papers[shown + s]?.id ?? seen.id)}
           onAgain={() => {

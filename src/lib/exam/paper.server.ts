@@ -6,6 +6,8 @@
 // of it before the scan.
 import { examDb, passwordKey } from "./db.server";
 import { compareByGivenName } from "./accounts";
+import { hasEssay, NO_ESSAY_TEXT, objectiveScale, objectiveScore } from "./essay";
+import { readEssayText } from "./essay-marks.server";
 import { assignedStudents, readSettings, studentAnswerSchema } from "./assignment";
 import type { StudentAnswer } from "./grading";
 import type { DrawnItem } from "./matrix";
@@ -177,7 +179,13 @@ export interface PaperBundle {
     title: string;
     className: string;
     durationMinutes: number;
+    /** what the answer card is worth */
     scale: number;
+    /** the written part, printed after it */
+    essay?: {
+      points: number;
+      questions: { stem: string; media: import("./questions").QuestionMedia | null }[];
+    } | null;
   };
   sheets: PaperSheetView[];
   /** every question used by the sheets, by id (the teacher's own questions) */
@@ -188,13 +196,15 @@ export interface PaperBundle {
 export async function loadPaperSheets(ownerId: string, assignmentId: string): Promise<PaperBundle> {
   const a = await paperAssignment(ownerId, assignmentId);
   const db = examDb();
-  const [{ data: cls }, { data: rows, error }, students] = await Promise.all([
+  const settings = readSettings(a.settings);
+  const [{ data: cls }, { data: rows, error }, students, essay] = await Promise.all([
     db.from("exam_classes").select("name").eq("id", a.class_id).maybeSingle(),
     db
       .from("exam_paper_sheets")
       .select("id,student_id,code,items,scanned_at,attempt_id,created_at")
       .eq("assignment_id", a.id),
-    classStudents(a.class_id).then((all) => assignedStudents(readSettings(a.settings), all)),
+    classStudents(a.class_id).then((all) => assignedStudents(settings, all)),
+    hasEssay(settings) ? readEssayText(ownerId, a.id) : NO_ESSAY_TEXT,
   ]);
   if (error) throw new Error("Không đọc được đề giấy");
   const list = (rows ?? []) as {
@@ -270,7 +280,13 @@ export async function loadPaperSheets(ownerId: string, assignmentId: string): Pr
       title: a.title,
       className: (cls as { name: string } | null)?.name ?? "",
       durationMinutes: a.duration_minutes,
-      scale: readSettings(a.settings).scale,
+      scale: objectiveScale(settings),
+      essay: hasEssay(settings)
+        ? {
+            points: settings.essay!.points,
+            questions: essay.questions.map(({ stem, media }) => ({ stem, media })),
+          }
+        : null,
     },
     sheets,
     bodies,
@@ -305,7 +321,10 @@ export async function sheetFromQr(ownerId: string, text: string) {
 export interface SavedScan {
   sheetId: string;
   fullName: string;
+  /** null while the written part is not approved */
   score: number | null;
+  /** the answer card alone */
+  objective: number | null;
   correctCount: number | null;
   total: number;
   /** the sheet had been scanned before and this replaced it */
@@ -534,6 +553,7 @@ export async function savePaperScan(
     sheetId: sheet.id,
     fullName: (st as { full_name: string } | null)?.full_name ?? "",
     score: done?.score ?? null,
+    objective: done ? objectiveScore(done.results, readSettings(a.settings)) : null,
     correctCount: done?.correct_count ?? null,
     total: sheet.items.length,
     replaced,
@@ -704,7 +724,7 @@ export async function correctPaperAnswer(
 
   const a = await paperAssignment(ownerId, attempt.assignment_id);
   const { regradeAttempt, syncGradebook } = await import("./regrade.server");
-  const graded = await regradeAttempt(attempt, a.slots, readSettings(a.settings).scale);
+  const graded = await regradeAttempt(attempt, a.slots, readSettings(a.settings));
   const { gradebook, bonus } = readSettings(a.settings);
   if (gradebook || bonus) await syncGradebook(a.id, attempt.student_id).catch(() => undefined);
   return graded;

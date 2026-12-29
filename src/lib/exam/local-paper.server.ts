@@ -245,7 +245,7 @@ export async function applyLocalEvents(
       .maybeSingle();
     const row = a as { slots: unknown; settings: unknown } | null;
     const { regradeAttempt, syncGradebook } = await import("./regrade.server");
-    await regradeAttempt(attempt, row?.slots, readSettings(row?.settings).scale);
+    await regradeAttempt(attempt, row?.slots, readSettings(row?.settings));
     await syncGradebook(attempt.assignment_id, attempt.student_id).catch(() => undefined);
     attempt = await fresh(attempt);
   }

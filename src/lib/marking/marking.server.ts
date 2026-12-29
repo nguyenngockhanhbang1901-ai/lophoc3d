@@ -67,8 +67,9 @@ async function owned(owner: string, id: string) {
 export async function create(
   owner: string,
   job: Job,
-  /** the test these papers belong to */
+  /** the test or exam these papers belong to */
   test?: string,
+  kind: "test" | "exam" = "test",
 ): Promise<{ id: string }> {
   await ensure();
   const id = test ?? crypto.randomUUID();
@@ -79,7 +80,7 @@ export async function create(
       title: job.title,
       at: Date.now(),
       classId: job.classId,
-      ...(test ? { test: true } : {}),
+      ...(test ? { [kind]: true } : {}),
     },
     ...l,
   ]);
@@ -106,12 +107,49 @@ export async function openTest(
     test.id,
   );
 }
+/** The marking of a paper exam's written part, made the first time it is opened. */
+export async function openExam(
+  owner: string,
+  exam: { id: string; title: string; classId: string },
+) {
+  if ((await listOf(owner)).some((r) => r.id === exam.id)) return;
+  await create(
+    owner,
+    { title: exam.title, classId: exam.classId, wishes: "", model: "careful", sheets: [] },
+    exam.id,
+    "exam",
+  );
+}
 export async function dropTest(owner: string, test: string) {
   if ((await listOf(owner)).some((r) => r.id === test)) await remove(owner, test);
 }
 
 const papersDir = (owner: string, id: string) => `${owner}/${id}/papers`;
-export async function read(owner: string, id: string) {
+async function jobOf(owner: string, id: string): Promise<Job | null> {
+  const job = jobSchema.safeParse(await get(`${owner}/${id}/job.json`));
+  return job.success ? job.data : null;
+}
+/** The key and how many papers there are, without reading them. */
+export async function countOf(owner: string, id: string) {
+  const [job, files] = await Promise.all([jobOf(owner, id), names(papersDir(owner, id))]);
+  return { job, papers: files.length };
+}
+export async function readPaper(owner: string, id: string, paper: string): Promise<Paper | null> {
+  const p = paperSchema.safeParse(await get(`${papersDir(owner, id)}/${paper}.json`));
+  return p.success ? p.data : null;
+}
+/** Photos as Gemini takes them (base64). */
+export async function photosOf(paths: readonly string[]): Promise<string[]> {
+  const b = await bucket();
+  return Promise.all(
+    paths.map(async (path) => {
+      const { data } = await b.download(path);
+      if (!data) throw new Error("Không đọc được ảnh bài làm");
+      return Buffer.from(await data.arrayBuffer()).toString("base64");
+    }),
+  );
+}
+export async function read(owner: string, id: string, links = true) {
   await owned(owner, id);
   const [raw, files] = await Promise.all([
     get(`${owner}/${id}/job.json`),
@@ -130,7 +168,7 @@ export async function read(owner: string, id: string) {
     .sort((a, b) => a.at - b.at);
   const paths = papers.flatMap((p) => p.pages.map((x) => x.path));
   const urls: Record<string, string> = {};
-  if (paths.length) {
+  if (links && paths.length) {
     const { data } = await (await bucket()).createSignedUrls(paths, LINK_SECONDS);
     for (const r of data ?? []) if (r.path && r.signedUrl) urls[r.path] = r.signedUrl;
   }
@@ -152,20 +190,30 @@ export async function photoSlots(owner: string, id: string, paper: string, count
   );
 }
 export async function savePaper(owner: string, id: string, paper: Paper) {
-  await owned(owner, id);
+  const row = await owned(owner, id);
   // a paper only ever shows this job's own photos
   if (paper.pages.some((p) => !p.path.startsWith(`${owner}/${id}/img/`) || p.path.includes("..")))
     throw new Error("Ảnh bài làm không hợp lệ");
+  const before = row.exam ? await readPaper(owner, id, paper.id) : null;
   await put(`${papersDir(owner, id)}/${paper.id}.json`, paper);
+  if (row.exam && (before?.checked || paper.checked)) await tellExam(owner, id, before, paper);
+}
+/** An approved paper (or one no longer approved) changes the exam's score. */
+async function tellExam(owner: string, id: string, before: Paper | null, after: Paper | null) {
+  const job = await jobOf(owner, id);
+  if (!job) return;
+  const { essayChanged } = await import("@/lib/exam/essay-room.server");
+  await essayChanged(owner, id, job, before, after);
 }
 /** `keepPhotos`: the pages went to another paper. */
 export async function removePaper(owner: string, id: string, paper: string, keepPhotos: boolean) {
-  await owned(owner, id);
+  const row = await owned(owner, id);
   const path = `${papersDir(owner, id)}/${paper}.json`;
   const p = paperSchema.safeParse(await get(path));
   await (
     await bucket()
   ).remove([path, ...(p.success && !keepPhotos ? p.data.pages.map((x) => x.path) : [])]);
+  if (row.exam && p.success && p.data.checked) await tellExam(owner, id, p.data, null);
 }
 export async function remove(owner: string, id: string) {
   await owned(owner, id);

@@ -1,6 +1,7 @@
 // Teacher-side server functions for assignments: give a matrix to a class with a time window,
 // edit or remove it, and read the results. The matrix is copied into the assignment, so later
 // edits to the matrix never change an exam that is already given.
+import { hasEssay, objectiveScore } from "./essay";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireOwner } from "@/lib/owner-middleware";
@@ -249,7 +250,9 @@ export const saveAssignment = createServerFn({ method: "POST" })
     if (data.settings.paper) {
       data.settings.station = { ...data.settings.station, enabled: false };
       data.settings.offline = false;
-    }
+      if (data.settings.essay && data.settings.essay.points >= data.settings.scale)
+        throw new Error("Điểm phần tự luận phải nhỏ hơn thang điểm của bài");
+    } else data.settings.essay = null;
     if (data.settings.station.enabled) {
       const { stationTotalSeconds } = await import("./station");
       const seconds = stationTotalSeconds(data.settings.station, slots);
@@ -384,7 +387,17 @@ export const deleteAssignment = createServerFn({ method: "POST" })
       .eq("owner_id", context.userId)
       .select("settings");
     if (error) throw new Error("Không xóa được bài giao");
-    const bonus = readSettings((gone as { settings: unknown }[] | null)?.[0]?.settings).bonus;
+    const was = readSettings((gone as { settings: unknown }[] | null)?.[0]?.settings);
+    if (was.paper) {
+      // the written part: its photos, key and marks
+      const { dropTest } = await import("@/lib/marking/marking.server");
+      const { dropEssays } = await import("./essay-marks.server");
+      await Promise.all([
+        dropTest(context.userId, data.id),
+        dropEssays(context.userId, data.id),
+      ]).catch(() => undefined);
+    }
+    const bonus = was.bonus;
     if (bonus) {
       const { refreshBookById } = await import("@/lib/gradebook/subscores.server");
       await refreshBookById(bonus.bookId).catch(() => undefined);
@@ -422,6 +435,8 @@ export interface StudentResult {
     reachedIndex: number;
     deadlineAt: string;
     lastSeenAt: string | null;
+    /** a paper exam with a written part: the answer card alone */
+    objective: number | null;
     /** a paper cancelled because the connection was lost: the drop that cancelled it */
     drop: { at: string; durationMs: number; dropNumber: number } | null;
     /** a paper cancelled because the connection was lost: may its score count? */
@@ -471,7 +486,7 @@ export const assignmentResults = createServerFn({ method: "POST" })
       db
         .from("exam_attempts")
         .select(
-          "id,student_id,attempt_no,status,code,started_at,deadline_at,finished_at,score,correct_count,items,counts_toward_attempts,violation_count,disconnect_count,edit_count,reached_index,last_heartbeat_at",
+          "id,student_id,attempt_no,status,code,started_at,deadline_at,finished_at,score,correct_count,results,items,counts_toward_attempts,violation_count,disconnect_count,edit_count,reached_index,last_heartbeat_at",
         )
         .eq("assignment_id", assignment.id)
         .order("attempt_no"),
@@ -487,6 +502,7 @@ export const assignmentResults = createServerFn({ method: "POST" })
       finished_at: string | null;
       score: number | null;
       correct_count: number | null;
+      results: unknown;
       items: unknown[];
       counts_toward_attempts: boolean;
       violation_count: number | null;
@@ -590,6 +606,7 @@ export const assignmentResults = createServerFn({ method: "POST" })
               reachedIndex: r.reached_index,
               deadlineAt: r.deadline_at,
               lastSeenAt: r.last_heartbeat_at,
+              objective: hasEssay(settings) ? objectiveScore(r.results, settings) : null,
               drop: dropOf.get(r.id) ?? null,
               scoreCounts: r.status === "cancelled_network" && cancelledCounts(settings, r.id),
               answeredCount: answeredOf.get(r.id) ?? 0,

@@ -7,7 +7,10 @@ import {
   readSettings,
   scoreAttempt,
   withSlotPoints,
+  type AssignmentSettings,
 } from "./assignment";
+import { objectiveScale, wholeScore } from "./essay";
+import { essayMarkOf } from "./essay-marks.server";
 import { loadAnswers, loadBodies, type AttemptRow } from "./attempt.server";
 import { NO_SCORE, countedScores } from "./counted.server";
 import { examDb } from "./db.server";
@@ -33,7 +36,7 @@ export async function regradeAssignment(assignmentId: string): Promise<number> {
   ]);
   let count = 0;
   for (const attempt of finished) {
-    await regradeAttempt(attempt, slots, settings.scale, bodies);
+    await regradeAttempt(attempt, slots, settings, bodies);
     count += 1;
   }
   await syncGradebook(assignmentId);
@@ -44,7 +47,7 @@ export async function regradeAssignment(assignmentId: string): Promise<number> {
 export async function regradeAttempt(
   attempt: AttemptRow,
   slots: unknown,
-  scale: number,
+  settings: AssignmentSettings,
   known?: Map<string, import("./questions").QuestionBody | null>,
 ): Promise<{ score: number | null; correctCount: number | null }> {
   const items = withSlotPoints(attempt.items, slots);
@@ -54,11 +57,13 @@ export async function regradeAttempt(
     items,
     items.map((i) => bodies.get(i.questionId) ?? null),
     answers,
-    scale,
+    objectiveScale(settings),
   );
   const cancelled = NO_SCORE.includes(attempt.status);
   const out = {
-    score: cancelled ? null : graded.score,
+    score: cancelled
+      ? null
+      : wholeScore(settings, graded.score, await essayMarkOf(settings, attempt)),
     correctCount: cancelled ? null : graded.correctCount,
   };
   const { error } = await examDb()

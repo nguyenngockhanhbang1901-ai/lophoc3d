@@ -43,6 +43,14 @@ export const assignmentSettingsSchema = z.object({
    */
   paper: z.boolean().default(false),
   /**
+   * A paper exam with a written part (essay.ts): `points` of the scale are its own, the rest is
+   * the answer card's. Marked from photos, counted once the teacher approved it.
+   */
+  essay: z
+    .object({ points: z.number().min(0.25).max(99) })
+    .nullable()
+    .default(null),
+  /**
    * "Kiểm tra không cần mạng": the whole paper is on the student's device (locked until it opens),
    * runs there with the same rules, and answers are sent whenever there is a connection. Shown to
    * the teacher only: studentSettings() takes it out of everything a student's screen receives.

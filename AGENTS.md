@@ -214,3 +214,9 @@ use the editor.
 - Right after a class hands in, the database can be slow. A database error is `SERVER_BUSY` (db.server.ts), never `SESSION_EXPIRED`: only a session that is really gone signs a student out.
 - Every student sign-in goes through `signInPatiently` (src/lib/exam/sign-in.ts). Polling on student pages has jitter and waits for the last answer.
 - "Sửa bài" of an exam: `keyNow` in hw-say shows the right answers (never the solutions) while correcting; the teacher picks it in CorrectionDialog.
+
+## Thi trên giấy có tự luận (29/12/2026)
+
+- `settings.essay.points` (assignment.ts) of the scale belong to the written part, the rest to the answer card (`objectiveScale`, src/lib/exam/essay.ts). `exam_attempts.score` stays null until the teacher approves the written part, then holds both parts; so nothing half-marked reaches a gradebook, statistics or a student. Never grade with `settings.scale` directly.
+- The marking room is "Chấm bài viết tay" with a job of the exam's own id (`exam: true` in its list). A paper with `checked` = approved: savePaper/removePaper tell `essayChanged` (essay-room.server.ts), which keeps one mark a student in app-data `<owner>/exam-essay/<exam>/<student>.json`, grades again and syncs the gradebook. Printed questions: `<owner>/exam-essay-de/<exam>.json`.
+- After closing, `essayTick` (essay-job.server.ts, called by /api/public/cham-bai when no homework waits) marks photographed papers one at a time once the key is confirmed; three unusable answers and it leaves the paper to the teacher. The AI never approves.

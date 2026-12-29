@@ -1,7 +1,15 @@
 // Reading attempts back: the teacher's detail and report, the student's history and review.
 // Server-only; ownership (teacher) or the student's own id is checked before anything is read.
+import { essayPoints, hasEssay, objectiveScale, objectiveScore, type EssayMark } from "./essay";
+import { essayMarkOf } from "./essay-marks.server";
 import { byGivenName } from "./accounts";
-import { assignedStudents, readSettings, scoreAttempt, type AttemptStatus } from "./assignment";
+import {
+  assignedStudents,
+  readSettings,
+  scoreAttempt,
+  type AssignmentSettings,
+  type AttemptStatus,
+} from "./assignment";
 import { loadAnswers, loadBodies, type AttemptRow } from "./attempt.server";
 import { examDb } from "./db.server";
 import { everyRow } from "./rows";
@@ -80,6 +88,7 @@ export interface AttemptDetail {
   deadlineAt: string;
   score: number | null;
   scale: number;
+  essay: EssayPart | null;
   violationCount: number;
   disconnectCount: number;
   editCount: number;
@@ -90,6 +99,31 @@ export interface AttemptDetail {
   timeline: TimelineEntry[];
   /** questions and statements left without an answer, with when they were open */
   blanks: Blank[];
+}
+
+/** The two parts of a paper exam with a written part. */
+export interface EssayPart {
+  /** the answer card's points, and what it is worth */
+  objective: number | null;
+  objectiveMax: number;
+  points: number;
+  /** null: not approved yet */
+  got: number | null;
+  mark: EssayMark | null;
+}
+async function essayPart(
+  attempt: AttemptRow,
+  settings: AssignmentSettings,
+): Promise<EssayPart | null> {
+  if (!hasEssay(settings)) return null;
+  const mark = await essayMarkOf(settings, attempt);
+  return {
+    objective: objectiveScore(attempt.results, settings),
+    objectiveMax: objectiveScale(settings),
+    points: settings.essay!.points,
+    got: mark ? essayPoints(settings, mark) : null,
+    mark,
+  };
 }
 
 /** Everything about one attempt, for its teacher. */
@@ -122,10 +156,11 @@ export async function teacherAttemptDetail(
       .select("attempt_id,started_at,ended_at,duration_ms,drop_number,outcome")
       .eq("attempt_id", attempt.id),
   ]);
-  const scale = readSettings((a as { settings: unknown } | null)?.settings).scale;
+  const settings = readSettings((a as { settings: unknown } | null)?.settings);
+  const scale = settings.scale;
   const labels = itemLabels(attempt.items.map((i) => i.kind));
   const log = answerLog(parseEvents(events ?? []), attempt.completed_all_at);
-  const questions = await questionsOf(attempt, scale);
+  const questions = await questionsOf(attempt, objectiveScale(settings));
   const running = attempt.status === "in_progress";
   // a paper collected long after its time was over ended with its time
   const endedAt = new Date(
@@ -136,7 +171,7 @@ export async function teacherAttemptDetail(
           Date.parse(attempt.deadline_at),
         ),
   ).toISOString();
-  const paper = !!readSettings((a as { settings: unknown } | null)?.settings).paper;
+  const paper = !!settings.paper;
   const opened = paper
     ? []
     : openings({
@@ -168,6 +203,7 @@ export async function teacherAttemptDetail(
     deadlineAt: attempt.deadline_at,
     score: attempt.score === null ? null : Number(attempt.score),
     scale,
+    essay: await essayPart(attempt, settings),
     violationCount: attempt.violation_count ?? 0,
     disconnectCount: attempt.disconnect_count ?? 0,
     editCount: attempt.edit_count ?? 0,
@@ -402,6 +438,8 @@ export interface HistoryEntry {
   finishedAt: string | null;
   score: number | null;
   scale: number;
+  /** the written part is not marked yet, so there is no score */
+  waitsEssay?: boolean;
   canReview: boolean;
   /** when the key becomes visible, if later */
   reviewFrom: string | null;
@@ -456,6 +494,7 @@ export async function studentHistory(studentId: string, now = Date.now()): Promi
         finishedAt: r.finished_at,
         score: r.score === null ? null : Number(r.score),
         scale: s.scale,
+        waitsEssay: hasEssay(s) && r.score === null && r.status === "submitted",
         canReview: can,
         reviewFrom: later ? m.closes_at : null,
       };
@@ -471,6 +510,7 @@ export async function studentReview(
   title: string;
   score: number | null;
   scale: number;
+  essay: EssayPart | null;
   labels: string[];
   keyHidden: boolean;
   /** paper_then_key before closing: when the key will show */
@@ -502,7 +542,7 @@ export async function studentReview(
         ? "Em được xem lại đáp án sau giờ đóng bài"
         : "Giáo viên không cho xem lại bài này",
     );
-  const questions = await questionsOf(attempt, s.scale);
+  const questions = await questionsOf(attempt, objectiveScale(s));
   // while wrong questions are being redone ("Sửa bài") the key waits until that is over
   const { data: fix } = await db
     .from("hw_assignments")
@@ -519,6 +559,7 @@ export async function studentReview(
     title: m.title,
     score: attempt.score === null ? null : Number(attempt.score),
     scale: s.scale,
+    essay: await essayPart(attempt, s),
     labels: itemLabels(attempt.items.map((i) => i.kind)),
     keyHidden: !showKey,
     fixUntil: fixing ? fixUntil : null,
