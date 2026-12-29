@@ -100,7 +100,13 @@ export function markOf(job: Job, p: Paper): EssayMark | null {
     max: total.max,
     items: items.map((i) => {
       const r = by.get(i.id);
-      const notes = [r?.note ?? "", ...(r?.steps ?? []).map((s) => s.note)]
+      const notes = [
+        r?.note ?? "",
+        // what was praised is no mistake to put right
+        ...(r?.steps ?? []).flatMap((s, n) =>
+          s.score < (i.steps?.[n]?.points ?? 1e9) ? [s.note] : [],
+        ),
+      ]
         .map((n) => n.trim())
         .filter(Boolean);
       return { id: i.id, got: r?.score ?? 0, max: i.max, notes: [...new Set(notes)].slice(0, 24) };

@@ -59,6 +59,8 @@ export const jobSchema = z.object({
   wishes: z.string().max(1500),
   model: z.enum(["careful", "quick"]),
   sheets: z.array(sheetSchema).max(24),
+  /** false: the AI remarks only on what lost points, not on steps done well */
+  praise: z.boolean().optional(),
   /** the teacher has checked the key: no paper is marked before that */
   confirmed: z.boolean().optional(),
 });
@@ -79,6 +81,8 @@ export const markSchema = z.object({
   step: z.number().int().min(0).max(19).optional(),
   /** points the teacher stamped here, given or taken; they are added to the total */
   points: z.number().min(-10).max(10).optional(),
+  /** a remark on just this place, beside those of the question and its steps */
+  note: z.string().max(600).optional(),
 });
 export type Mark = z.infer<typeof markSchema>;
 export const resultSchema = z.object({
@@ -409,7 +413,7 @@ export const PAPER_SYSTEM =
   'Chỉ trả về JSON: {"ma_de":"","ho_ten":"","cau":[{"id":"I.1","doc":"D","diem":0.25,"chac":true,"nhan_xet":"","vi_tri":[]},{"id":"IV.1","doc":"x = 2","diem":0.25,"chac":true,"nhan_xet":"","vi_tri":[],"buoc":[{"doc":"x + 2 = x²","diem":0.25,"nhan_xet":"","vi_tri":[{"trang":1,"box":[410,120,440,380],"loai":"dung"}]}]}],"loi_phe":""}';
 
 /** The sheets as the AI reads them. */
-export function rubricText(sheets: readonly Sheet[], wishes: string): string {
+export function rubricText(sheets: readonly Sheet[], wishes: string, praise = false): string {
   const lines = sheets.flatMap((s) => [
     s.code ? `MÃ ĐỀ ${s.code}` : "ĐÁP ÁN VÀ THANG ĐIỂM",
     ...s.items.flatMap((i) => [
@@ -423,6 +427,10 @@ export function rubricText(sheets: readonly Sheet[], wishes: string): string {
   ]);
   if (sheets.length > 1)
     lines.push("Đọc mã đề trên bài rồi chấm theo đúng mã đề đó, ghi mã đề vào ma_de.");
+  if (praise && sheets.some((s) => s.items.some((i) => i.steps?.length)))
+    lines.push(
+      "Riêng lần chấm này, bước đủ điểm của câu tl CŨNG ghi nhan_xet: tối đa 10 từ, nói cụ thể đúng ở chỗ nào (ví dụ: Áp dụng đúng định lí cosin), không khen chung chung.",
+    );
   if (wishes.trim()) lines.push(`Yêu cầu thêm của giáo viên: ${wishes.trim()}`);
   return lines.join("\n");
 }
@@ -665,7 +673,9 @@ export function applyReply(paper: Paper, sheets: readonly Sheet[], text: string)
         const score = clampScore(num(said[n]?.["diem"]) ?? 0, s.points);
         const note =
           score >= s.points
-            ? ""
+            ? score > 0
+              ? str(said[n]?.["nhan_xet"], 600)
+              : ""
             : str(said[n]?.["nhan_xet"], 600) || (wrote ? "Bước này chưa đủ." : "Thiếu bước này.");
         return { got: wrote, score, note };
       });
@@ -834,6 +844,15 @@ export function turnPage(p: Paper, page: number, quarters: number, next: Paper["
     ...(ink ? { ink } : {}),
     pages: p.pages.map((x, i) => (i === page ? next : x)),
   };
+}
+
+/** Which remark a sign carries: its step's, its question's when it is the only sign there, or its own. */
+export function aboutMark(p: Paper, m: Mark): { item: string; step?: number } | { mark: string } {
+  if (m.note !== undefined) return { mark: m.id };
+  if (m.item && m.step !== undefined) return { item: m.item, step: m.step };
+  return m.item && p.marks.filter((x) => x.item === m.item).length === 1
+    ? { item: m.item }
+    : { mark: m.id };
 }
 
 /** A sign of the part of the key only an AI (or the teacher) can mark by. */

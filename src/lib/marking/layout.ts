@@ -40,7 +40,7 @@ export type Shape =
       about?: About;
     };
 /** a question's remark, one of its steps', or the one for the whole paper */
-export type About = { item: string; step?: number } | "comment";
+export type About = { item: string; step?: number } | { mark: string } | "comment";
 export interface Sheet1 {
   /** height above the photo (first page only) */
   head: number;
@@ -183,7 +183,7 @@ export function layoutPaper(
           from: sign && paper.pages[sign.page] ? signAt(sign, photoH(sign.page)) : null,
           label: "",
           score: "",
-          good: false,
+          good: lost <= 0.001,
           text: `${s.note}${lost > 0.001 ? ` (−${vn(lost)})` : ""}`,
           about: { item: i.id, step: n },
         });
@@ -202,9 +202,23 @@ export function layoutPaper(
     });
   }
 
+  for (const m of paper.marks) {
+    if (!m.note?.trim() || !paper.pages[m.page]) continue;
+    const h = (paper.pages[m.page]!.h / paper.pages[m.page]!.w) * PHOTO;
+    notes[m.page]!.push({
+      at: m.y0 * h,
+      from: signAt(m, h),
+      label: "",
+      score: "",
+      good: m.kind === "check",
+      text: m.note.trim(),
+      about: { mark: m.id },
+    });
+  }
+
   const total = paperTotal(paper, items);
   /** nothing given yet: the box stays empty for the teacher */
-  const W = paper.scan && !paper.results.length ? PHOTO : WIDTH;
+  const W = paper.scan && !paper.results.length && !notes.flat().length ? PHOTO : WIDTH;
   const open =
     paper.base === undefined && paper.status !== "done" && !byHand(paper) && !paper.results.length;
   return paper.pages.map((page, n) => {
@@ -357,7 +371,8 @@ export function layoutPaper(
       if (k.text) {
         const lines = wrap(k.text, MARGIN - 56, (s) => measure(s, 25, true, false));
         const tall = lines.length * 27;
-        shapes.push({ t: "path", d: `M${x + 2} ${y + 2}V${y + tall + 4}`, color: RED, w: 2.6 });
+        const ink = k.good ? GREEN : RED;
+        shapes.push({ t: "path", d: `M${x + 2} ${y + 2}V${y + tall + 4}`, color: ink, w: 2.6 });
         lines.forEach((s, i) =>
           shapes.push({
             t: "text",
@@ -365,7 +380,7 @@ export function layoutPaper(
             y: y + 22 + i * 27,
             s,
             size: 25,
-            color: RED,
+            color: ink,
             hand: true,
             ...(k.about ? { about: k.about } : {}),
           }),

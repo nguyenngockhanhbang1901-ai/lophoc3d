@@ -417,7 +417,7 @@ export function MarkingRoom({
         const q = {
           task: "paper",
           model: j.model,
-          prompt: rubricText(set ? [set] : j.sheets, j.wishes),
+          prompt: rubricText(set ? [set] : j.sheets, j.wishes, j.praise !== false),
           images: await imagesOf(start),
         } as const;
         let r = await ask(q);
@@ -452,7 +452,7 @@ export function MarkingRoom({
         const r = await ask({
           task: "paper",
           model: j.model,
-          prompt: `${rubricText(j.sheets, j.wishes)}\n\n${manyPapers(papers)}`,
+          prompt: `${rubricText(j.sheets, j.wishes, j.praise !== false)}\n\n${manyPapers(papers)}`,
           images: (await Promise.all(list.map(imagesOf))).flat(),
         });
         if (r.spent || r.stopped) {

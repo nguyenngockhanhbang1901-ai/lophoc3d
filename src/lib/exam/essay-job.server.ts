@@ -151,7 +151,7 @@ async function work(
         spare: () => spare,
       };
       const gemini = freeGemini(key, tools);
-      const prompt = rubricText(job.sheets, job.wishes);
+      const prompt = rubricText(job.sheets, job.wishes, job.praise !== false);
       for (const p of due) {
         if (now() - start > WORK_MS) break;
         await say(`AI đang chấm ${done()}/${papers.length} bài`);

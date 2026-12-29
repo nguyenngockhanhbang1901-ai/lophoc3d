@@ -18,6 +18,7 @@ import {
   recheck,
   setScore,
   turnPage,
+  aboutMark,
   essayKey,
   outdated,
   rubricText,
@@ -537,5 +538,38 @@ describe("a photo turned round", () => {
     expect(back.ink).toEqual(p.ink);
     expect(back.marks[0]!.x0).toBeCloseTo(0.1);
     expect(back.marks[0]!.y1).toBeCloseTo(0.9);
+  });
+});
+
+describe("a remark for every sign", () => {
+  const steps = [0.5, 0.5].map((points) => ({ text: "b", points }));
+  const s: Sheet = { code: "", items: [{ ...it1("essay", "2", 1, "1"), steps }] };
+  const m = (t: string) => t.length * 10;
+  const head = { title: "", name: "", date: "" };
+  it("asks for and keeps what was done well, in green beside it", () => {
+    expect(rubricText([s], "", true)).toContain("CŨNG ghi nhan_xet");
+    expect(rubricText([s], "")).not.toContain("CŨNG ghi");
+    const at = [{ trang: 1, box: [100, 100, 130, 200] }];
+    const buoc = [
+      { doc: "a", diem: 0.5, nhan_xet: "Đặt ẩn đúng", vi_tri: at },
+      { doc: "b", diem: 0, nhan_xet: "Sai dấu", vi_tri: at },
+    ];
+    const p = applyReply(paper(), [s], reply([{ id: "1", diem: 0.5, buoc }]))!;
+    const words = layoutPaper(p, s.items, head, m)[0]!.shapes;
+    const of = (t: string) => words.find((x) => x.t === "text" && x.s.startsWith(t))!;
+    expect(of("Đặt").color).not.toBe(of("Sai").color);
+    expect(aboutMark(p, p.marks[1]!)).toEqual({ item: "1", step: 1 });
+  });
+  it("a sign of the teacher's own has its own words, also on a paper sent as it is", () => {
+    const mark = { id: "m", item: "", page: 0, kind: "check" as const, x0: 0, x1: 0, y0: 0, y1: 0 };
+    const p = { ...paper(), scan: true, marks: [mark] };
+    expect(aboutMark(p, mark)).toEqual({ mark: "m" });
+    const draw = (note?: string) =>
+      layoutPaper({ ...p, marks: [{ ...mark, ...(note ? { note } : {}) }] }, [], head, m)[0]!;
+    expect(draw().w).toBe(PHOTO);
+    expect(draw("Vẽ hình đẹp").w).toBe(WIDTH);
+    expect(draw("Vẽ hình đẹp").shapes).toContainEqual(
+      expect.objectContaining({ s: "Vẽ hình đẹp", about: { mark: "m" } }),
+    );
   });
 });

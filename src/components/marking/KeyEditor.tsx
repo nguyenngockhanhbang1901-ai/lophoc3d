@@ -516,6 +516,14 @@ export function KeyEditor({
             <option value="quick">Nhanh, ít tốn lượt hơn</option>
           </select>
         </label>
+        <label className="flex items-center gap-2">
+          <input
+            type="checkbox"
+            checked={job.praise !== false}
+            onChange={(e) => onChange({ ...job, praise: e.target.checked })}
+          />
+          AI ghi chú cả ở bước làm đúng (câu tự luận), không chỉ chỗ sai
+        </label>
       </section>
     </div>
   );

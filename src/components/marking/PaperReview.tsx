@@ -12,6 +12,7 @@ import {
   X,
 } from "lucide-react";
 import {
+  aboutMark,
   clampScore,
   byHand,
   paperTotal,
@@ -102,8 +103,16 @@ export function PaperReview({
   const pen = usePen(paper, onChange, tool, setTool, { color, w: width }, scroller);
   /** the remark being written, opened by a tap on it */
   const [words, setWords] = useState<About | null>(null);
+  /** opened to be written in, not just because a sign was put down */
+  const typing = useRef(true);
+  const write = (a: About) => {
+    typing.current = true;
+    setWords(a);
+  };
   const [picked, setPicked] = useState<string | null>(null);
-  const drag = useRef<{ id: string; x: number; y: number; from: Mark } | null>(null);
+  const drag = useRef<{ id: string; x: number; y: number; from: Mark; moved?: boolean } | null>(
+    null,
+  );
   useEffect(() => void fontsReady().then(() => setReady(true)), []);
   useEffect(() => {
     setItem(null);
@@ -153,22 +162,28 @@ export function PaperReview({
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => root.current?.focus(), []);
 
-  const step1 = words && words !== "comment" ? words : null;
+  const sign = words && words !== "comment" && "mark" in words ? words.mark : null;
+  const signed = paper.marks.find((m) => m.id === sign);
+  const step1 = words && words !== "comment" && "item" in words ? words : null;
   const about = step1 && items.find((i) => i.id === step1.item);
   const said =
     words === "comment"
       ? paper.comment
-      : !step1
-        ? ""
-        : ((step1.step === undefined
-            ? by.get(step1.item)?.note
-            : by.get(step1.item)?.steps?.[step1.step]?.note) ?? "");
+      : sign
+        ? (signed?.note ?? "")
+        : !step1
+          ? ""
+          : ((step1.step === undefined
+              ? by.get(step1.item)?.note
+              : by.get(step1.item)?.steps?.[step1.step]?.note) ?? "");
   const say = (text: string) => {
     if (words === "comment") change({ comment: text });
+    else if (sign)
+      change({ marks: paper.marks.map((m) => (m.id === sign ? { ...m, note: text } : m)) });
     else if (step1 && step1.step === undefined) setResult(step1.item, { note: text });
     else if (about) onChange(setStep(paper, about, step1!.step!, { note: text }));
   };
-  const most = words === "comment" ? 1200 : step1?.step === undefined ? 1000 : 600;
+  const most = words === "comment" ? 1200 : step1 && step1.step === undefined ? 1000 : 600;
 
   return (
     <div
@@ -295,6 +310,11 @@ export function PaperReview({
                     ],
                   });
                   setPicked(id);
+                  // a sign can carry a remark at once; points stamped one after another do not ask
+                  if (!tool.points && !tool.item) {
+                    typing.current = false;
+                    setWords({ mark: id });
+                  }
                   // a sign for one question is placed once, a stamp goes on and on
                   if (tool.item) setTool({ t: "move" });
                 }}
@@ -306,6 +326,7 @@ export function PaperReview({
                   const dx = (((e.clientX - d.x) / r.width) * s.w) / PHOTO;
                   const dy = (((e.clientY - d.y) / r.height) * s.h) / s.photoH;
                   if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 4) return;
+                  d.moved = true;
                   change({
                     marks: paper.marks.map((m) =>
                       m.id === d.id
@@ -321,7 +342,10 @@ export function PaperReview({
                   });
                 }}
                 onPointerUp={(e) => {
+                  const d = drag.current;
                   drag.current = null;
+                  // a tap on a sign: what it says
+                  if (d && !d.moved) write(aboutMark(paper, d.from));
                   pen.up(e);
                 }}
                 onPointerCancel={(e) => {
@@ -351,7 +375,7 @@ export function PaperReview({
                         ? {
                             className: "remark",
                             onPointerDown: (e: React.PointerEvent) => e.stopPropagation(),
-                            onClick: () => setWords(x.about!),
+                            onClick: () => write(x.about!),
                           }
                         : {})}
                     >
@@ -362,7 +386,7 @@ export function PaperReview({
                       key={i}
                       className={x.mark ? "mark" : undefined}
                       onPointerDown={
-                        x.mark && tool.t === "move"
+                        x.mark && (tool.t === "move" || (tool.t === "sign" && !tool.points))
                           ? (e) => {
                               e.stopPropagation();
                               const m = paper.marks.find((k) => k.id === x.mark)!;
@@ -406,13 +430,15 @@ export function PaperReview({
             </div>
           ))}
         </div>
-        {words && (
+        {words && (!sign || signed) && (
           <div className="review-words" role="group" aria-label="Sửa lời trên bài">
             <div className="flex items-center gap-2">
               <b className="flex-1">
                 {words === "comment"
                   ? "Lời phê chung"
-                  : `Nhận xét câu ${step1!.item}${step1!.step === undefined ? "" : `, bước ${step1!.step + 1}`}`}
+                  : sign
+                    ? `Ghi chú cho ${SIGNS.find((x) => x.kind === signed!.kind)!.label.toLowerCase()}`
+                    : `Nhận xét câu ${step1!.item}${step1!.step === undefined ? "" : `, bước ${step1!.step + 1}`}`}
               </b>
               <Button size="sm" variant="ghost" disabled={!said} onClick={() => say("")}>
                 Xóa lời này
@@ -422,9 +448,11 @@ export function PaperReview({
               </Button>
             </div>
             <Textarea
-              autoFocus
+              key={sign ?? "text"}
+              autoFocus={typing.current}
               rows={3}
               className="bg-background"
+              placeholder="Ghi chú hiện ở lề, có gạch nối tới dấu. Bỏ trống thì chỉ có dấu."
               aria-label="Lời trên bài"
               maxLength={most}
               value={said}
@@ -536,9 +564,8 @@ export function PaperReview({
           />
           <p className="text-muted-foreground">
             Chọn bút để viết lên bài, bấm +0,25 rồi chạm vào bài để cho điểm.
-            {items.length > 0 &&
-              " Bấm một câu để sửa điểm. Bấm vào lời chữ đỏ trên bài để sửa lời đó."}{" "}
-            Dấu đỏ kéo được bằng công cụ bàn tay.
+            {items.length > 0 && " Bấm một câu để sửa điểm."} Bấm vào dấu ✓ ✗ hoặc lời ghi trên bài
+            để viết, sửa ghi chú. Dấu đỏ kéo được bằng công cụ bàn tay.
           </p>
           {picked && (
             <Button size="sm" variant="outline" onClick={() => drop(picked)}>
