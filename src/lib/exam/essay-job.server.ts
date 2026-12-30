@@ -187,6 +187,12 @@ async function work(
           by: answer.model,
           keyed: essayKey(sheetFor(job.sheets, read.code), job.wishes),
         });
+        await keepLines(
+          owner,
+          `${job.title}${read.name ? ` · ${read.name}` : ""}`,
+          last.pages,
+          answer,
+        );
         marked += 1;
       }
       const left = due.length - marked;
@@ -211,5 +217,32 @@ async function work(
     if (counted) await writeKept(quotaFile(owner), { text: counted }).catch(() => undefined);
     await writing;
     await dropKept([leaseFile(owner)]).catch(() => undefined);
+  }
+}
+
+/** The lines read in the same request: training data for the teacher's own reading model. */
+async function keepLines(
+  owner: string,
+  title: string,
+  pages: readonly { path: string }[],
+  answer: { text: string; model: string },
+) {
+  try {
+    const { dongOf, linesOf } = await import("@/lib/ink/ink");
+    const by = linesOf(dongOf(answer.text), pages.length);
+    if (!by.size) return;
+    const { saveGraded } = await import("@/lib/ink/ink.server");
+    await saveGraded(
+      owner,
+      "mark",
+      [...by].map(([n, lines]) => ({
+        path: pages[n]!.path,
+        title: `${title} · Trang ${n + 1}`,
+        lines,
+      })),
+      answer.model,
+    );
+  } catch {
+    // the marks matter, the lines can wait for another paper
   }
 }

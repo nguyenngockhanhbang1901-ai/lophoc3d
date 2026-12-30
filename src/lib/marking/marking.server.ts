@@ -200,7 +200,17 @@ export async function shownPaper(owner: string, id: string, paper: string, stude
     guide: "",
     ...(i.steps ? { steps: i.steps.map((s) => ({ text: "", points: s.points })) } : {}),
   }));
-  return { paper: p, items, urls };
+  // the student sees the paper, the marks and the remarks; never what the AI read on it
+  const { by: _by, ...rest } = p;
+  const shown: Paper = {
+    ...rest,
+    results: p.results.map((r) => ({
+      ...r,
+      got: "",
+      ...(r.steps ? { steps: r.steps.map((x) => ({ ...x, got: "" })) } : {}),
+    })),
+  };
+  return { paper: shown, items, urls };
 }
 
 /** Links for sending a paper's photos straight to Storage. */
@@ -225,6 +235,17 @@ export async function savePaper(owner: string, id: string, paper: Paper) {
   const before = row.exam ? await readPaper(owner, id, paper.id) : null;
   await put(`${papersDir(owner, id)}/${paper.id}.json`, paper);
   if (row.exam && (before?.checked || paper.checked)) await tellExam(owner, id, before, paper);
+  // approved marks approve the lines read while marking (training data for the teacher's model)
+  if (paper.checked)
+    await import("@/lib/ink/ink.server")
+      .then((m) =>
+        m.approveFor(
+          owner,
+          "mark",
+          paper.pages.map((p) => p.path),
+        ),
+      )
+      .catch(() => undefined);
 }
 /** An approved paper (or one no longer approved) changes the exam's score. */
 async function tellExam(owner: string, id: string, before: Paper | null, after: Paper | null) {

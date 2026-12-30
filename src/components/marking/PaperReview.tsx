@@ -1,5 +1,6 @@
 // One marked paper full screen: the paper as the student will get it, and every point, remark and
 // red sign open to the teacher's correction.
+import { InkFixButton } from "@/components/ink/InkFix";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Check,
@@ -284,6 +285,14 @@ export function PaperReview({
             <div key={paper.pages[n]!.path}>
               <div className="mb-1 flex items-center gap-1 text-sm text-muted-foreground">
                 {drawn.length > 1 ? `Trang ${n + 1}` : "Ảnh bài làm"}
+                {!spun(paper.pages[n]!.path) && urls[paper.pages[n]!.path] && (
+                  <InkFixButton
+                    className="ml-2 h-8"
+                    url={urls[paper.pages[n]!.path]!}
+                    path={paper.pages[n]!.path}
+                    title={`${job.title}${head.name ? ` · ${head.name}` : ""} · Trang ${n + 1}`}
+                  />
+                )}
                 <Button
                   size="sm"
                   variant="outline"

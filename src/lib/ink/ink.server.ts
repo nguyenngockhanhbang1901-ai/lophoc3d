@@ -6,12 +6,15 @@ import { examDb } from "@/lib/exam/db.server";
 import { everyRow } from "@/lib/exam/rows";
 import { readKept, writeKept } from "@/lib/kept/kept.server";
 import {
+  approveGraded,
+  fromGrading,
   indexSchema,
   inkSchema,
   keyOf,
   sumOf,
   type InkIndex,
   type InkItem,
+  type InkLine,
   type InkPhoto,
   type InkSource,
 } from "./ink";
@@ -153,4 +156,132 @@ export async function readModel(owner: string): Promise<InkModel> {
 }
 export async function saveModel(owner: string, m: InkModel) {
   await writeKept(modelFile(owner), m);
+}
+
+// ---------- lines read while marking ----------
+
+async function writeMany(owner: string, photos: { key: string; photo: InkPhoto }[]) {
+  if (!photos.length) return;
+  for (const { key, photo } of photos) await writeKept(file(owner, key), photo);
+  const index = await readIndex(owner);
+  for (const { key, photo } of photos) index[key] = sumOf(photo);
+  await writeKept(indexFile(owner), index);
+}
+
+/**
+ * Keeps what a marking request read on its photos. A photo whose lines the teacher has already
+ * looked at keeps them. Never fails the marking: what cannot be kept is left out.
+ */
+export async function saveGraded(
+  owner: string,
+  src: InkSource,
+  items: { path: string; title: string; lines: InkLine[] }[],
+  by: string,
+) {
+  const out: { key: string; photo: InkPhoto }[] = [];
+  for (const i of items) {
+    if (!i.path.startsWith(`${owner}/`) || i.path.includes("..")) continue;
+    const key = keyOf(src, i.path);
+    const had = await readInk(owner, key).catch(() => null);
+    const photo = fromGrading(
+      had,
+      { src, path: i.path, title: i.title.slice(0, 200), by: by.slice(0, 40) },
+      i.lines,
+      Date.now(),
+    );
+    if (photo) out.push({ key, photo });
+  }
+  await writeMany(owner, out);
+  return out.length;
+}
+
+/** The photos of a homework by their ids, with what to call them. */
+async function hwPhotos(owner: string, ids: string[]) {
+  if (!ids.length) return new Map<string, { path: string; title: string }>();
+  const db = examDb();
+  const { data } = await db
+    .from("hw_photos")
+    .select("id,path,assignment_id,question_id")
+    .in("id", ids);
+  const rows = (data ?? []) as {
+    id: string;
+    path: string;
+    assignment_id: string;
+    question_id: string;
+  }[];
+  const { data: hws } = await db
+    .from("hw_assignments")
+    .select("id,title,questions")
+    .eq("owner_id", owner)
+    .in("id", [...new Set(rows.map((r) => r.assignment_id))]);
+  const hw = new Map(
+    ((hws ?? []) as { id: string; title: string; questions: { id?: string }[] | null }[]).map(
+      (h) => [h.id, h],
+    ),
+  );
+  return new Map(
+    rows.flatMap((r) => {
+      const h = hw.get(r.assignment_id);
+      if (!h || !r.path.startsWith(`${owner}/`)) return [];
+      const n = (h.questions ?? []).findIndex((q) => q?.id === r.question_id);
+      return [[r.id, { path: r.path, title: `${h.title}${n >= 0 ? ` · Câu ${n + 1}` : ""}` }]];
+    }),
+  );
+}
+/** Where a homework photo's lines are kept, for the teacher to correct them beside the marks. */
+export async function hwRef(owner: string, id: string) {
+  const k = (await hwPhotos(owner, [id])).get(id);
+  return k ? { ...k, key: keyOf("hw", k.path) } : null;
+}
+export async function saveGradedHw(
+  owner: string,
+  photos: { id: string; lines: InkLine[] }[],
+  by: string,
+) {
+  const known = await hwPhotos(
+    owner,
+    photos.map((p) => p.id),
+  );
+  return saveGraded(
+    owner,
+    "hw",
+    photos.flatMap((p) => {
+      const k = known.get(p.id);
+      return k ? [{ ...k, lines: p.lines }] : [];
+    }),
+    by,
+  );
+}
+
+/** The teacher approved the marks of these photos: their lines read while marking are taken. */
+export async function approveFor(owner: string, src: InkSource, paths: string[]) {
+  const out: { key: string; photo: InkPhoto }[] = [];
+  for (const path of new Set(paths)) {
+    const key = keyOf(src, path);
+    const had = await readInk(owner, key).catch(() => null);
+    const next = had && approveGraded(had);
+    if (next) out.push({ key, photo: next });
+  }
+  await writeMany(owner, out);
+}
+/** The same for homework: the photos of these students' answers to these questions. */
+export async function approveHw(
+  owner: string,
+  assignmentId: string,
+  pairs: { studentId: string; questionId?: string }[],
+) {
+  if (!pairs.length) return;
+  const { data } = await examDb()
+    .from("hw_photos")
+    .select("student_id,question_id,path")
+    .eq("assignment_id", assignmentId)
+    .in("student_id", [...new Set(pairs.map((p) => p.studentId))]);
+  const want = (r: { student_id: string; question_id: string }) =>
+    pairs.some(
+      (p) => p.studentId === r.student_id && (!p.questionId || p.questionId === r.question_id),
+    );
+  const paths = ((data ?? []) as { student_id: string; question_id: string; path: string }[])
+    .filter(want)
+    .map((r) => r.path);
+  await approveFor(owner, "hw", paths);
 }

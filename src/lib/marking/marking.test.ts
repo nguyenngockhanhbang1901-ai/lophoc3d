@@ -186,6 +186,15 @@ describe("the AI's reply", () => {
     expect(r[0]).toMatchObject({ doc: "5", vi_tri: [{ trang: 2 }] });
     expect(r[1]).toMatchObject({ doc: "6", vi_tri: [{ trang: 2 }] });
     expect(r[2]).toBeNull();
+    // the lines read on the second paper's photos are counted on its own pages
+    const withLines = splitReply(
+      two,
+      [s],
+      JSON.stringify({
+        bai: [{ so: 2, cau: cau("6", 4), dong: [{ trang: 4, box: [1, 1, 50, 50], chu: "x" }] }],
+      }),
+    )[1];
+    expect(JSON.parse(withLines!).dong).toMatchObject([{ trang: 2 }]);
     // counted within the paper; told twice
     expect(got([{ so: 2, cau: cau("6", 1) }])[1]).toMatchObject({ vi_tri: [{ trang: 1 }] });
     expect(

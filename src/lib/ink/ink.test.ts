@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+  approveGraded,
   approveRest,
+  dongOf,
+  fromGrading,
+  linesOf,
   cropOf,
   editLine,
   keyOf,
@@ -98,5 +102,41 @@ describe("keys and crops", () => {
   });
   it("cuts a line with room around it, inside the photo", () => {
     expect(cropOf([100, 0, 200, 1000], 1000, 2000)).toEqual({ x: 0, y: 175, w: 1000, h: 250 });
+  });
+});
+
+describe("lines read while marking", () => {
+  const dong = [
+    { trang: 2, box: [100, 50, 140, 600], chu: "$x=2$" },
+    { trang: 1, box: [300, 50, 340, 600], chu: "Vậy" },
+    { trang: 1, box: [100, 50, 140, 600], chu: "Ta có" },
+    { trang: 5, box: [100, 50, 140, 600], chu: "bài khác" },
+    { hinh: 1, box: [1, 2, 3], chu: "hỏng" },
+  ];
+  it("sorts them by photo and reading order, leaving out other papers' photos", () => {
+    const by = linesOf(dong, 2);
+    expect([...by.keys()].sort()).toEqual([0, 1]);
+    expect(by.get(0)!.map((l) => l.text)).toEqual(["Ta có", "Vậy"]);
+    expect(by.get(1)![0]).toMatchObject({ text: "$x=2$", math: true, state: "new" });
+    // a paper whose photos start after two others
+    expect(linesOf([{ trang: 3, box: [1, 1, 50, 50], chu: "a" }], 1, 2).get(0)).toHaveLength(1);
+  });
+  it("reads the dong of a reply, LaTeX backslashes and all", () => {
+    const text = String.raw`{"cau":[],"dong":[{"trang":1,"box":[10,10,60,900],"chu":"$\frac{1}{2}$"}]}`;
+    expect(linesOf(dongOf(text), 1).get(0)![0]!.text).toBe(String.raw`$\frac{1}{2}$`);
+  });
+  it("keeps what the teacher looked at and approves the rest with the marks", () => {
+    const lines = linesOf(dong, 2).get(0)!;
+    const base = { src: "mark" as const, path: "o/j/img/a.jpg", title: "T", by: "m" };
+    const fresh = fromGrading(null, base, lines, 5)!;
+    expect(fresh.via).toBe("grading");
+    const looked = editLine(fresh, "l1", { state: "skip" });
+    expect(fromGrading(looked, base, lines, 6)).toBeNull();
+    expect(fromGrading(fresh, base, lines, 6)).not.toBeNull();
+    expect(fromGrading(null, base, [], 6)).toBeNull();
+    const ok = approveGraded(looked)!;
+    expect(ok.lines.map((l) => l.state)).toEqual(["skip", "ok"]);
+    expect(approveGraded(ok)).toBeNull();
+    expect(approveGraded({ ...fresh, via: "read" })).toBeNull();
   });
 });

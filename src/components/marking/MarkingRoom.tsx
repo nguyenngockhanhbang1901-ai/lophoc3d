@@ -88,6 +88,8 @@ import { MoveDialog, TurnDialog, type Turns } from "./PhotoDialogs";
 import { ScoreTable } from "./ScoreTable";
 import { paperPdf } from "./paint";
 import { base64Of, photosFrom, readSources, turned, type Photo } from "./photos";
+import { dongOf, linesOf } from "@/lib/ink/ink";
+import { saveGradedInk } from "@/lib/ink/ink.functions";
 
 const BUCKET = "hand-marking";
 const message = (e: unknown) =>
@@ -464,6 +466,29 @@ export function MarkingRoom({
       by,
       keyed: essayKey(set ?? sheetFor(jobNow.current!.sheets, done.code), jobNow.current!.wishes),
     });
+    // the lines read in the same request: training data for the teacher's own reading model (a page
+    // turned since it was sent is left out, its places no longer fit)
+    const lines = linesOf(dongOf(text), p.pages.length);
+    const items = [...lines].flatMap(([n, l]) => {
+      const page = p.pages[n]!;
+      return spins.current.has(page.path)
+        ? []
+        : [
+            {
+              path: page.path,
+              title:
+                `${jobNow.current!.title}${done.name ? ` · ${done.name}` : ""} · Trang ${n + 1}`.slice(
+                  0,
+                  200,
+                ),
+              lines: l,
+            },
+          ];
+    });
+    if (items.length)
+      void saveGradedInk({ data: { items, by: (by ?? "gemini").slice(0, 40) } }).catch(
+        () => undefined,
+      );
     return true;
   };
   const markOne = (pid: string): Promise<string> =>

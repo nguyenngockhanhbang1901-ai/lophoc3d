@@ -5,6 +5,7 @@ import { FREE, StoppedError, type FreeGemini, type FreeModel } from "@/lib/ai/ge
 import { numberOf, rowsOf, texJson } from "@/lib/exam/similar";
 import { fromLatex } from "@/lib/latex/site-text";
 import { COMPARE_SYSTEM, comparePrompt, readSolved, solveSystem } from "@/lib/solve/solve";
+import { linesOf, type InkLine } from "@/lib/ink/ink";
 import {
   ALIKE,
   applyPatch,
@@ -54,6 +55,8 @@ export interface RunOptions {
   pairs?: boolean;
   /** gives the page a moment to breathe */
   rest?: () => Promise<void>;
+  /** the lines of handwriting read while judging, by photo: training data for the teacher's model */
+  onLines?: (photos: { id: string; lines: InkLine[] }[], by: FreeModel) => Promise<void> | void;
 }
 
 const ANSWERS_A_REQUEST = 6;
@@ -247,6 +250,21 @@ export async function runHomeworkAi(d: AiData, o: RunOptions): Promise<Record_> 
           stopped: o.stopped,
         });
         const got = readJudged(reply.text, sent, reply.model, turn > 0);
+        if (o.onLines) {
+          // "hinh" counts the pictures of this request; the lines are kept whatever the marks
+          const ids = sent.flatMap((t) => t.photos.map((p) => p.id));
+          const dong = rowsOf(texJson(reply.text)).flatMap((x) =>
+            Array.isArray(x["dong"]) ? x["dong"] : [],
+          );
+          const by = linesOf(dong, ids.length);
+          if (by.size)
+            await Promise.resolve(
+              o.onLines(
+                [...by].map(([n, lines]) => ({ id: ids[n]!, lines })),
+                reply.model,
+              ),
+            ).catch(() => undefined);
+        }
         const judged: Record_["judged"] = {};
         sent.forEach((t, i) => {
           if (got[i]) judged[t.studentId] = { ...judged[t.studentId], [t.questionId]: got[i]! };

@@ -52,6 +52,7 @@ import {
   type SayPatch,
 } from "@/lib/homework/ai-review";
 import { requestsLeft, runHomeworkAi, type LoadedPhoto } from "@/lib/homework/ai-run";
+import { saveGradedHwInk } from "@/lib/ink/ink.functions";
 import {
   askHomeworkAuto,
   giveBackHomework,
@@ -176,6 +177,7 @@ export function HomeworkReport({
   const load = useServerFn(homeworkForAi);
   const keepAi = useServerFn(saveHomeworkAi);
   const keepSay = useServerFn(sayHomeworkAi);
+  const keepLines = useServerFn(saveGradedHwInk);
   const give = useServerFn(giveBackHomework);
   const loadAuto = useServerFn(homeworkAuto);
   const saveAuto = useServerFn(setHomeworkAuto);
@@ -316,6 +318,9 @@ export function HomeworkReport({
             setRecord((x) => applyPatch(x, patch));
             void keeper.keep(() => keepAi({ data: { id, patch } }));
           },
+          // the lines read while judging: training data for the teacher's own reading model
+          onLines: (list, by) =>
+            void keepLines({ data: { photos: list, by } }).catch(() => undefined),
           onStatus: setStatus,
           stopped: () => stop.current,
           model,

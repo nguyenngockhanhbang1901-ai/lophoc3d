@@ -202,9 +202,10 @@ export function InkTrainRoom() {
       <header className="space-y-1">
         <h1 className="text-2xl font-bold">Chấm bài tự luận</h1>
         <p className="text-muted-foreground">
-          Bước 1 · Dạy máy đọc chữ viết tay. Gemini đọc từng dòng trên ảnh bài làm đã có trên web,
-          bạn duyệt và sửa lại chữ. Những dòng đã duyệt là dữ liệu để huấn luyện mô hình riêng của
-          bạn.
+          Bước 1 · Dạy máy đọc chữ viết tay. Từ nay, mỗi lần AI chấm bài (Chấm bài viết tay, Báo cáo
+          bài tập, phần tự luận của thi giấy), AI chép luôn từng dòng chữ của học sinh mà không tốn
+          thêm lượt Gemini. Khi bạn duyệt điểm, các dòng đó thành dữ liệu huấn luyện; muốn sửa chữ
+          thì bấm Chữ AI đọc ngay trên ảnh bài lúc duyệt.
         </p>
       </header>
 
@@ -222,7 +223,7 @@ export function InkTrainRoom() {
       </section>
 
       <section className="space-y-3 rounded-lg border p-4">
-        <h2 className="font-semibold">Cho Gemini đọc ảnh</h2>
+        <h2 className="font-semibold">Cho Gemini đọc thêm ảnh chưa có chữ</h2>
         <AiKeyField />
         <div className="flex flex-wrap items-end gap-3">
           <div className="w-64">
@@ -260,8 +261,9 @@ export function InkTrainRoom() {
           </Button>
         </div>
         <p className="text-xs text-muted-foreground">
-          Gemini đọc theo thứ tự danh sách đang lọc bên dưới, mỗi ảnh một lượt Gemini miễn phí. Tệp
-          tải về là ảnh của học sinh: hãy giữ riêng tư.
+          Chỉ cần khi muốn thêm dữ liệu từ ảnh cũ hoặc ảnh chưa chấm. Gemini đọc theo thứ tự danh
+          sách đang lọc bên dưới, mỗi ảnh một lượt Gemini miễn phí. Tệp tải về là ảnh của học sinh:
+          hãy giữ riêng tư.
         </p>
         {(status || exporting) && <p className="text-sm">{exporting || status}</p>}
         {error && <p className="text-sm text-destructive">{error}</p>}

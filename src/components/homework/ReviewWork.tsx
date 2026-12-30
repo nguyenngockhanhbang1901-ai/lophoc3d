@@ -2,6 +2,7 @@
 // agrees or decides otherwise, and everything else can be looked at again. One work at a time, the
 // photo beside what the AI made of it.
 import { useMemo, useState } from "react";
+import { InkFixButton } from "@/components/ink/InkFix";
 import { Check, ChevronLeft, ChevronRight } from "lucide-react";
 import { ExamMath } from "@/components/exam/ExamMath";
 import { Button } from "@/components/ui/button";
@@ -274,6 +275,7 @@ function Work({
                   Ảnh cũ, em đã gửi lại bài khác
                 </figcaption>
               )}
+              {!p.old && <InkFixButton className="mt-1 h-8" url={p.url} title="" photoId={p.id} />}
             </figure>
           ))}
         </div>

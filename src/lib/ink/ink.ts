@@ -3,6 +3,7 @@
 // the photo), the teacher checks and corrects every line, and the lines that are checked become the
 // training data: one small picture a line and the text written on it. Pure.
 import { z } from "zod";
+import { texJson } from "@/lib/exam/similar";
 import { textHash } from "@/lib/slides/game-teams";
 
 export const SOURCES = ["hw", "mark"] as const;
@@ -43,6 +44,9 @@ export const inkSchema = z.object({
   lines: z.array(lineSchema).max(80),
   /** what Gemini said about the photo as a whole: not a student's work, too dark… */
   note: z.string().max(400),
+  /** read: asked only to read; grading: read in the same request that marked the work, so the
+   * teacher's approval of the marks approves the lines still waiting */
+  via: z.enum(["read", "grading"]).optional(),
 });
 export type InkPhoto = z.infer<typeof inkSchema>;
 
@@ -135,20 +139,15 @@ export const READ_PROMPT = "Chép lại từng dòng chữ viết tay trên ản
 
 const clampPlace = (v: unknown) => Math.max(0, Math.min(1000, Math.round(Number(v) || 0)));
 
-/** Gemini's answer as lines in reading order; whatever cannot be used is left out. */
-export function parseRead(text: string): { lines: InkLine[]; note: string } {
-  let v: unknown;
-  try {
-    v = JSON.parse(text.replace(/^```(?:json)?\s*|\s*```\s*$/g, ""));
-  } catch {
-    throw new Error("Gemini trả lời không đúng dạng, hãy đọc lại ảnh này.");
-  }
-  const o = (Array.isArray(v) ? { lines: v } : v) as { lines?: unknown; note?: unknown } | null;
-  const raw = Array.isArray(o?.lines) ? (o.lines as Record<string, unknown>[]) : [];
-  const lines: Omit<InkLine, "id">[] = [];
-  for (const r of raw) {
-    const b = (r?.["box_2d"] ?? r?.["box"]) as unknown;
-    const t = typeof r?.["text"] === "string" ? (r["text"] as string).trim() : "";
+type Raw = Omit<InkLine, "id">;
+/** Rows as a model writes them ({box_2d|box, text|chu}) → lines; what cannot be used is left out. */
+function rowsToLines(raw: readonly unknown[]): Raw[] {
+  const lines: Raw[] = [];
+  for (const x of raw) {
+    const r = (x && typeof x === "object" ? x : {}) as Record<string, unknown>;
+    const b = (r["box_2d"] ?? r["box"]) as unknown;
+    const said = r["text"] ?? r["chu"];
+    const t = typeof said === "string" ? said.trim() : "";
     if (!Array.isArray(b) || b.length !== 4 || !t) continue;
     let [y0 = 0, x0 = 0, y1 = 0, x1 = 0] = b.map(clampPlace);
     if (y0 > y1) [y0, y1] = [y1, y0];
@@ -157,20 +156,79 @@ export function parseRead(text: string): { lines: InkLine[]; note: string } {
     lines.push({
       box: [y0, x0, y1, x1],
       text: t.slice(0, 800),
-      math: r?.["math"] === true || /\$/.test(t),
+      math: r["math"] === true || /\$/.test(t),
       state: "new",
     });
   }
-  lines.sort((a, b) => {
-    // the same row (their middles within half a line) goes left to right
-    const ha = a.box[2] - a.box[0];
-    const mid = (l: typeof a) => (l.box[0] + l.box[2]) / 2;
-    return Math.abs(mid(a) - mid(b)) < ha / 2 ? a.box[1] - b.box[1] : mid(a) - mid(b);
-  });
+  return lines;
+}
+/** Reading order (the same row, middles within half a line, goes left to right), numbered. */
+function ordered(lines: Raw[]): InkLine[] {
+  const mid = (l: Raw) => (l.box[0] + l.box[2]) / 2;
+  return [...lines]
+    .sort((a, b) =>
+      Math.abs(mid(a) - mid(b)) < (a.box[2] - a.box[0]) / 2 ? a.box[1] - b.box[1] : mid(a) - mid(b),
+    )
+    .slice(0, 80)
+    .map((l, i) => ({ ...l, id: `l${i + 1}` }));
+}
+/** JSON as models write it, LaTeX backslashes and all; undefined when it cannot be read. */
+const jsonOf = (text: string): unknown => texJson(text) ?? undefined;
+
+/** Gemini's answer as lines in reading order; whatever cannot be used is left out. */
+export function parseRead(text: string): { lines: InkLine[]; note: string } {
+  const v = jsonOf(text);
+  if (v === undefined) throw new Error("Gemini trả lời không đúng dạng, hãy đọc lại ảnh này.");
+  const o = (Array.isArray(v) ? { lines: v } : v) as { lines?: unknown; note?: unknown } | null;
   return {
-    lines: lines.slice(0, 80).map((l, i) => ({ ...l, id: `l${i + 1}` })),
+    lines: ordered(rowsToLines(Array.isArray(o?.lines) ? o.lines : [])),
     note: typeof o?.note === "string" ? o.note.slice(0, 400) : "",
   };
+}
+
+// ---------- lines read while marking ----------
+
+/** Asked of the marking requests: the same request reads every line, so no request is added. */
+export const linesAsk = (where: "trang" | "hinh", whose: string) =>
+  `Ngoài ra trả về "dong" ${whose} để làm dữ liệu dạy máy đọc chữ (không ảnh hưởng tới điểm): chép NGUYÊN VĂN từng dòng chữ viết tay của học sinh, theo thứ tự từ trên xuống, kể cả chỗ viết sai; bỏ qua chữ in sẵn và chữ đã gạch bỏ; chỗ không đọc được ghi [?]. ` +
+  `Mỗi dòng {"${where}":số ${where === "trang" ? "trang" : "hình"},"box":[ymin,xmin,ymax,xmax] thang 0-1000 theo ảnh, ôm sát dòng đó,"chu":"..."}. Riêng trong "chu", công thức viết bằng LaTeX đặt giữa hai dấu $, mỗi dấu \\ trong JSON viết thành \\\\. `;
+
+/**
+ * The lines of a reply's "dong", by photo: `trang` counted from 1 within what was sent, `from`
+ * photos before this paper's first, `count` its photos. Lines on another paper's photo are left out.
+ */
+export function linesOf(dong: unknown, count: number, from = 0): Map<number, InkLine[]> {
+  const by = new Map<number, Raw[]>();
+  for (const x of Array.isArray(dong) ? dong : []) {
+    const r = (x && typeof x === "object" ? x : {}) as Record<string, unknown>;
+    const n = Math.round(Number(r["trang"] ?? r["hinh"])) - 1 - from;
+    if (!Number.isInteger(n) || n < 0 || n >= count) continue;
+    const [line] = rowsToLines([r]);
+    if (line) by.set(n, [...(by.get(n) ?? []), line]);
+  }
+  return new Map([...by].map(([n, l]) => [n, ordered(l)]));
+}
+/** The "dong" of a reply to one paper. */
+export const dongOf = (text: string): unknown => ((jsonOf(text) ?? {}) as { dong?: unknown }).dong;
+
+/**
+ * What a marking request read on a photo, as it is kept: a photo whose lines the teacher has already
+ * looked at keeps them (null: nothing to write).
+ */
+export function fromGrading(
+  had: InkPhoto | null,
+  base: Pick<InkPhoto, "src" | "path" | "title" | "by">,
+  lines: InkLine[],
+  at: number,
+): InkPhoto | null {
+  if (!lines.length) return null;
+  if (had?.lines.some((l) => l.state !== "new")) return null;
+  return { ...base, at, lines, note: "", via: "grading" };
+}
+/** The teacher approved the marks: the lines read while marking that still wait are taken. */
+export function approveGraded(p: InkPhoto): InkPhoto | null {
+  if (p.via !== "grading" || !p.lines.some((l) => l.state === "new")) return null;
+  return approveRest(p);
 }
 
 /** The teacher edits a line: a changed text is marked as corrected. */

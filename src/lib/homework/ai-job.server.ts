@@ -458,6 +458,11 @@ async function workOn(
           const data = picture(await bytesOf(urls.get(id)!));
           return data ? { data } : null;
         },
+        // the lines read while judging: training data for the teacher's own reading model
+        onLines: async (photos, by) => {
+          const { saveGradedHw } = await import("@/lib/ink/ink.server");
+          await saveGradedHw(owner, photos, by);
+        },
         figure: async (src) => (/^(https:|data:)/.test(src) ? picture(await bytesOf(src)) : null),
         onPatch: save,
         onStatus: () => undefined,

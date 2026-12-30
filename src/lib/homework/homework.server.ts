@@ -661,6 +661,16 @@ export async function saveAiPatch(ownerId: string, id: string, patch: Patch): Pr
 export async function saveSayPatch(ownerId: string, id: string, patch: SayPatch): Promise<void> {
   const hw = await ownedHomework(ownerId, id);
   await writeSay(ownerId, id, applySay(await readSay(ownerId, id, usualMode(hw)), patch));
+  // what the teacher approved approves the lines read while marking it (training data)
+  const ok = Object.entries(patch.judged ?? {}).flatMap(([studentId, list]) =>
+    Object.entries(list ?? {}).flatMap(([questionId, j]) =>
+      (j as { ok?: boolean } | undefined)?.ok ? [{ studentId, questionId }] : [],
+    ),
+  );
+  if (ok.length)
+    await import("@/lib/ink/ink.server")
+      .then((m) => m.approveHw(ownerId, id, ok))
+      .catch(() => undefined);
 }
 
 /**
@@ -681,6 +691,15 @@ export async function giveBack(
     wanted.has(l.id),
   );
   if (!lines.length) return { sent: 0 };
+  await import("@/lib/ink/ink.server")
+    .then((m) =>
+      m.approveHw(
+        ownerId,
+        input.id,
+        lines.map((l) => ({ studentId: l.id })),
+      ),
+    )
+    .catch(() => undefined);
   const at = new Date().toISOString();
   const given = new Map(lines.map((l) => [l.id, backOf(d, r, l, input.mode, input.until, at)]));
   const db = examDb();

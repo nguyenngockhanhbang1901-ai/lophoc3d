@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireOwner } from "@/lib/owner-middleware";
-import { inkSchema, keySchema, SOURCES } from "./ink";
+import { inkSchema, keySchema, lineSchema, SOURCES } from "./ink";
 import { modelSchema } from "./model";
 
 const server = () => import("./ink.server");
@@ -47,3 +47,37 @@ export const saveInkModel = createServerFn({ method: "POST" })
     await (await server()).saveModel(context.userId, data.model);
     return { ok: true };
   });
+
+const lines = z.array(lineSchema).max(80);
+/** What a marking request in the browser read on its photos ("Chấm bài viết tay"). */
+export const saveGradedInk = createServerFn({ method: "POST" })
+  .middleware([requireOwner])
+  .inputValidator(
+    z.object({
+      items: z
+        .array(z.object({ path: z.string().max(300), title: z.string().max(200), lines }))
+        .max(24),
+      by: z.string().max(40),
+    }),
+  )
+  .handler(async ({ data, context }) => ({
+    saved: await (await server()).saveGraded(context.userId, "mark", data.items, data.by),
+  }));
+
+/** The same for "Báo cáo bài tập" in the browser: photos by their ids. */
+export const saveGradedHwInk = createServerFn({ method: "POST" })
+  .middleware([requireOwner])
+  .inputValidator(
+    z.object({
+      photos: z.array(z.object({ id: z.string().uuid(), lines })).max(24),
+      by: z.string().max(40),
+    }),
+  )
+  .handler(async ({ data, context }) => ({
+    saved: await (await server()).saveGradedHw(context.userId, data.photos, data.by),
+  }));
+
+export const inkHwRef = createServerFn({ method: "POST" })
+  .middleware([requireOwner])
+  .inputValidator(z.object({ id: z.string().uuid() }))
+  .handler(async ({ data, context }) => (await server()).hwRef(context.userId, data.id));

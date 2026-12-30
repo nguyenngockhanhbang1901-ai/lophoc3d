@@ -6,6 +6,7 @@ import { stripMarks } from "@/lib/exam/accounts";
 import { texJson } from "@/lib/exam/similar";
 import { textHash } from "@/lib/slides/game-teams";
 import { TF_SHARES_THPT, shortAnswerMatches } from "@/lib/exam/grading";
+import { linesAsk } from "@/lib/ink/ink";
 
 export const KINDS = ["mcq", "tf", "short", "essay"] as const;
 export type ItemKind = (typeof KINDS)[number];
@@ -414,8 +415,9 @@ export const PAPER_SYSTEM =
   "nhan_xet: chỉ khi câu mất điểm, 1-2 câu ngắn (tối đa 30 từ) nói sai ở đâu và đúng ra phải thế nào, lời lẽ nhẹ nhàng như ghi bên lề; câu đủ điểm để rỗng. " +
   "chac: false nếu chữ khó đọc hoặc bạn không chắc về điểm. " +
   "loi_phe: 2-3 câu, nói điểm làm tốt trước, rồi điều cần ôn thêm, xưng hô với học sinh là em. " +
-  "Viết công thức bằng chữ thường dễ đọc (√, ², ≤), không dùng LaTeX. " +
-  'Chỉ trả về JSON: {"ma_de":"","ho_ten":"","cau":[{"id":"I.1","doc":"D","diem":0.25,"chac":true,"nhan_xet":"","vi_tri":[]},{"id":"IV.1","doc":"x = 2","diem":0.25,"chac":true,"nhan_xet":"","vi_tri":[],"buoc":[{"doc":"x + 2 = x²","diem":0.25,"nhan_xet":"","vi_tri":[{"trang":1,"box":[410,120,440,380],"loai":"dung"}]}]}],"loi_phe":""}';
+  "Viết công thức bằng chữ thường dễ đọc (√, ², ≤), không dùng LaTeX (trừ trong dong). " +
+  linesAsk("trang", "của cả bài") +
+  'Chỉ trả về JSON: {"ma_de":"","ho_ten":"","cau":[{"id":"I.1","doc":"D","diem":0.25,"chac":true,"nhan_xet":"","vi_tri":[]},{"id":"IV.1","doc":"x = 2","diem":0.25,"chac":true,"nhan_xet":"","vi_tri":[],"buoc":[{"doc":"x + 2 = x²","diem":0.25,"nhan_xet":"","vi_tri":[{"trang":1,"box":[410,120,440,380],"loai":"dung"}]}]}],"loi_phe":"","dong":[{"trang":1,"box":[410,120,440,380],"chu":"$x+2=x^2$"}]}';
 
 /** The sheets as the AI reads them. */
 export function rubricText(sheets: readonly Sheet[], wishes: string, praise = false): string {
@@ -513,6 +515,7 @@ export function splitReply(
       }));
     return JSON.stringify({
       ...own,
+      dong: turn(own["dong"]),
       cau: cau.map((c) => ({
         ...c,
         vi_tri: turn(c["vi_tri"]),

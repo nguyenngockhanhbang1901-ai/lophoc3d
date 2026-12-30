@@ -29,6 +29,7 @@ export function InkReview({
   readOne,
   canRead,
   model,
+  plain = false,
   onSaved,
   onNext,
   onClose,
@@ -38,6 +39,8 @@ export function InkReview({
   readOne: (i: InkItem, onStatus: (s: string) => void) => Promise<InkPhoto>;
   canRead: boolean;
   model: InkModel;
+  /** opened beside the marks: no Gemini, no next photo */
+  plain?: boolean;
   onSaved: (key: string, s: InkSum) => void;
   onNext: () => void;
   onClose: () => void;
@@ -254,7 +257,11 @@ export function InkReview({
                     {photo.lines.length} dòng · còn {left} dòng chờ duyệt · đọc bởi {photo.by}
                   </span>
                 ) : (
-                  <span>Gemini chưa đọc ảnh này.</span>
+                  <span>
+                    {plain
+                      ? "Chưa có chữ AI đọc cho ảnh này. Bài chấm từ nay trở đi mới có."
+                      : "Gemini chưa đọc ảnh này."}
+                  </span>
                 )}
                 <span className="text-muted-foreground">{status}</span>
               </div>
@@ -283,10 +290,18 @@ export function InkReview({
                     Duyệt {left} dòng còn lại
                   </Button>
                 )}
-                <Button variant="outline" onClick={readAgain} disabled={reading || !canRead}>
-                  {reading ? <Loader2 className="animate-spin" /> : <Bot />}
-                  {photo ? "Cho Gemini đọc lại" : "Cho Gemini đọc ảnh này"}
-                </Button>
+                {!plain && (
+                  <Button variant="outline" onClick={readAgain} disabled={reading || !canRead}>
+                    {reading ? <Loader2 className="animate-spin" /> : <Bot />}
+                    {photo ? "Cho Gemini đọc lại" : "Cho Gemini đọc ảnh này"}
+                  </Button>
+                )}
+                {(!plain || photo) && (
+                  <Button variant="outline" onClick={readOwn} disabled={reading || !bmp}>
+                    {reading ? <Loader2 className="animate-spin" /> : <Cpu />}
+                    {photo ? "So với mô hình riêng" : "Đọc bằng mô hình riêng"}
+                  </Button>
+                )}
                 <Button
                   variant="outline"
                   onClick={() => {
@@ -294,15 +309,18 @@ export function InkReview({
                     onNext();
                   }}
                 >
-                  Ảnh chờ duyệt tiếp theo
-                  <ChevronRight />
+                  {plain ? "Xong" : "Ảnh chờ duyệt tiếp theo"}
+                  {!plain && <ChevronRight />}
                 </Button>
               </div>
               {photo && (
                 <p className="text-xs text-muted-foreground">
                   Sửa chữ cho đúng như học sinh viết (kể cả chỗ sai), công thức để trong $…$.
                   Ctrl+Enter = duyệt dòng đang sửa. Dòng mờ, bị cắt hoặc không phải chữ viết tay thì
-                  bấm Bỏ. Đọc lại sẽ thay các dòng đã duyệt của ảnh này.
+                  bấm Bỏ.{" "}
+                  {photo.via === "grading"
+                    ? "Chữ này AI đọc lúc chấm bài: khi bạn duyệt điểm, các dòng chưa bấm Bỏ được tính là đúng."
+                    : "Đọc lại sẽ thay các dòng đã duyệt của ảnh này."}
                 </p>
               )}
             </div>
