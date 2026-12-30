@@ -5,7 +5,7 @@ import { cropOf } from "../../src/lib/ink/ink";
 import { findLines, type Box } from "../../src/lib/ink/model";
 
 const LIB =
-  "https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.4.0/dist/transformers.web.min.js";
+  "https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.4.0/dist/transformers.min.js";
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const say = (s: string) => ($("status").textContent = s);
 
