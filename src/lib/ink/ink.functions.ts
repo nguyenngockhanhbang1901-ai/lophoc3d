@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireOwner } from "@/lib/owner-middleware";
 import { inkSchema, keySchema, SOURCES } from "./ink";
+import { modelSchema } from "./model";
 
 const server = () => import("./ink.server");
 
@@ -34,3 +35,15 @@ export const saveInk = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) =>
     (await server()).saveInk(context.userId, data.key, data.photo),
   );
+
+export const readInkModel = createServerFn({ method: "POST" })
+  .middleware([requireOwner])
+  .handler(async ({ context }) => (await server()).readModel(context.userId));
+
+export const saveInkModel = createServerFn({ method: "POST" })
+  .middleware([requireOwner])
+  .inputValidator(z.object({ model: modelSchema }))
+  .handler(async ({ data, context }) => {
+    await (await server()).saveModel(context.userId, data.model);
+    return { ok: true };
+  });

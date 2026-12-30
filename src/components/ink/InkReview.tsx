@@ -2,7 +2,7 @@
 // correct, the formula as it will look. Every change is kept at once.
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useRef, useState } from "react";
-import { Bot, Check, ChevronRight, Loader2, RotateCcw, X } from "lucide-react";
+import { Bot, Check, ChevronRight, Cpu, Loader2, RotateCcw, X } from "lucide-react";
 import { MathText } from "@/components/MathText";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -17,6 +17,8 @@ import {
   type InkSum,
 } from "@/lib/ink/ink";
 import { readInk, saveInk } from "@/lib/ink/ink.functions";
+import { letterScore, type Box, type InkModel } from "@/lib/ink/model";
+import { linesOf, loadReader, readBoxes } from "./local-reader";
 import { photoBlob } from "./export";
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -26,6 +28,7 @@ export function InkReview({
   urlOf,
   readOne,
   canRead,
+  model,
   onSaved,
   onNext,
   onClose,
@@ -34,6 +37,7 @@ export function InkReview({
   urlOf: (i: InkItem) => Promise<string>;
   readOne: (i: InkItem, onStatus: (s: string) => void) => Promise<InkPhoto>;
   canRead: boolean;
+  model: InkModel;
   onSaved: (key: string, s: InkSum) => void;
   onNext: () => void;
   onClose: () => void;
@@ -48,6 +52,8 @@ export function InkReview({
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
   const [reading, setReading] = useState(false);
+  /** what the teacher's own model reads on each line, beside what was checked */
+  const [guess, setGuess] = useState<Record<string, string>>({});
   const queue = useRef<Promise<unknown>>(Promise.resolve());
   const timer = useRef<number | undefined>(undefined);
   const latest = useRef<InkPhoto | null>(null);
@@ -59,6 +65,7 @@ export function InkReview({
     setBmp(null);
     setError("");
     setStatus("");
+    setGuess({});
     (async () => {
       try {
         const [p, u] = await Promise.all([read({ data: { key: item.key } }), urlOf(item)]);
@@ -149,6 +156,52 @@ export function InkReview({
     }
   }
 
+  /** No API: the model reads the lines found here, or the lines already there to compare. */
+  async function readOwn() {
+    if (!bmp) return;
+    setReading(true);
+    setError("");
+    try {
+      const { read } = await loadReader(model, setStatus);
+      if (photo) {
+        const got = await readBoxes(
+          read,
+          bmp,
+          photo.lines.map((l) => l.box as Box),
+          setStatus,
+        );
+        setGuess(Object.fromEntries(photo.lines.map((l, i) => [l.id, got[i] ?? ""])));
+        setStatus("Mô hình riêng đã đọc xong, kết quả ở dưới mỗi dòng.");
+        return;
+      }
+      const boxes = linesOf(bmp);
+      if (!boxes.length) throw new Error("Không tìm thấy dòng chữ nào trên ảnh này.");
+      const got = await readBoxes(read, bmp, boxes, setStatus);
+      const next: InkPhoto = {
+        src: item.src,
+        path: item.path,
+        title: [item.title, item.sub].filter(Boolean).join(" · ").slice(0, 200),
+        at: Date.now(),
+        by: `riêng: ${model.repo}`.slice(0, 40),
+        lines: boxes.map((box, i) => ({
+          id: `l${i + 1}`,
+          box,
+          text: got[i] ?? "",
+          math: /\$/.test(got[i] ?? ""),
+          state: "new" as const,
+        })),
+        note: "",
+      };
+      setCur(next.lines[0]?.id ?? null);
+      keep(next, true);
+      setStatus(`Mô hình riêng đã đọc ${boxes.length} dòng.`);
+    } catch (e) {
+      setError(message(e));
+    } finally {
+      setReading(false);
+    }
+  }
+
   const left = photo?.lines.filter((l) => l.state === "new").length ?? 0;
 
   return (
@@ -219,6 +272,7 @@ export function InkReview({
                     onFocus={() => setCur(l.id)}
                     onText={(text) => keep(editLine(photo, l.id, { text }))}
                     onMark={(s) => mark(l, s)}
+                    guess={guess[l.id]}
                   />
                 ))}
               </div>
@@ -266,6 +320,7 @@ function LineRow({
   onFocus,
   onText,
   onMark,
+  guess,
 }: {
   line: InkLine;
   bmp: ImageBitmap | null;
@@ -273,6 +328,7 @@ function LineRow({
   onFocus: () => void;
   onText: (t: string) => void;
   onMark: (s: InkLine["state"]) => void;
+  guess?: string | undefined;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const box = useRef<HTMLDivElement>(null);

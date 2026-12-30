@@ -27,7 +27,9 @@ import {
   type InkSource,
   type Stage,
 } from "@/lib/ink/ink";
-import { inkLinks, listInkSources, saveInk } from "@/lib/ink/ink.functions";
+import { inkLinks, listInkSources, readInkModel, saveInk } from "@/lib/ink/ink.functions";
+import { START, type InkModel } from "@/lib/ink/model";
+import { ModelPanel } from "./ModelPanel";
 import { InkReview } from "./InkReview";
 import { exportInk, photoBlob } from "./export";
 
@@ -36,6 +38,8 @@ const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 export function InkTrainRoom() {
   const list = useServerFn(listInkSources);
+  const readModel = useServerFn(readInkModel);
+  const [inkModel, setInkModel] = useState<InkModel>(START);
   const links = useServerFn(inkLinks);
   const save = useServerFn(saveInk);
   const { keys } = useGeminiKeys();
@@ -58,13 +62,14 @@ export function InkTrainRoom() {
   const load = useCallback(async () => {
     setError("");
     try {
-      const r = await list();
+      const [r, m] = await Promise.all([list(), readModel().catch(() => START)]);
       setItems(r.items);
       setIndex(r.index);
+      setInkModel(m);
     } catch (e) {
       setError(message(e));
     }
-  }, [list]);
+  }, [list, readModel]);
   useEffect(() => {
     void load();
   }, [load]);
@@ -262,6 +267,40 @@ export function InkTrainRoom() {
         {error && <p className="text-sm text-destructive">{error}</p>}
       </section>
 
+      <ModelPanel
+        model={inkModel}
+        onModel={setInkModel}
+        items={items ?? []}
+        index={index}
+        linksOf={(ps) => links({ data: { photos: ps } })}
+      />
+
+      <section className="space-y-2 rounded-lg border p-4 text-sm">
+        <h2 className="font-semibold">Huấn luyện mô hình và bản dự phòng</h2>
+        <ol className="list-decimal space-y-1 pl-5">
+          <li>
+            Duyệt đủ khoảng {GOAL.toLocaleString("vi-VN")} dòng, rồi bấm Tải dữ liệu huấn luyện ở
+            trên.
+          </li>
+          <li>
+            Tải{" "}
+            <a className="text-primary underline" href="/huan-luyen-doc-chu.ipynb" download>
+              sổ huấn luyện
+            </a>{" "}
+            và chạy miễn phí trên Kaggle hoặc Colab theo hướng dẫn trong sổ. Xong sẽ có tệp
+            mo-hinh-chu-viet-tay.zip: cất bản này vào máy và Google Drive.
+          </li>
+          <li>Nhập địa chỉ mô hình trên Hugging Face vào ô Mô hình đọc chữ riêng, rồi bấm Thử.</li>
+          <li>
+            Khi web hỏng hay đổi tài khoản, mở{" "}
+            <a className="text-primary underline" href="/doc-chu-du-phong.html" download>
+              trang dự phòng
+            </a>{" "}
+            (tải về máy một lần) và chọn thư mục mo-hinh-web trong tệp .zip là đọc được chữ.
+          </li>
+        </ol>
+      </section>
+
       <section className="space-y-3">
         <div className="flex flex-wrap gap-2">
           <Pick
@@ -359,6 +398,7 @@ export function InkTrainRoom() {
             return readOne(i, onStatus);
           }}
           canRead={!!apiKey.trim()}
+          model={inkModel}
           onSaved={(key, s) => setIndex((had) => ({ ...had, [key]: s }))}
           onNext={() => {
             const at = shown.findIndex((x) => x.key === open.key);

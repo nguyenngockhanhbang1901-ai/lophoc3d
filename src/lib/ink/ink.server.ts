@@ -15,6 +15,7 @@ import {
   type InkPhoto,
   type InkSource,
 } from "./ink";
+import { modelSchema, START, type InkModel } from "./model";
 
 const LINK_SECONDS = 6 * 3600;
 const BUCKETS: Record<InkSource, string> = { hw: "homework-photos", mark: "hand-marking" };
@@ -142,4 +143,14 @@ export async function saveInk(owner: string, key: string, photo: InkPhoto) {
   const sum = sumOf(photo);
   await writeKept(indexFile(owner), { ...index, [key]: sum });
   return sum;
+}
+
+const modelFile = (owner: string) => `${owner}/ink-model.json`;
+/** Where the teacher's own reading model is kept; the starting model until one is set. */
+export async function readModel(owner: string): Promise<InkModel> {
+  const v = modelSchema.safeParse(await readKept(modelFile(owner)));
+  return v.success ? v.data : START;
+}
+export async function saveModel(owner: string, m: InkModel) {
+  await writeKept(modelFile(owner), m);
 }

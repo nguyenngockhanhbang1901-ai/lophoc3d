@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Đọc chữ viết tay – bản dự phòng · Lớp Học Số</title>
+    <style>
+      body {
+        font-family: system-ui, sans-serif;
+        max-width: 900px;
+        margin: 24px auto;
+        padding: 0 16px;
+        color: #1f2937;
+      }
+      h1 {
+        font-size: 22px;
+      }
+      fieldset {
+        border: 1px solid #d1d5db;
+        border-radius: 8px;
+        margin: 12px 0;
+        padding: 12px;
+      }
+      button {
+        background: #1d4ed8;
+        color: #fff;
+        border: 0;
+        border-radius: 6px;
+        padding: 8px 14px;
+        font-size: 15px;
+        cursor: pointer;
+      }
+      input[type="text"] {
+        width: 320px;
+        padding: 6px;
+      }
+      #status {
+        margin: 10px 0;
+        color: #374151;
+      }
+      .row {
+        border: 1px solid #e5e7eb;
+        border-radius: 6px;
+        padding: 8px;
+        margin: 8px 0;
+      }
+      .row canvas {
+        max-width: 100%;
+        max-height: 90px;
+        display: block;
+        background: #fff;
+      }
+      textarea {
+        width: 100%;
+        font-family: ui-monospace, monospace;
+        font-size: 14px;
+        margin-top: 6px;
+      }
+      small {
+        color: #6b7280;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Đọc chữ viết tay – bản dự phòng</h1>
+    <p>
+      Trang này đọc chữ viết tay bằng mô hình riêng của bạn, không cần web Lớp Học Số, tài khoản hay
+      API. Mọi thứ chạy trên máy này, ảnh không gửi đi đâu.
+    </p>
+    <fieldset>
+      <legend>1. Mô hình</legend>
+      <p>
+        Chọn thư mục <b>mo-hinh-web</b> (giải nén từ tệp mo-hinh-chu-viet-tay.zip):<br /><input
+          id="folder"
+          type="file"
+          webkitdirectory
+          multiple
+        />
+      </p>
+      <p>
+        hoặc tên mô hình trên Hugging Face:
+        <input id="repo" type="text" placeholder="tên-tài-khoản/tên-mô-hình" />
+      </p>
+      <small
+        >Lần đầu cần mạng để tải thư viện chạy mô hình (khoảng vài chục MB), sau đó trình duyệt giữ
+        lại.</small
+      >
+    </fieldset>
+    <fieldset>
+      <legend>2. Ảnh bài làm</legend>
+      <input id="photo" type="file" accept="image/*" /> <button id="go">Đọc chữ</button>
+    </fieldset>
+    <div id="status"></div>
+    <div id="out"></div>
+    <p>Toàn bộ chữ đọc được:</p>
+    <textarea id="all" rows="8"></textarea>
+    <script type="module">
+      /*SCRIPT*/
+    </script>
+  </body>
+</html>
