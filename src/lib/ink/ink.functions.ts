@@ -81,3 +81,7 @@ export const inkHwRef = createServerFn({ method: "POST" })
   .middleware([requireOwner])
   .inputValidator(z.object({ id: z.string().uuid() }))
   .handler(async ({ data, context }) => (await server()).hwRef(context.userId, data.id));
+
+export const oldInkReadings = createServerFn({ method: "POST" })
+  .middleware([requireOwner])
+  .handler(async ({ context }) => (await server()).oldReadings(context.userId));

@@ -11,6 +11,7 @@ import {
   indexSchema,
   inkSchema,
   keyOf,
+  oldReads,
   sumOf,
   type InkIndex,
   type InkItem,
@@ -284,4 +285,32 @@ export async function approveHw(
     .filter(want)
     .map((r) => r.path);
   await approveFor(owner, "hw", paths);
+}
+
+/** What the AI copied while marking homework before lines were kept: how much of it could be used. */
+export async function oldReadings(owner: string) {
+  const db = examDb();
+  const { data: hws } = await db.from("hw_assignments").select("id").eq("owner_id", owner);
+  const ids = ((hws ?? []) as { id: string }[]).map((h) => h.id);
+  if (!ids.length) return oldReads([]);
+  const photos = await everyRow<{ assignment_id: string; student_id: string; question_id: string }>(
+    () =>
+      db.from("hw_photos").select("assignment_id,student_id,question_id").in("assignment_id", ids),
+    "id",
+  );
+  if (!photos) throw new Error("Chưa đọc được danh sách ảnh, hãy thử lại");
+  const count = new Map<string, number>();
+  for (const p of photos) {
+    const k = `${p.assignment_id} ${p.student_id} ${p.question_id}`;
+    count.set(k, (count.get(k) ?? 0) + 1);
+  }
+  const { readRecord } = await import("@/lib/homework/ai-mark.server");
+  const items: { read: string; photos: number }[] = [];
+  for (const id of ids) {
+    const r = await readRecord(owner, id);
+    for (const [s, list] of Object.entries(r.judged))
+      for (const [q, j] of Object.entries(list))
+        items.push({ read: j.read, photos: count.get(`${id} ${s} ${q}`) ?? 0 });
+  }
+  return oldReads(items);
 }

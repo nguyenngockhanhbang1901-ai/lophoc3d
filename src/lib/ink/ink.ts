@@ -45,8 +45,10 @@ export const inkSchema = z.object({
   /** what Gemini said about the photo as a whole: not a student's work, too dark… */
   note: z.string().max(400),
   /** read: asked only to read; grading: read in the same request that marked the work, so the
-   * teacher's approval of the marks approves the lines still waiting */
-  via: z.enum(["read", "grading"]).optional(),
+   * teacher's approval of the marks approves the lines still waiting; match: an older reading of
+   * the whole answer laid over the lines found on the photo, each line taken only when the teacher
+   * said it fits */
+  via: z.enum(["read", "grading", "match"]).optional(),
 });
 export type InkPhoto = z.infer<typeof inkSchema>;
 
@@ -251,6 +253,75 @@ export const approveRest = (p: InkPhoto): InkPhoto => ({
   ...p,
   lines: p.lines.map((l) => (l.state === "new" ? { ...l, state: "ok" as const } : l)),
 });
+
+// ---------- older readings, from before lines were kept ----------
+
+/** The 150 words the marking asked for at most: a reading this long may have been cut short. */
+const CUT_AT = 140;
+/**
+ * What the AI copied of a whole answer while marking it (one text, no places), laid over the lines
+ * found on the photo: only when there is one written line for each line found, in the same order.
+ * A guess all the same (printed words on the photo, a line the AI left out, a line split in two):
+ * every line comes back waiting, for the teacher to say whether it fits. null: nothing to lay.
+ */
+export function matchRead(read: string, found: readonly InkLine["box"][]): InkLine[] | null {
+  const said = read
+    .split(/\n+/)
+    .map((t) => t.trim())
+    .filter(Boolean);
+  if (said.length < 2 || said.length > 40) return null;
+  if (read.split(/\s+/).filter(Boolean).length >= CUT_AT) return null;
+  // the pieces of one row of writing are one line here
+  const rows: InkLine["box"][] = [];
+  for (const b of found) {
+    const last = rows[rows.length - 1];
+    if (last && last[0] === b[0] && last[2] === b[2]) {
+      last[1] = Math.min(last[1], b[1]);
+      last[3] = Math.max(last[3], b[3]);
+    } else rows.push([...b]);
+  }
+  if (rows.length !== said.length) return null;
+  return rows.map((box, i) => ({
+    id: `l${i + 1}`,
+    box,
+    text: said[i]!.slice(0, 800),
+    math: /\$/.test(said[i]!),
+    state: "new" as const,
+  }));
+}
+/** How much of the older marking could become lines: answers read, copied line by line, on one photo. */
+export interface OldReads {
+  answers: number;
+  byLine: number;
+  onePhoto: number;
+  lines: number;
+}
+export function oldReads(items: readonly { read: string; photos: number }[]): OldReads {
+  const out: OldReads = { answers: 0, byLine: 0, onePhoto: 0, lines: 0 };
+  for (const i of items) {
+    if (!i.read.trim()) continue;
+    out.answers++;
+    const n = i.read.split(/\n+/).filter((t) => t.trim()).length;
+    if (n < 2 || i.read.split(/\s+/).filter(Boolean).length >= CUT_AT) continue;
+    out.byLine++;
+    if (i.photos !== 1) continue;
+    out.onePhoto++;
+    out.lines += n;
+  }
+  return out;
+}
+/** The lines the teacher said fit, as a photo to keep; null when none did. */
+export function fromMatch(
+  base: Pick<InkPhoto, "src" | "path" | "title" | "by">,
+  lines: readonly InkLine[],
+  fits: ReadonlySet<string>,
+  at: number,
+): InkPhoto | null {
+  const kept = lines
+    .filter((l) => fits.has(l.id))
+    .map((l) => ({ ...l, state: "ok" as const, math: /\$/.test(l.text) }));
+  return kept.length ? { ...base, at, lines: kept, note: "", via: "match" } : null;
+}
 
 // ---------- the training data ----------
 

@@ -4,6 +4,10 @@ import {
   approveRest,
   dongOf,
   fromGrading,
+  inkSchema,
+  fromMatch,
+  matchRead,
+  oldReads,
   linesOf,
   cropOf,
   editLine,
@@ -138,5 +142,48 @@ describe("lines read while marking", () => {
     expect(ok.lines.map((l) => l.state)).toEqual(["skip", "ok"]);
     expect(approveGraded(ok)).toBeNull();
     expect(approveGraded({ ...fresh, via: "read" })).toBeNull();
+  });
+});
+
+describe("older readings laid over the lines found", () => {
+  const found: [number, number, number, number][] = [
+    [100, 50, 140, 300],
+    [100, 500, 140, 700], // the same row of writing, after a gap
+    [200, 50, 240, 600],
+  ];
+  it("lays one line on each row when the counts agree, every line waiting", () => {
+    const rows = matchRead("Câu 1:\n$u_{10}-u_9=11$", found)!;
+    expect(rows.map((r) => r.box)).toEqual([
+      [100, 50, 140, 700],
+      [200, 50, 240, 600],
+    ]);
+    expect(rows.map((r) => [r.text, r.math, r.state])).toEqual([
+      ["Câu 1:", false, "new"],
+      ["$u_{10}-u_9=11$", true, "new"],
+    ]);
+  });
+  it("lays nothing when the counts differ, on one line, or when the copy may be cut", () => {
+    expect(matchRead("a\nb\nc", found)).toBeNull();
+    expect(matchRead("một dòng", found.slice(2))).toBeNull();
+    expect(matchRead(`${"chữ ".repeat(140)}\nx`, found)).toBeNull();
+  });
+  it("keeps only what the teacher said fits, as approved", () => {
+    const rows = matchRead("a\n$b$", found)!;
+    const base = { src: "hw" as const, path: "o/p.jpg", title: "T", by: "chấm bài" };
+    expect(fromMatch(base, rows, new Set(), 1)).toBeNull();
+    const kept = fromMatch(base, rows, new Set(["l2"]), 1)!;
+    expect(kept.via).toBe("match");
+    expect(kept.lines.map((l) => [l.id, l.state])).toEqual([["l2", "ok"]]);
+    expect(inkSchema.safeParse(kept).success).toBe(true);
+  });
+  it("counts what could be used", () => {
+    expect(
+      oldReads([
+        { read: "", photos: 1 },
+        { read: "tóm tắt một dòng", photos: 1 },
+        { read: "a\nb\nc", photos: 2 },
+        { read: "a\nb", photos: 1 },
+      ]),
+    ).toEqual({ answers: 3, byLine: 2, onePhoto: 1, lines: 2 });
   });
 });

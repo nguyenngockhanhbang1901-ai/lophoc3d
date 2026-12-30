@@ -25,9 +25,16 @@ import {
   type InkItem,
   type InkPhoto,
   type InkSource,
+  type OldReads,
   type Stage,
 } from "@/lib/ink/ink";
-import { inkLinks, listInkSources, readInkModel, saveInk } from "@/lib/ink/ink.functions";
+import {
+  inkLinks,
+  listInkSources,
+  oldInkReadings,
+  readInkModel,
+  saveInk,
+} from "@/lib/ink/ink.functions";
 import { START, type InkModel } from "@/lib/ink/model";
 import { ModelPanel } from "./ModelPanel";
 import { InkReview } from "./InkReview";
@@ -42,6 +49,8 @@ export function InkTrainRoom() {
   const [inkModel, setInkModel] = useState<InkModel>(START);
   const links = useServerFn(inkLinks);
   const save = useServerFn(saveInk);
+  const readOld = useServerFn(oldInkReadings);
+  const [old, setOld] = useState<OldReads | null>(null);
   const { keys } = useGeminiKeys();
   const apiKey = keys[0] ?? "";
   const [items, setItems] = useState<InkItem[] | null>(null);
@@ -73,6 +82,11 @@ export function InkTrainRoom() {
   useEffect(() => {
     void load();
   }, [load]);
+  useEffect(() => {
+    readOld()
+      .then(setOld)
+      .catch(() => setOld(null));
+  }, [readOld]);
 
   const shown = useMemo(
     () =>
@@ -221,6 +235,21 @@ export function InkTrainRoom() {
           </p>
         </div>
       </section>
+
+      {old && old.answers > 0 && (
+        <section className="space-y-1 rounded-lg border p-4 text-sm">
+          <h2 className="font-semibold">Bài tập về nhà AI đã chấm trước đây</h2>
+          <p>
+            AI đã chép {old.answers} câu trả lời. {old.byLine} câu chép từng dòng (không bị cắt
+            ngắn); {old.onePhoto} câu trong số đó chỉ có một ảnh, khoảng {old.lines} dòng chữ.
+          </p>
+          <p className="text-muted-foreground">
+            Các câu này dùng lại được mà không gọi Gemini: mở Báo cáo bài tập, Xem lại bài AI đã
+            chấm. Nếu số dòng web tìm thấy trên ảnh khớp với số dòng AI chép, mỗi dòng hiện cạnh ảnh
+            cắt của nó; thầy cô đánh dấu dòng nào khớp thì dòng đó mới vào dữ liệu.
+          </p>
+        </section>
+      )}
 
       <section className="space-y-3 rounded-lg border p-4">
         <h2 className="font-semibold">Cho Gemini đọc thêm ảnh chưa có chữ</h2>

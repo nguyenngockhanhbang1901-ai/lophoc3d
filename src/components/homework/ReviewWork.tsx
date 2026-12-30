@@ -1,8 +1,8 @@
 // The teacher goes through what the AI judged: what it found wrong waits here until the teacher
 // agrees or decides otherwise, and everything else can be looked at again. One work at a time, the
 // photo beside what the AI made of it.
-import { useMemo, useState } from "react";
-import { InkFixButton } from "@/components/ink/InkFix";
+import { useMemo, useRef, useState } from "react";
+import { InkInline } from "@/components/ink/InkInline";
 import { Check, ChevronLeft, ChevronRight } from "lucide-react";
 import { ExamMath } from "@/components/exam/ExamMath";
 import { Button } from "@/components/ui/button";
@@ -192,9 +192,23 @@ function Work({
   const [share, setShare] = useState(
     j?.verdict === "partly" ? Math.min(0.75, Math.max(0.25, Math.round(j.share * 4) / 4)) : 0.5,
   );
-  const decide = (verdict: Verdict) => {
+  /** the lines of handwriting as the teacher left them, kept before the conclusion approves them */
+  const saveLines = useRef<(() => Promise<void>) | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [inkError, setInkError] = useState("");
+  const decide = async (verdict: Verdict) => {
     // the AI's reason for "wrong" does not go with "right" or "send it again"
     const stale = (verdict === "right" || verdict === "unclear") && verdict !== j?.verdict;
+    setBusy(true);
+    setInkError("");
+    try {
+      await saveLines.current?.();
+    } catch (e) {
+      setInkError(`Chưa lưu được chữ đã sửa: ${e instanceof Error ? e.message : String(e)}`);
+      setBusy(false);
+      return;
+    }
+    setBusy(false);
     onDecide({ verdict, share, note: stale && note === (j?.note ?? "") ? "" : note.trim() });
   };
   const mine = j && j.verdict !== "other" ? j.verdict : undefined;
@@ -275,7 +289,6 @@ function Work({
                   Ảnh cũ, em đã gửi lại bài khác
                 </figcaption>
               )}
-              {!p.old && <InkFixButton className="mt-1 h-8" url={p.url} title="" photoId={p.id} />}
             </figure>
           ))}
         </div>
@@ -293,12 +306,11 @@ function Work({
                   </span>
                 )}
               </p>
-              {j.read && (
-                <div>
-                  <b>AI đọc được:</b>
-                  <ExamMath text={j.read} className="text-muted-foreground" />
-                </div>
-              )}
+              <InkInline
+                photos={photos.filter((p) => !p.old).map((p) => ({ id: p.id, url: p.url }))}
+                read={j.read}
+                saver={saveLines}
+              />
             </>
           ) : (
             <p className="text-muted-foreground">
@@ -326,12 +338,14 @@ function Work({
                 <Button
                   key={v}
                   variant={mine === v ? "default" : "outline"}
-                  onClick={() => decide(v)}
+                  disabled={busy}
+                  onClick={() => void decide(v)}
                 >
                   {mine === v && !j?.ok ? `Đồng ý: ${SHORT[v]}` : label}
                 </Button>
               ))}
             </div>
+            {inkError && <p className="text-destructive">{inkError}</p>}
             <label className="flex items-center gap-2 text-muted-foreground">
               Đúng một phần thì tính
               <select
