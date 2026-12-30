@@ -593,7 +593,7 @@ export function PaperReview({
                 ink={ink}
                 none={
                   shots.length < paper.pages.length && !shots.length
-                    ? "Ảnh bài này cần xoay nên chưa hiện chữ AI đọc."
+                    ? "Ảnh đang được xoay; chữ AI đọc hiện lại sau khi lưu xong ảnh mới."
                     : "Bài này chưa có chữ AI chép từng dòng. Chữ ở “Em viết” là tóm tắt từng bước, không phải chép nguyên văn từng dòng, nên không dùng để dạy mô hình."
                 }
               />

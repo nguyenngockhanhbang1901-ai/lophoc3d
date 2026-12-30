@@ -89,7 +89,7 @@ import { ScoreTable } from "./ScoreTable";
 import { paperPdf } from "./paint";
 import { base64Of, photosFrom, readSources, turned, type Photo } from "./photos";
 import { dongOf, linesOf } from "@/lib/ink/ink";
-import { saveGradedInk } from "@/lib/ink/ink.functions";
+import { moveInk, saveGradedInk } from "@/lib/ink/ink.functions";
 
 const BUCKET = "hand-marking";
 const message = (e: unknown) =>
@@ -419,7 +419,18 @@ export function MarkingRoom({
     // a few at a time: a whole class may be turned at once
     spin.sent ??= turnsOn.current = turnsOn.current.then(async () => {
       if (!now.current.some((p) => p.pages.some((x) => x.path === path))) return spin.from;
-      return (await send(pid, [await turned(await photo(spin.from.path), spin.k)]))[0]!;
+      const real = (await send(pid, [await turned(await photo(spin.from.path), spin.k)]))[0]!;
+      // the lines read on the photo go to the turned one, their boxes turned with it
+      await moveInk({
+        data: {
+          from: spin.from.path,
+          to: real.path,
+          quarters: spin.k,
+          w: spin.from.w || 1,
+          h: spin.from.h || 1,
+        },
+      }).catch(() => undefined);
+      return real;
     }) as Promise<Paper["pages"][0]>;
     const sent = spin.sent;
     turnsOn.current = sent.catch(() => undefined);

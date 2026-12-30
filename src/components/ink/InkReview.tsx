@@ -20,6 +20,7 @@ import { readInk, saveInk } from "@/lib/ink/ink.functions";
 import { letterScore, type Box, type InkModel } from "@/lib/ink/model";
 import { linesOf, loadReader, readBoxes } from "./local-reader";
 import { photoBlob } from "./export";
+import { Crop } from "./InkInline";
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -348,16 +349,7 @@ function LineRow({
   onMark: (s: InkLine["state"]) => void;
   guess?: string | undefined;
 }) {
-  const canvas = useRef<HTMLCanvasElement>(null);
   const box = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const c = canvas.current;
-    if (!c || !bmp) return;
-    const r = cropOf(line.box, bmp.width, bmp.height);
-    c.width = r.w;
-    c.height = r.h;
-    c.getContext("2d")?.drawImage(bmp, r.x, r.y, r.w, r.h, 0, 0, r.w, r.h);
-  }, [bmp, line.box]);
   useEffect(() => {
     if (active) box.current?.scrollIntoView({ block: "nearest" });
   }, [active]);
@@ -369,9 +361,11 @@ function LineRow({
       }`}
       onClick={onFocus}
     >
-      <div className="overflow-x-auto bg-white">
-        <canvas ref={canvas} className="block max-h-24 max-w-none" style={{ height: "auto" }} />
-      </div>
+      {bmp ? (
+        <Crop bmp={bmp} box={line.box} />
+      ) : (
+        <div className="h-10 rounded bg-muted" aria-hidden />
+      )}
       <Textarea
         value={line.text}
         rows={1}

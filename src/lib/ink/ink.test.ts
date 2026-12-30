@@ -4,6 +4,11 @@ import {
   approveRest,
   dongOf,
   fromGrading,
+  likeness,
+  pickTurn,
+  onEnd,
+  turnBox,
+  turnInk,
   inkSchema,
   fromMatch,
   matchRead,
@@ -186,4 +191,136 @@ describe("older readings laid over the lines found", () => {
       ]),
     ).toEqual({ answers: 3, byLine: 2, onePhoto: 1, lines: 2 });
   });
+});
+
+describe("photos turned after they were read", () => {
+  // a line across the top of a portrait photo
+  const line: [number, number, number, number] = [100, 200, 150, 800];
+  it("turns a box with the photo, a quarter at a time, and back again", () => {
+    expect(turnBox(line, 1)).toEqual([200, 850, 800, 900]); // now down the right side
+    expect(turnBox(line, 2)).toEqual([850, 200, 900, 800]); // now across the bottom
+    expect(turnBox(line, 3)).toEqual([200, 100, 800, 150]); // now down the left side
+    expect(turnBox(line, 4)).toEqual(line);
+    expect(turnBox(turnBox(line, 1), 3)).toEqual(line);
+    expect(turnBox(line, -1)).toEqual(turnBox(line, 3));
+  });
+  it("keeps the text and the teacher's work, on the new photo", () => {
+    const p = {
+      src: "mark" as const,
+      path: "o/j/img/a-1.jpg",
+      title: "T",
+      at: 1,
+      by: "x",
+      note: "",
+      via: "grading" as const,
+      lines: [{ id: "l1", box: line, text: "$x$", math: true, state: "ok" as const, fixed: true }],
+    };
+    const t = turnInk(p, 1, "o/j/img/a-2.jpg");
+    expect(t.path).toBe("o/j/img/a-2.jpg");
+    expect(t.lines[0]).toEqual({ ...p.lines[0], box: [200, 850, 800, 900] });
+  });
+  it("takes back an approval given to a line that could not be read on its end", () => {
+    const sideways = {
+      src: "mark" as const,
+      path: "o/j/img/a-1.jpg",
+      title: "T",
+      at: 1,
+      by: "x",
+      note: "",
+      lines: [
+        { id: "l1", box: turnBox(line, 1), text: "a", math: false, state: "ok" as const },
+        {
+          id: "l2",
+          box: turnBox(line, 1),
+          text: "b",
+          math: false,
+          state: "ok" as const,
+          fixed: true,
+        },
+        { id: "l3", box: turnBox(line, 1), text: "c", math: false, state: "skip" as const },
+      ],
+    };
+    const up = turnInk(sideways, 3, "o/j/img/a-2.jpg", { w: 1400, h: 1000 });
+    expect(up.lines.map((l) => [l.state, l.box])).toEqual([
+      ["new", line],
+      ["ok", line],
+      ["skip", line],
+    ]);
+  });
+  it("tells a line standing on its end", () => {
+    expect(onEnd(line, 1000, 1400)).toBe(false);
+    expect(onEnd(turnBox(line, 1), 1400, 1000)).toBe(true);
+  });
+});
+
+describe("finding how an older photo was turned", () => {
+  it("measures likeness", () => {
+    expect(likeness([1, 2, 3, 4], [2, 4, 6, 8])).toBeCloseTo(1);
+    expect(likeness([1, 2, 3, 4], [4, 3, 2, 1])).toBeCloseTo(-1);
+    expect(likeness([1, 1], [1, 2])).toBe(0);
+  });
+  it("picks a turn only when it is plainly the one", () => {
+    expect(pickTurn([0.2, 0.95, 0.3, 0.1])).toBe(1);
+    expect(pickTurn([0.9, 0.1, 0.85, 0.1])).toBeNull(); // two alike
+    expect(pickTurn([0.5, 0.6, 0.4, 0.3])).toBeNull(); // none alike enough
+  });
+});
+
+describe("a sideways photo turned in each of the four ways", () => {
+  // a made-up page, W × H, white with dark lines of "writing" and a mark in one corner
+  const W = 60;
+  const H = 80;
+  const page = new Float32Array(W * H).fill(255);
+  const ink = (x0: number, y0: number, x1: number, y1: number) => {
+    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) page[y * W + x] = 20;
+  };
+  ink(6, 10, 50, 14); // line 1
+  ink(6, 30, 40, 34); // line 2
+  ink(2, 70, 8, 78); // a mark
+  /** the picture turned clockwise `k` quarters, as a canvas would draw it */
+  const turned = (src: Float32Array, w: number, h: number, k: number) => {
+    let [a, aw, ah] = [src, w, h];
+    for (let n = 0; n < k; n++) {
+      const b = new Float32Array(aw * ah);
+      for (let y = 0; y < ah; y++)
+        for (let x = 0; x < aw; x++) b[x * ah + (ah - 1 - y)] = a[y * aw + x]!;
+      [a, aw, ah] = [b, ah, aw];
+    }
+    return { px: a, w: aw, h: ah };
+  };
+  /** squeezed into 20 × 20, the way the photos are compared */
+  const small = (t: { px: Float32Array; w: number; h: number }) => {
+    const out = new Float32Array(400);
+    for (let j = 0; j < 20; j++)
+      for (let i = 0; i < 20; i++) {
+        let sum = 0;
+        let n = 0;
+        for (let y = Math.floor((j * t.h) / 20); y < Math.floor(((j + 1) * t.h) / 20); y++)
+          for (let x = Math.floor((i * t.w) / 20); x < Math.floor(((i + 1) * t.w) / 20); x++) {
+            sum += t.px[y * t.w + x]!;
+            n++;
+          }
+        out[j * 20 + i] = n ? sum / n : 255;
+      }
+    return out;
+  };
+  const line1: [number, number, number, number] = [
+    (10 / H) * 1000,
+    (6 / W) * 1000,
+    (14 / H) * 1000,
+    (50 / W) * 1000,
+  ];
+  for (const k of [0, 1, 2, 3]) {
+    it(`finds a turn of ${k} quarters and puts the line where it went`, () => {
+      const now = turned(page, W, H, k);
+      const scores = [0, 1, 2, 3].map((q) => likeness(small(turned(page, W, H, q)), small(now)));
+      expect(pickTurn(scores)).toBe(k);
+      // the turned box covers the line's dark dots on the turned photo
+      const [y0, x0, y1, x1] = turnBox(line1, k);
+      const at = (fy: number, fx: number) =>
+        now.px[Math.floor((fy / 1000) * now.h) * now.w + Math.floor((fx / 1000) * now.w)]!;
+      expect(at((y0 + y1) / 2, (x0 + x1) / 2)).toBe(20);
+      expect(onEnd([y0, x0, y1, x1], now.w, now.h)).toBe(k % 2 === 1);
+    });
+  }
 });

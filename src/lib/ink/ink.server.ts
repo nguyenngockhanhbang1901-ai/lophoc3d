@@ -12,6 +12,7 @@ import {
   inkSchema,
   keyOf,
   oldReads,
+  turnInk,
   sumOf,
   type InkIndex,
   type InkItem,
@@ -313,4 +314,60 @@ export async function oldReadings(owner: string) {
         items.push({ read: j.read, photos: count.get(`${id} ${s} ${q}`) ?? 0 });
   }
   return oldReads(items);
+}
+
+// ---------- photos of "Chấm bài viết tay" turned after they were read ----------
+
+const safe = (owner: string, path: string) => path.startsWith(`${owner}/`) && !path.includes("..");
+
+/**
+ * A photo was turned `quarters` times clockwise into a new file: its lines go with it, boxes turned,
+ * text and the teacher's work kept. The old file and its reading stay where they are; only the list
+ * forgets the old one. Nothing is written over lines the new photo already has.
+ */
+export async function moveInk(
+  owner: string,
+  from: string,
+  to: string,
+  quarters: number,
+  size?: { w: number; h: number },
+) {
+  if (!safe(owner, from) || !safe(owner, to) || from === to) return false;
+  const had = await readInk(owner, keyOf("mark", from));
+  if (!had?.lines.length) return false;
+  const key = keyOf("mark", to);
+  if ((await readInk(owner, key))?.lines.length) return false;
+  const photo = turnInk(had, quarters, to, size);
+  await writeKept(file(owner, key), photo);
+  const index = await readIndex(owner);
+  delete index[keyOf("mark", from)];
+  index[key] = sumOf(photo);
+  await writeKept(indexFile(owner), index);
+  return true;
+}
+
+/**
+ * Readings left behind by a photo of the same paper that was turned before lines followed turns:
+ * the other photos of this paper with lines, and links to look at them. Paths look like
+ * <owner>/<job>/img/<paper>-<n>.jpg.
+ */
+export async function inkOrphans(owner: string, path: string) {
+  const m = path.match(/^(.+\/img)\/([0-9a-f-]{36})-[^/]+$/);
+  if (!m || !safe(owner, path)) return [];
+  const [, folder, paper] = m as unknown as [string, string, string];
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data } = await supabaseAdmin.storage
+    .from(BUCKETS.mark)
+    .list(folder, { limit: 100, search: paper });
+  const others = (data ?? [])
+    .map((f) => `${folder}/${f.name}`)
+    .filter((p) => p !== path && p.startsWith(`${folder}/${paper}-`));
+  const out: { path: string; ink: InkPhoto; url: string }[] = [];
+  for (const p of others) {
+    const ink = await readInk(owner, keyOf("mark", p));
+    if (!ink?.lines.length) continue;
+    const urls = await linksFor(owner, [{ src: "mark", path: p }]);
+    if (urls[p]) out.push({ path: p, ink, url: urls[p]! });
+  }
+  return out;
 }

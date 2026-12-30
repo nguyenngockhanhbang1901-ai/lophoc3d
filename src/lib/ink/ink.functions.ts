@@ -85,3 +85,32 @@ export const inkHwRef = createServerFn({ method: "POST" })
 export const oldInkReadings = createServerFn({ method: "POST" })
   .middleware([requireOwner])
   .handler(async ({ context }) => (await server()).oldReadings(context.userId));
+
+const markPath = z.string().max(300);
+/** A photo of a paper was turned into a new file: its lines go with it. */
+export const moveInk = createServerFn({ method: "POST" })
+  .middleware([requireOwner])
+  .inputValidator(
+    z.object({
+      from: markPath,
+      to: markPath,
+      quarters: z.number().int().min(0).max(3),
+      /** the old photo's size, to tell lines that stood on their end */
+      w: z.number().positive().max(20000),
+      h: z.number().positive().max(20000),
+    }),
+  )
+  .handler(async ({ data, context }) => ({
+    moved: await (
+      await server()
+    ).moveInk(context.userId, data.from, data.to, data.quarters, {
+      w: data.w,
+      h: data.h,
+    }),
+  }));
+
+/** Readings left behind by earlier photos of the same paper, turned before lines followed. */
+export const inkOrphans = createServerFn({ method: "POST" })
+  .middleware([requireOwner])
+  .inputValidator(z.object({ path: markPath }))
+  .handler(async ({ data, context }) => (await server()).inkOrphans(context.userId, data.path));

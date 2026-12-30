@@ -26,7 +26,8 @@ import {
   type InkPhoto,
   type InkSource,
 } from "@/lib/ink/ink";
-import { inkHwRef, readInk, saveInk } from "@/lib/ink/ink.functions";
+import { inkHwRef, inkOrphans, moveInk, readInk, saveInk } from "@/lib/ink/ink.functions";
+import { turnBetween } from "./turn-match";
 import { linesOf } from "./local-reader";
 import { photoBlob } from "./export";
 
@@ -64,6 +65,10 @@ export function useInk(
   const hwRef = useServerFn(inkHwRef);
   const load = useServerFn(readInk);
   const save = useServerFn(saveInk);
+  const orphans = useServerFn(inkOrphans);
+  const move = useServerFn(moveInk);
+  /** photos whose lines were found again on an older photo of the paper, turned since */
+  const [found, setFound] = useState(0);
   const { keys } = useGeminiKeys();
   const [shots, setShots] = useState<Shot[] | null>(null);
   /** photos with no lines yet: Gemini may read them on the teacher's word */
@@ -90,6 +95,24 @@ export function useInk(
     setWhy("");
     setError("");
     setReading("");
+    setFound(0);
+    /** lines left on an older photo of this paper, turned since: moved here, boxes turned */
+    const again = async (p: InkShot, key: string, bmp: ImageBitmap) => {
+      if (!p.path) return null;
+      for (const o of await orphans({ data: { path: p.path } }).catch(() => [])) {
+        const old = await photoBlob(o.url).catch(() => null);
+        if (!old) continue;
+        const k = turnBetween(old, bmp);
+        const size = { w: old.width, h: old.height };
+        old.close();
+        if (k === null) continue;
+        const r = await move({ data: { from: o.path, to: p.path, quarters: k, ...size } });
+        if (!r.moved) continue;
+        const had = await load({ data: { key } });
+        if (had?.lines.length) return had;
+      }
+      return null;
+    };
     (async () => {
       const out: Shot[] = [];
       const none: typeof bare = [];
@@ -100,8 +123,23 @@ export function useInk(
           ? { path: p.path, title: p.title ?? "", key: keyOf("mark", p.path) }
           : await hwRef({ data: { id: p.id } });
         if (!ref) continue;
-        const had = await load({ data: { key: ref.key } });
+        let had = await load({ data: { key: ref.key } });
         const base = { id: p.id, src, key: ref.key, path: ref.path, title: ref.title, url: p.url };
+        if (!had?.lines.length && p.path) {
+          const bmp = await photoBlob(p.url);
+          had = await again(p, ref.key, bmp);
+          if (had) setFound((n) => n + 1);
+          if (gone) {
+            bmp.close();
+            return;
+          }
+          if (had) {
+            held.current.push(bmp);
+            out.push({ ...base, bmp, had, kind: "kept", rows: had.lines });
+            continue;
+          }
+          bmp.close();
+        }
         if (had?.lines.length) {
           const bmp = await photoBlob(p.url);
           held.current.push(bmp);
@@ -261,7 +299,7 @@ export function useInk(
       return n;
     });
   };
-  return { shots, bare, why, error, reading, marked, text, flip, readBare };
+  return { shots, bare, why, error, reading, marked, found, text, flip, readBare };
 }
 export type Ink = ReturnType<typeof useInk>;
 
@@ -412,19 +450,95 @@ export function InkView({
   );
 }
 
-function Crop({ bmp, box }: { bmp: ImageBitmap; box: InkLine["box"] }) {
+/** Draws part of the photo turned `turn` quarters clockwise into the canvas. */
+function paint(
+  c: HTMLCanvasElement,
+  bmp: ImageBitmap,
+  r: { x: number; y: number; w: number; h: number },
+  turn: number,
+) {
+  const odd = turn % 2 === 1;
+  c.width = odd ? r.h : r.w;
+  c.height = odd ? r.w : r.h;
+  const ctx = c.getContext("2d");
+  if (!ctx) return;
+  ctx.translate(c.width / 2, c.height / 2);
+  ctx.rotate((turn * Math.PI) / 2);
+  ctx.drawImage(bmp, r.x, r.y, r.w, r.h, -r.w / 2, -r.h / 2, r.w, r.h);
+}
+
+/**
+ * One line cut from the photo, as wide as the box allows, turned to read when it stands on its end
+ * (a photo taken sideways); a tap shows it large with what is around it.
+ */
+export function Crop({ bmp, box }: { bmp: ImageBitmap; box: InkLine["box"] }) {
   const canvas = useRef<HTMLCanvasElement>(null);
+  const big = useRef<HTMLCanvasElement>(null);
+  const r = cropOf(box, bmp.width, bmp.height);
+  const upright = !(r.h > r.w * 1.5);
+  const [turn, setTurn] = useState(upright ? 0 : 1);
+  const [open, setOpen] = useState(false);
+  const wide = (turn % 2 ? r.h / r.w : r.w / r.h) > 8;
   useEffect(() => {
-    const c = canvas.current;
-    if (!c) return;
-    const r = cropOf(box, bmp.width, bmp.height);
-    c.width = r.w;
-    c.height = r.h;
-    c.getContext("2d")?.drawImage(bmp, r.x, r.y, r.w, r.h, 0, 0, r.w, r.h);
-  }, [bmp, box]);
+    if (canvas.current) paint(canvas.current, bmp, cropOf(box, bmp.width, bmp.height), turn);
+  }, [bmp, box, turn]);
+  useEffect(() => {
+    if (!open || !big.current) return;
+    // the line with a line and a half above and below it, and the width of the photo around it
+    const [y0, x0, y1, x1] = box;
+    const tall = (y1 - y0) * 1.5;
+    const across = (x1 - x0) * 0.25;
+    const around: InkLine["box"] = upright
+      ? [Math.max(0, y0 - tall), 0, Math.min(1000, y1 + tall), 1000]
+      : [0, Math.max(0, x0 - across * 6), 1000, Math.min(1000, x1 + across * 6)];
+    paint(big.current, bmp, cropOf(around, bmp.width, bmp.height), turn);
+  }, [open, bmp, box, turn, upright]);
   return (
-    <div className="overflow-x-auto bg-white">
-      <canvas ref={canvas} className="block max-h-20 max-w-full" />
+    <div className="grid gap-1">
+      <button
+        type="button"
+        className="block overflow-x-auto rounded bg-white text-left"
+        aria-label="Xem to dòng này"
+        onClick={() => setOpen(true)}
+      >
+        <canvas
+          ref={canvas}
+          className="block"
+          style={
+            wide
+              ? { height: 56, width: "auto", maxWidth: "none" }
+              : { width: "100%", height: "auto", maxHeight: 160, objectFit: "contain" }
+          }
+        />
+      </button>
+      {!upright && (
+        <div className="flex flex-wrap items-center gap-2 text-xs text-amber-800">
+          Ảnh bài đang nằm ngang nên dòng này được xoay để đọc. Xoay ảnh bài cho đứng thì chữ đi
+          theo.
+          <button
+            type="button"
+            className="rounded border px-2 py-0.5"
+            onClick={() => setTurn((t) => (t + 1) % 4)}
+          >
+            Xoay dòng
+          </button>
+        </div>
+      )}
+      {open && (
+        <div
+          role="dialog"
+          aria-label="Dòng chữ phóng to"
+          className="fixed inset-0 z-[100] flex flex-col items-center justify-center gap-2 bg-black/80 p-3"
+          onClick={() => setOpen(false)}
+        >
+          <canvas
+            ref={big}
+            className="max-h-[85vh] max-w-full rounded bg-white"
+            style={{ objectFit: "contain" }}
+          />
+          <p className="text-sm text-white">Chạm để đóng</p>
+        </div>
+      )}
     </div>
   );
 }

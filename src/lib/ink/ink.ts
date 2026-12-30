@@ -367,3 +367,80 @@ labels.jsonl  mỗi dòng: {"image": tệp ảnh, "text": chữ trên dòng đó
 Chỉ có những dòng giáo viên đã duyệt. Đây là ảnh bài làm của học sinh: giữ riêng tư,
 khi đưa lên Kaggle, Colab hay Hugging Face thì để ở chế độ riêng tư (private).
 `;
+
+// ---------- photos turned upright after they were read ----------
+
+/** A line's box on the photo after the photo is turned `quarters` times clockwise. */
+export function turnBox(box: InkLine["box"], quarters: number): InkLine["box"] {
+  let b = box;
+  for (let n = ((quarters % 4) + 4) % 4; n > 0; n--) {
+    const [y0, x0, y1, x1] = b;
+    b = [x0, 1000 - y1, x1, 1000 - y0];
+  }
+  return b;
+}
+/**
+ * The lines of a photo, kept for its turned copy: every box turned with it. A line that stood on its
+ * end on the old photo (w × h) could not be read in its little picture, so an approval it got
+ * without the teacher changing its text is taken back: it waits to be looked at again.
+ */
+export function turnInk(
+  p: InkPhoto,
+  quarters: number,
+  path: string,
+  size?: { w: number; h: number },
+): InkPhoto {
+  return {
+    ...p,
+    path,
+    lines: p.lines.map((l) => ({
+      ...l,
+      box: turnBox(l.box, quarters),
+      ...(size && l.state === "ok" && !l.fixed && onEnd(l.box, size.w, size.h)
+        ? { state: "new" as const }
+        : {}),
+    })),
+  };
+}
+/** A line standing on its end (the photo was taken sideways): not to learn from as it is. */
+export function onEnd(box: InkLine["box"], w: number, h: number): boolean {
+  const bw = ((box[3] - box[1]) * w) / 1000;
+  const bh = ((box[2] - box[0]) * h) / 1000;
+  return bh > bw * 1.5;
+}
+
+/** How alike two small grey pictures are (the same size): 1 the same, 0 unrelated. */
+export function likeness(a: ArrayLike<number>, b: ArrayLike<number>): number {
+  const n = Math.min(a.length, b.length);
+  if (!n) return 0;
+  let ma = 0;
+  let mb = 0;
+  for (let i = 0; i < n; i++) {
+    ma += a[i]!;
+    mb += b[i]!;
+  }
+  ma /= n;
+  mb /= n;
+  let ab = 0;
+  let aa = 0;
+  let bb = 0;
+  for (let i = 0; i < n; i++) {
+    const x = a[i]! - ma;
+    const y = b[i]! - mb;
+    ab += x * y;
+    aa += x * x;
+    bb += y * y;
+  }
+  return aa && bb ? ab / Math.sqrt(aa * bb) : 0;
+}
+/**
+ * Which turn of an older photo gives the photo now (index = quarters clockwise), only when one
+ * turn is plainly the one: alike enough, and well ahead of the next best. null: not sure.
+ */
+export function pickTurn(scores: readonly number[]): number | null {
+  const order = scores.map((s, k) => [s, k] as const).sort((x, y) => y[0] - x[0]);
+  const [best, next] = order;
+  if (!best || best[0] < 0.8) return null;
+  if (next && best[0] - next[0] < 0.15) return null;
+  return best[1];
+}
