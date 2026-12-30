@@ -1,18 +1,27 @@
-// In "Xem lại bài AI đã chấm", where "AI đọc được" stands: the lines of handwriting on the photos,
-// each cut from the photo beside its text, for the teacher to correct right there. The teacher's
-// conclusion on the work approves them; nothing else to open. For work marked before lines were
-// kept, what the AI copied of the whole answer is laid over the lines found on the photo, and only
-// the lines the teacher ticks as fitting are kept. Teachers only: students never get any of this.
+// Where the teacher reviews marked work: the lines of handwriting on the photos, each cut from the
+// photo beside its text, to correct right there. The teacher's conclusion approves them; nothing
+// else to open. For work marked before lines were kept, what the AI copied of the whole answer is
+// laid over the lines found on the photo, and only the lines the teacher ticks as fitting are kept;
+// with nothing to lay, the teacher may ask Gemini to read this one work (one more request).
+// Teachers only: students never get any of this.
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useRef, useState, type MutableRefObject } from "react";
+import { Bot, Loader2 } from "lucide-react";
 import { MathText } from "@/components/MathText";
 import { ExamMath } from "@/components/exam/ExamMath";
+import { useGeminiKeys } from "@/components/ai/use-keys";
+import { base64Of, shrink } from "@/components/marking/photos";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { freeGemini } from "@/lib/ai/gemini-free";
 import {
+  READ_PROMPT,
+  READ_SYSTEM,
   cropOf,
   fromMatch,
   keyOf,
   matchRead,
+  parseRead,
   type InkLine,
   type InkPhoto,
   type InkSource,
@@ -22,12 +31,13 @@ import { linesOf } from "./local-reader";
 import { photoBlob } from "./export";
 
 type Kind = "kept" | "match";
-interface Shot {
+export interface Shot {
   id: string;
   src: InkSource;
   key: string;
   path: string;
   title: string;
+  url: string;
   bmp: ImageBitmap;
   kind: Kind;
   had: InkPhoto | null;
@@ -45,42 +55,44 @@ export interface InkShot {
   title?: string;
 }
 
-export function InkInline({
-  photos,
-  read = "",
-  saver,
-  none,
-}: {
-  photos: InkShot[];
-  /** what the AI copied of the whole answer while marking it, before lines were kept */
-  read?: string;
-  /** set here: what the conclusion runs first, to keep the lines as the teacher left them */
-  saver: MutableRefObject<(() => Promise<void>) | null>;
-  /** said when no photo has lines and there is no older copy to lay over them */
-  none?: string;
-}) {
+/** The lines of these photos, what the teacher did to them, and how to keep them. */
+export function useInk(
+  photos: InkShot[],
+  read: string,
+  saver: MutableRefObject<(() => Promise<void>) | null>,
+) {
   const hwRef = useServerFn(inkHwRef);
   const load = useServerFn(readInk);
   const save = useServerFn(saveInk);
+  const { keys } = useGeminiKeys();
   const [shots, setShots] = useState<Shot[] | null>(null);
+  /** photos with no lines yet: Gemini may read them on the teacher's word */
+  const [bare, setBare] = useState<
+    { p: InkShot; src: InkSource; key: string; path: string; title: string }[]
+  >([]);
   const [why, setWhy] = useState("");
   const [error, setError] = useState("");
+  const [reading, setReading] = useState("");
   /** lines the teacher took out (kept) or said fit (match), by photo and line */
   const [marked, setMarked] = useState<Set<string>>(new Set());
   const latest = useRef({ shots, marked });
   const dirty = useRef(false);
+  const held = useRef<ImageBitmap[]>([]);
   latest.current = { shots, marked };
 
   const ids = photos.map((p) => p.id).join(" ");
   useEffect(() => {
     let gone = false;
-    const held: ImageBitmap[] = [];
+    held.current = [];
     setShots(null);
+    setBare([]);
     setMarked(new Set());
     setWhy("");
     setError("");
+    setReading("");
     (async () => {
       const out: Shot[] = [];
+      const none: typeof bare = [];
       let found = -1;
       for (const p of photos.slice(0, 6)) {
         const src: InkSource = p.path ? "mark" : "hw";
@@ -88,21 +100,28 @@ export function InkInline({
           ? { path: p.path, title: p.title ?? "", key: keyOf("mark", p.path) }
           : await hwRef({ data: { id: p.id } });
         if (!ref) continue;
-        const [had, bmp] = await Promise.all([load({ data: { key: ref.key } }), photoBlob(p.url)]);
-        held.push(bmp);
-        const base = { id: p.id, src, key: ref.key, path: ref.path, title: ref.title, bmp, had };
+        const had = await load({ data: { key: ref.key } });
+        const base = { id: p.id, src, key: ref.key, path: ref.path, title: ref.title, url: p.url };
         if (had?.lines.length) {
-          out.push({ ...base, kind: "kept", rows: had.lines });
+          const bmp = await photoBlob(p.url);
+          held.current.push(bmp);
+          out.push({ ...base, bmp, had, kind: "kept", rows: had.lines });
           continue;
         }
+        none.push({ p, ...base });
         if (photos.length !== 1 || !read.trim()) continue;
+        const bmp = await photoBlob(p.url);
+        held.current.push(bmp);
         const boxes = linesOf(bmp);
         const rows = matchRead(read, boxes);
-        if (rows) out.push({ ...base, kind: "match", rows });
-        else found = new Set(boxes.map((b) => `${b[0]} ${b[2]}`)).size;
+        if (rows) {
+          none.pop();
+          out.push({ ...base, bmp, had: null, kind: "match", rows });
+        } else found = new Set(boxes.map((b) => `${b[0]} ${b[2]}`)).size;
       }
       if (gone) return;
       setShots(out);
+      setBare(none);
       setMarked(
         new Set(
           out.flatMap((x) =>
@@ -171,16 +190,63 @@ export function InkInline({
       saver.current = null;
       // typed and left without a conclusion: what was typed is not lost
       if (dirty.current) void keepAll(false).catch(() => undefined);
-      held.forEach((b) => b.close());
+      held.current.forEach((b) => b.close());
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ids, read]);
+
+  /** Gemini reads the photos of this one work that have no lines: one more request each. */
+  async function readBare() {
+    const key = keys[0] ?? "";
+    if (!key.trim()) return setError("Chưa có khóa Gemini: nhập khóa ở Thông tin tài khoản.");
+    setError("");
+    const got: Shot[] = [];
+    try {
+      for (const b of bare) {
+        const bmp = await photoBlob(b.p.url);
+        const small = await shrink(bmp, bmp.width, bmp.height);
+        URL.revokeObjectURL(small.url);
+        const answer = await freeGemini(key).ask({
+          task: "photo",
+          system: READ_SYSTEM,
+          prompt: READ_PROMPT,
+          images: [await base64Of(small.blob)],
+          model: null,
+          timeoutMs: 180_000,
+          onStatus: setReading,
+        });
+        const { lines, note } = parseRead(answer.text);
+        const photo: InkPhoto = {
+          src: b.src,
+          path: b.path,
+          title: b.title.slice(0, 200),
+          at: Date.now(),
+          by: answer.model,
+          lines,
+          note,
+          via: "read",
+        };
+        await save({ data: { key: b.key, photo } });
+        if (lines.length) {
+          held.current.push(bmp);
+          got.push({ ...b, id: b.p.id, url: b.p.url, bmp, had: photo, kind: "kept", rows: lines });
+        } else bmp.close();
+      }
+    } catch (e) {
+      setError(message(e));
+    }
+    setReading("");
+    if (got.length) {
+      setShots((s) => [...(s ?? []).filter((x) => x.kind === "kept"), ...got]);
+      setBare((b) => b.filter((x) => !got.some((g) => g.key === x.key)));
+    } else setError((e) => e || "Gemini không đọc được dòng chữ nào trên ảnh này.");
+  }
 
   const text = (s: Shot, id: string, t: string) => {
     dirty.current = true;
     setShots((all) =>
       (all ?? []).map((x) =>
-        x === s
+        x.key === s.key
           ? { ...x, rows: x.rows.map((l) => (l.id === id ? { ...l, text: t.slice(0, 800) } : l)) }
           : x,
       ),
@@ -195,27 +261,140 @@ export function InkInline({
       return n;
     });
   };
+  return { shots, bare, why, error, reading, marked, text, flip, readBare };
+}
+export type Ink = ReturnType<typeof useInk>;
 
-  if (!shots?.length && !read)
-    return none ? (
+/** The lines of the photos as rows to correct; `only` picks some of them (those near a step). */
+export function InkRows({
+  ink,
+  only,
+  compact = false,
+}: {
+  ink: Ink;
+  only?: (s: Shot, l: InkLine) => boolean;
+  compact?: boolean;
+}) {
+  const shots = ink.shots ?? [];
+  return (
+    <>
+      {shots.map((s, i) => {
+        const rows = only ? s.rows.filter((l) => only(s, l)) : s.rows;
+        if (!rows.length) return null;
+        return (
+          <div key={s.key} className="grid gap-2">
+            {!only && shots.length > 1 && <p className="text-xs font-semibold">Ảnh {i + 1}</p>}
+            {rows.map((l) => {
+              const k = `${s.id} ${l.id}`;
+              const on = ink.marked.has(k);
+              const off = s.kind === "kept" ? on : !on;
+              return (
+                <div
+                  key={l.id}
+                  className={`grid gap-1 rounded border bg-background p-2 ${off ? "opacity-60" : ""}`}
+                >
+                  <Crop bmp={s.bmp} box={l.box} />
+                  <Input
+                    value={l.text}
+                    className="font-mono text-sm"
+                    aria-label={`Dòng ${l.id.slice(1)}`}
+                    onChange={(e) => ink.text(s, l.id, e.target.value)}
+                  />
+                  {!compact && /\$/.test(l.text) && (
+                    <div className="overflow-x-auto">
+                      <MathText text={l.text} />
+                    </div>
+                  )}
+                  <label className="flex items-center gap-2 text-xs">
+                    <input type="checkbox" checked={on} onChange={() => ink.flip(k)} />
+                    {s.kind === "kept" ? "Bỏ dòng này" : "Khớp với ảnh"}
+                  </label>
+                </div>
+              );
+            })}
+          </div>
+        );
+      })}
+    </>
+  );
+}
+
+/** Asks Gemini to read the photos of this work that have no lines, on the teacher's word. */
+export function ReadBareButton({ ink }: { ink: Ink }) {
+  if (!ink.bare.length) return null;
+  return (
+    <div className="grid gap-1">
+      <Button
+        type="button"
+        size="sm"
+        variant="outline"
+        className="justify-self-start"
+        disabled={!!ink.reading}
+        onClick={() => void ink.readBare()}
+      >
+        {ink.reading ? <Loader2 className="animate-spin" /> : <Bot />}
+        Cho Gemini đọc từng dòng bài này
+      </Button>
       <p className="text-xs text-muted-foreground">
-        {shots ? none : "Đang tìm chữ AI đọc trên ảnh…"}
+        {ink.reading ||
+          `Dùng thêm ${ink.bare.length} lượt gọi Gemini cho riêng bài này. Không chấm lại điểm.`}
       </p>
-    ) : null;
+    </div>
+  );
+}
+
+export function InkInline({
+  photos,
+  read = "",
+  saver,
+  none,
+}: {
+  photos: InkShot[];
+  /** what the AI copied of the whole answer while marking it, before lines were kept */
+  read?: string;
+  /** set here: what the conclusion runs first, to keep the lines as the teacher left them */
+  saver: MutableRefObject<(() => Promise<void>) | null>;
+  /** said when no photo has lines and there is no older copy to lay over them */
+  none?: string;
+}) {
+  const ink = useInk(photos, read, saver);
+  return <InkView ink={ink} read={read} none={none} />;
+}
+
+/** The whole of it: every line, or why there are none, and the way to have them read. */
+export function InkView({
+  ink,
+  read = "",
+  none,
+}: {
+  ink: Ink;
+  read?: string;
+  none?: string | undefined;
+}) {
+  const { shots, why, error } = ink;
   if (!shots?.length)
-    return read ? (
+    return (
       <div className="grid gap-1">
-        <b>AI đọc được:</b>
-        <ExamMath text={read} className="text-muted-foreground" />
-        {shots && (why || error) && (
+        {read && (
+          <>
+            <b>AI đọc được:</b>
+            <ExamMath text={read} className="text-muted-foreground" />
+          </>
+        )}
+        {!shots ? (
+          <p className="text-xs text-muted-foreground">Đang tìm chữ AI đọc trên ảnh…</p>
+        ) : read && (why || error) ? (
           <p className="text-xs text-muted-foreground">
-            Chữ này chưa ghép được với từng dòng trên ảnh ({error || why}), nên không dùng để dạy mô
+            Chữ này chưa ghép được với từng dòng trên ảnh ({error || why}), nên chưa dùng để dạy mô
             hình đọc chữ.
           </p>
+        ) : (
+          !read &&
+          (none || error) && <p className="text-xs text-muted-foreground">{error || none}</p>
         )}
-        {!shots && <p className="text-xs text-muted-foreground">Đang tìm từng dòng trên ảnh…</p>}
+        {shots && <ReadBareButton ink={ink} />}
       </div>
-    ) : null;
+    );
 
   const guessed = shots.some((s) => s.kind === "match");
   return (
@@ -224,41 +403,11 @@ export function InkInline({
       <p className="text-xs text-muted-foreground">
         {guessed
           ? "Bài chấm trước đây: web ghép từng dòng AI chép với dòng tìm thấy trên ảnh, có thể lệch. Đánh dấu Khớp ở dòng nào ảnh cắt và chữ trùng nhau; dòng không đánh dấu không vào dữ liệu."
-          : "Bấm kết luận bên dưới là duyệt luôn các dòng này để dạy mô hình đọc chữ."}
+          : "Bấm kết luận (hoặc Duyệt) là duyệt luôn các dòng này để dạy mô hình đọc chữ."}
       </p>
-      {shots.map((s, i) => (
-        <div key={s.id} className="grid gap-2">
-          {shots.length > 1 && <p className="text-xs font-semibold">Ảnh {i + 1}</p>}
-          {s.rows.map((l) => {
-            const k = `${s.id} ${l.id}`;
-            const on = marked.has(k);
-            const off = s.kind === "kept" ? on : !on;
-            return (
-              <div
-                key={l.id}
-                className={`grid gap-1 rounded border p-2 ${off ? "opacity-60" : ""}`}
-              >
-                <Crop bmp={s.bmp} box={l.box} />
-                <Input
-                  value={l.text}
-                  className="font-mono text-sm"
-                  aria-label={`Dòng ${l.id.slice(1)}`}
-                  onChange={(e) => text(s, l.id, e.target.value)}
-                />
-                {/\$/.test(l.text) && (
-                  <div className="overflow-x-auto">
-                    <MathText text={l.text} />
-                  </div>
-                )}
-                <label className="flex items-center gap-2 text-xs">
-                  <input type="checkbox" checked={on} onChange={() => flip(k)} />
-                  {s.kind === "kept" ? "Bỏ dòng này" : "Khớp với ảnh"}
-                </label>
-              </div>
-            );
-          })}
-        </div>
-      ))}
+      <InkRows ink={ink} />
+      {error && <p className="text-xs text-destructive">{error}</p>}
+      <ReadBareButton ink={ink} />
     </div>
   );
 }

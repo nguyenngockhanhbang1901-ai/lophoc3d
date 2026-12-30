@@ -1,6 +1,7 @@
 // One marked paper full screen: the paper as the student will get it, and every point, remark and
 // red sign open to the teacher's correction.
-import { InkInline } from "@/components/ink/InkInline";
+import { InkRows, InkView, useInk, type Shot } from "@/components/ink/InkInline";
+import type { InkLine } from "@/lib/ink/ink";
 import { ExamMath } from "@/components/exam/ExamMath";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -206,6 +207,39 @@ export function PaperReview({
         ]
       : [],
   );
+  const ink = useInk(shots, "", saveLines);
+  const [inkOpen, setInkOpen] = useState(false);
+  const inkBox = useRef<HTMLDetailsElement>(null);
+  const openInk = () => {
+    setInkOpen(true);
+    requestAnimationFrame(() =>
+      inkBox.current?.scrollIntoView?.({ block: "start", behavior: "smooth" }),
+    );
+  };
+  const lineCount = (ink.shots ?? []).reduce((n, x) => n + x.rows.length, 0);
+  /** the lines on the photo beside the sign of this step (the AI put it where the step is written) */
+  const nearStep = (itemId: string, n: number) => {
+    const signs = paper.marks.filter((m) => m.item === itemId && m.step === n);
+    if (!signs.length) return null;
+    return (x: Shot, l: InkLine) =>
+      signs.some((m) => {
+        if (paper.pages[m.page]?.path !== x.path) return false;
+        const top = m.y0 * 1000 - 30;
+        const bottom = m.y1 * 1000 + 30;
+        return l.box[0] <= bottom && l.box[2] >= top;
+      });
+  };
+  /** what the AI read for a step, corrected by the teacher: shown to the teacher only, no points */
+  const setGot = (itemId: string, n: number, got: string) => {
+    const { results } = latest();
+    change({
+      results: results.map((r) =>
+        r.id === itemId && r.steps?.[n]
+          ? { ...r, steps: r.steps.map((x, k) => (k === n ? { ...x, got: got.slice(0, 400) } : x)) }
+          : r,
+      ),
+    });
+  };
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => root.current?.focus(), []);
 
@@ -312,8 +346,18 @@ export function PaperReview({
         <div ref={scroller} className="review-paper space-y-4 p-3 sm:p-5">
           {drawn.map((s, n) => (
             <div key={paper.pages[n]!.path}>
-              <div className="mb-1 flex items-center gap-1 text-sm text-muted-foreground">
+              <div className="mb-1 flex flex-wrap items-center gap-1 text-sm text-muted-foreground">
                 {drawn.length > 1 ? `Trang ${n + 1}` : "Ảnh bài làm"}
+                {n === 0 && (
+                  <Button
+                    size="sm"
+                    className="ml-2 h-8"
+                    variant={lineCount ? "default" : "outline"}
+                    onClick={openInk}
+                  >
+                    Sửa chữ AI đọc{lineCount ? ` (${lineCount} dòng)` : ""}
+                  </Button>
+                )}
                 <Button
                   size="sm"
                   variant="outline"
@@ -528,6 +572,36 @@ export function PaperReview({
           ))}
         </div>
         <aside className="review-side grid content-start gap-3 p-3 text-sm">
+          <details
+            ref={inkBox}
+            id="rv-ink"
+            open={inkOpen}
+            onToggle={(e) => setInkOpen(e.currentTarget.open)}
+            className="scroll-mt-16 rounded-md border border-blue-300 bg-blue-50 p-2 dark:bg-blue-950/30"
+            aria-label="Chữ AI đọc trên bài"
+          >
+            <summary className="cursor-pointer font-semibold text-blue-900 dark:text-blue-200">
+              Chữ AI đọc trên bài
+              {ink.shots === null
+                ? " (đang tải…)"
+                : lineCount
+                  ? ` · ${lineCount} dòng, bấm để sửa`
+                  : " · chưa có"}
+            </summary>
+            <div className="mt-2 grid gap-2">
+              <InkView
+                ink={ink}
+                none={
+                  shots.length < paper.pages.length && !shots.length
+                    ? "Ảnh bài này cần xoay nên chưa hiện chữ AI đọc."
+                    : "Bài này chưa có chữ AI chép từng dòng. Chữ ở “Em viết” là tóm tắt từng bước, không phải chép nguyên văn từng dòng, nên không dùng để dạy mô hình."
+                }
+              />
+              <p className="text-xs text-muted-foreground">
+                Các dòng nằm gần bước nào cũng hiện ngay dưới “Em viết” của bước đó.
+              </p>
+            </div>
+          </details>
           <div className="flex items-end gap-3">
             <p className="text-3xl font-bold text-red-700">
               {vn(total.got)}
@@ -648,18 +722,6 @@ export function PaperReview({
               </ul>
             </section>
           )}
-          <section className="grid gap-2 rounded-md border p-2" aria-label="Chữ AI đọc trên bài">
-            <InkInline
-              key={paper.id}
-              photos={shots}
-              saver={saveLines}
-              none={
-                shots.length < paper.pages.length && !shots.length
-                  ? "Ảnh bài này cần xoay nên chưa hiện chữ AI đọc."
-                  : "Bài này chưa có chữ AI chép từng dòng (thường là bài chấm trước ngày 30/12). Chữ ở “Em viết” là tóm tắt từng bước, không phải chép nguyên văn từng dòng, nên không dùng để dạy mô hình."
-              }
-            />
-          </section>
           {items.length > 0 && (
             <ul className="divide-y rounded-md border">
               {items.map((i) => {
@@ -716,16 +778,37 @@ export function PaperReview({
                                     <b>Bước {n + 1}.</b>
                                     <ExamMath className="min-w-0" text={asFormula(s.text)} />
                                   </div>
-                                  <div className="flex flex-wrap items-baseline gap-x-1 text-xs text-muted-foreground">
-                                    {x.got ? (
-                                      <>
-                                        Em viết:
-                                        <ExamMath className="min-w-0" text={asFormula(x.got)} />
-                                      </>
-                                    ) : (
-                                      "Không thấy em viết bước này"
+                                  <label className="grid gap-1 text-xs text-muted-foreground">
+                                    <span>Em viết (AI đọc, sửa được; không đổi điểm)</span>
+                                    <Input
+                                      className="h-8 font-mono text-xs"
+                                      aria-label={`Em viết bước ${n + 1} câu ${i.id}`}
+                                      placeholder="Không thấy em viết bước này"
+                                      value={x.got}
+                                      disabled={!r?.steps?.[n]}
+                                      onChange={(e) => setGot(i.id, n, e.target.value)}
+                                    />
+                                    {x.got && asFormula(x.got) !== x.got && (
+                                      <ExamMath className="min-w-0" text={asFormula(x.got)} />
                                     )}
-                                  </div>
+                                  </label>
+                                  {(() => {
+                                    const near = nearStep(i.id, n);
+                                    const has =
+                                      near &&
+                                      (ink.shots ?? []).some((sh) =>
+                                        sh.rows.some((l) => near(sh, l)),
+                                      );
+                                    return has ? (
+                                      <div className="grid gap-1 rounded-md border border-blue-200 bg-blue-50/50 p-1.5 dark:bg-blue-950/20">
+                                        <span className="text-xs font-semibold text-blue-900 dark:text-blue-200">
+                                          Chữ trên ảnh ở chỗ bước này (sửa nếu AI đọc sai; dùng dạy
+                                          mô hình)
+                                        </span>
+                                        <InkRows ink={ink} only={near} compact />
+                                      </div>
+                                    ) : null;
+                                  })()}
                                   <div className="flex items-center gap-1">
                                     <NumberInput
                                       className="h-8 w-20"
