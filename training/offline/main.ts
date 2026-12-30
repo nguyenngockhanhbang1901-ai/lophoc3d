@@ -4,8 +4,7 @@
 import { cropOf } from "../../src/lib/ink/ink";
 import { findLines, type Box } from "../../src/lib/ink/model";
 
-const LIB =
-  "https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.4.0/dist/transformers.min.js";
+const LIB = "https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.4.0/dist/transformers.min.js";
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const say = (s: string) => ($("status").textContent = s);
 
@@ -51,6 +50,7 @@ async function load() {
         },
       }
     : { allowLocalModels: false };
+  let ready = false;
   const gpu = "gpu" in navigator;
   const make = (device: string) =>
     pipeline("image-to-text", id, {
@@ -67,6 +67,7 @@ async function load() {
     if (!gpu) throw e;
     pipe = await make("wasm");
   }
+  ready = true;
   reader = pipe;
   readerKey = key;
   return pipe;
@@ -105,8 +106,11 @@ $<HTMLButtonElement>("go").addEventListener("click", async () => {
       c.width = r.w;
       c.height = r.h;
       c.getContext("2d")!.drawImage(bmp, r.x, r.y, r.w, r.h, 0, 0, r.w, r.h);
-      const got = (await read([RawImage.fromCanvas(c)])) as { generated_text: string }[];
-      const text = (got[0]?.generated_text ?? "").trim();
+      // one picture in a list can come back as a list of lists
+      const got = (await read([RawImage.fromCanvas(c)])) as unknown[];
+      const first = (Array.isArray(got[0]) ? got[0][0] : got[0]) as
+        { generated_text?: string } | undefined;
+      const text = (first?.generated_text ?? "").trim();
       texts.push(text);
       const row = document.createElement("div");
       row.className = "row";
