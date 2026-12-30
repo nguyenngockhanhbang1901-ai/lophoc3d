@@ -1,0 +1,240 @@
+// "Chấm bài tự luận", step 1: teaching a model of the teacher's own to read handwriting. Photos of
+// students' work already on the site are read line by line by Gemini (each line with its place on
+// the photo), the teacher checks and corrects every line, and the lines that are checked become the
+// training data: one small picture a line and the text written on it. Pure.
+import { z } from "zod";
+import { textHash } from "@/lib/slides/game-teams";
+
+export const SOURCES = ["hw", "mark"] as const;
+export type InkSource = (typeof SOURCES)[number];
+export const SOURCE_NAME: Record<InkSource, string> = {
+  hw: "Bài tập về nhà",
+  mark: "Chấm bài viết tay",
+};
+/** Checked lines the first training needs (the plan agreed with the teacher). */
+export const GOAL = 2000;
+
+const place = z.number().int().min(0).max(1000);
+export const LINE_STATES = ["new", "ok", "skip"] as const;
+export type LineState = (typeof LINE_STATES)[number];
+export const lineSchema = z.object({
+  id: z.string().max(20),
+  /** ymin, xmin, ymax, xmax as thousandths of the photo's height and width */
+  box: z.tuple([place, place, place, place]),
+  /** what is written, as it is written: words with formulas in $…$ */
+  text: z.string().max(800),
+  /** the line has a formula */
+  math: z.boolean(),
+  /** new: as Gemini read it; ok: the teacher agrees (perhaps after correcting); skip: not to learn from */
+  state: z.enum(LINE_STATES),
+  /** the teacher changed Gemini's text */
+  fixed: z.boolean().optional(),
+});
+export type InkLine = z.infer<typeof lineSchema>;
+
+export const inkSchema = z.object({
+  src: z.enum(SOURCES),
+  path: z.string().max(300),
+  title: z.string().max(200),
+  /** when Gemini read it */
+  at: z.number(),
+  /** the Gemini that read it */
+  by: z.string().max(40),
+  lines: z.array(lineSchema).max(80),
+  /** what Gemini said about the photo as a whole: not a student's work, too dark… */
+  note: z.string().max(400),
+});
+export type InkPhoto = z.infer<typeof inkSchema>;
+
+/** What the list shows about a photo without opening its file. */
+export const sumSchema = z.object({
+  n: z.number().int(),
+  ok: z.number().int(),
+  skip: z.number().int(),
+  at: z.number(),
+});
+export type InkSum = z.infer<typeof sumSchema>;
+export const indexSchema = z.record(z.string(), sumSchema);
+export type InkIndex = z.infer<typeof indexSchema>;
+
+/** A photo on the site that can be read. */
+export interface InkItem {
+  key: string;
+  src: InkSource;
+  path: string;
+  /** the homework or marking it belongs to */
+  title: string;
+  /** "Câu 2" · "Trang 1" */
+  sub: string;
+  at: number;
+}
+
+/** The name of a photo's file: the same photo always gets the same one. */
+export const keyOf = (src: InkSource, path: string): string =>
+  `${src}-${textHash(path).toString(36)}${textHash(`${path}#`).toString(36)}`;
+export const keySchema = z.string().regex(/^(hw|mark)-[0-9a-z]{2,16}$/);
+
+export function sumOf(p: InkPhoto): InkSum {
+  return {
+    n: p.lines.length,
+    ok: p.lines.filter((l) => l.state === "ok").length,
+    skip: p.lines.filter((l) => l.state === "skip").length,
+    at: p.at,
+  };
+}
+export type Stage = "unread" | "waiting" | "done";
+export const STAGE_NAME: Record<Stage, string> = {
+  unread: "Chưa đọc",
+  waiting: "Chờ duyệt",
+  done: "Đã duyệt xong",
+};
+/** A photo that was read and has no line left to look at is done, even one with no lines at all. */
+export const stageOf = (s: InkSum | undefined): Stage =>
+  !s ? "unread" : s.ok + s.skip >= s.n ? "done" : "waiting";
+
+export interface Totals {
+  photos: number;
+  read: number;
+  done: number;
+  lines: number;
+  ok: number;
+}
+export function totals(items: readonly InkItem[], index: InkIndex): Totals {
+  let read = 0;
+  let done = 0;
+  let lines = 0;
+  let ok = 0;
+  for (const i of items) {
+    const s = index[i.key];
+    if (!s) continue;
+    read++;
+    if (stageOf(s) === "done") done++;
+    lines += s.n;
+    ok += s.ok;
+  }
+  return { photos: items.length, read, done, lines, ok };
+}
+
+// ---------- what Gemini is asked ----------
+
+export const READ_SYSTEM = `Bạn chép lại chữ viết tay của học sinh Việt Nam trên ảnh bài làm môn Toán, từng dòng một, để làm dữ liệu dạy máy đọc chữ viết tay.
+Quy tắc:
+- Mỗi dòng chữ viết tay là một mục, theo thứ tự từ trên xuống dưới, từ trái sang phải. Một dòng có hai cột thì tách thành hai mục.
+- Chép ĐÚNG như học sinh viết, kể cả chỗ viết sai, sai chính tả, thiếu dấu. Không sửa, không thêm, không giải thích.
+- Giữ đủ dấu tiếng Việt như trên ảnh.
+- Công thức, biểu thức, kí hiệu toán viết bằng LaTeX đặt trong $...$, ví dụ: "Ta có $x^2-4=0 \\Rightarrow x=\\pm 2$".
+- Phân số dạng \\frac{a}{b}, căn \\sqrt{}, giới hạn \\lim_{x \\to +\\infty}, vectơ \\overrightarrow{AB}, góc \\widehat{ABC}, song song \\parallel, vuông góc \\perp, thuộc \\in.
+- Bỏ qua chữ in sẵn (đề bài in, tiêu đề in), chữ đã bị gạch bỏ, hình vẽ. Chữ viết tay ghi chú trên hình thì vẫn chép.
+- Chỗ không đọc được thì ghi [?] ngay tại chỗ đó.
+- box_2d là khung bao sát dòng chữ: [ymin, xmin, ymax, xmax], mỗi số từ 0 đến 1000 theo chiều cao và chiều rộng của ảnh.
+- math là true khi dòng có công thức.
+- Ảnh không phải bài làm viết tay, quá mờ hoặc trống thì trả lines rỗng và ghi lý do vào note.
+Trả về đúng JSON: {"lines":[{"box_2d":[0,0,0,0],"text":"","math":false}],"note":""}`;
+
+export const READ_PROMPT = "Chép lại từng dòng chữ viết tay trên ảnh này.";
+
+const clampPlace = (v: unknown) => Math.max(0, Math.min(1000, Math.round(Number(v) || 0)));
+
+/** Gemini's answer as lines in reading order; whatever cannot be used is left out. */
+export function parseRead(text: string): { lines: InkLine[]; note: string } {
+  let v: unknown;
+  try {
+    v = JSON.parse(text.replace(/^```(?:json)?\s*|\s*```\s*$/g, ""));
+  } catch {
+    throw new Error("Gemini trả lời không đúng dạng, hãy đọc lại ảnh này.");
+  }
+  const o = (Array.isArray(v) ? { lines: v } : v) as { lines?: unknown; note?: unknown } | null;
+  const raw = Array.isArray(o?.lines) ? (o.lines as Record<string, unknown>[]) : [];
+  const lines: Omit<InkLine, "id">[] = [];
+  for (const r of raw) {
+    const b = (r?.["box_2d"] ?? r?.["box"]) as unknown;
+    const t = typeof r?.["text"] === "string" ? (r["text"] as string).trim() : "";
+    if (!Array.isArray(b) || b.length !== 4 || !t) continue;
+    let [y0 = 0, x0 = 0, y1 = 0, x1 = 0] = b.map(clampPlace);
+    if (y0 > y1) [y0, y1] = [y1, y0];
+    if (x0 > x1) [x0, x1] = [x1, x0];
+    if (y1 - y0 < 4 || x1 - x0 < 4) continue;
+    lines.push({
+      box: [y0, x0, y1, x1],
+      text: t.slice(0, 800),
+      math: r?.["math"] === true || /\$/.test(t),
+      state: "new",
+    });
+  }
+  lines.sort((a, b) => {
+    // the same row (their middles within half a line) goes left to right
+    const ha = a.box[2] - a.box[0];
+    const mid = (l: typeof a) => (l.box[0] + l.box[2]) / 2;
+    return Math.abs(mid(a) - mid(b)) < ha / 2 ? a.box[1] - b.box[1] : mid(a) - mid(b);
+  });
+  return {
+    lines: lines.slice(0, 80).map((l, i) => ({ ...l, id: `l${i + 1}` })),
+    note: typeof o?.note === "string" ? o.note.slice(0, 400) : "",
+  };
+}
+
+/** The teacher edits a line: a changed text is marked as corrected. */
+export function editLine(p: InkPhoto, id: string, patch: Partial<InkLine>): InkPhoto {
+  return {
+    ...p,
+    lines: p.lines.map((l) => {
+      if (l.id !== id) return l;
+      const next = { ...l, ...patch };
+      if (patch.text !== undefined && patch.text !== l.text) {
+        next.math = /\$/.test(next.text);
+        next.fixed = true;
+      }
+      return next;
+    }),
+  };
+}
+/** Every line still waiting is taken as it stands. */
+export const approveRest = (p: InkPhoto): InkPhoto => ({
+  ...p,
+  lines: p.lines.map((l) => (l.state === "new" ? { ...l, state: "ok" as const } : l)),
+});
+
+// ---------- the training data ----------
+
+/** A line's box on the photo in pixels, with a little room around it (the room stays on the photo). */
+export function cropOf(box: InkLine["box"], w: number, h: number) {
+  const [y0, x0, y1, x1] = box;
+  const pad = Math.max(4, ((y1 - y0) * h) / 1000 / 8);
+  const left = Math.max(0, Math.floor((x0 * w) / 1000 - pad));
+  const top = Math.max(0, Math.floor((y0 * h) / 1000 - pad));
+  const right = Math.min(w, Math.ceil((x1 * w) / 1000 + pad));
+  const bottom = Math.min(h, Math.ceil((y1 * h) / 1000 + pad));
+  return { x: left, y: top, w: Math.max(1, right - left), h: Math.max(1, bottom - top) };
+}
+
+/** One row of labels.jsonl. */
+export interface LabelRow {
+  image: string;
+  text: string;
+  math: boolean;
+  src: InkSource;
+  fixed: boolean;
+}
+export const labelFile = (key: string, line: InkLine) => `lines/${key}-${line.id}.png`;
+export function labelsOf(key: string, p: InkPhoto): LabelRow[] {
+  return p.lines
+    .filter((l) => l.state === "ok" && l.text.trim())
+    .map((l) => ({
+      image: labelFile(key, l),
+      text: l.text.trim(),
+      math: l.math,
+      src: p.src,
+      fixed: !!l.fixed,
+    }));
+}
+
+export const README = `Dữ liệu dạy máy đọc chữ viết tay – Lớp Học Số
+
+lines/      mỗi tệp là ảnh một dòng chữ viết tay, cắt từ ảnh bài làm của học sinh
+labels.jsonl  mỗi dòng: {"image": tệp ảnh, "text": chữ trên dòng đó (công thức trong $...$),
+              "math": dòng có công thức, "src": hw = bài tập về nhà, mark = chấm bài viết tay,
+              "fixed": giáo viên đã sửa chữ Gemini đọc}
+
+Chỉ có những dòng giáo viên đã duyệt. Đây là ảnh bài làm của học sinh: giữ riêng tư,
+khi đưa lên Kaggle, Colab hay Hugging Face thì để ở chế độ riêng tư (private).
+`;

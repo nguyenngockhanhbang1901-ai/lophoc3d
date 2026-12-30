@@ -63,6 +63,7 @@ import { displayAvatar, displayName } from "@/lib/teacher-profile";
 
 export type TeacherNavKey =
   | "overview"
+  | "essay"
   | "lessons"
   | "classes"
   | "compose"
@@ -180,6 +181,7 @@ const GROUPS: { title?: string; items: Item[] }[] = [
       { key: "solve", label: "Giải bài bằng AI", icon: Lightbulb, href: "/giai-bai" },
       { key: "pdf", label: "PDF sang Word", icon: FileOutput, href: "/pdf-sang-word" },
       { key: "doctools", label: "Xử lý văn bản", icon: FileType2, href: "/xu-ly-van-ban" },
+      { key: "essay", label: "Chấm bài tự luận", icon: NotebookPen, href: "/cham-tu-luan" },
     ],
   },
   {
