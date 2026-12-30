@@ -256,3 +256,8 @@ use the editor.
 ## Học sinh xem kết quả bài thi giấy (29/12/2026)
 
 - For paper exams `settings.result` (off / marks / key; paperResult reads older exams from `review`) decides what the student sees, only once the score is there (written part approved) and the exam is closed. "marks" tells points per question without the answer (`told`). studentReview adds the marked written part (marking.server shownPaper: approved, that student's, key stripped) and the photo of the answer card; MarkedPages draws it with the same layoutPaper as the teacher's screen.
+
+## Bảng viết: nét mảnh, nhận hình khi giữ bút (30/12/2026)
+
+- Pen widths are of a sheet 1000 wide, shown about twice as large on a full screen: 1 / 1.7 (usual) / 2.8 / 5, the last one chosen is kept in this browser. Lines are kept to a quarter unit, figures to a tenth, or thin ones look faceted.
+- A closed line held still (600 ms) goes through `closedFigure` (shapes.ts): places that really turn are counted as corners, then the polygon with that many corners nearest to the whole line is found, so a bowed side does not become a corner; the drawn corner is kept unless the hand cut it round. Measured on simulated hands: triangles with sides bent up to 13 % from 47 % to 94 % right.

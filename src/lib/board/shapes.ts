@@ -6,7 +6,7 @@ import { refit, solidIn } from "./solids";
 export type Piece = Pick<BoardStroke, "p" | "s" | "d" | "a" | "t" | "o">;
 type P = [number, number];
 
-const flat = (l: P[]) => l.flat().map((v) => Math.round(v * 2) / 2);
+const flat = (l: P[]) => l.flat().map((v) => Math.round(v * 10) / 10);
 const pairs = (p: readonly number[]): P[] => {
   const out: P[] = [];
   for (let i = 0; i + 1 < p.length; i += 2) out.push([p[i]!, p[i + 1]!]);
@@ -129,7 +129,7 @@ function squared(c: P[]): P[] | null {
     const cos =
       ((a[0] - b[0]) * (d[0] - b[0]) + (a[1] - b[1]) * (d[1] - b[1])) /
       (dist(a, b) * dist(d, b) || 1);
-    if (Math.abs(cos) > Math.sin((14 * Math.PI) / 180)) return null;
+    if (Math.abs(cos) > Math.sin((17 * Math.PI) / 180)) return null;
   }
   let turn = Math.atan2(c[1]![1] - c[0]![1], c[1]![0] - c[0]![0]);
   const near = Math.round(turn / (Math.PI / 2)) * (Math.PI / 2);
@@ -160,6 +160,177 @@ function levelled(c: P[]): P[] {
   return l;
 }
 
+/**
+ * Without the tails where the end runs across the beginning. Only a real crossing is cut: near a
+ * narrow corner the two sides are close to each other as well.
+ */
+function trimmed(l: P[]): P[] {
+  const n = l.length;
+  const part = Math.floor(n * 0.16);
+  for (let i = part; i > 0; i--)
+    for (let j = n - 1 - part; j < n - 1; j++) {
+      const [a, b, c, d] = [l[i - 1]!, l[i]!, l[j]!, l[j + 1]!];
+      const [ux, uy, vx, vy] = [b[0] - a[0], b[1] - a[1], d[0] - c[0], d[1] - c[1]];
+      const det = ux * vy - uy * vx;
+      if (Math.abs(det) < 1e-9) continue;
+      const t = ((c[0] - a[0]) * vy - (c[1] - a[1]) * vx) / det;
+      const u = ((c[0] - a[0]) * uy - (c[1] - a[1]) * ux) / det;
+      if (t < 0 || t > 1 || u < 0 || u > 1) continue;
+      return [[a[0] + ux * t, a[1] + uy * t], ...l.slice(i, j + 1)];
+    }
+  // ended in the middle of a side, going on along where it began: the overlap counts once
+  const way = (a: P, b: P) => Math.atan2(b[1] - a[1], b[0] - a[0]);
+  const turn = way(l[n - 8]!, l[n - 1]!) - way(l[0]!, l[7]!);
+  if (Math.cos(turn) < 0.75) return l;
+  let to = n - 1;
+  for (let j = n - 1 - part; j < n; j++) if (dist(l[0]!, l[j]!) < dist(l[0]!, l[to]!)) to = j;
+  return l.slice(0, to + 1);
+}
+/** How sharply a closed line turns at each point, looking a little way back and ahead. */
+function turns(q: P[], reach: number): number[] {
+  const n = q.length;
+  return q.map((p, i) => {
+    const [a, b] = [q[(i - reach + n) % n]!, q[(i + reach) % n]!];
+    const d = Math.atan2(b[1] - p[1], b[0] - p[0]) - Math.atan2(p[1] - a[1], p[0] - a[0]);
+    return Math.abs(Math.atan2(Math.sin(d), Math.cos(d)));
+  });
+}
+/** The straight line that goes best through points: a point on it and its direction. */
+function through(l: P[]): [P, P] {
+  const m: P = [
+    l.reduce((s, p) => s + p[0], 0) / l.length,
+    l.reduce((s, p) => s + p[1], 0) / l.length,
+  ];
+  let [xx, xy, yy] = [0, 0, 0];
+  for (const [x, y] of l) {
+    xx += (x - m[0]) ** 2;
+    xy += (x - m[0]) * (y - m[1]);
+    yy += (y - m[1]) ** 2;
+  }
+  const t = Math.atan2(2 * xy, xx - yy) / 2;
+  return [m, [Math.cos(t), Math.sin(t)]];
+}
+/**
+ * The polygon with k corners that a closed line comes nearest to, corners among its points, and how
+ * far off it is (root mean square, share of the size). All sides count alike, so a bowed side does
+ * not make a corner of its own.
+ */
+function nearest(q: P[], most: number): { c: number[]; miss: number }[] {
+  const n = q.length;
+  // cost[i][len]: what a straight side from i over len points misses
+  const cost = q.map((a, i) =>
+    Array.from({ length: n + 1 }, (_, len) => {
+      if (len < 3) return Infinity;
+      const b = q[(i + len) % n]!;
+      let sum = 0;
+      for (let k = 1; k < len; k++) sum += off(q[(i + k) % n]!, a, b) ** 2;
+      return sum;
+    }),
+  );
+  const best = Array.from({ length: most + 1 }, () => ({ c: [] as number[], miss: Infinity }));
+  // one corner of a figure lies within its longest side of any point: try them as the first
+  for (let s = 0; s < Math.ceil(n / 3) + 2; s++) {
+    // at[k][j]: the best way from s over j points with k sides
+    let at = Array.from({ length: n + 1 }, (_, j) => (j ? cost[s]![j]! : Infinity));
+    const from: number[][] = [];
+    for (let k = 2; k <= most; k++) {
+      const next = new Array<number>(n + 1).fill(Infinity);
+      const back = new Array<number>(n + 1).fill(0);
+      for (let j = 3 * k; j <= n; j++)
+        for (let i = 3 * (k - 1); i <= j - 3; i++) {
+          const v = at[i]! + cost[(s + i) % n]![j - i]!;
+          if (v < next[j]!) [next[j], back[j]] = [v, i];
+        }
+      from[k] = back;
+      at = next;
+      if (k >= 3 && at[n]! < best[k]!.miss) {
+        const c = [s];
+        for (let m = k, j = n; m > 1; m--) c.push((s + (j = from[m]![j]!)) % n);
+        best[k] = { c: c.sort((x, y) => x - y), miss: at[n]! };
+      }
+    }
+  }
+  return best;
+}
+/** Corners where the sides meet, not where a hurried hand went round them. */
+function sharpened(q: P[], at: number[], size: number): P[] {
+  const n = q.length;
+  const sides = at.map((i, k) => {
+    const len = (at[(k + 1) % at.length]! - i + n) % n || n;
+    // away from the ends, where the hand was turning
+    const cut = Math.max(1, Math.round(len * 0.14));
+    return through(Array.from({ length: len + 1 - 2 * cut }, (_, m) => q[(i + cut + m) % n]!));
+  });
+  const mid: P = [q.reduce((m, p) => m + p[0], 0) / n, q.reduce((m, p) => m + p[1], 0) / n];
+  return at.map((i, k) => {
+    const drawn = q[i]!;
+    const [[a, u], [b, v]] = [sides[(k + at.length - 1) % at.length]!, sides[k]!];
+    const det = u[0] * v[1] - u[1] * v[0];
+    if (Math.abs(det) < 0.2) return drawn;
+    const t = ((b[0] - a[0]) * v[1] - (b[1] - a[1]) * v[0]) / det;
+    const meet: P = [a[0] + u[0] * t, a[1] + u[1] * t];
+    if (dist(meet, drawn) > size * 0.14) return drawn;
+    // sides bent inwards meet too early: there the hand was right. A corner cut round is not.
+    const out = dist(drawn, mid) > dist(meet, mid) ? 0.8 : 0.5;
+    return [drawn[0] * out + meet[0] * (1 - out), drawn[1] * out + meet[1] * (1 - out)];
+  });
+}
+/** A closed line: circle, ellipse or polygon, whichever the hand was after. */
+function closedFigure(raw: P[], size: number): (Piece & { kind: string }) | null {
+  const n = 64;
+  const cut = trimmed(evenly(raw, 100));
+  // round it closed; n points without the first again
+  const ring = evenly([...cut, cut[0]!], n + 1).slice(0, n);
+  // the shaking of the hand out, the corners kept
+  const q = ring.map((p, i): P => {
+    const [a, b] = [ring[(i + n - 1) % n]!, ring[(i + 1) % n]!];
+    return [(a[0] + 2 * p[0] + b[0]) / 4, (a[1] + 2 * p[1] + b[1]) / 4];
+  });
+  let round_ = { ...roundness(q, 0), turn: 0 };
+  for (let k = 1; k < 12; k++) {
+    const turn = (k * Math.PI) / 12;
+    const r = roundness(q, turn);
+    if (r.spread < round_.spread - 0.015) round_ = { ...r, turn };
+  }
+  // corners: places that turn sharply, the sharpest of their neighbourhood
+  const reach = 5;
+  const t = turns(q, reach);
+  const sharp = t.filter(
+    (v, i) =>
+      v > 0.78 &&
+      Array.from({ length: 2 * reach + 1 }, (_, k) => t[(i + k - reach + n) % n]!).every(
+        (o, k) => o < v || (o === v && k >= reach),
+      ),
+  ).length;
+  const ways = nearest(q, 6);
+  const miss = (k: number) => Math.sqrt(ways[k]!.miss / n) / size;
+  const oval = round_.spread * (Math.min(round_.rx, round_.ry) / size);
+  // as few corners as will do: one more has to make it much better
+  let k = 3;
+  for (let m = 4; m <= 6; m++) if (miss(m) < miss(k) * 0.52 && miss(k) > 0.016) k = m;
+  // corners that are really there count for more than sides that are not quite straight
+  if (sharp >= 3 && sharp <= 6 && miss(sharp) < 0.1) {
+    k = sharp;
+    // one corner taken too gently to be counted
+    if (k < 6 && miss(k + 1) < miss(k) * 0.4 && miss(k) > 0.03) k++;
+  }
+  const isRound = round_.spread < 0.13 && sharp < 3 && oval < miss(k) * 1.15;
+  if (isRound || round_.spread < (sharp < 3 ? 0.045 : 0.03)) {
+    const { rx, ry, cx, cy, turn } = round_;
+    if (rx / ry > 0.8 && rx / ry < 1.25)
+      return { kind: "circle", ...round(cx, cy, (rx + ry) / 2, (rx + ry) / 2) };
+    return { kind: "ellipse", ...round(cx, cy, rx, ry, turn) };
+  }
+  if (miss(k) > (sharp >= 3 ? 0.1 : 0.06)) return null;
+  const c = sharpened(ring, ways[k]!.c, size);
+  const shape = c.length === 4 ? (squared(c) ?? levelled(c)) : levelled(c);
+  return {
+    kind: k === 3 ? "triangle" : k === 4 ? "quad" : "polygon",
+    p: flat([...shape, shape[0]!]),
+    s: 1,
+  };
+}
+
 /** The figure a rough stroke was meant to be; null when it is writing. */
 export function recognise(raw: readonly number[]): (Piece & { kind: string }) | null {
   const l = pairs(raw);
@@ -173,7 +344,7 @@ export function recognise(raw: readonly number[]): (Piece & { kind: string }) | 
   const gap = dist(a, b);
   const q = evenly(l, 72);
   const bend = Math.max(...q.map((p) => off(p, a, b)));
-  if (gap > size * 0.9 && bend < size * 0.07 && length < gap * 1.3) {
+  if (gap > size * 0.9 && bend < size * 0.085 && length < gap * 1.3) {
     const t = Math.atan2(b[1] - a[1], b[0] - a[0]);
     const near = Math.round(t / (Math.PI / 2)) * (Math.PI / 2);
     const end: P =
@@ -184,36 +355,9 @@ export function recognise(raw: readonly number[]): (Piece & { kind: string }) | 
         : b;
     return { kind: "line", p: flat([a, end]), s: 1 };
   }
-  if (gap < Math.max(size * 0.28, 14) && length > size * 1.6 && length < size * 5) {
-    let best = { ...roundness(q, 0), turn: 0 };
-    for (let k = 1; k < 12; k++) {
-      const turn = (k * Math.PI) / 12;
-      const r = roundness(q, turn);
-      if (r.spread < best.spread - 0.015) best = { ...r, turn };
-    }
-    if (best.spread < 0.08) {
-      const ratio = best.rx / best.ry;
-      if (ratio > 0.8 && ratio < 1.25) {
-        const r = (best.rx + best.ry) / 2;
-        return { kind: "circle", ...round(best.cx, best.cy, r, r) };
-      }
-      return { kind: "ellipse", ...round(best.cx, best.cy, best.rx, best.ry, best.turn) };
-    }
-    // start the search at a real corner: the point farthest from the middle
-    const mid: P = [
-      xs.reduce((s, x) => s + x, 0) / xs.length,
-      ys.reduce((s, y) => s + y, 0) / ys.length,
-    ];
-    const start = q.reduce((m, p, i) => (dist(p, mid) > dist(q[m]!, mid) ? i : m), 0);
-    const loop = [...q.slice(start), ...q.slice(1, start + 1)];
-    const c = tidy(corners(loop, size * 0.055).slice(0, -1), true, size);
-    if (c.length < 3 || c.length > 6) return null;
-    const shape = c.length === 4 ? (squared(c) ?? levelled(c)) : levelled(c);
-    return {
-      kind: c.length === 3 ? "triangle" : c.length === 4 ? "quad" : "polygon",
-      p: flat([...shape, shape[0]!]),
-      s: 1,
-    };
+  if (gap < Math.max(size * 0.32, 14) && length > size * 1.6 && length < size * 5) {
+    const g = closedFigure(l, size);
+    if (g) return g;
   }
   const c = tidy(corners(q, size * 0.05), false, size);
   // an arc: all points the same distance from one centre

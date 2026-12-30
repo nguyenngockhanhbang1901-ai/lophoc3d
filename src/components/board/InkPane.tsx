@@ -85,7 +85,7 @@ export interface PaneHandle {
 }
 const MOST_ZOOM = 4;
 /** a pen kept still this long: the rough line becomes the figure meant */
-const HOLD_MS = 850;
+const HOLD_MS = 600;
 const newId = () => crypto.randomUUID().slice(0, 13);
 const geoOf = (t: BoardTool) => (t?.startsWith("geo:") ? (t.slice(4) as GeoTool) : null);
 const figOf = (t: BoardTool) => (t?.startsWith("fig:") ? (t.slice(4) as FigureKind) : null);
@@ -349,7 +349,7 @@ export function InkPane({
   };
   const wait = (x: number, y: number) => {
     const h = hold.current;
-    if (h && Math.hypot(x - h.x, y - h.y) < 7) return;
+    if (h && Math.hypot(x - h.x, y - h.y) < 9) return;
     letGo();
     hold.current = { x, y, timer: window.setTimeout(settle, HOLD_MS) };
   };

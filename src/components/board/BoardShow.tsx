@@ -109,11 +109,22 @@ const COLORS: [string, string][] = [
   ["#dc2626", "đỏ"],
   ["#15803d", "lục"],
 ];
+/** of a sheet 1000 wide: on a full screen a line looks nearly twice as thick */
 const SIZES: [number, string][] = [
-  [2.5, "Nét mảnh"],
-  [4, "Nét vừa"],
-  [7, "Nét đậm"],
+  [1, "Nét rất mảnh"],
+  [1.7, "Nét mảnh"],
+  [2.8, "Nét vừa"],
+  [5, "Nét đậm"],
 ];
+const SIZE_KEY = "lophoc.bang.net";
+const lastSize = (): number => {
+  try {
+    const v = Number(localStorage.getItem(SIZE_KEY));
+    return SIZES.some(([w]) => w === v) ? v : 1.7;
+  } catch {
+    return 1.7;
+  }
+};
 const SAVE_AFTER = 2500;
 const RATIO_KEY = "lophoc.sua-bai.cot";
 const back = (op: BoardOp, gone: BoardStroke[]): BoardOp =>
@@ -146,7 +157,15 @@ export function BoardShow({
   const now = useRef(state);
   const [tool, setTool] = useState<BoardTool>("pen");
   const [color, setColor] = useState(COLORS[1]![0]);
-  const [size, setSize] = useState(4);
+  const [size, setSizeNow] = useState(lastSize);
+  const setSize = (w: number) => {
+    setSizeNow(w);
+    try {
+      localStorage.setItem(SIZE_KEY, String(w));
+    } catch {
+      // no storage: for this time only
+    }
+  };
   const [panel, setPanel] = useState<"timer" | "names" | null>(null);
   const [calc, setCalc] = useState(false);
   const [share, setShare] = useState(firstShare);
@@ -743,7 +762,7 @@ export function BoardShow({
               className="ink"
               onClick={() => setSize(w)}
             >
-              <b style={{ width: w * 2.2, height: w * 2.2, background: "currentColor" }} />
+              <b style={{ width: 2 + w * 3, height: 2 + w * 3, background: "currentColor" }} />
             </button>
           ))}
         {button("Hình vẽ sẵn", <Shapes />, () => setFigures(!figures), {

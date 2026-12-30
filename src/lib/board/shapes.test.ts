@@ -127,6 +127,50 @@ describe("recognise", () => {
   });
 });
 
+it("sides that bow, corners taken round and ends that miss each other still make the figure", () => {
+  // as drawn at a board: a side bent by a tenth of its length, no corner of its own
+  const bowed = (c: [number, number][], by: number[]): [number, number][] =>
+    c.flatMap((a, i) => {
+      const b = c[(i + 1) % c.length]!;
+      const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
+      return Array.from({ length: 20 }, (_, k): [number, number] => {
+        const t = k / 20;
+        const q = 4 * t * (1 - t) * by[i % by.length]!;
+        return [a[0] + dx * t - dy * q, a[1] + dy * t + dx * q];
+      });
+    });
+  const three: [number, number][] = [
+    [260, 80],
+    [420, 360],
+    [90, 350],
+  ];
+  for (const seed of [3, 7, 99])
+    for (const by of [
+      [0.1, -0.08, 0.1],
+      [-0.1, -0.1, -0.1],
+      [0.12, 0.02, -0.06],
+    ]) {
+      const p = hand(bowed(three, by), seed);
+      const r = recognise(p.slice(0, -8))!;
+      expect(r.kind).toBe("triangle");
+      expect(r.p).toHaveLength(8);
+      for (const [x, y] of three)
+        expect(
+          Math.min(...[0, 2, 4].map((i) => Math.hypot(r.p[i]! - x, r.p[i + 1]! - y))),
+        ).toBeLessThan(55);
+    }
+  const four: [number, number][] = [
+    [100, 100],
+    [400, 100],
+    [400, 280],
+    [100, 280],
+  ];
+  const r = recognise(hand(bowed(four, [0.08, -0.08]), 5))!;
+  expect(r.kind).toBe("quad");
+  // a true rectangle, level
+  expect(new Set(r.p.filter((_, i) => i % 2)).size).toBe(2);
+});
+
 it("gives every ready figure as strokes that can be saved", () => {
   for (const [kind] of FIGURES)
     for (const piece of figure(kind, 300, 300, 80, 40)) {

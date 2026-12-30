@@ -278,7 +278,7 @@ export function applyOp(ink: BoardState["ink"], op: BoardOp): BoardState["ink"] 
   return { ...ink, [op.q]: { ...item, [op.pane]: next } };
 }
 
-const round = (v: number) => Math.round(v * 2) / 2;
+const round = (v: number) => Math.round(v * 4) / 4;
 /** How far a point is from a piece of a line. */
 export function off(
   px: number,
