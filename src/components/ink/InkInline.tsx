@@ -8,7 +8,15 @@ import { useEffect, useRef, useState, type MutableRefObject } from "react";
 import { MathText } from "@/components/MathText";
 import { ExamMath } from "@/components/exam/ExamMath";
 import { Input } from "@/components/ui/input";
-import { cropOf, fromMatch, matchRead, type InkLine, type InkPhoto } from "@/lib/ink/ink";
+import {
+  cropOf,
+  fromMatch,
+  keyOf,
+  matchRead,
+  type InkLine,
+  type InkPhoto,
+  type InkSource,
+} from "@/lib/ink/ink";
 import { inkHwRef, readInk, saveInk } from "@/lib/ink/ink.functions";
 import { linesOf } from "./local-reader";
 import { photoBlob } from "./export";
@@ -16,6 +24,7 @@ import { photoBlob } from "./export";
 type Kind = "kept" | "match";
 interface Shot {
   id: string;
+  src: InkSource;
   key: string;
   path: string;
   title: string;
@@ -28,15 +37,27 @@ interface Shot {
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const said = (read: string) => read.split(/\n+/).filter((t) => t.trim()).length;
 
+/** A photo whose lines are shown: of a homework by its id, or of "Chấm bài viết tay" by its path. */
+export interface InkShot {
+  id: string;
+  url: string;
+  path?: string;
+  title?: string;
+}
+
 export function InkInline({
   photos,
-  read,
+  read = "",
   saver,
+  none,
 }: {
-  photos: { id: string; url: string }[];
-  read: string;
+  photos: InkShot[];
+  /** what the AI copied of the whole answer while marking it, before lines were kept */
+  read?: string;
   /** set here: what the conclusion runs first, to keep the lines as the teacher left them */
   saver: MutableRefObject<(() => Promise<void>) | null>;
+  /** said when no photo has lines and there is no older copy to lay over them */
+  none?: string;
 }) {
   const hwRef = useServerFn(inkHwRef);
   const load = useServerFn(readInk);
@@ -47,6 +68,7 @@ export function InkInline({
   /** lines the teacher took out (kept) or said fit (match), by photo and line */
   const [marked, setMarked] = useState<Set<string>>(new Set());
   const latest = useRef({ shots, marked });
+  const dirty = useRef(false);
   latest.current = { shots, marked };
 
   const ids = photos.map((p) => p.id).join(" ");
@@ -61,11 +83,14 @@ export function InkInline({
       const out: Shot[] = [];
       let found = -1;
       for (const p of photos.slice(0, 6)) {
-        const ref = await hwRef({ data: { id: p.id } });
+        const src: InkSource = p.path ? "mark" : "hw";
+        const ref = p.path
+          ? { path: p.path, title: p.title ?? "", key: keyOf("mark", p.path) }
+          : await hwRef({ data: { id: p.id } });
         if (!ref) continue;
         const [had, bmp] = await Promise.all([load({ data: { key: ref.key } }), photoBlob(p.url)]);
         held.push(bmp);
-        const base = { id: p.id, key: ref.key, path: ref.path, title: ref.title, bmp, had };
+        const base = { id: p.id, src, key: ref.key, path: ref.path, title: ref.title, bmp, had };
         if (had?.lines.length) {
           out.push({ ...base, kind: "kept", rows: had.lines });
           continue;
@@ -107,11 +132,14 @@ export function InkInline({
         setError(message(e));
       }
     });
-    saver.current = async () => {
+    /** approve: the teacher concluded; otherwise only what was typed is kept, still waiting */
+    const keepAll = async (approve: boolean) => {
       const { shots: now, marked: m } = latest.current;
+      dirty.current = false;
       for (const s of now ?? []) {
         const tag = (l: InkLine) => m.has(`${s.id} ${l.id}`);
         let photo: InkPhoto | null;
+        if (!approve && s.kind !== "kept") continue;
         if (s.kind === "kept") {
           const before = new Map(s.had!.lines.map((l) => [l.id, l]));
           photo = {
@@ -123,13 +151,13 @@ export function InkInline({
                 ...l,
                 math: /\$/.test(l.text),
                 ...(changed ? { fixed: true } : {}),
-                state: tag(l) ? "skip" : "ok",
+                state: tag(l) ? "skip" : approve ? "ok" : l.state === "skip" ? "new" : l.state,
               };
             }),
           };
         } else
           photo = fromMatch(
-            { src: "hw", path: s.path, title: s.title, by: "chấm bài" },
+            { src: s.src, path: s.path, title: s.title, by: "chấm bài" },
             s.rows,
             new Set(s.rows.filter(tag).map((l) => l.id)),
             Date.now(),
@@ -137,15 +165,19 @@ export function InkInline({
         if (photo) await save({ data: { key: s.key, photo } });
       }
     };
+    saver.current = () => keepAll(true);
     return () => {
       gone = true;
       saver.current = null;
+      // typed and left without a conclusion: what was typed is not lost
+      if (dirty.current) void keepAll(false).catch(() => undefined);
       held.forEach((b) => b.close());
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ids, read]);
 
-  const text = (s: Shot, id: string, t: string) =>
+  const text = (s: Shot, id: string, t: string) => {
+    dirty.current = true;
     setShots((all) =>
       (all ?? []).map((x) =>
         x === s
@@ -153,14 +185,23 @@ export function InkInline({
           : x,
       ),
     );
-  const flip = (k: string) =>
+  };
+  const flip = (k: string) => {
+    dirty.current = true;
     setMarked((m) => {
       const n = new Set(m);
       if (n.has(k)) n.delete(k);
       else n.add(k);
       return n;
     });
+  };
 
+  if (!shots?.length && !read)
+    return none ? (
+      <p className="text-xs text-muted-foreground">
+        {shots ? none : "Đang tìm chữ AI đọc trên ảnh…"}
+      </p>
+    ) : null;
   if (!shots?.length)
     return read ? (
       <div className="grid gap-1">

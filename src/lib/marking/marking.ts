@@ -192,6 +192,27 @@ const cents = (n: number) => Math.round(n * 1000) / 1000;
 export const vn = (n: number) => String(Math.round(n * 100) / 100).replace(".", ",");
 export const partOf = (id: string) => (id.includes(".") ? id.slice(0, id.indexOf(".")) : "");
 
+/** Words of a step written as plain text that read as TeX: "lim_{x -> 3} (x + 3/4)". */
+const TEX_WORDS =
+  /\\?(?<![a-zA-Z])(lim|sin|cos|tan|cot|log|ln|sqrt|frac|infty|to|cdot|pi|alpha|beta|left|right)(?![a-zA-Z])/g;
+/**
+ * A formula the AI wrote without $…$ (the marking asks for no LaTeX, it still comes), as one to
+ * draw: only when it is a formula alone, no Vietnamese words in it; anything else stays as it is.
+ */
+export function asFormula(t: string): string {
+  const s = t.trim();
+  if (!s || s.includes("$")) return t;
+  if (!/[_^\\]|->|→|∞|\blim\b|\bsqrt\b/.test(s)) return t;
+  if (/[\u00C0-\u024F\u1E00-\u1EFF]/.test(s)) return t;
+  if (/[a-zA-Z]{3,}/.test(s.replace(TEX_WORDS, ""))) return t;
+  const tex = s
+    .replace(/->|→/g, " \\to ")
+    .replace(/∞/g, "\\infty ")
+    .replace(TEX_WORDS, (w: string, name: string) => (w.startsWith("\\") ? w : `\\${name}`))
+    .replace(/\s+/g, " ");
+  return `$${tex}$`;
+}
+
 /** The sheet a paper is marked with: its code, or the only one there is. */
 export function sheetFor(sheets: readonly Sheet[], code: string): Sheet | null {
   const clean = (c: string) => c.replace(/\D/g, "").replace(/^0+/, "") || c.trim().toUpperCase();

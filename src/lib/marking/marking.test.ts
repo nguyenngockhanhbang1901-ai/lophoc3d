@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  asFormula,
   applyReply,
   byHand,
   confirmKey,
@@ -635,5 +636,18 @@ describe("pulling a sign", () => {
     const to = movedMark({ ...wide, kind: "cross" }, -0.5, 0);
     expect(to.x1).toBeCloseTo(0.4);
     expect(to.x0).toBe(0);
+  });
+});
+
+describe("asFormula", () => {
+  it("draws a step written as plain TeX", () => {
+    expect(asFormula("= lim_{x -> 3} [(x - 3)(x + 3/4)] / (x - 3)")).toBe(
+      "$= \\lim_{x \\to 3} [(x - 3)(x + 3/4)] / (x - 3)$",
+    );
+    expect(asFormula("= lim_{x → 3} 4(x + 3/4)")).toBe("$= \\lim_{x \\to 3} 4(x + 3/4)$");
+  });
+  it("leaves words, formulas already marked, and plain numbers as they are", () => {
+    for (const t of ["Vậy SO = (SAC) ∩ (SBD)", "$x^2$", "x = 3", "S thuộc (SAC)", ""])
+      expect(asFormula(t)).toBe(t);
   });
 });

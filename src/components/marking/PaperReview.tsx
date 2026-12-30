@@ -1,6 +1,7 @@
 // One marked paper full screen: the paper as the student will get it, and every point, remark and
 // red sign open to the teacher's correction.
-import { InkFixButton } from "@/components/ink/InkFix";
+import { InkInline } from "@/components/ink/InkInline";
+import { ExamMath } from "@/components/exam/ExamMath";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Check,
@@ -15,6 +16,7 @@ import {
 } from "lucide-react";
 import {
   aboutMark,
+  asFormula,
   clampScore,
   movedMark,
   byHand,
@@ -189,6 +191,21 @@ export function PaperReview({
     else return;
     e.preventDefault();
   };
+  /** the lines of handwriting as the teacher left them, kept before "Duyệt" approves them */
+  const saveLines = useRef<(() => Promise<void>) | null>(null);
+  const [saving, setSaving] = useState(false);
+  const shots = paper.pages.flatMap((pg, n) =>
+    !spun(pg.path) && urls[pg.path]
+      ? [
+          {
+            id: pg.path,
+            url: urls[pg.path]!,
+            path: pg.path,
+            title: `${job.title}${head.name ? ` · ${head.name}` : ""} · Trang ${n + 1}`,
+          },
+        ]
+      : [],
+  );
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => root.current?.focus(), []);
 
@@ -240,7 +257,8 @@ export function PaperReview({
           <ChevronRight />
         </Button>
         <Button
-          onClick={() => {
+          disabled={saving}
+          onClick={async () => {
             // marked by hand: from now on it counts as marked
             setNotice("");
             if (exam && !paper.studentId)
@@ -248,6 +266,17 @@ export function PaperReview({
             if (exam && paper.status !== "done" && !byHand(paper) && !paper.results.length)
               return setNotice("Chưa duyệt được: bài này chưa có điểm.");
             if (paper.status === "done" || byHand(paper) || paper.results.length) {
+              // the corrected lines first: approving the paper approves the lines kept
+              setSaving(true);
+              try {
+                await saveLines.current?.();
+              } catch (e) {
+                setSaving(false);
+                return setNotice(
+                  `Chưa lưu được chữ đã sửa: ${e instanceof Error ? e.message : String(e)}`,
+                );
+              }
+              setSaving(false);
               const next: Paper = { ...latest(), checked: true, status: "done", error: "" };
               onChange(next);
               if (onFinish?.(next)) return;
@@ -285,14 +314,6 @@ export function PaperReview({
             <div key={paper.pages[n]!.path}>
               <div className="mb-1 flex items-center gap-1 text-sm text-muted-foreground">
                 {drawn.length > 1 ? `Trang ${n + 1}` : "Ảnh bài làm"}
-                {!spun(paper.pages[n]!.path) && urls[paper.pages[n]!.path] && (
-                  <InkFixButton
-                    className="ml-2 h-8"
-                    url={urls[paper.pages[n]!.path]!}
-                    path={paper.pages[n]!.path}
-                    title={`${job.title}${head.name ? ` · ${head.name}` : ""} · Trang ${n + 1}`}
-                  />
-                )}
                 <Button
                   size="sm"
                   variant="outline"
@@ -627,6 +648,18 @@ export function PaperReview({
               </ul>
             </section>
           )}
+          <section className="grid gap-2 rounded-md border p-2" aria-label="Chữ AI đọc trên bài">
+            <InkInline
+              key={paper.id}
+              photos={shots}
+              saver={saveLines}
+              none={
+                shots.length < paper.pages.length && !shots.length
+                  ? "Ảnh bài này cần xoay nên chưa hiện chữ AI đọc."
+                  : "Bài này chưa có chữ AI chép từng dòng (thường là bài chấm trước ngày 30/12). Chữ ở “Em viết” là tóm tắt từng bước, không phải chép nguyên văn từng dòng, nên không dùng để dạy mô hình."
+              }
+            />
+          </section>
           {items.length > 0 && (
             <ul className="divide-y rounded-md border">
               {items.map((i) => {
@@ -679,12 +712,20 @@ export function PaperReview({
                                 tool.t === "sign" && tool.item === i.id && tool.step === n;
                               return (
                                 <li key={n} className="grid gap-1 rounded-md bg-background p-2">
-                                  <p className="whitespace-pre-line">
-                                    <b>Bước {n + 1}.</b> {s.text}
-                                  </p>
-                                  <p className="text-xs text-muted-foreground">
-                                    {x.got ? `Em viết: ${x.got}` : "Không thấy em viết bước này"}
-                                  </p>
+                                  <div className="flex flex-wrap items-baseline gap-x-1">
+                                    <b>Bước {n + 1}.</b>
+                                    <ExamMath className="min-w-0" text={asFormula(s.text)} />
+                                  </div>
+                                  <div className="flex flex-wrap items-baseline gap-x-1 text-xs text-muted-foreground">
+                                    {x.got ? (
+                                      <>
+                                        Em viết:
+                                        <ExamMath className="min-w-0" text={asFormula(x.got)} />
+                                      </>
+                                    ) : (
+                                      "Không thấy em viết bước này"
+                                    )}
+                                  </div>
                                   <div className="flex items-center gap-1">
                                     <NumberInput
                                       className="h-8 w-20"
