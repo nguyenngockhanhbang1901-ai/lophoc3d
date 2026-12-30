@@ -44,6 +44,23 @@ export const holdEssays = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+/** "Bắt đầu chấm" and "Dừng" of the written part. */
+export const startEssays = createServerFn({ method: "POST" })
+  .middleware([requireOwner])
+  .inputValidator(z.object({ id: uuid, papers: z.array(uuid).min(1).max(200) }))
+  .handler(async ({ data, context }): Promise<{ ok: true }> => {
+    await (await room()).essayExam(context.userId, data.id);
+    await (await import("./essay-job.server")).startEssays(context.userId, data.id, data.papers);
+    return { ok: true };
+  });
+export const stopEssays = createServerFn({ method: "POST" })
+  .middleware([requireOwner])
+  .inputValidator(z.object({ id: uuid }))
+  .handler(async ({ data, context }): Promise<{ ok: true }> => {
+    await (await import("./essay-job.server")).stopEssays(context.userId, data.id);
+    return { ok: true };
+  });
+
 export const essayStates = createServerFn({ method: "POST" })
   .middleware([requireOwner])
   .inputValidator(z.object({ ids: z.array(uuid).max(200) }))

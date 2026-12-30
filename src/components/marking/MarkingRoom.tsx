@@ -72,7 +72,16 @@ import {
   replaceOfflinePaper,
   restoreOfflinePaper,
 } from "@/lib/offline/offline.functions";
-import { approveEssays, holdEssays, noEssays, openEssayMarking } from "@/lib/exam/essay.functions";
+import {
+  approveEssays,
+  essayStates,
+  holdEssays,
+  noEssays,
+  openEssayMarking,
+  startEssays,
+  stopEssays,
+} from "@/lib/exam/essay.functions";
+import type { EssayState } from "@/lib/exam/essay";
 import { inParallel } from "@/lib/offline/offline";
 import { paperFileNames, safeFileName, saveBlob, zipPapers } from "@/lib/offline/download";
 import { AiKeyField } from "@/components/ai/KeyManager";
@@ -104,11 +113,6 @@ const day = new Intl.DateTimeFormat("vi-VN", {
   day: "2-digit",
   month: "2-digit",
   year: "numeric",
-});
-const clock = new Intl.DateTimeFormat("vi-VN", {
-  timeZone: "Asia/Ho_Chi_Minh",
-  hour: "2-digit",
-  minute: "2-digit",
 });
 const isoDay = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh" });
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -299,13 +303,24 @@ export function MarkingRoom({
     },
     [id, later, test],
   );
-  // the web marks these papers by itself after the exam: what it did meanwhile is fetched
+  /** what the web does with the papers asked for, while this device does nothing */
+  const [web, setWeb] = useState<EssayState | null>(null);
+  const lookAtWeb = useCallback(
+    () =>
+      essayStates({ data: { ids: [id] } })
+        .then((r) => setWeb(r[id] ?? null))
+        .catch(() => undefined),
+    [id],
+  );
+  // the web goes on with papers begun here or on another device: what it did meanwhile is fetched
   const idle = exam && !!job && !busy && !saving && !unsaved && !open && !camera && !marking.size;
   useEffect(() => {
     if (!idle) return;
     let gone = false;
+    void lookAtWeb();
     const t = window.setInterval(() => {
       if (document.visibilityState === "hidden") return;
+      void lookAtWeb();
       readMarking({ data: { id } })
         .then((r) => {
           if (gone) return;
@@ -319,17 +334,7 @@ export function MarkingRoom({
       gone = true;
       window.clearInterval(t);
     };
-  }, [idle, id]);
-
-  // while this device marks, the web leaves the same keys and papers alone
-  const atWork = marking.size > 0;
-  useEffect(() => {
-    if (!atWork) return;
-    const tell = () => void holdEssays().catch(() => undefined);
-    tell();
-    const t = window.setInterval(tell, 30_000);
-    return () => window.clearInterval(t);
-  }, [atWork]);
+  }, [idle, id, lookAtWeb]);
 
   const changeJob = (next: Job) => {
     jobNow.current = next;
@@ -455,11 +460,21 @@ export function MarkingRoom({
     }
     return b;
   };
+  /** while this device marks, the web leaves the same keys and papers alone */
+  const heldAt = useRef(0);
+  const hold = () => {
+    if (Date.now() - heldAt.current < 25_000) return;
+    heldAt.current = Date.now();
+    void holdEssays().catch(() => undefined);
+  };
   const during = async (pids: string[], work: () => Promise<string>) => {
     setMarking((s) => new Set([...s, ...pids]));
+    hold();
+    const holding = window.setInterval(hold, 30_000);
     try {
       return await work();
     } finally {
+      window.clearInterval(holding);
       setMarking((s) => new Set([...s].filter((x) => !pids.includes(x))));
     }
   };
@@ -578,12 +593,35 @@ export function MarkingRoom({
     });
     return { left, why };
   };
+  /** of an exam, what the teacher marked by hand and approved is left alone */
+  const unmarked = (p: Paper) => p.status !== "done" && !(exam && p.checked);
+  /** The teacher stops the marking: here, and what the web was to go on with. */
+  const halt = async () => {
+    stop.current = true;
+    if (!exam) return;
+    try {
+      await stopEssays({ data: { id } });
+      await lookAtWeb();
+    } catch (e) {
+      setError(message(e));
+    }
+  };
   /** Those not marked yet, or the marked ones given here once more. */
   const markAll = async (once?: Paper[]) => {
-    const list = once ?? now.current.filter((p) => p.status !== "done");
+    const list = once ?? now.current.filter(unmarked);
     const open = new Set(list.map((p) => p.id));
     setError("");
     stop.current = false;
+    if (exam && !once) {
+      // written down first: should this device be switched off, the web goes on with these
+      setBusy("Đang bắt đầu…");
+      try {
+        await startEssays({ data: { id, papers: [...open] } });
+      } catch (e) {
+        setBusy("");
+        return setError(message(e));
+      }
+    }
     let done = 0;
     let wrong = "";
     let row = 0;
@@ -624,9 +662,13 @@ export function MarkingRoom({
       else setSaid(`Đã chấm lại ${list.length} bài. Hãy xem lại trước khi dùng điểm.`);
       return;
     }
-    const n = now.current.filter((p) => p.status !== "done").length;
+    const n = now.current.filter(unmarked).length;
     if (wrong)
-      setError(n ? `${wrong} Còn ${n} bài chưa chấm, các bài đã chấm vẫn giữ nguyên.` : wrong);
+      setError(
+        n
+          ? `${wrong} Còn ${n} bài chưa chấm, các bài đã chấm vẫn giữ nguyên.${exam ? " Web sẽ thử chấm tiếp các bài này, không cần mở máy." : ""}`
+          : wrong,
+      );
   };
 
   // ---- photos
@@ -890,11 +932,12 @@ export function MarkingRoom({
   const itemsFor = (p: Paper) => sheetFor(job!.sheets, p.code)?.items ?? [];
   const pdfOf = (p: Paper) => paperPdf(p, itemsFor(p), headFor(p), photo);
   const done = papers.filter((p) => p.status === "done");
-  const left = papers.length - done.length;
+  const left = papers.filter(unmarked).length;
   /** marked by written solutions that have been changed since */
   const old = done.filter((p) => outdated(p, job!));
   /** read clearly, waiting for the teacher's yes */
   const ready = exam ? done.filter((p) => !p.checked && p.studentId && !doubts(p)) : [];
+  const webAtIt = exam && !!web?.going && !marking.size && !busy;
   const toApprove = exam ? done.filter((p) => !p.checked).length : 0;
   const approveAll = async () => {
     if (
@@ -1442,10 +1485,9 @@ export function MarkingRoom({
             )}
             {essay && (
               <p className="text-sm text-muted-foreground">
-                Chụp phần tự luận của từng em. Sau giờ đóng bài (
-                {day.format(new Date(essay.closesAt))}, {clock.format(new Date(essay.closesAt))}),
-                AI tự chấm các bài đã chụp, không cần mở trang này. Bài AI chấm chỉ là gợi ý: thầy
-                cô duyệt rồi điểm mới cộng vào bài thi.
+                Chụp phần tự luận của từng em, xem ảnh đã đúng chiều chưa, rồi bấm Bắt đầu chấm. Bấm
+                rồi thì AI mới chấm; tắt máy giữa chừng web vẫn chấm tiếp. Bài AI chấm chỉ là gợi ý:
+                thầy cô duyệt rồi điểm mới cộng vào bài thi.
               </p>
             )}
             {!test && (
@@ -1485,19 +1527,26 @@ export function MarkingRoom({
             {papers.length > 0 && (
               <div className="flex flex-wrap items-center gap-2 border-t pt-3">
                 <Button
-                  disabled={!!busy || !left || !!keyProblem}
+                  disabled={!!busy || !left || !!keyProblem || (exam && (saving > 0 || webAtIt))}
                   title={keyProblem || undefined}
                   onClick={() => void markAll()}
                 >
                   <Sparkles />
-                  {busy || (left ? `Chấm ${left} bài` : "Đã chấm hết")}
+                  {busy ||
+                    (!left
+                      ? "Đã chấm hết"
+                      : exam
+                        ? webAtIt
+                          ? "Web đang chấm…"
+                          : `Bắt đầu chấm ${left} bài`
+                        : `Chấm ${left} bài`)}
                 </Button>
-                {marking.size > 0 && (
+                {(marking.size > 0 || webAtIt) && (
                   <Button
                     variant="ghost"
                     onClick={() => {
-                      stop.current = true;
-                      setBusy("Đang dừng…");
+                      if (marking.size) setBusy("Đang dừng…");
+                      void halt();
                     }}
                   >
                     <Square />
@@ -1583,6 +1632,13 @@ export function MarkingRoom({
                   </button>
                 )}
               </div>
+            )}
+            {exam && left > 0 && !busy && !marking.size && (
+              <p className="text-sm text-amber-800" role="status">
+                {webAtIt || web?.text.startsWith("Đã chấm")
+                  ? `${web!.text}. Không cần mở trang này.`
+                  : "Trước khi bấm Bắt đầu chấm: xem ảnh đã đúng chiều chưa, ảnh nằm ngang hoặc ngược thì bấm Xoay ảnh. Ảnh thêm hoặc xoay sau khi bấm thì bấm lại để chấm."}
+              </p>
             )}
             {marking.size > 0 && doing && (
               <p className="text-sm text-muted-foreground" role="status">

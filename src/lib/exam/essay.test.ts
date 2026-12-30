@@ -4,7 +4,7 @@ import { newPaper, type Paper } from "@/lib/marking/marking";
 import { DEFAULT_SETTINGS } from "./assignment";
 import {
   essayPoints,
-  essaySaid,
+  essayLine,
   objectiveScale,
   scaleWith,
   wholeScore,
@@ -67,7 +67,7 @@ const Q1 = "f1f1f1f1-0000-4000-8000-000000000000";
 const Q2 = "f2f2f2f2-0000-4000-8000-000000000000";
 const PID = "aaaaaaaa-0000-4000-8000-000000000001";
 const room = await import("./essay-room.server");
-const { essayTick, essaysDue, markedElsewhere, readEssayJobs } = await import("./essay-job.server");
+const { essayTick, markedElsewhere, startEssays, stopEssays } = await import("./essay-job.server");
 const marking = await import("@/lib/marking/marking.server");
 const { countedScores } = await import("./counted.server");
 const { studentHistory, studentReview } = await import("./review.server");
@@ -258,7 +258,7 @@ describe("a paper exam with a written part", () => {
   });
 });
 
-describe("marking by itself after the exam closed", () => {
+describe("marking on the web once the teacher pressed", () => {
   const reply = {
     ho_ten: "Nguyen Van An",
     cau: [
@@ -281,70 +281,111 @@ describe("marking by itself after the exam closed", () => {
     vi.stubGlobal("fetch", ask);
   });
 
-  it("marks what was photographed, but nothing counts before the teacher's yes", async () => {
+  const here = `${OWNER}/essay-here.json`;
+  /** pressed, and the device switched off since */
+  const press = async (...ids: string[]) => {
+    await startEssays(OWNER, EXAM, ids.length ? ids : [PID]);
+    kept.delete(here);
+  };
+  const state = async () => {
+    const { text, going } = (await room.essayStates(OWNER, [EXAM]))[EXAM]!;
+    return { text, going };
+  };
+  const other = "aaaaaaaa-0000-4000-8000-000000000002";
+
+  it("marks nothing before the press, however long the exam is closed", async () => {
+    await marking.savePaper(OWNER, EXAM, paper());
+    expect(await essayTick()).toBe("");
+    expect(await essayTick(() => Date.now() + 3_600_000)).toBe("");
+    expect(ask).not.toHaveBeenCalled();
+    expect(await state()).toEqual({ text: "1 bài chờ thầy cô bấm Bắt đầu chấm", going: false });
+  });
+
+  it("marks what was asked for, but nothing counts before the teacher's yes", async () => {
     await marking.savePaper(OWNER, EXAM, paper({ studentId: null }));
+    await press();
+    expect(await state()).toEqual({ text: "AI đang chấm 0/1 bài", going: true });
     expect(await essayTick()).toBe("tu-luan 1/1");
     const p = (await marking.readPaper(OWNER, EXAM, PID))!;
     expect(p).toMatchObject({ status: "done", checked: false, studentId: S1 });
     expect(p.results[0]!.score).toBe(2);
     expect(scoreOf()).toBeNull();
-    // done: not asked again
+    expect(await state()).toEqual({ text: "Đã chấm xong 1 bài", going: false });
+    // done: not asked again, and off the list
     expect(await essayTick()).toBe("");
+    expect(kept.get(`${OWNER}/essay-asks.json`)).toEqual({});
     expect(ask).toHaveBeenCalledTimes(1);
   });
 
-  it("waits for the exam to close and for a confirmed key", async () => {
+  it("needs a confirmed key", async () => {
     await marking.savePaper(OWNER, EXAM, paper());
     await marking.saveJob(OWNER, EXAM, { ...job, confirmed: false });
+    await expect(press()).rejects.toThrow("Chưa xác nhận đáp án");
     expect(await essayTick()).toBe("");
+    // unconfirmed again after the press: it waits
     await marking.saveJob(OWNER, EXAM, job);
-    db.rows("exam_assignments")[0]!["closes_at"] = new Date(Date.now() + 60_000).toISOString();
+    await press();
+    await marking.saveJob(OWNER, EXAM, { ...job, confirmed: false });
     expect(await essayTick()).toBe("");
+    expect((await state()).text).toBe("1 bài chờ chấm: chưa xác nhận đáp án");
     expect(ask).not.toHaveBeenCalled();
   });
 
-  it("gives a paper up after three answers that cannot be used", async () => {
+  it("a photo added or turned after the press waits for another press", async () => {
+    await marking.savePaper(OWNER, EXAM, paper());
+    await press();
+    const pages = [{ path: photo.replace("abcdefgh", "turned00"), w: 140, h: 100 }];
+    files.set(pages[0]!.path, "jpg");
+    await marking.savePaper(OWNER, EXAM, paper({ pages }));
+    await marking.savePaper(OWNER, EXAM, { ...paper({ studentId: S2 }), id: other });
+    expect(await essayTick()).toBe("");
+    expect(ask).not.toHaveBeenCalled();
+    expect((await state()).text).toBe("2 bài chờ thầy cô bấm Bắt đầu chấm");
+    await press(PID);
+    expect((await state()).text).toBe("AI đang chấm 0/2 bài, 1 bài chờ thầy cô bấm Bắt đầu chấm");
+    expect(await essayTick()).toBe("tu-luan 1/1");
+    expect((await marking.readPaper(OWNER, EXAM, other))!.status).toBe("new");
+  });
+
+  it("stops when the teacher says so", async () => {
+    await marking.savePaper(OWNER, EXAM, paper());
+    await press();
+    await stopEssays(OWNER, EXAM);
+    expect(await essayTick()).toBe("");
+    expect(await state()).toEqual({ text: "1 bài chờ thầy cô bấm Bắt đầu chấm", going: false });
+  });
+
+  it("gives a paper up after three answers that cannot be used, until asked again", async () => {
     ask.mockImplementation(async () =>
       Response.json({ candidates: [{ content: { parts: [{ text: "{}" }] } }] }),
     );
     await marking.savePaper(OWNER, EXAM, paper());
+    await press();
     // ten minutes apart, so that the requests need no waiting for each other
-    for (let i = 0; i < 5; i++) {
-      const at = Date.now() + i * 600_000;
-      await essayTick(() => at);
-    }
+    const at = Date.now();
+    for (let i = 0; i < 5; i++) await essayTick(() => at + i * 600_000);
     expect(ask).toHaveBeenCalledTimes(3);
     expect((await marking.readPaper(OWNER, EXAM, PID))!.status).toBe("error");
-  });
-
-  const jobs = `${OWNER}/essay-jobs.json`;
-  const textOf = async () => (await room.essayStates(OWNER, [EXAM]))[EXAM]!.text;
-  it("tells the papers as they are, also those marked on the teacher's device since", async () => {
-    const stuck = { text: "AI đang chấm 0/1 bài", at: 1, hold: null, tries: {} };
-    kept.set(jobs, { [EXAM]: stuck });
-    await marking.savePaper(OWNER, EXAM, paper());
-    expect(await textOf()).toBe("AI đang chấm 0/1 bài");
-    await marking.savePaper(OWNER, EXAM, paper({ status: "done", results: [result] }));
-    expect(await textOf()).toBe("AI đã chấm xong 1 bài");
-    // and the clock puts right what was said, asking for nothing
-    expect(await essayTick()).toBe("");
-    expect((await readEssayJobs(OWNER))[EXAM]!.text).toBe("AI đã chấm xong 1 bài");
-    expect(ask).not.toHaveBeenCalled();
-    expect((await marking.readPaper(OWNER, EXAM, PID))!.results).toEqual([result]);
+    expect((await state()).text).toMatch(/^1 bài AI chưa đọc được/);
+    ask.mockImplementation(answer);
+    await press();
+    expect(await essayTick(() => at + 6 * 600_000)).toBe("tu-luan 1/1");
   });
 
   it("keeps out of the way while the teacher's device marks, and goes on afterwards", async () => {
     await marking.savePaper(OWNER, EXAM, paper());
+    await startEssays(OWNER, EXAM, [PID]);
+    expect(await essayTick()).toBe("");
     await markedElsewhere(OWNER);
     expect(await essayTick()).toBe("");
     expect(ask).not.toHaveBeenCalled();
-    expect(await essayTick(() => Date.now() + 80_000)).toBe("tu-luan 1/1");
+    expect(await essayTick(() => Date.now() + 130_000)).toBe("tu-luan 1/1");
   });
 
-  it("does not ask about a paper marked elsewhere while it was busy with another", async () => {
-    const other = "aaaaaaaa-0000-4000-8000-000000000002";
+  it("papers marked on the teacher's device meanwhile are counted and not asked again", async () => {
     await marking.savePaper(OWNER, EXAM, paper());
     await marking.savePaper(OWNER, EXAM, { ...paper({ at: 2000, studentId: S2 }), id: other });
+    await press(PID, other);
     ask.mockImplementationOnce(async () => {
       const p = (await marking.readPaper(OWNER, EXAM, other))!;
       await marking.savePaper(OWNER, EXAM, { ...p, status: "done", results: [result] });
@@ -352,25 +393,26 @@ describe("marking by itself after the exam closed", () => {
     });
     expect(await essayTick()).toBe("tu-luan 1/2");
     expect(ask).toHaveBeenCalledTimes(1);
-    expect((await readEssayJobs(OWNER))[EXAM]!.text).toBe("AI đã chấm xong 2 bài");
+    expect(await state()).toEqual({ text: "Đã chấm xong 2 bài", going: false });
+    expect((await marking.readPaper(OWNER, EXAM, other))!.results).toEqual([result]);
   });
 
-  it("puts the numbers right in whatever was said", () => {
-    expect(essaySaid("AI đang chấm 16/19 bài", 18, 19)).toBe("AI đang chấm 18/19 bài");
-    expect(essaySaid("AI đang chấm 16/19 bài", 19, 19)).toBe("AI đã chấm xong 19 bài");
-    expect(essaySaid("AI đã chấm 3/9 bài. Hết lượt lúc 15:00", 5, 9)).toBe(
-      "AI đã chấm 5/9 bài. Hết lượt lúc 15:00",
-    );
-    expect(essaySaid("18 bài đang chờ: chưa có đáp án", 4, 18)).toBe(
-      "14 bài đang chờ: chưa có đáp án",
-    );
-    expect(essaySaid("AI đã chấm xong 18 bài", 18, 19)).toBe("AI đã chấm 18/19 bài");
-    expect(essaySaid("", 1, 2)).toBe("");
+  it("never touches a paper marked or approved before", async () => {
+    await marking.savePaper(OWNER, EXAM, paper({ status: "done", results: [result] }));
+    await marking.savePaper(OWNER, EXAM, { ...paper({ checked: true, studentId: S2 }), id: other });
+    await press(PID, other);
+    expect(await essayTick()).toBe("");
+    expect(ask).not.toHaveBeenCalled();
   });
 
-  it("leaves fresh photos alone for a moment: a second page may follow", () => {
-    expect(essaysDue([paper({ at: 1000 })], {}, 2000)).toEqual([]);
-    expect(essaysDue([paper({ at: 1000 })], {}, 1_000_000)).toHaveLength(1);
-    expect(essaysDue([paper({ at: 1000, checked: true })], {}, 1_000_000)).toEqual([]);
+  it("tells why it waits", () => {
+    const c = { papers: 19, done: 16, asked: 3, lost: 0, keyProblem: "", why: "" };
+    expect(essayLine(c)).toEqual({ text: "AI đang chấm 16/19 bài", going: true });
+    expect(essayLine({ ...c, why: "Hết lượt. Mở lại lúc 15:00." })).toEqual({
+      text: "Đã chấm 16/19 bài. Hết lượt. Mở lại lúc 15:00",
+      going: false,
+    });
+    expect(essayLine({ ...c, done: 19, asked: 0 }).text).toBe("Đã chấm xong 19 bài");
+    expect(essayLine({ ...c, papers: 0, done: 0, asked: 0 }).text).toBe("");
   });
 });

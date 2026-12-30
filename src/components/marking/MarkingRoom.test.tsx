@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { describe, afterEach, beforeEach, expect, it, vi } from "vitest";
 import { newPaper, type Job, type Paper } from "@/lib/marking/marking";
 
 const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -13,8 +13,33 @@ const kept = vi.hoisted(() => ({
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: { storage: { from: () => ({ uploadToSignedUrl: async () => ({ error: null }) }) } },
 }));
-const held = vi.hoisted(() => vi.fn(async () => ({ ok: true })));
-vi.mock("@/lib/exam/essay.functions", () => ({ holdEssays: held }));
+const web = vi.hoisted(() => ({
+  hold: vi.fn(async () => ({ ok: true })),
+  start: vi.fn(async (_: { data: { id: string; papers: string[] } }) => ({ ok: true })),
+  stop: vi.fn(async () => ({ ok: true })),
+  going: false,
+}));
+vi.mock("@/lib/exam/essay.functions", () => ({
+  holdEssays: web.hold,
+  startEssays: web.start,
+  stopEssays: web.stop,
+  essayStates: async ({ data }: { data: { ids: string[] } }) => ({
+    [data.ids[0]!]: {
+      papers: 2,
+      approved: 0,
+      key: true,
+      text: web.going ? "AI đang chấm 0/2 bài" : "",
+      going: web.going,
+    },
+  }),
+  openEssayMarking: async () => ({
+    owner: "o",
+    points: 10,
+    closesAt: "2026-12-30T05:15:00Z",
+    students: [],
+    text: "",
+  }),
+}));
 vi.mock("@/lib/offline/offline.functions", () => ({
   offlineQrRoster: async () => ({
     students: ["Nguyễn An", "Trần Bình", "Lê Chi"].map((fullName, i) => ({
@@ -164,6 +189,50 @@ it("marks the whole class once more, keeps old marks when nothing is left, and g
   fireEvent.click(screen.getByRole("button", { name: "Chấm lại 3 bài" }));
   await act(() => vi.advanceTimersByTimeAsync(20 * 60_000));
   expect(screen.getByText(/Đã chấm lại 3 bài/)).toBeTruthy();
+});
+
+describe("the written part of a paper exam", () => {
+  const openExam = async () => {
+    kept.saved.clear();
+    kept.papers = [1, 2].map((n) => newPaper(uuid(n), [{ path: `p${n}`, w: 10, h: 10 }], n));
+    render(<MarkingRoom id={uuid(999)} exam onBack={() => undefined} />);
+    await act(() => vi.advanceTimersByTimeAsync(100));
+  };
+  beforeEach(() => {
+    web.going = false;
+    web.start.mockClear();
+    web.stop.mockClear();
+    web.hold.mockClear();
+  });
+
+  it("is marked only after the press, with a word about turned photos before it", async () => {
+    const asked = google({ "gemini-3.6-flash": 9 });
+    await openExam();
+    await act(() => vi.advanceTimersByTimeAsync(10 * 60_000));
+    expect(asked).toHaveLength(0);
+    expect(screen.getByText(/xem ảnh đã đúng chiều chưa, ảnh nằm ngang/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Bắt đầu chấm 2 bài" }));
+    await act(() => vi.advanceTimersByTimeAsync(5 * 60_000));
+    expect(web.start.mock.calls[0]![0].data.papers).toEqual([uuid(1), uuid(2)]);
+    expect(web.hold).toHaveBeenCalled();
+    expect([...kept.saved.values()].map((p) => (p as Paper).status)).toEqual(["done", "done"]);
+    expect(web.start).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves it to the web when that is at it, and can stop it", async () => {
+    const asked = google({ "gemini-3.6-flash": 9 });
+    web.going = true;
+    await openExam();
+    expect(screen.getByText(/AI đang chấm 0\/2 bài. Không cần mở trang này/)).toBeTruthy();
+    const button = screen.getByRole("button", { name: "Web đang chấm…" }) as HTMLButtonElement;
+    expect(button.disabled).toBe(true);
+    web.going = false;
+    fireEvent.click(screen.getByRole("button", { name: "Dừng" }));
+    await act(() => vi.advanceTimersByTimeAsync(100));
+    expect(web.stop).toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Bắt đầu chấm 2 bài" })).toBeTruthy();
+    expect(asked).toHaveLength(0);
+  });
 });
 
 it("the table of points: one student, the whole class, and back", async () => {

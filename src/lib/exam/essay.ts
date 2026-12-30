@@ -74,20 +74,34 @@ export function scaleWith(objective: number, essay: number | null): number {
   return both <= 10 || objective > 10 ? both : 10;
 }
 
-/**
- * What was said about the marking by itself, with the papers as they are now: some may have been
- * marked on the teacher's own device, or by hand, since it was said.
- */
-export function essaySaid(text: string, done: number, papers: number): string {
-  if (!text || !papers) return "";
-  if (done >= papers) return `AI đã chấm xong ${papers} bài`;
-  if (/^AI đã chấm xong/.test(text)) return `AI đã chấm ${done}/${papers} bài`;
-  return text
-    .replace(/^\d+(?= bài đang chờ)/, `${papers - done}`)
-    .replace(/\d+\/\d+(?= bài)/, `${done}/${papers}`);
+/** Where the marking of a written part stands, counted from the papers themselves. */
+export interface EssayCount {
+  papers: number;
+  done: number;
+  /** the teacher pressed "Bắt đầu chấm" for these, and they are not marked yet */
+  asked: number;
+  /** asked, but the AI could not read them after several tries */
+  lost: number;
+  /** what the key still lacks */
+  keyProblem: string;
+  /** why the web has to wait (nothing left with Gemini today, …) */
+  why: string;
 }
-/** Still going on: worth looking again in a moment. */
-export const essayGoesOn = (text: string) => /^AI đang chấm/.test(text);
+export function essayLine(c: EssayCount): { text: string; going: boolean } {
+  const { papers, done, asked, lost } = c;
+  const waiting = papers - done - asked - lost;
+  const rest = [
+    waiting > 0 && `${waiting} bài chờ thầy cô bấm Bắt đầu chấm`,
+    lost > 0 && `${lost} bài AI chưa đọc được, hãy xem ảnh rồi bấm chấm lại`,
+  ].filter(Boolean);
+  const say = (first: string, going = false) => ({ text: [first, ...rest].join(", "), going });
+  if (!papers) return { text: "", going: false };
+  if (done >= papers) return { text: `Đã chấm xong ${papers} bài`, going: false };
+  if (!asked) return { text: rest.join(", "), going: false };
+  if (c.keyProblem) return say(`${asked} bài chờ chấm: ${c.keyProblem.toLowerCase()}`);
+  if (c.why) return say(`Đã chấm ${done}/${papers} bài. ${c.why.replace(/\.$/, "")}`);
+  return say(`AI đang chấm ${done}/${papers} bài`, true);
+}
 
 /** What the teacher's list says about the written part. */
 export interface EssayState {
@@ -97,6 +111,8 @@ export interface EssayState {
   approved: number;
   /** the key is ready and confirmed */
   key: boolean;
-  /** how the marking by itself goes */
+  /** how the marking goes, or what it waits for */
   text: string;
+  /** the AI is at it: worth looking again in a moment */
+  going: boolean;
 }

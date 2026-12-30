@@ -101,13 +101,7 @@ import {
   type GradebookMode,
 } from "@/lib/exam/assignment";
 import { essayStates } from "@/lib/exam/essay.functions";
-import {
-  essayGoesOn,
-  hasEssay,
-  objectiveScale,
-  scaleWith,
-  type EssayState,
-} from "@/lib/exam/essay";
+import { hasEssay, objectiveScale, scaleWith, type EssayState } from "@/lib/exam/essay";
 import { essayWords } from "./EssayResult";
 import { formatPoints, suggestedScale } from "@/lib/exam/matrix";
 import { ownPart } from "@/lib/lazy-part";
@@ -234,7 +228,7 @@ export function ExamAssignments({ userId }: { userId: string }) {
     };
   }, [withEssay, essayOf, essayStatesFn, essayLook]);
   // while the AI marks, the list follows without being opened anew
-  const essaysGoOn = Object.values(essays).some((e) => essayGoesOn(e.text));
+  const essaysGoOn = Object.values(essays).some((e) => e.going);
   useEffect(() => {
     if (!essaysGoOn || essayOf) return;
     const t = window.setInterval(() => {
@@ -1321,8 +1315,9 @@ function AssignmentForm({
                   {fileEssay
                     ? `${fileEssay.count} câu tự luận lấy sẵn từ file Word, in sau phần trắc nghiệm. Phiếu tô quét như cũ. Sau khi lưu, bấm “Tự luận” ở bài này để xem lại đề, lập đáp án`
                     : "Phiếu tô quét như cũ. Sau khi lưu, bấm “Tự luận” ở bài này để nhập đề, lập đáp án"}{" "}
-                  và chụp bài viết của từng em. Đóng bài xong AI tự chấm, thầy cô duyệt thì điểm mới
-                  cộng vào bài thi. Khi chưa duyệt, bài thi chưa có điểm.
+                  và chụp bài viết của từng em. Xem ảnh đã đúng chiều rồi bấm Bắt đầu chấm thì AI
+                  mới chấm, thầy cô duyệt thì điểm mới cộng vào bài thi. Khi chưa duyệt, bài thi
+                  chưa có điểm.
                 </p>
               </>
             )}

@@ -5,7 +5,7 @@ import { compareByGivenName } from "./accounts";
 import { assignedStudents, readSettings, type AssignmentSettings } from "./assignment";
 import type { AttemptRow } from "./attempt.server";
 import { examDb } from "./db.server";
-import { essaySaid, hasEssay, type EssayMark, type EssayState } from "./essay";
+import { hasEssay, type EssayMark, type EssayState } from "./essay";
 import {
   approvedEssays,
   dropEssayMark,
@@ -206,25 +206,29 @@ export async function essayStates(
   ids: string[],
 ): Promise<Record<string, EssayState>> {
   const m = await import("@/lib/marking/marking.server");
-  const { markedOf, readEssayJobs } = await import("./essay-job.server");
-  const [jobs, there] = await Promise.all([
-    readEssayJobs(owner),
+  const { essayProgress } = await import("./essay-job.server");
+  const [progress, there] = await Promise.all([
+    essayProgress(owner),
     m.listOf(owner).then((l) => new Set(l.map((r) => r.id))),
   ]);
   const { inParallel } = await import("@/lib/offline/offline");
   const out = await inParallel(ids, 4, async (id): Promise<[string, EssayState]> => {
-    if (!there.has(id)) return [id, { papers: 0, approved: 0, key: false, text: "" }];
+    if (!there.has(id)) return [id, { papers: 0, approved: 0, key: false, text: "", going: false }];
     const [{ job, papers }, approved] = await Promise.all([
       m.countOf(owner, id),
       approvedEssays(owner, id),
     ]);
-    // said by the web when it last looked; the papers themselves know better
-    let text = jobs[id]?.text ?? "";
-    if (text && approved.length < papers && text !== essaySaid(text, papers, papers)) {
-      const now = await m.read(owner, id, false).catch(() => null);
-      if (now) text = essaySaid(text, markedOf(now.papers), now.papers.length);
-    }
-    return [id, { papers, approved: approved.length, key: !!job && !keyProblem(job), text }];
+    // once every paper is approved there is nothing more to tell
+    const now = approved.length < papers ? await m.read(owner, id, false).catch(() => null) : null;
+    return [
+      id,
+      {
+        papers,
+        approved: approved.length,
+        key: !!job && !keyProblem(job),
+        ...(now ? progress(id, now.job, now.papers) : { text: "", going: false }),
+      },
+    ];
   });
   return Object.fromEntries(out);
 }
