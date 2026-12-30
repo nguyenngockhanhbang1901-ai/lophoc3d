@@ -5,6 +5,15 @@
 import { cropOf } from "@/lib/ink/ink";
 import { findLines, HF, type Box, type InkModel } from "@/lib/ink/model";
 
+/** Loaded in the browser from the CDN, never bundled: the site's server must not carry it. */
+const LIB = "https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.4.0/dist/transformers.min.js";
+type Lib = {
+  pipeline: (task: string, model: string, options: unknown) => Promise<unknown>;
+  RawImage: { fromCanvas: (c: OffscreenCanvas) => unknown };
+};
+let lib: Promise<Lib> | null = null;
+const library = () => (lib ??= import(/* @vite-ignore */ LIB) as Promise<Lib>);
+
 type Reader = (
   images: unknown[],
 ) => Promise<{ generated_text: string }[] | { generated_text: string }[][]>;
@@ -17,7 +26,7 @@ export function loadReader(m: InkModel, onStatus: (s: string) => void) {
   const key = `${m.host}|${m.repo}`;
   if (held?.key === key) return held.reader;
   const reader = (async () => {
-    const { pipeline } = await import("@huggingface/transformers");
+    const { pipeline } = await library();
     const env = {
       allowLocalModels: false,
       allowRemoteModels: true,
@@ -88,7 +97,7 @@ export async function readBoxes(
   onStatus?: (s: string) => void,
   stopped?: () => boolean,
 ): Promise<string[]> {
-  const { RawImage } = await import("@huggingface/transformers");
+  const { RawImage } = await library();
   const out: string[] = [];
   const BATCH = 4;
   for (let i = 0; i < boxes.length; i += BATCH) {
