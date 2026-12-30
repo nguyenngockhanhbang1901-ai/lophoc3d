@@ -101,7 +101,13 @@ import {
   type GradebookMode,
 } from "@/lib/exam/assignment";
 import { essayStates } from "@/lib/exam/essay.functions";
-import { hasEssay, objectiveScale, scaleWith, type EssayState } from "@/lib/exam/essay";
+import {
+  essayGoesOn,
+  hasEssay,
+  objectiveScale,
+  scaleWith,
+  type EssayState,
+} from "@/lib/exam/essay";
 import { essayWords } from "./EssayResult";
 import { formatPoints, suggestedScale } from "@/lib/exam/matrix";
 import { ownPart } from "@/lib/lazy-part";
@@ -212,6 +218,7 @@ export function ExamAssignments({ userId }: { userId: string }) {
   const [essayOf, setEssayOf] = useState<string | null>(null);
   const [essays, setEssays] = useState<Record<string, EssayState>>({});
   const essayStatesFn = useServerFn(essayStates);
+  const [essayLook, setEssayLook] = useState(0);
   const withEssay = (assignments ?? [])
     .filter((a) => hasEssay(a.settings))
     .map((a) => a.id)
@@ -225,7 +232,16 @@ export function ExamAssignments({ userId }: { userId: string }) {
     return () => {
       gone = true;
     };
-  }, [withEssay, essayOf, essayStatesFn]);
+  }, [withEssay, essayOf, essayStatesFn, essayLook]);
+  // while the AI marks, the list follows without being opened anew
+  const essaysGoOn = Object.values(essays).some((e) => essayGoesOn(e.text));
+  useEffect(() => {
+    if (!essaysGoOn || essayOf) return;
+    const t = window.setInterval(() => {
+      if (document.visibilityState === "visible") setEssayLook((n) => n + 1);
+    }, 45_000);
+    return () => window.clearInterval(t);
+  }, [essaysGoOn, essayOf]);
   const correctFn = useServerFn(saveCorrection);
   const correctOff = useServerFn(deleteHomework);
   const picks = useAutoPicks();

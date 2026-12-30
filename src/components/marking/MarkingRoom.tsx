@@ -72,7 +72,7 @@ import {
   replaceOfflinePaper,
   restoreOfflinePaper,
 } from "@/lib/offline/offline.functions";
-import { approveEssays, noEssays, openEssayMarking } from "@/lib/exam/essay.functions";
+import { approveEssays, holdEssays, noEssays, openEssayMarking } from "@/lib/exam/essay.functions";
 import { inParallel } from "@/lib/offline/offline";
 import { paperFileNames, safeFileName, saveBlob, zipPapers } from "@/lib/offline/download";
 import { AiKeyField } from "@/components/ai/KeyManager";
@@ -321,6 +321,16 @@ export function MarkingRoom({
     };
   }, [idle, id]);
 
+  // while this device marks, the web leaves the same keys and papers alone
+  const atWork = marking.size > 0;
+  useEffect(() => {
+    if (!atWork) return;
+    const tell = () => void holdEssays().catch(() => undefined);
+    tell();
+    const t = window.setInterval(tell, 30_000);
+    return () => window.clearInterval(t);
+  }, [atWork]);
+
   const changeJob = (next: Job) => {
     jobNow.current = next;
     setJob(next);
@@ -345,6 +355,8 @@ export function MarkingRoom({
         images: q.images,
         model: quick ? "gemini-3.5-flash-lite" : null,
         patient: !quick,
+        // Flash is often overloaded: nobody sits before a waiting screen for minutes
+        patientMs: 90_000,
         // the papers of several students, or a whole exam to solve
         timeoutMs: 270_000,
         avoid,

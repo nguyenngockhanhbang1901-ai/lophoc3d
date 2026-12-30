@@ -193,6 +193,8 @@ export interface FreeQuestion {
   avoid?: readonly FreeModel[];
   /** better a short wait for Flash than Flash-Lite, as for writing */
   patient?: boolean;
+  /** no longer than this in all, then Flash-Lite answers (a call on the web has little time) */
+  patientMs?: number;
   /** how long an answer may take: long ones need more than usual */
   timeoutMs?: number;
   /** the answer is LaTeX or plain words, not JSON */
@@ -306,6 +308,7 @@ export function freeGemini(apiKey: string, tools: Tools = BROWSER) {
     const gone = new Set<Seat>();
     const refused = new Map<Seat, number>();
     const stateOf = (s: Seat) => spent(s.key, s.model);
+    const patience = tools.now() + (q.patientMs ?? Infinity);
     let lost = 0;
     let last = "";
     for (let round = 0; round < MAX_ROUNDS; round++) {
@@ -331,6 +334,9 @@ export function freeGemini(apiKey: string, tools: Tools = BROWSER) {
               (s) =>
                 FREE[s.model].strong &&
                 (refused.get(s) ?? 0) < 3 &&
+                // one that is free but was not taken is one to avoid: no use waiting for it
+                stateOf(s).coolUntil > now &&
+                stateOf(s).coolUntil <= patience &&
                 stateOf(s).coolUntil - now <= COOL_MS + 5000,
             )
           : [];

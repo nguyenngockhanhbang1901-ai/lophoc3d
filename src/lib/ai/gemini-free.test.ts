@@ -127,6 +127,22 @@ describe("Gemini on the free tier", () => {
     const { g } = world((m) => (m.includes("lite") ? ok() : bare));
     expect((await g.ask(q())).model).toBe("gemini-3.5-flash-lite");
   });
+  it("waits for Flash no longer than it was given", async () => {
+    const { w, g } = world((m) => (m.includes("lite") ? ok() : bare));
+    const long = await g.ask(q({ task: "photo", patient: true, patientMs: 30_000 }));
+    expect(long.model).toBe("gemini-3.5-flash-lite");
+    expect(w.now).toBe(NOON);
+    // some time left: a wait that ends within it is still taken
+    const busy = world((m, n) => (m.includes("lite") || n > 2 ? ok() : perMinute));
+    const a = await busy.g.ask(q({ task: "photo", patient: true, patientMs: 30_000 }));
+    expect(a.model).toBe("gemini-3.6-flash");
+  });
+  it("a model to avoid is not waited for when it is the only strong one left", async () => {
+    const { w, g } = world((m) => (m === "gemini-3.8-flash" ? perDay : ok()));
+    const a = await g.ask(q({ task: "photo", patient: true, avoid: ["gemini-3.6-flash"] }));
+    expect(a.model).toBe("gemini-3.5-flash-lite");
+    expect(w.sent).toHaveLength(2);
+  });
   it("a chosen model goes first; alone it stops the job with the hour it comes back", async () => {
     const lite = world(() => ok());
     expect((await lite.g.ask(q({ model: "gemini-3.1-flash-lite" }))).model).toBe(

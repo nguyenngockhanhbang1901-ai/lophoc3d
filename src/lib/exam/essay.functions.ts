@@ -36,6 +36,14 @@ export const noEssays = createServerFn({ method: "POST" })
     students: await (await room()).noEssays(context.userId, data.id),
   }));
 
+/** The teacher's device marks now: the web leaves the keys to it for a moment. */
+export const holdEssays = createServerFn({ method: "POST" })
+  .middleware([requireOwner])
+  .handler(async ({ context }): Promise<{ ok: true }> => {
+    await (await import("./essay-job.server")).markedElsewhere(context.userId);
+    return { ok: true };
+  });
+
 export const essayStates = createServerFn({ method: "POST" })
   .middleware([requireOwner])
   .inputValidator(z.object({ ids: z.array(uuid).max(200) }))

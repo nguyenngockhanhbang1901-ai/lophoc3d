@@ -74,6 +74,21 @@ export function scaleWith(objective: number, essay: number | null): number {
   return both <= 10 || objective > 10 ? both : 10;
 }
 
+/**
+ * What was said about the marking by itself, with the papers as they are now: some may have been
+ * marked on the teacher's own device, or by hand, since it was said.
+ */
+export function essaySaid(text: string, done: number, papers: number): string {
+  if (!text || !papers) return "";
+  if (done >= papers) return `AI đã chấm xong ${papers} bài`;
+  if (/^AI đã chấm xong/.test(text)) return `AI đã chấm ${done}/${papers} bài`;
+  return text
+    .replace(/^\d+(?= bài đang chờ)/, `${papers - done}`)
+    .replace(/\d+\/\d+(?= bài)/, `${done}/${papers}`);
+}
+/** Still going on: worth looking again in a moment. */
+export const essayGoesOn = (text: string) => /^AI đang chấm/.test(text);
+
 /** What the teacher's list says about the written part. */
 export interface EssayState {
   /** students with photos */

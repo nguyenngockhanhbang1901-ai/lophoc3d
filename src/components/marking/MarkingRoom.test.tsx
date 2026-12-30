@@ -13,7 +13,8 @@ const kept = vi.hoisted(() => ({
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: { storage: { from: () => ({ uploadToSignedUrl: async () => ({ error: null }) }) } },
 }));
-vi.mock("@/lib/exam/essay.functions", () => ({}));
+const held = vi.hoisted(() => vi.fn(async () => ({ ok: true })));
+vi.mock("@/lib/exam/essay.functions", () => ({ holdEssays: held }));
 vi.mock("@/lib/offline/offline.functions", () => ({
   offlineQrRoster: async () => ({
     students: ["Nguyễn An", "Trần Bình", "Lê Chi"].map((fullName, i) => ({

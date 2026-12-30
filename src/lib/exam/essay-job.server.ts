@@ -18,7 +18,7 @@ import {
 } from "@/lib/marking/marking";
 import { readSettings } from "./assignment";
 import { examDb } from "./db.server";
-import { hasEssay } from "./essay";
+import { essayGoesOn, hasEssay } from "./essay";
 
 const WORK_MS = 150_000;
 const LEASE_MS = 40_000;
@@ -27,6 +27,10 @@ const DAY = 86_400_000;
 /** A page added a moment later belongs to the same paper: photos are left alone this long. */
 const SETTLE_MS = 3 * 60_000;
 const TRIES = 3;
+/** Within a call, Flash is waited for this long; then Flash-Lite marks, or nothing would get done. */
+const PATIENCE_MS = 60_000;
+/** The teacher's device says every half minute that it marks; the web keeps out of its way so long. */
+const ELSEWHERE_MS = 75_000;
 
 const stateSchema = z.object({
   text: z.string().max(400),
@@ -41,20 +45,38 @@ type State = z.infer<typeof stateSchema>;
 const jobsFile = (o: string) => `${o}/essay-jobs.json`;
 const leaseFile = (o: string) => `${o}/essay-lease.json`;
 const quotaFile = (o: string) => `${o}/hw-quota.json`;
+const elsewhereFile = (o: string) => `${o}/essay-here.json`;
+/** Both asking with the same keys would mark papers twice and get refused by Google. */
+export async function markedElsewhere(owner: string, now = Date.now()): Promise<void> {
+  await writeKept(elsewhereFile(owner), { until: now + ELSEWHERE_MS });
+}
+async function isElsewhere(owner: string, now: number): Promise<boolean> {
+  const v = (await readKept(elsewhereFile(owner)).catch(() => null)) as { until?: number } | null;
+  return (v?.until ?? 0) > now;
+}
+const isMarked = (p: Paper) => p.status === "done" || !!p.checked;
+export const markedOf = (papers: readonly Paper[]) => papers.filter(isMarked).length;
+
 export async function readEssayJobs(owner: string): Promise<Record<string, State>> {
   const v = jobsSchema.safeParse(await readKept(jobsFile(owner)).catch(() => null));
   return v.success ? v.data : {};
 }
 
 const triesKey = (p: Paper) => `${p.id}:${p.pages.map((x) => x.path.slice(-12, -4)).join("")}`;
+/** How the marking stands once nobody is at it. */
+function restOf(papers: readonly Paper[], tries: State["tries"]): string {
+  const [done, n] = [markedOf(papers), papers.length];
+  const lost = papers.filter((p) => !isMarked(p) && (tries[triesKey(p)] ?? 0) >= TRIES).length;
+  return done + lost < n
+    ? `AI đang chấm ${done}/${n} bài`
+    : lost
+      ? `AI đã chấm ${done}/${n} bài, còn ${lost} bài chưa đọc được`
+      : `AI đã chấm xong ${n} bài`;
+}
 /** Papers the AI has to mark now. */
 export function essaysDue(papers: readonly Paper[], tries: State["tries"], now: number): Paper[] {
   return papers.filter(
-    (p) =>
-      p.status !== "done" &&
-      !p.checked &&
-      now - p.at > SETTLE_MS &&
-      (tries[triesKey(p)] ?? 0) < TRIES,
+    (p) => !isMarked(p) && now - p.at > SETTLE_MS && (tries[triesKey(p)] ?? 0) < TRIES,
   );
 }
 
@@ -79,10 +101,17 @@ async function workFor(owner: string, start: number, now: () => number): Promise
   const m = await import("@/lib/marking/marking.server");
   const there = new Set((await m.listOf(owner)).map((r) => r.id));
   const jobs = await readEssayJobs(owner);
+  if (await isElsewhere(owner, now())) return "";
   for (const a of exams) {
     if (!there.has(a.id) || (jobs[a.id]?.hold ?? 0) > now()) continue;
     const { job, papers } = await m.read(owner, a.id, false);
-    if (!essaysDue(papers, jobs[a.id]?.tries ?? {}, now()).length) continue;
+    const was = jobs[a.id];
+    if (!essaysDue(papers, was?.tries ?? {}, now()).length) {
+      // a call that was cut off, or papers marked elsewhere since: what was said is put right
+      const text = was && essayGoesOn(was.text) ? restOf(papers, was.tries) : was?.text;
+      if (was && text && text !== was.text) await tell(owner, a.id, { ...was, text, at: now() });
+      continue;
+    }
     if (keyProblem(job)) {
       const text = `${papers.length} bài đang chờ: ${keyProblem(job).toLowerCase()}`;
       if (jobs[a.id]?.text !== text)
@@ -138,7 +167,9 @@ async function work(
     const taken = new Set(papers.flatMap((p) => (p.studentId ? [p.studentId] : [])));
     const say = (text: string, hold: number | null = null) =>
       tell(owner, exam.id, { ...state, text, at: now(), hold });
-    const done = () => papers.length - due.length + marked;
+    let ready = markedOf(papers);
+    /** at the end the papers are looked at again: others may have marked some meanwhile */
+    const papersNow = async () => (await m.read(owner, exam.id, false).catch(() => null))?.papers;
     try {
       const [key, ...spare] = await readAiKeys(owner);
       if (!key) throw new Error("Khóa Gemini trong tài khoản không đọc được, hãy nhập lại khóa.");
@@ -152,9 +183,16 @@ async function work(
       };
       const gemini = freeGemini(key, tools);
       const prompt = rubricText(job.sheets, job.wishes, job.praise !== false);
-      for (const p of due) {
-        if (now() - start > WORK_MS) break;
-        await say(`AI đang chấm ${done()}/${papers.length} bài`);
+      for (const { id } of due) {
+        if (now() - start > WORK_MS || (await isElsewhere(owner, now()))) break;
+        // marked on the teacher's device since this call began: not asked a second time
+        const p = await m.readPaper(owner, exam.id, id);
+        if (!p) continue;
+        if (isMarked(p)) {
+          ready += 1;
+          continue;
+        }
+        await say(`AI đang chấm ${ready}/${papers.length} bài`);
         const images = await m.photosOf(p.pages.map((x) => x.path));
         const answer = await gemini.ask({
           task: "photo",
@@ -163,12 +201,13 @@ async function work(
           images,
           model: job.model === "quick" ? "gemini-3.5-flash-lite" : null,
           patient: job.model !== "quick",
+          patientMs: Math.max(0, start + PATIENCE_MS - now()),
           stopped: () => now() - start > WORK_MS + 30_000,
         });
         // the paper as it stands now: the teacher may have written on it or added a page
         const last = await m.readPaper(owner, exam.id, p.id);
-        if (!last || last.checked || last.status === "done" || triesKey(last) !== triesKey(p))
-          continue;
+        if (last && isMarked(last)) ready += 1;
+        if (!last || isMarked(last) || triesKey(last) !== triesKey(p)) continue;
         const read = applyReply(last, job.sheets, answer.text);
         if (!read || read.status !== "done") {
           state.tries = { ...state.tries, [triesKey(p)]: (state.tries[triesKey(p)] ?? 0) + 1 };
@@ -194,19 +233,15 @@ async function work(
           answer,
         );
         marked += 1;
+        ready += 1;
       }
-      const left = due.length - marked;
-      await say(
-        left > 0 && now() - start > WORK_MS
-          ? `AI đang chấm ${done()}/${papers.length} bài`
-          : left > 0
-            ? `AI đã chấm ${done()}/${papers.length} bài, còn ${left} bài chưa đọc được`
-            : `AI đã chấm xong ${papers.length} bài`,
-      );
+      await say(restOf((await papersNow()) ?? papers, state.tries));
     } catch (e) {
       const text = (e instanceof Error ? e.message : "Có lỗi").slice(0, 300);
-      const so = `AI đã chấm ${done()}/${papers.length} bài. `;
-      if (e instanceof StoppedError) await say(`AI đang chấm ${done()}/${papers.length} bài`);
+      const last = (await papersNow()) ?? papers;
+      const so = `AI đã chấm ${markedOf(last)}/${last.length} bài. `;
+      if (markedOf(last) >= last.length || e instanceof StoppedError)
+        await say(restOf(last, state.tries));
       else if (e instanceof QuotaError) await say(so + text, e.resetAt + 60_000);
       else if (e instanceof PlaceError) await say(so + text, now() + 5 * 60_000);
       else await say(so + text, now() + 20 * 60_000);

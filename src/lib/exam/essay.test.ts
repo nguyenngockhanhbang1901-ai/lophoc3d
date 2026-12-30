@@ -2,7 +2,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeDb } from "@/test/fake-supabase";
 import { newPaper, type Paper } from "@/lib/marking/marking";
 import { DEFAULT_SETTINGS } from "./assignment";
-import { essayPoints, objectiveScale, scaleWith, wholeScore, type EssayMark } from "./essay";
+import {
+  essayPoints,
+  essaySaid,
+  objectiveScale,
+  scaleWith,
+  wholeScore,
+  type EssayMark,
+} from "./essay";
 
 const files = new Map<string, unknown>();
 const kept = new Map<string, unknown>();
@@ -60,7 +67,7 @@ const Q1 = "f1f1f1f1-0000-4000-8000-000000000000";
 const Q2 = "f2f2f2f2-0000-4000-8000-000000000000";
 const PID = "aaaaaaaa-0000-4000-8000-000000000001";
 const room = await import("./essay-room.server");
-const { essayTick, essaysDue } = await import("./essay-job.server");
+const { essayTick, essaysDue, markedElsewhere, readEssayJobs } = await import("./essay-job.server");
 const marking = await import("@/lib/marking/marking.server");
 const { countedScores } = await import("./counted.server");
 const { studentHistory, studentReview } = await import("./review.server");
@@ -266,11 +273,11 @@ describe("marking by itself after the exam closed", () => {
       },
     ],
   };
-  const ask = vi.fn(async (..._: unknown[]) =>
-    Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify(reply) }] } }] }),
-  );
+  const answer = async (..._: unknown[]) =>
+    Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify(reply) }] } }] });
+  const ask = vi.fn(answer);
   beforeEach(() => {
-    ask.mockClear();
+    ask.mockReset().mockImplementation(answer);
     vi.stubGlobal("fetch", ask);
   });
 
@@ -308,6 +315,57 @@ describe("marking by itself after the exam closed", () => {
     }
     expect(ask).toHaveBeenCalledTimes(3);
     expect((await marking.readPaper(OWNER, EXAM, PID))!.status).toBe("error");
+  });
+
+  const jobs = `${OWNER}/essay-jobs.json`;
+  const textOf = async () => (await room.essayStates(OWNER, [EXAM]))[EXAM]!.text;
+  it("tells the papers as they are, also those marked on the teacher's device since", async () => {
+    const stuck = { text: "AI đang chấm 0/1 bài", at: 1, hold: null, tries: {} };
+    kept.set(jobs, { [EXAM]: stuck });
+    await marking.savePaper(OWNER, EXAM, paper());
+    expect(await textOf()).toBe("AI đang chấm 0/1 bài");
+    await marking.savePaper(OWNER, EXAM, paper({ status: "done", results: [result] }));
+    expect(await textOf()).toBe("AI đã chấm xong 1 bài");
+    // and the clock puts right what was said, asking for nothing
+    expect(await essayTick()).toBe("");
+    expect((await readEssayJobs(OWNER))[EXAM]!.text).toBe("AI đã chấm xong 1 bài");
+    expect(ask).not.toHaveBeenCalled();
+    expect((await marking.readPaper(OWNER, EXAM, PID))!.results).toEqual([result]);
+  });
+
+  it("keeps out of the way while the teacher's device marks, and goes on afterwards", async () => {
+    await marking.savePaper(OWNER, EXAM, paper());
+    await markedElsewhere(OWNER);
+    expect(await essayTick()).toBe("");
+    expect(ask).not.toHaveBeenCalled();
+    expect(await essayTick(() => Date.now() + 80_000)).toBe("tu-luan 1/1");
+  });
+
+  it("does not ask about a paper marked elsewhere while it was busy with another", async () => {
+    const other = "aaaaaaaa-0000-4000-8000-000000000002";
+    await marking.savePaper(OWNER, EXAM, paper());
+    await marking.savePaper(OWNER, EXAM, { ...paper({ at: 2000, studentId: S2 }), id: other });
+    ask.mockImplementationOnce(async () => {
+      const p = (await marking.readPaper(OWNER, EXAM, other))!;
+      await marking.savePaper(OWNER, EXAM, { ...p, status: "done", results: [result] });
+      return answer();
+    });
+    expect(await essayTick()).toBe("tu-luan 1/2");
+    expect(ask).toHaveBeenCalledTimes(1);
+    expect((await readEssayJobs(OWNER))[EXAM]!.text).toBe("AI đã chấm xong 2 bài");
+  });
+
+  it("puts the numbers right in whatever was said", () => {
+    expect(essaySaid("AI đang chấm 16/19 bài", 18, 19)).toBe("AI đang chấm 18/19 bài");
+    expect(essaySaid("AI đang chấm 16/19 bài", 19, 19)).toBe("AI đã chấm xong 19 bài");
+    expect(essaySaid("AI đã chấm 3/9 bài. Hết lượt lúc 15:00", 5, 9)).toBe(
+      "AI đã chấm 5/9 bài. Hết lượt lúc 15:00",
+    );
+    expect(essaySaid("18 bài đang chờ: chưa có đáp án", 4, 18)).toBe(
+      "14 bài đang chờ: chưa có đáp án",
+    );
+    expect(essaySaid("AI đã chấm xong 18 bài", 18, 19)).toBe("AI đã chấm 18/19 bài");
+    expect(essaySaid("", 1, 2)).toBe("");
   });
 
   it("leaves fresh photos alone for a moment: a second page may follow", () => {

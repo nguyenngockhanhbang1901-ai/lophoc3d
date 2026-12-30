@@ -5,7 +5,7 @@ import { compareByGivenName } from "./accounts";
 import { assignedStudents, readSettings, type AssignmentSettings } from "./assignment";
 import type { AttemptRow } from "./attempt.server";
 import { examDb } from "./db.server";
-import { hasEssay, type EssayMark, type EssayState } from "./essay";
+import { essaySaid, hasEssay, type EssayMark, type EssayState } from "./essay";
 import {
   approvedEssays,
   dropEssayMark,
@@ -206,7 +206,7 @@ export async function essayStates(
   ids: string[],
 ): Promise<Record<string, EssayState>> {
   const m = await import("@/lib/marking/marking.server");
-  const { readEssayJobs } = await import("./essay-job.server");
+  const { markedOf, readEssayJobs } = await import("./essay-job.server");
   const [jobs, there] = await Promise.all([
     readEssayJobs(owner),
     m.listOf(owner).then((l) => new Set(l.map((r) => r.id))),
@@ -218,15 +218,13 @@ export async function essayStates(
       m.countOf(owner, id),
       approvedEssays(owner, id),
     ]);
-    return [
-      id,
-      {
-        papers,
-        approved: approved.length,
-        key: !!job && !keyProblem(job),
-        text: jobs[id]?.text ?? "",
-      },
-    ];
+    // said by the web when it last looked; the papers themselves know better
+    let text = jobs[id]?.text ?? "";
+    if (text && approved.length < papers && text !== essaySaid(text, papers, papers)) {
+      const now = await m.read(owner, id, false).catch(() => null);
+      if (now) text = essaySaid(text, markedOf(now.papers), now.papers.length);
+    }
+    return [id, { papers, approved: approved.length, key: !!job && !keyProblem(job), text }];
   });
   return Object.fromEntries(out);
 }
