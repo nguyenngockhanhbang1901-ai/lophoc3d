@@ -5,6 +5,7 @@ import {
   Armchair,
   Award,
   BarChart3,
+  Box,
   BookOpenCheck,
   CalendarCheck,
   ChevronDown,
@@ -82,6 +83,7 @@ export type TeacherNavKey =
   | "pdf"
   | "offline"
   | "board"
+  | "lab3d"
   | "doctools"
   | "marking"
   | "accounts"
@@ -111,6 +113,7 @@ const GROUPS: { title?: string; items: Item[] }[] = [
       { key: "classes", label: "Lớp học", icon: Users, href: "/?vao=lop-hoc" },
       { key: "compose", label: "Soạn bài giảng", icon: PenLine, href: "/soan-bai" },
       { key: "board", label: "Bảng viết & sửa bài", icon: Presentation, href: "/sua-bai" },
+      { key: "lab3d", label: "Dựng hình 3D", icon: Box, href: "/dung-hinh" },
       { key: "mindmaps", label: "Sơ đồ tư duy", icon: Network, href: "/so-do-tu-duy" },
       { key: "games", label: "Trò chơi mẫu", icon: Gamepad2, href: "/tro-choi" },
     ],

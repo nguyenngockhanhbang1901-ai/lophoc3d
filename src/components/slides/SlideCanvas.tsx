@@ -403,6 +403,7 @@ export function ElementView({
             id={el.modelId}
             src={el.src}
             solid={el.solid}
+            lab={el.lab}
             view={el.view}
             {...(work && {
               onView: (view: ModelLook) => work(el.id, { view }),

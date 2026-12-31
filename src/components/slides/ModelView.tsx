@@ -1,5 +1,6 @@
 import { lazy, Suspense, useMemo } from "react";
-import { SOLID_PREFIX, isKnownModel } from "@/lib/slides/model-library";
+import { LAB_MODEL, SOLID_PREFIX, isKnownModel } from "@/lib/slides/model-library";
+import type { LabFigure } from "@/lib/lab3d/figure";
 import { solidFigure } from "@/lib/solids/catalog";
 import { EMPTY_EXTRA, applyExtras, solidExtraSchema, type SolidExtra } from "@/lib/solids/extras";
 import type { Build } from "@/lib/solids/ink";
@@ -9,6 +10,7 @@ const GeometryView = lazy(() => import("../GeometryView"));
 const LinePairView = lazy(() => import("../LinePairView"));
 const CubePracticeView = lazy(() => import("../CubePracticeView"));
 const UserModelView = lazy(() => import("./UserModelView"));
+const LabView = lazy(() => import("../lab3d/LabView"));
 const SolidView = lazy(() => import("../solids/SolidView"));
 const GoalModelViewer = lazy(() =>
   import("../ActivityOne").then((m) => ({ default: m.GoalModelViewer })),
@@ -19,6 +21,7 @@ export function ModelView({
   id,
   src,
   solid,
+  lab,
   view,
   onView,
   onSolid,
@@ -26,6 +29,8 @@ export function ModelView({
   id: string | undefined;
   src?: string | undefined;
   solid?: SolidExtra | undefined;
+  /** a figure made in "Dựng hình 3D" */
+  lab?: LabFigure | undefined;
   /** the side it is shown from; `onView`, `onSolid` when it is being worked on in the editor */
   view?: ModelLook | undefined;
   onView?: ((view: ModelLook) => void) | undefined;
@@ -65,12 +70,14 @@ export function ModelView({
           </Suspense>
         </div>
       );
-    if (!isKnownModel(id))
+    if (!isKnownModel(id) || (id === LAB_MODEL && !lab))
       return <p className="slide-model-missing">Mô hình không có trong thư viện</p>;
     return (
       <div className="slide-model3d" data-model={id}>
         <Suspense fallback={<p className="slide-model-missing">Đang tải mô hình…</p>}>
-          {figure ? (
+          {id === LAB_MODEL && lab ? (
+            <LabView figure={lab} />
+          ) : figure ? (
             <SolidView figure={figure} {...(onSolid && { onDraw: draw })} />
           ) : id === "line-plane-cut" ? (
             <GeometryView index={0} compact />

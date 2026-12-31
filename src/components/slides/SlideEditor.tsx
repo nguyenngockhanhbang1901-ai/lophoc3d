@@ -239,10 +239,11 @@ export const OVERFLOW_MESSAGE =
   "Nội dung vượt quá khung của layout. Tiếp tục chỉnh sửa có thể làm slide kém đẹp hơn mặc định. Bạn có muốn tiếp tục?";
 
 function withMedia(el: SlideElement, pick: MediaPick, kind: MediaKind): SlideElement {
-  const { src: _s, modelId: _m, alt: _a, solid: _d, ...rest } = el;
+  const { src: _s, modelId: _m, alt: _a, solid: _d, lab: _l, ...rest } = el;
   void _s;
   void _m;
   void _a;
+  void _l;
   // drawings belong to the old solid; keep them only when the same model is picked again
   const keep = _d && pick.modelId === _m ? { solid: _d } : {};
   return {

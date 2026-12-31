@@ -4,6 +4,8 @@ import { CHAPTER_TITLE, SOLID_FIGURES } from "@/lib/solids/catalog";
 export type ModelEntry = { id: string; name: string; group: string };
 /** Textbook solids (src/lib/solids) are stored as "solid:<figure id>". */
 export const SOLID_PREFIX = "solid:";
+/** A figure made in "Dựng hình 3D": the slide holds the figure itself, so it is not in the list. */
+export const LAB_MODEL = "dung-hinh";
 const BUILT_IN: readonly ModelEntry[] = [
   { id: "line-plane-cut", name: "Đường thẳng cắt mặt phẳng", group: "Đường thẳng và mặt phẳng" },
   {
@@ -32,8 +34,9 @@ export const MODEL_LIBRARY: readonly ModelEntry[] = [
   })),
 ];
 export function modelName(id: string | undefined): string {
+  if (id === LAB_MODEL) return "Hình tự dựng";
   return MODEL_LIBRARY.find((m) => m.id === id)?.name ?? "Mô hình 3D";
 }
 export function isKnownModel(id: string | undefined): boolean {
-  return MODEL_LIBRARY.some((m) => m.id === id);
+  return id === LAB_MODEL || MODEL_LIBRARY.some((m) => m.id === id);
 }

@@ -18,6 +18,7 @@ import { Route as ChamTuLuanRouteImport } from './routes/cham-tu-luan'
 import { Route as ChamVietTayRouteImport } from './routes/cham-viet-tay'
 import { Route as ChoiRouteImport } from './routes/choi'
 import { Route as DieuKhienRouteImport } from './routes/dieu-khien'
+import { Route as DungHinhRouteImport } from './routes/dung-hinh'
 import { Route as GiaiBaiRouteImport } from './routes/giai-bai'
 import { Route as GiaoBaiRouteImport } from './routes/giao-bai'
 import { Route as GoiTenRouteImport } from './routes/goi-ten'
@@ -98,6 +99,11 @@ const ChoiRoute = ChoiRouteImport.update({
 const DieuKhienRoute = DieuKhienRouteImport.update({
   id: '/dieu-khien',
   path: '/dieu-khien',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DungHinhRoute = DungHinhRouteImport.update({
+  id: '/dung-hinh',
+  path: '/dung-hinh',
   getParentRoute: () => rootRouteImport,
 } as any)
 const GiaiBaiRoute = GiaiBaiRouteImport.update({
@@ -291,6 +297,7 @@ export interface FileRoutesByFullPath {
   '/cham-viet-tay': typeof ChamVietTayRoute
   '/choi': typeof ChoiRoute
   '/dieu-khien': typeof DieuKhienRoute
+  '/dung-hinh': typeof DungHinhRoute
   '/giai-bai': typeof GiaiBaiRoute
   '/giao-bai': typeof GiaoBaiRoute
   '/goi-ten': typeof GoiTenRoute
@@ -338,6 +345,7 @@ export interface FileRoutesByTo {
   '/cham-viet-tay': typeof ChamVietTayRoute
   '/choi': typeof ChoiRoute
   '/dieu-khien': typeof DieuKhienRoute
+  '/dung-hinh': typeof DungHinhRoute
   '/giai-bai': typeof GiaiBaiRoute
   '/giao-bai': typeof GiaoBaiRoute
   '/goi-ten': typeof GoiTenRoute
@@ -386,6 +394,7 @@ export interface FileRoutesById {
   '/cham-viet-tay': typeof ChamVietTayRoute
   '/choi': typeof ChoiRoute
   '/dieu-khien': typeof DieuKhienRoute
+  '/dung-hinh': typeof DungHinhRoute
   '/giai-bai': typeof GiaiBaiRoute
   '/giao-bai': typeof GiaoBaiRoute
   '/goi-ten': typeof GoiTenRoute
@@ -435,6 +444,7 @@ export interface FileRouteTypes {
     | '/cham-viet-tay'
     | '/choi'
     | '/dieu-khien'
+    | '/dung-hinh'
     | '/giai-bai'
     | '/giao-bai'
     | '/goi-ten'
@@ -482,6 +492,7 @@ export interface FileRouteTypes {
     | '/cham-viet-tay'
     | '/choi'
     | '/dieu-khien'
+    | '/dung-hinh'
     | '/giai-bai'
     | '/giao-bai'
     | '/goi-ten'
@@ -529,6 +540,7 @@ export interface FileRouteTypes {
     | '/cham-viet-tay'
     | '/choi'
     | '/dieu-khien'
+    | '/dung-hinh'
     | '/giai-bai'
     | '/giao-bai'
     | '/goi-ten'
@@ -577,6 +589,7 @@ export interface RootRouteChildren {
   ChamVietTayRoute: typeof ChamVietTayRoute
   ChoiRoute: typeof ChoiRoute
   DieuKhienRoute: typeof DieuKhienRoute
+  DungHinhRoute: typeof DungHinhRoute
   GiaiBaiRoute: typeof GiaiBaiRoute
   GiaoBaiRoute: typeof GiaoBaiRoute
   GoiTenRoute: typeof GoiTenRoute
@@ -678,6 +691,13 @@ declare module '@tanstack/react-router' {
       path: '/dieu-khien'
       fullPath: '/dieu-khien'
       preLoaderRoute: typeof DieuKhienRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/dung-hinh': {
+      id: '/dung-hinh'
+      path: '/dung-hinh'
+      fullPath: '/dung-hinh'
+      preLoaderRoute: typeof DungHinhRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/giai-bai': {
@@ -945,6 +965,7 @@ const rootRouteChildren: RootRouteChildren = {
   ChamVietTayRoute: ChamVietTayRoute,
   ChoiRoute: ChoiRoute,
   DieuKhienRoute: DieuKhienRoute,
+  DungHinhRoute: DungHinhRoute,
   GiaiBaiRoute: GiaiBaiRoute,
   GiaoBaiRoute: GiaoBaiRoute,
   GoiTenRoute: GoiTenRoute,

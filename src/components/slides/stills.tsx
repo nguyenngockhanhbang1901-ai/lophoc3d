@@ -1,7 +1,9 @@
 // Pictures of the 3D models of a lesson, for paper and PowerPoint. The textbook solids are drawn
 // as line figures; the other scenes are opened out of sight for a moment and photographed.
 import { createRoot } from "react-dom/client";
-import { SOLID_PREFIX } from "@/lib/slides/model-library";
+import { LAB_MODEL, SOLID_PREFIX } from "@/lib/slides/model-library";
+import { drawFigure, homeOf, toSvg, LIGHT } from "@/lib/lab3d/draw";
+import { lookToView } from "@/lib/lab3d/slide";
 import type { Slide, SlideElement } from "@/lib/slides/types";
 import { solidFigure } from "@/lib/solids/catalog";
 import { applyExtras } from "@/lib/solids/extras";
@@ -78,6 +80,18 @@ export async function modelStills(
   const scenes: SlideElement[] = [];
   for (const el of slides.flatMap((s) => s.elements)) {
     if (el.type !== "model3d" || (!el.modelId && !el.src)) continue;
+    if (el.modelId === LAB_MODEL && el.lab) {
+      const [w, h] = [Math.round(el.w * 12.8), Math.round(el.h * 7.2)];
+      const view = el.view ? lookToView(el.view) : homeOf(el.lab);
+      const letter = Math.min(30, Math.max(13, Math.min(w, h) / 25));
+      out.set(
+        el.id,
+        svgDataUrl(
+          toSvg(drawFigure(el.lab, view, { width: w, height: h, letter }), w, h, LIGHT, false),
+        ),
+      );
+      continue;
+    }
     const base = el.modelId?.startsWith(SOLID_PREFIX)
       ? solidFigure(el.modelId.slice(SOLID_PREFIX.length))
       : undefined;

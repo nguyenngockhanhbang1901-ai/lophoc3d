@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { LAB_KEY_PATTERN, isLabKey } from "@/lib/lab3d/store";
 import { Pencil, Plus, Save, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { DEFAULT_LESSONS, customLessonText } from "@/lib/lessons";
@@ -47,10 +48,16 @@ export function LessonCatalogue({
         .not("lesson_key", "like", MEDIA_KEY_PATTERNS[0] as string)
         .not("lesson_key", "like", MEDIA_KEY_PATTERNS[1] as string)
         .not("lesson_key", "like", MAP_KEY_PATTERN)
+        .not("lesson_key", "like", LAB_KEY_PATTERN)
         .order("created_at")
         .then(({ data }) => {
           if (!cancelled && data)
-            setLessons(data.filter((l) => !isMediaKey(l.lesson_key) && !isMapKey(l.lesson_key)));
+            setLessons(
+              data.filter(
+                (l) =>
+                  !isMediaKey(l.lesson_key) && !isMapKey(l.lesson_key) && !isLabKey(l.lesson_key),
+              ),
+            );
         });
     };
     load();

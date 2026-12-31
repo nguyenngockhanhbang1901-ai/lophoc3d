@@ -5,6 +5,7 @@ import { trigSchema } from "./trig";
 import { varTableSchema } from "./var-table";
 import { videoSchema, geogebraSchema } from "./embeds";
 import { solidExtraSchema } from "@/lib/solids/extras";
+import { labFigureSchema } from "@/lib/lab3d/figure-schema";
 
 /**
  * Slide lesson data, version 2. Stored as JSON in `lessons.content` (no schema change):
@@ -187,6 +188,8 @@ const elementSchema = z.object({
   modelId: z.string().max(60).optional(),
   /** points, segments, planes and marks the teacher drew on a library solid ("solid:…" models) */
   solid: solidExtraSchema.optional(),
+  /** the figure itself, when it was made in "Dựng hình 3D" (model "dung-hinh") */
+  lab: labFigureSchema.optional(),
   /** the side the teacher turned the model to (KeepView) */
   view: z.tuple([z.number(), z.number(), z.number()]).optional(),
   /** formatted paragraphs of a title, text, shape (its text) */

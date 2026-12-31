@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { LAB_KEY_PATTERN, isLabKey } from "@/lib/lab3d/store";
 import { Link } from "@tanstack/react-router";
 import type { User } from "@supabase/supabase-js";
 import {
@@ -88,6 +89,7 @@ export function TeacherDashboard({
       .not("lesson_key", "like", MEDIA_KEY_PATTERNS[0] as string)
       .not("lesson_key", "like", MEDIA_KEY_PATTERNS[1] as string)
       .not("lesson_key", "like", MAP_KEY_PATTERN)
+      .not("lesson_key", "like", LAB_KEY_PATTERN)
       .order("created_at", { ascending: false })
       .then(({ data }) => {
         if (!stop && data)
@@ -96,6 +98,7 @@ export function TeacherDashboard({
               (l) =>
                 !isMediaKey(l.lesson_key) &&
                 !isMapKey(l.lesson_key) &&
+                !isLabKey(l.lesson_key) &&
                 !(l.lesson_key in LESSON_TITLES),
             ),
           );

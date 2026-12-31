@@ -1,0 +1,297 @@
+.lab-canvas {
+  position: absolute;
+  inset: 0;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.lab-canvas:active {
+  cursor: grabbing;
+}
+.lab-canvas canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.lab-room {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 12px;
+  height: calc(100dvh - 150px);
+  min-height: 520px;
+}
+.lab-room.full {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  height: 100dvh;
+  padding: 8px;
+  gap: 8px;
+  background: var(--background);
+}
+.lab-room.wide {
+  grid-template-columns: minmax(0, 1fr);
+}
+.lab-room.wide > .lab-side {
+  display: none;
+}
+.lab-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  gap: 8px;
+}
+.lab-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: #fff;
+  color: #0f172a;
+}
+.lab-stage.dark {
+  background: #0b1220;
+  color: #e2e8f0;
+  border-color: #1e293b;
+}
+.lab-tools {
+  position: absolute;
+  right: 10px;
+  top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  z-index: 3;
+}
+.lab-tool {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  border: 1px solid #cbd5e1;
+  background: #ffffffd9;
+  color: #334155;
+}
+.lab-tool:hover:not(:disabled) {
+  background: #eff6ff;
+  color: #1d4ed8;
+}
+.lab-tool.on {
+  background: #1d4ed8;
+  border-color: #1d4ed8;
+  color: #fff;
+}
+.lab-tool:disabled {
+  opacity: 0.4;
+}
+.lab-tool svg {
+  width: 19px;
+  height: 19px;
+}
+.lab-stage.dark .lab-tool:not(.on) {
+  background: #1e293bd9;
+  border-color: #334155;
+  color: #cbd5e1;
+}
+.lab-stage {
+  --answer: clamp(270px, 36%, 460px);
+}
+.lab-stage.answered .lab-canvas {
+  left: calc(var(--answer) + 10px);
+  right: 50px;
+}
+.lab-card {
+  position: absolute;
+  left: 10px;
+  top: 10px;
+  z-index: 2;
+  width: var(--answer);
+  max-height: calc(100% - 20px);
+  overflow: auto;
+  border-radius: 12px;
+  border: 1px solid #cbd5e1;
+  background: #fffffff0;
+  padding: 10px 12px;
+  font-size: 1.05rem;
+}
+.lab-stage.dark .lab-card {
+  background: #111c30f0;
+  border-color: #334155;
+}
+.lab-card-steps {
+  margin-top: 6px;
+  display: grid;
+  gap: 6px;
+  border-top: 1px solid #94a3b855;
+  padding-top: 6px;
+  font-size: 1rem;
+}
+.lab-empty {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  text-align: center;
+  gap: 6px;
+  padding: 20px 60px;
+  color: #64748b;
+  pointer-events: none;
+}
+.lab-eye {
+  position: absolute;
+  right: 58px;
+  top: 10px;
+  z-index: 2;
+  width: 168px;
+  overflow: hidden;
+  border-radius: 12px;
+  border: 1px solid #334155;
+  background: #0f172a;
+  color: #e2e8f0;
+  font-size: 0.8rem;
+}
+.lab-eye video {
+  display: block;
+  width: 100%;
+  height: 126px;
+  object-fit: cover;
+  transform: scaleX(-1);
+}
+.lab-eye p {
+  padding: 4px 8px;
+}
+.lab-eye.hold {
+  border-color: #22c55e;
+  box-shadow: 0 0 0 2px #22c55e;
+}
+.lab-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.lab-mic {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 48px;
+  height: 48px;
+  border-radius: 999px;
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+.lab-mic:hover {
+  filter: brightness(1.08);
+}
+.lab-mic.on {
+  background: #dc2626;
+  color: #fff;
+  animation: lab-pulse 1.3s ease-out infinite;
+}
+@keyframes lab-pulse {
+  from {
+    box-shadow: 0 0 0 0 #dc262688;
+  }
+  to {
+    box-shadow: 0 0 0 14px #dc262600;
+  }
+}
+.lab-say {
+  min-height: 1.6em;
+  font-size: 1rem;
+}
+.lab-side {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--card);
+  overflow: hidden;
+}
+.lab-side-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 10px;
+}
+.lab-tabs {
+  display: flex;
+  border-bottom: 1px solid var(--border);
+}
+.lab-tabs button {
+  flex: 1;
+  padding: 9px 4px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--muted-foreground);
+}
+.lab-tabs button[aria-selected="true"] {
+  color: var(--primary);
+  box-shadow: inset 0 -2px var(--primary);
+}
+.lab-sample {
+  display: block;
+  width: 100%;
+  text-align: left;
+  border-radius: 8px;
+  padding: 5px 8px;
+  font-size: 0.875rem;
+}
+.lab-sample:hover {
+  background: var(--muted);
+}
+@media (max-width: 1100px) {
+  .lab-room,
+  .lab-room.wide {
+    grid-template-columns: minmax(0, 1fr);
+    height: auto;
+  }
+  .lab-room.full {
+    overflow: auto;
+    height: 100dvh;
+  }
+  .lab-stage {
+    min-height: min(62dvh, 560px);
+  }
+  .lab-side {
+    max-height: 480px;
+  }
+}
+@media (max-width: 760px) {
+  .lab-stage.answered .lab-canvas {
+    left: 0;
+    right: 0;
+    bottom: 42%;
+  }
+  .lab-card {
+    top: auto;
+    bottom: 8px;
+    left: 8px;
+    right: 8px;
+    width: auto;
+    max-height: 40%;
+  }
+}
+@media (max-width: 560px) {
+  .lab-eye {
+    width: 120px;
+  }
+  .lab-eye video {
+    height: 90px;
+  }
+  .lab-tool {
+    width: 34px;
+    height: 34px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lab-mic.on {
+    animation: none;
+  }
+}
