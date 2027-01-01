@@ -26,6 +26,7 @@ import {
   Shuffle,
   GraduationCap,
   Grid2x2,
+  HardDriveDownload,
   Home,
   LogOut,
   Menu,
@@ -88,6 +89,7 @@ export type TeacherNavKey =
   | "marking"
   | "accounts"
   | "devices"
+  | "backup"
   | "stats"
   | "gradebook"
   | "hr-overview"
@@ -192,6 +194,7 @@ const GROUPS: { title?: string; items: Item[] }[] = [
     items: [
       { key: "accounts", label: "Tài khoản học sinh", icon: BookOpenCheck, href: "/lop-thi" },
       { key: "devices", label: "Quản lý thiết bị", icon: Smartphone, href: "/thiet-bi" },
+      { key: "backup", label: "Sao lưu", icon: HardDriveDownload, href: "/sao-luu" },
     ],
   },
 ];
