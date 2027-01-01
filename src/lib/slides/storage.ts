@@ -27,6 +27,21 @@ export async function listSlideLessons(
   return { lessons, unreadable };
 }
 
+/** Only the names, for a list to choose from. */
+export async function listSlideTitles(
+  client: SlideStore,
+  ownerId: string,
+): Promise<Pick<SlideLessonRow, "lesson_key" | "title">[]> {
+  const { data, error } = await client
+    .from("lessons")
+    .select("lesson_key,title")
+    .eq("owner_id", ownerId)
+    .like("lesson_key", `${SLIDE_KEY_PREFIX}%`)
+    .order("created_at");
+  if (error) throw new Error("Không tải được danh sách bài học");
+  return data ?? [];
+}
+
 export async function saveSlideLesson(
   client: SlideStore,
   ownerId: string,

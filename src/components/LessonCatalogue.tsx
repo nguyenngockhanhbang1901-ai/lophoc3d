@@ -1,16 +1,13 @@
-import { useEffect, useState } from "react";
-import { LAB_KEY_PATTERN, isLabKey } from "@/lib/lab3d/store";
+import { useEffect, useRef, useState } from "react";
 import { Pencil, Plus, Save, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { DEFAULT_LESSONS, customLessonText } from "@/lib/lessons";
-import { MAP_KEY_PATTERN, isMapKey } from "@/lib/mindmap/store";
-import { MEDIA_KEY_PATTERNS, isMediaKey } from "@/lib/slides/media-library";
+import { lessonContentOf, listLessonTitles, type LessonTitle } from "@/lib/lesson-list";
 import { isSlideLessonKey } from "@/lib/slides/model";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import { Textarea } from "./ui/textarea";
 import { Dialog, DialogContent, DialogTitle } from "./ui/dialog";
-import type { Tables } from "@/integrations/supabase/types";
 export function LessonCatalogue({
   userId,
   value,
@@ -22,7 +19,7 @@ export function LessonCatalogue({
   disabled: boolean;
   onChange: (key: string, title: string, content: unknown) => void;
 }) {
-  const [lessons, setLessons] = useState<Tables<"lessons">[]>([]);
+  const [lessons, setLessons] = useState<LessonTitle[]>([]);
   const [editing, setEditing] = useState<string | null>(null);
   const [title, setTitle] = useState("");
   const [text, setText] = useState("");
@@ -41,24 +38,9 @@ export function LessonCatalogue({
     }
     let cancelled = false;
     const load = () => {
-      void supabase
-        .from("lessons")
-        .select()
-        // pictures and models of the slide library share the table; they are not lessons
-        .not("lesson_key", "like", MEDIA_KEY_PATTERNS[0] as string)
-        .not("lesson_key", "like", MEDIA_KEY_PATTERNS[1] as string)
-        .not("lesson_key", "like", MAP_KEY_PATTERN)
-        .not("lesson_key", "like", LAB_KEY_PATTERN)
-        .order("created_at")
-        .then(({ data }) => {
-          if (!cancelled && data)
-            setLessons(
-              data.filter(
-                (l) =>
-                  !isMediaKey(l.lesson_key) && !isMapKey(l.lesson_key) && !isLabKey(l.lesson_key),
-              ),
-            );
-        });
+      void listLessonTitles(supabase).then((list) => {
+        if (!cancelled && list) setLessons(list);
+      });
     };
     load();
     const onVisible = () => {
@@ -72,7 +54,22 @@ export function LessonCatalogue({
       document.removeEventListener("visibilitychange", onVisible);
     };
   }, [userId]);
-  const current = items.find((l) => l.lesson_key === value);
+  // what is in a lesson is read when it is chosen; of two chosen quickly the last one counts
+  const turn = useRef(0);
+  const [failed, setFailed] = useState("");
+  async function pick(key: string, then: (title: string, content: unknown) => void) {
+    const mine = ++turn.current;
+    setFailed("");
+    const l = items.find((x) => x.lesson_key === key);
+    if (!l) return;
+    if (!("id" in l)) return then(l.title, l.content);
+    try {
+      const content = await lessonContentOf(supabase, l);
+      if (mine === turn.current) then(l.title, content);
+    } catch (e) {
+      if (mine === turn.current) setFailed(e instanceof Error ? e.message : "Có lỗi, hãy thử lại");
+    }
+  }
   async function save() {
     if (!userId || !editing) return;
     setBusy(true);
@@ -106,8 +103,8 @@ export function LessonCatalogue({
           disabled={disabled}
           onChange={(e) => {
             e.target.blur();
-            const l = items.find((l) => l.lesson_key === e.target.value);
-            if (l) onChange(l.lesson_key, l.title, l.content);
+            const key = e.target.value;
+            void pick(key, (title, content) => onChange(key, title, content));
           }}
         >
           {items.map((l) => (
@@ -136,11 +133,13 @@ export function LessonCatalogue({
               aria-label="Sửa bài học"
               title="Sửa bài học"
               disabled={disabled || isSlideLessonKey(value)}
-              onClick={() => {
-                setEditing(value);
-                setTitle(current?.title ?? "");
-                setText(customLessonText(current?.content));
-              }}
+              onClick={() =>
+                void pick(value, (title, content) => {
+                  setEditing(value);
+                  setTitle(title);
+                  setText(customLessonText(content));
+                })
+              }
             >
               <Pencil />
             </Button>
@@ -159,6 +158,11 @@ export function LessonCatalogue({
             Thêm bài học
           </Button>
         </>
+      )}
+      {failed && (
+        <p className="error-note" role="alert">
+          {failed}
+        </p>
       )}
       <Dialog
         open={editing !== null}

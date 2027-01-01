@@ -174,6 +174,30 @@ describe("homework", () => {
     );
   });
 
+  it("keeps a small copy beside the photo, shows it in lists and deletes it with the photo", async () => {
+    const id = await m.saveHomework(OWNER, input());
+    const smallUrl = `data:image/jpeg;base64,${btoa("small")}`;
+    const p = await m.addMyPhoto(S1, { id, questionId: "q3", dataUrl: PHOTO, smallUrl });
+    expect([...stored.keys()].sort()).toEqual(
+      [p.url, p.small!].map((u) => u.replace("https://signed/", "")).sort(),
+    );
+    expect(p.small).not.toBe(p.url);
+    // one photo, not two
+    const results = await m.homeworkResults(OWNER, id);
+    expect(results.rows.find((r) => r.studentId === S1.id)!.photos).toBe(1);
+    const work = await m.homeworkWork(OWNER, id, S1.id);
+    expect(work.items[2]!.photos).toMatchObject([{ id: p.id, url: p.url, small: p.small }]);
+    expect((await m.homeworkForAi(OWNER, id)).photos).toMatchObject([
+      { url: p.url, small: p.small },
+    ]);
+    await m.removeMyPhoto(S1, { id, photoId: p.id });
+    expect(stored.size).toBe(0);
+    await m.addMyPhoto(S1, { id, questionId: "q3", dataUrl: PHOTO, smallUrl });
+    expect(stored.size).toBe(2);
+    await m.deleteHomework(OWNER, id);
+    expect(stored.size).toBe(0);
+  });
+
   it("lets the teacher give a mark and a comment the student then sees", async () => {
     const id = await m.saveHomework(OWNER, input());
     await m.markHomework(OWNER, { id, studentId: S2.id, score: 8.5, note: "Trình bày tốt" });

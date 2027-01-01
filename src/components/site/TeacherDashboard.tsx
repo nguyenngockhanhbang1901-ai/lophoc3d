@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from "react";
-import { LAB_KEY_PATTERN, isLabKey } from "@/lib/lab3d/store";
 import { Link } from "@tanstack/react-router";
 import type { User } from "@supabase/supabase-js";
 import {
@@ -18,9 +17,8 @@ import {
   Users,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import type { Tables } from "@/integrations/supabase/types";
-import { MAP_KEY_PATTERN, isMapKey } from "@/lib/mindmap/store";
-import { MEDIA_KEY_PATTERNS, isMediaKey } from "@/lib/slides/media-library";
+import type { RoomLite } from "@/lib/classroom-rooms";
+import { lessonContentOf, listLessonTitles, type LessonTitle } from "@/lib/lesson-list";
 import { Button } from "@/components/ui/button";
 import { HeroArt } from "./brand";
 import { TodayPanel } from "./TodayPanel";
@@ -28,8 +26,13 @@ import { TeacherShell, teacherName } from "./TeacherShell";
 import { FEATURED_LESSONS, LESSON_TITLES } from "./HomeLanding";
 import { LessonThumb } from "./thumbs";
 
-type Room = Tables<"classrooms">;
-type Lesson = { key: string; title: string; content: unknown; at: string | null; builtIn: boolean };
+type Lesson = {
+  key: string;
+  title: string;
+  row: LessonTitle | null;
+  at: string | null;
+  builtIn: boolean;
+};
 
 const dateLine = new Intl.DateTimeFormat("vi-VN", {
   timeZone: "Asia/Ho_Chi_Minh",
@@ -68,41 +71,41 @@ const MODE_LABEL: Record<string, string> = {
 export function TeacherDashboard({
   user,
   rooms,
+  error,
   onOpenLesson,
   onOpenRoom,
   onCreateClass,
   onOpenLessons,
 }: {
   user: User;
-  rooms: Room[];
+  rooms: RoomLite[];
+  /** a room that could not be opened */
+  error?: string;
   onOpenLesson: (key: string, title: string, content: unknown) => void;
-  onOpenRoom: (room: Room) => void;
+  onOpenRoom: (room: RoomLite) => void;
   onCreateClass: () => void;
   onOpenLessons: () => void;
 }) {
-  const [custom, setCustom] = useState<Tables<"lessons">[]>([]);
+  const [custom, setCustom] = useState<LessonTitle[]>([]);
+  const [opening, setOpening] = useState("");
+  const [failed, setFailed] = useState("");
+  async function open(l: Lesson) {
+    setOpening(l.key);
+    setFailed("");
+    try {
+      const content = l.row ? await lessonContentOf(supabase, l.row) : {};
+      onOpenLesson(l.key, LESSON_TITLES[l.key] ?? l.title, content);
+    } catch (e) {
+      setFailed(e instanceof Error ? e.message : "Không mở được bài giảng");
+    } finally {
+      setOpening("");
+    }
+  }
   useEffect(() => {
     let stop = false;
-    void supabase
-      .from("lessons")
-      .select()
-      .not("lesson_key", "like", MEDIA_KEY_PATTERNS[0] as string)
-      .not("lesson_key", "like", MEDIA_KEY_PATTERNS[1] as string)
-      .not("lesson_key", "like", MAP_KEY_PATTERN)
-      .not("lesson_key", "like", LAB_KEY_PATTERN)
-      .order("created_at", { ascending: false })
-      .then(({ data }) => {
-        if (!stop && data)
-          setCustom(
-            data.filter(
-              (l) =>
-                !isMediaKey(l.lesson_key) &&
-                !isMapKey(l.lesson_key) &&
-                !isLabKey(l.lesson_key) &&
-                !(l.lesson_key in LESSON_TITLES),
-            ),
-          );
-      });
+    void listLessonTitles(supabase).then((list) => {
+      if (!stop && list) setCustom(list.filter((l) => !(l.lesson_key in LESSON_TITLES)).reverse());
+    });
     return () => {
       stop = true;
     };
@@ -113,21 +116,21 @@ export function TeacherDashboard({
       ...custom.map((l) => ({
         key: l.lesson_key,
         title: l.title,
-        content: l.content,
+        row: l,
         at: l.created_at,
         builtIn: false,
       })),
       ...FEATURED_LESSONS.map((l) => ({
         key: l.key,
         title: l.title,
-        content: {},
+        row: null,
         at: null,
         builtIn: true,
       })),
       {
         key: "12.1",
         title: "Bài 12.1. Luyện tập 3 · AI NHANH HƠN",
-        content: {},
+        row: null,
         at: null,
         builtIn: true,
       },
@@ -209,6 +212,12 @@ export function TeacherDashboard({
             <HeroArt variant="teacher" />
           </div>
         </section>
+
+        {(failed || error) && (
+          <p className="error-note" role="alert">
+            {failed || error}
+          </p>
+        )}
 
         <TodayPanel />
 
@@ -298,7 +307,8 @@ export function TeacherDashboard({
                     size="sm"
                     variant="outline"
                     className="rounded-full border-primary/40 text-xs text-primary"
-                    onClick={() => onOpenLesson(l.key, LESSON_TITLES[l.key] ?? l.title, l.content)}
+                    disabled={opening !== ""}
+                    onClick={() => void open(l)}
                   >
                     <Play />
                     Mở bài giảng

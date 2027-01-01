@@ -1,6 +1,8 @@
 // "Báo cáo bài tập": who has done what; photos judged by AI, on the web by itself after closing or
 // from this page; what waits for the teacher; photos sent by two students; and the results given
 // back, with a mark or only telling what is wrong.
+import { sameLinks } from "@/lib/homework/photo-links";
+import { PhotoThumb } from "./PhotoThumb";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import {
@@ -207,7 +209,8 @@ export function HomeworkReport({
 
   const refresh = useCallback(async () => {
     try {
-      const d = await load({ data: { id } });
+      const got = await load({ data: { id } });
+      const d = { ...got, photos: sameLinks(got.photos) };
       setData(d);
       setRecord(d.record);
       setSaid(d.say ?? NOTHING_SAID);
@@ -917,8 +920,8 @@ function TwinCard({
         {[a, b].map((p) => (
           <figure key={p.id} className="grid gap-1 text-sm">
             <a href={p.url} target="_blank" rel="noreferrer">
-              <img
-                src={p.url}
+              <PhotoThumb
+                photo={p}
                 alt={`Bài của ${name.get(p.studentId)}`}
                 className="h-56 w-full rounded border bg-white object-contain"
               />

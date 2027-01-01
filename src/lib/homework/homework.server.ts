@@ -2,6 +2,7 @@
 // the teacher owns the class, or (for students) the exam session and that the homework is theirs.
 // Photos live in the private Storage bucket "homework-photos" (made on first use), shown through
 // short-lived signed links.
+import { LINK_SECONDS, smallOf, withSmall } from "./photo-links";
 import { examDb } from "@/lib/exam/db.server";
 import { everyRow } from "@/lib/exam/rows";
 import { compareByGivenName } from "@/lib/exam/accounts";
@@ -70,7 +71,6 @@ import {
 import { namesKept } from "@/lib/kept/kept.server";
 
 const BUCKET = "homework-photos";
-const LINK_SECONDS = 3600;
 
 export interface HwRow {
   id: string;
@@ -129,14 +129,19 @@ async function ensureBucket() {
   if (error && !/already exists/i.test(error.message)) throw new Error("Không tạo được kho ảnh");
 }
 
-/** Signed links for stored photos (path → url). */
+/** Signed links for stored photos and their small copies (path → url). */
 async function photoLinks(paths: string[]): Promise<Map<string, string>> {
   const out = new Map<string, string>();
   if (!paths.length) return out;
   const s = await storage();
-  const { data } = await s.from(BUCKET).createSignedUrls(paths, LINK_SECONDS);
+  const { data } = await s.from(BUCKET).createSignedUrls(withSmall(paths), LINK_SECONDS);
   for (const r of data ?? []) if (r.path && r.signedUrl) out.set(r.path, r.signedUrl);
   return out;
+}
+/** A photo as the screens take it: its link, and its small copy when it has one. */
+function linkOf(links: Map<string, string>, path: string): { url: string; small?: string } {
+  const small = links.get(smallOf(path) ?? "");
+  return { url: links.get(path) ?? "", ...(small ? { small } : {}) };
 }
 
 // ---------- teacher ----------
@@ -405,7 +410,7 @@ export async function deleteHomework(ownerId: string, id: string): Promise<void>
   await ownedHomework(ownerId, id);
   const db = examDb();
   const { data: photos } = await db.from("hw_photos").select("path").eq("assignment_id", id);
-  const paths = ((photos ?? []) as { path: string }[]).map((p) => p.path);
+  const paths = withSmall(((photos ?? []) as { path: string }[]).map((p) => p.path));
   if (paths.length) {
     const s = await storage();
     for (let i = 0; i < paths.length; i += 100)
@@ -544,7 +549,7 @@ export interface HwQuestionWork {
   /** 0–1 earned, null for essays / no key */
   share: number | null;
   key: string;
-  photos: { id: string; url: string; at: string }[];
+  photos: { id: string; url: string; small?: string; at: string }[];
   /** what the AI made of the photos (a suggestion, for the teacher only) */
   ai?: Judged;
 }
@@ -641,7 +646,7 @@ export async function homeworkForAi(ownerId: string, id: string): Promise<AiData
           id: p.id,
           studentId: p.student_id,
           questionId: p.question_id,
-          url: links.get(p.path)!,
+          ...linkOf(links, p.path),
           at: new Date(p.created_at).toISOString(),
         })),
       backs,
@@ -807,7 +812,7 @@ export async function homeworkWork(
         key: keyText(q),
         photos: list
           .filter((p) => p.question_id === q.id)
-          .map((p) => ({ id: p.id, url: links.get(p.path) ?? "", at: p.created_at })),
+          .map((p) => ({ id: p.id, ...linkOf(links, p.path), at: p.created_at })),
       };
     }),
   };
@@ -980,7 +985,7 @@ export async function myHomework(student: StudentLike): Promise<MyHwItem[]> {
 export interface MyHwQuestion {
   question: HwPublicQuestion;
   answer: string | null;
-  photos: { id: string; url: string; old?: boolean }[];
+  photos: { id: string; url: string; small?: string; old?: boolean }[];
   /** given back: right or not, and what the teacher says; "redo" = may be sent again now */
   back: { verdict: Back["q"][string]["verdict"]; note: string; redo: boolean } | null;
   /** after closing (when the teacher allows): the key, the worked solution and the result */
@@ -1056,7 +1061,7 @@ export async function openMyHomework(student: StudentLike, id: string): Promise<
       .filter((p) => p.question_id === questionId)
       .map((p) => ({
         id: p.id,
-        url: links.get(p.path) ?? "",
+        ...linkOf(links, p.path),
         ...(canRedo(back, questionId) && new Date(p.created_at) <= new Date(back!.at)
           ? { old: true }
           : {}),
@@ -1172,8 +1177,8 @@ export async function saveMyAnswer(
 
 export async function addMyPhoto(
   student: StudentLike,
-  input: { id: string; questionId: string; dataUrl: string },
-): Promise<{ id: string; url: string }> {
+  input: { id: string; questionId: string; dataUrl: string; smallUrl?: string | undefined },
+): Promise<{ id: string; url: string; small?: string }> {
   const hw = await studentHomework(student, input.id);
   const redo = await redoSince(hw, student.id, input.questionId);
   if (!redo) requireOpen(hw);
@@ -1183,6 +1188,8 @@ export async function addMyPhoto(
   if (!m) throw new Error("Ảnh không hợp lệ");
   const bytes = Buffer.from(m[2]!, "base64");
   if (!bytes.length || bytes.length > MAX_PHOTO_BYTES) throw new Error("Ảnh quá lớn");
+  const little = /^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/.exec(input.smallUrl ?? "")?.[1];
+  const small = little ? Buffer.from(little, "base64") : null;
   const db = examDb();
   const sent = db
     .from("hw_photos")
@@ -1196,11 +1203,17 @@ export async function addMyPhoto(
     throw new Error(`Mỗi câu gửi tối đa ${MAX_PHOTOS_PER_QUESTION} ảnh`);
   await ensureBucket();
   const ext = m[1] === "jpeg" ? "jpg" : m[1];
-  const path = `${hw.owner_id}/${hw.id}/${student.id}/${q.id}/${crypto.randomUUID()}.${ext}`;
+  const path = `${hw.owner_id}/${hw.id}/${student.id}/${q.id}/${crypto.randomUUID()}${small ? "-co-nho" : ""}.${ext}`;
   const s = await storage();
-  const { error: upErr } = await s
-    .from(BUCKET)
-    .upload(path, bytes, { contentType: `image/${m[1]}`, upsert: false });
+  const [{ error: upErr }] = await Promise.all([
+    s.from(BUCKET).upload(path, bytes, { contentType: `image/${m[1]}`, upsert: false }),
+    // only for lists: without it the photo itself is shown there
+    small &&
+      s
+        .from(BUCKET)
+        .upload(smallOf(path)!, small, { contentType: "image/jpeg", upsert: false })
+        .catch(() => undefined),
+  ]);
   if (upErr) throw new Error("Không tải được ảnh lên, hãy thử lại");
   const { data, error } = await db
     .from("hw_photos")
@@ -1214,11 +1227,11 @@ export async function addMyPhoto(
     .select("id")
     .single();
   if (error || !data) {
-    await s.from(BUCKET).remove([path]);
+    await s.from(BUCKET).remove(withSmall([path]));
     throw new Error("Không lưu được ảnh");
   }
   const links = await photoLinks([path]);
-  return { id: (data as { id: string }).id, url: links.get(path) ?? "" };
+  return { id: (data as { id: string }).id, ...linkOf(links, path) };
 }
 
 export async function removeMyPhoto(
@@ -1242,5 +1255,5 @@ export async function removeMyPhoto(
     throw new Error("Ảnh này đã được chấm, không xóa được");
   await db.from("hw_photos").delete().eq("id", input.photoId);
   const s = await storage();
-  await s.from(BUCKET).remove([(data as { path: string }).path]);
+  await s.from(BUCKET).remove(withSmall([photo.path]));
 }

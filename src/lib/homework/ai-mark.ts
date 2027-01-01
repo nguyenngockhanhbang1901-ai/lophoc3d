@@ -105,6 +105,8 @@ export interface AiPhoto {
   studentId: string;
   questionId: string;
   url: string;
+  /** a small copy, for lists */
+  small?: string;
   at: string;
   /** sent before the work was given back, and sent again since: shown, not judged */
   old?: boolean;

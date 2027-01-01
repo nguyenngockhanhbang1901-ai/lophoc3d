@@ -15,6 +15,7 @@ import { ACTIVITY3_QUESTIONS, PHOTO_QUESTIONS, PRACTICE_STEPS, submitUntimed } f
 import type { Tables, TablesUpdate } from '@/integrations/supabase/types';
 import { stripGames } from './slides/game';
 import { canReadLecture, lessonModeSchema, presentationStateSchema } from './classroom-modes';
+import { ROOM_LITE } from './classroom-rooms';
 
 async function hash(value: string) {
   const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value));
@@ -83,13 +84,20 @@ export const setClassroomActivity = createServerFn({ method: 'POST' }).middlewar
     if (error || !activity) throw new Error('Không chuyển được hoạt động');
     return { activity };
   });
-export const studentRoom = createServerFn({ method: 'POST' }).inputValidator(accessSchema).handler(async ({ data }) => {
+/** Asked every second by every phone: `have` names the room whose lesson this phone already holds, which is then not read or sent again (lesson_content: null). */
+export const studentRoom = createServerFn({ method: 'POST' }).inputValidator(accessSchema.extend({ have: z.string().uuid().optional() })).handler(async ({ data }) => {
   const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
-  const { data: room } = await supabaseAdmin.from('classrooms').select().eq('code', data.code.toUpperCase()).maybeSingle();
+  const { data: room } = await supabaseAdmin.from('classrooms').select(ROOM_LITE).eq('code', data.code.toUpperCase()).maybeSingle();
   if (!room) throw new Error('Mã lớp không đúng');
   const { data: foundTeam } = await supabaseAdmin.from('classroom_teams').select().eq('classroom_id', room.id).eq('number', data.number).maybeSingle();
   let team = foundTeam;
   if (!team || (team.access_hash !== await hash(data.key) && data.key !== await codeJoinKey(room.id, team.access_hash))) throw new Error('Thông tin tham gia không hợp lệ');
+  let lessonContent: Tables<'classrooms'>['lesson_content'] | null = null;
+  if (data.have !== room.id) {
+    const { data: lesson } = await supabaseAdmin.from('classrooms').select('lesson_content').eq('id', room.id).maybeSingle();
+    if (!lesson) throw new Error('Không tải được bài học, hãy thử lại');
+    lessonContent = stripGames(lesson.lesson_content);
+  }
   if (room.current_activity === 1 && room.started_at && !room.closed) team = await persistSteps(supabaseAdmin, team, room.started_at, room.lesson_key === '11' ? PAIR_TRACK : GOAL_TRACK);
   if (room.current_activity === 3 && room.practice1_started_at && !room.closed) team = await persistSteps(supabaseAdmin, team, room.practice1_started_at, PRACTICE_TRACK);
   if (room.current_activity === 6 && room.quiz_started_at && room.lesson_key === '12' && !room.closed) team = await persistSteps(supabaseAdmin, team, room.quiz_started_at, QUIZ_TRACK);
@@ -98,7 +106,7 @@ export const studentRoom = createServerFn({ method: 'POST' }).inputValidator(acc
     const { data: rows } = await supabaseAdmin.from('classroom_teams').select('number,answers,submitted_at,timings').eq('classroom_id', room.id).order('number');
     released = (rows ?? []).map(r => ({ ...r, answers: r.answers as string[], timings: normalizeTimings(r.timings) }));
   }
-  return { room: { id: room.id, code: room.code, title: room.title, lesson_key: room.lesson_key, lesson_title: room.lesson_title, lesson_content: stripGames(room.lesson_content), lesson_mode: room.lesson_mode, presentation_step: room.presentation_step, presentation_review: room.presentation_review, started_at: room.started_at, activity2_started_at: room.activity2_started_at, practice1_started_at: room.practice1_started_at, photo_started_at: room.photo_started_at, activity3_started_at: room.activity3_started_at, quiz_started_at: room.quiz_started_at, current_step: room.current_step, current_activity: room.current_activity, closed: room.closed, answers_visible: room.answers_visible, correct_visible: room.correct_visible }, team: { number: team.number, answers: team.answers as string[], step: team.step, submitted_at: team.submitted_at, timings: normalizeTimings(team.timings), goal_answers: team.goal_answers as string[], goal_step: team.goal_step, goal_timings: (room.lesson_key === '11' ? PAIR_TRACK : GOAL_TRACK).read(team).timings, goal_completed_at: team.goal_completed_at, practice_answers: team.practice_answers as string[], practice_step: team.practice_step, practice_timings: PRACTICE_TRACK.read(team).timings, practice_completed_at: team.practice_completed_at, photo_answers: team.photo_answers as string[], photo_step: team.photo_step, photo_completed_at: team.photo_completed_at, activity3_answers: team.activity3_answers as string[], activity3_step: team.activity3_step, activity3_completed_at: team.activity3_completed_at, quiz_answers: team.quiz_answers as string[], quiz_step: team.quiz_step, quiz_timings: QUIZ_TRACK.read(team).timings, quiz_completed_at: team.quiz_completed_at }, released, serverNow: Date.now() };
+  return { room: { id: room.id, code: room.code, title: room.title, lesson_key: room.lesson_key, lesson_title: room.lesson_title, lesson_content: lessonContent, lesson_mode: room.lesson_mode, presentation_step: room.presentation_step, presentation_review: room.presentation_review, started_at: room.started_at, activity2_started_at: room.activity2_started_at, practice1_started_at: room.practice1_started_at, photo_started_at: room.photo_started_at, activity3_started_at: room.activity3_started_at, quiz_started_at: room.quiz_started_at, current_step: room.current_step, current_activity: room.current_activity, closed: room.closed, answers_visible: room.answers_visible, correct_visible: room.correct_visible }, team: { number: team.number, answers: team.answers as string[], step: team.step, submitted_at: team.submitted_at, timings: normalizeTimings(team.timings), goal_answers: team.goal_answers as string[], goal_step: team.goal_step, goal_timings: (room.lesson_key === '11' ? PAIR_TRACK : GOAL_TRACK).read(team).timings, goal_completed_at: team.goal_completed_at, practice_answers: team.practice_answers as string[], practice_step: team.practice_step, practice_timings: PRACTICE_TRACK.read(team).timings, practice_completed_at: team.practice_completed_at, photo_answers: team.photo_answers as string[], photo_step: team.photo_step, photo_completed_at: team.photo_completed_at, activity3_answers: team.activity3_answers as string[], activity3_step: team.activity3_step, activity3_completed_at: team.activity3_completed_at, quiz_answers: team.quiz_answers as string[], quiz_step: team.quiz_step, quiz_timings: QUIZ_TRACK.read(team).timings, quiz_completed_at: team.quiz_completed_at }, released, serverNow: Date.now() };
 });
 type Track = { config: StepConfig; read: (team: Tables<'classroom_teams'>) => StepProgress; revision: (team: Tables<'classroom_teams'>) => number; write: (p: StepProgress, revision: number) => TablesUpdate<'classroom_teams'>; revisionColumn: 'goal_revision' | 'practice_revision' | 'quiz_revision' };
 function readTimings(raw: unknown, count: number): Timing[] {
@@ -259,6 +267,13 @@ export const readLecture = createServerFn({ method: 'POST' }).inputValidator(cla
   const { data: room } = await supabaseAdmin.from('classrooms').select('id,code,title,closed,lesson_mode,lesson_key,lesson_title,lesson_content').eq('code', data.code).maybeSingle();
   if (!room || !canReadLecture(room.lesson_mode, room.closed)) throw new Error('Lớp học đã đóng hoặc không chia sẻ bài giảng');
   return { id: room.id, code: room.code, title: room.title, lesson_key: room.lesson_key, lesson_title: room.lesson_title, lesson_content: stripGames(room.lesson_content), mode: room.lesson_mode };
+});
+/** Is the lecture still open? Asked every second by every phone, so without the lesson itself. */
+export const lectureOpen = createServerFn({ method: 'POST' }).inputValidator(classroomCodeSchema).handler(async ({ data }) => {
+  const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
+  const { data: room } = await supabaseAdmin.from('classrooms').select('lesson_mode,closed').eq('code', data.code).maybeSingle();
+  if (!room || !canReadLecture(room.lesson_mode, room.closed)) throw new Error('Lớp học đã đóng hoặc không chia sẻ bài giảng');
+  return { open: true };
 });
 export const savePresentationState = createServerFn({ method: 'POST' }).middleware([requireOwner]).inputValidator(presentationStateSchema).handler(async ({ data, context }) => {
   const { data: room, error } = await context.supabase.from('classrooms').update({ current_activity: data.activity, presentation_step: data.step, presentation_review: data.review }).eq('id', data.roomId).eq('owner_id', context.userId).eq('closed', false).select('id').maybeSingle();

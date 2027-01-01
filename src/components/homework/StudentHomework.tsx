@@ -1,6 +1,8 @@
 // Bài tập về nhà — the student's side: the list of homework given to them, and one homework:
 // objective questions answered on screen (saved at once), essay questions answered by taking a
 // photo of the written work, question by question, until the closing time.
+import { sameLinks } from "@/lib/homework/photo-links";
+import { PhotoThumb } from "./PhotoThumb";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Camera, ChevronLeft, Clock, ImagePlus, Loader2, Trash2 } from "lucide-react";
@@ -33,8 +35,20 @@ const when = new Intl.DateTimeFormat("vi-VN", {
 const fmtWhen = (iso: string) => when.format(new Date(iso));
 const fmtMark = (n: number) => n.toLocaleString("vi-VN", { maximumFractionDigits: 2 });
 
+/** The same photo with a long side of 480 px (about 25 KB), for lists where it is shown in small. */
+function smallCopy(from: HTMLCanvasElement): string {
+  const c = document.createElement("canvas");
+  const k = Math.min(1, 480 / Math.max(from.width, from.height));
+  c.width = Math.max(1, Math.round(from.width * k));
+  c.height = Math.max(1, Math.round(from.height * k));
+  const g = c.getContext("2d")!;
+  g.imageSmoothingQuality = "high";
+  g.drawImage(from, 0, 0, c.width, c.height);
+  return c.toDataURL("image/jpeg", 0.7);
+}
+
 /** A phone photo made small enough to send (long side 1600 px, JPEG), still readable. */
-async function shrinkPhoto(file: File): Promise<string> {
+async function shrinkPhoto(file: File): Promise<{ dataUrl: string; smallUrl: string }> {
   if (!file.type.startsWith("image/")) throw new Error("Hãy chụp hoặc chọn một ảnh");
   const url = URL.createObjectURL(file);
   try {
@@ -56,7 +70,8 @@ async function shrinkPhoto(file: File): Promise<string> {
       ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
       for (const q of [0.82, 0.7, 0.6]) {
         const data = canvas.toDataURL("image/jpeg", q);
-        if ((data.length * 3) / 4 <= MAX_PHOTO_BYTES * 0.95) return data;
+        if ((data.length * 3) / 4 <= MAX_PHOTO_BYTES * 0.95)
+          return { dataUrl: data, smallUrl: smallCopy(canvas) };
       }
     }
     throw new Error("Ảnh quá lớn");
@@ -169,7 +184,8 @@ function StudentHomeworkView({
   const [error, setError] = useState("");
   const refresh = useCallback(async () => {
     try {
-      setView(await load({ data: { token, id } }));
+      const v = await load({ data: { token, id } });
+      setView({ ...v, items: v.items.map((x) => ({ ...x, photos: sameLinks(x.photos) })) });
       setError("");
     } catch (e) {
       setError(message(e));
@@ -325,8 +341,8 @@ function HomeworkQuestion({
     setError("");
     try {
       for (const f of list) {
-        const dataUrl = await shrinkPhoto(f);
-        const p = await addPhoto({ data: { token, id: hwId, questionId: q.id, dataUrl } });
+        const sent = await shrinkPhoto(f);
+        const p = await addPhoto({ data: { token, id: hwId, questionId: q.id, ...sent } });
         setPhotos((x) => [...x, p]);
       }
     } catch (e) {
@@ -486,8 +502,8 @@ function HomeworkQuestion({
               {photos.map((p) => (
                 <div key={p.id} className="relative">
                   <a href={p.url} target="_blank" rel="noreferrer">
-                    <img
-                      src={p.url}
+                    <PhotoThumb
+                      photo={p}
                       alt="Ảnh bài làm"
                       className={`h-28 w-auto rounded border object-cover ${p.old ? "opacity-50" : ""}`}
                     />

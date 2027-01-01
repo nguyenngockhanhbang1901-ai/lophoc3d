@@ -1,5 +1,7 @@
 // Bài tập về nhà — the teacher's page: hand out questions (from Word, essays included) to a class
 // or chosen students with a closing time, then look at each student's answers and photos.
+import { sameLinks } from "@/lib/homework/photo-links";
+import { PhotoThumb } from "./PhotoThumb";
 import { PhrasePicker } from "@/components/site/PhrasePicker";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
@@ -966,7 +968,7 @@ function StudentWork({
     setNote(row.teacherNote);
     setSaved("");
     load({ data: { id: homework.id, studentId: row.studentId } })
-      .then((w) => setItems(w.items))
+      .then((w) => setItems(w.items.map((x) => ({ ...x, photos: sameLinks(x.photos) }))))
       .catch((e) => setError(message(e)));
   }, [load, homework.id, row]);
 
@@ -1055,8 +1057,8 @@ function StudentWork({
                             onClick={() => setZoom(p.url)}
                             className="overflow-hidden rounded border"
                           >
-                            <img
-                              src={p.url}
+                            <PhotoThumb
+                              photo={p}
                               alt="Ảnh bài làm"
                               className="h-40 w-auto object-cover"
                             />

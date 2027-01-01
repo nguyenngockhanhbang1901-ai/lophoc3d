@@ -26,7 +26,8 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { supabase } from '@/integrations/supabase/client';
 import type { Tables } from '@/integrations/supabase/types';
 import { cases, type CaseIndex } from '@/lib/geometry';
-import { createClassroom, findClassroom, joinClassroom, studentRoom, saveStudent, startQuestion, beginAssignment, saveGoalAnswer, saveGoalDraft, savePracticeDraft, savePracticeAnswer, saveUntimedAnswer, saveQuizAnswer, readLecture, savePresentationState } from '@/lib/classroom.functions';
+import { createClassroom, findClassroom, joinClassroom, studentRoom, saveStudent, startQuestion, beginAssignment, saveGoalAnswer, saveGoalDraft, savePracticeDraft, savePracticeAnswer, saveUntimedAnswer, saveQuizAnswer, lectureOpen, readLecture, savePresentationState } from '@/lib/classroom.functions';
+import { listRooms, lookAtRoom, openRoom, sameRoom, type Room, type RoomLite } from '@/lib/classroom-rooms';
 import { canStart, normalizeTimings, remainingMs, timerTone, timingAt } from '@/lib/timer';
 import { allTeamsSubmitted, activityAnswersVisible, activityName, activityReleaseAt, answersVisibilityPatch, assignmentStarted, isPresentationPart, LESSON_ORDER, lessonSection, releasePatch, toActivity, type ActivityNumber } from '@/lib/assignment';
 import { isPracticeActivity, PRACTICE_SETS } from '@/lib/practice-questions';
@@ -76,8 +77,8 @@ const PART_INFO: Record<ActivityNumber, { badge: string; detail: string }> = {
 };
 const LESSON_PARTS = LESSON_ORDER.map(item => ({ item, title: activityName(item), ...PART_INFO[item] }));
 type Access = { code: string; number: number; key: string };
-type StudentData = Awaited<ReturnType<typeof studentRoom>>;
-type Room = Tables<'classrooms'>;
+type StudentAnswer = Awaited<ReturnType<typeof studentRoom>>;
+type StudentData = Omit<StudentAnswer, 'room'> & { room: Omit<StudentAnswer['room'], 'lesson_content'> & { lesson_content: unknown } };
 type Team = Tables<'classroom_teams'>;
 export default function Classroom() {
   useEffect(() => whenIdle(() => void loadLessonParts().catch(() => undefined)), []);
@@ -104,7 +105,7 @@ function ClassroomContent() {
   const [code, setCode] = useState(''); const [number, setNumber] = useState(1); const [key, setKey] = useState('');
   const [title, setTitle] = useState(''); const [teamCount, setTeamCount] = useState(4);
   const [access, setAccess] = useState<Access | null>(null); const [student, setStudent] = useState<StudentData | null>(null);
-  const [room, setRoom] = useState<Room | null>(null); const [rooms, setRooms] = useState<Room[]>([]); const [teams, setTeams] = useState<Team[]>([]);
+  const [room, setRoom] = useState<Room | null>(null); const [rooms, setRooms] = useState<RoomLite[]>([]); const [teams, setTeams] = useState<Team[]>([]);
   const [invitations, setInvitations] = useState<{ number: number; key: string }[]>([]);
   const [error, setError] = useState(''); const [busy, setBusy] = useState(false); const [saved, setSaved] = useState(false); const [help, setHelp] = useState(false); const [confirmDelete, setConfirmDelete] = useState(false);
   const user = useClassroomAuth(); const authState = useTeacher(); const navigate = useNavigate(); const queryClient = useQueryClient();
@@ -114,7 +115,7 @@ function ClassroomContent() {
   const scheduleCube = useServerFn(scheduleCubeRelease);
   const draftGoal = useServerFn(saveGoalDraft);
   const saveGoal = useServerFn(saveGoalAnswer); const draftPractice = useServerFn(savePracticeDraft); const sendPractice = useServerFn(savePracticeAnswer); const sendUntimed = useServerFn(saveUntimedAnswer); const sendQuiz = useServerFn(saveQuizAnswer);
-  const fetchLecture = useServerFn(readLecture); const saveSlide = useServerFn(savePresentationState);
+  const fetchLecture = useServerFn(readLecture); const checkLecture = useServerFn(lectureOpen); const saveSlide = useServerFn(savePresentationState);
   const joinCube = useServerFn(joinCubeClassroom);
   const joinSolo = useServerFn(joinQuizSolo); const scheduleSolo = useServerFn(scheduleQuizSoloRelease);
   const find = useServerFn(findClassroom); const joinByCode = useServerFn(joinClassroom);
@@ -136,15 +137,19 @@ function ClassroomContent() {
     void loadSlideLesson(supabase, user.id, key).then(row => { if (!row) throw new Error('Không tìm thấy bài giảng này'); if (row.content.folder === 'Trò chơi') { window.location.replace(`/choi?bai=${encodeURIComponent(key)}`); return; } setLessonKey(row.lesson_key); setLessonTitle(row.title); setLessonContent(row.content); setActivity(1); setSlideStep(0); setRoom(null); setCubeAccess(null); setAccess(null); setStudent(null); setLecture(null); setInvitations([]); setRole('teacher'); setEntered(true); }).catch(e => setError(e instanceof Error ? e.message : 'Không mở được bài'));
   }, [user, openParam]);
   useEffect(() => { const p = new URLSearchParams(window.location.search); if (p.get('code')) { setCode(p.get('code') ?? ''); setKey(p.get('key') ?? ''); setNumber(Number(p.get('team') ?? '1')); } }, []);
+  // The list of rooms: read when this page opens, when another room is opened and when the tab is looked at again.
+  const refreshRooms = useCallback(async () => { if (user) setRooms(await listRooms(supabase) ?? []); }, [user]);
+  // Every two seconds while a room is open: only how it stands and its teams, never the lesson again.
   const refreshTeacher = useCallback(async () => {
-    if (!user) return;
-    const { data: all } = await supabase.from('classrooms').select().order('created_at', { ascending: false }); setRooms(all ?? []);
-    if (room) {
-      const { data: updated } = await supabase.from('classrooms').select().eq('id', room.id).single(); if (updated) setRoom(updated);
-      const { data: rows } = await supabase.from('classroom_teams').select().eq('classroom_id', room.id).order('number'); setTeams(rows ?? []);
-    }
+    if (!user || !room) return;
+    const { room: updated, teams: rows } = await lookAtRoom(supabase, room.id);
+    if (updated) { setRoom(had => sameRoom(had, updated)); setRooms(list => list.map(r => r.id === updated.id ? updated : r)); }
+    setTeams(rows ?? []);
   }, [user, room?.id]);
-  useEffect(() => { void refreshTeacher(); }, [refreshTeacher]);
+  useEffect(() => { void refreshRooms().then(refreshTeacher); }, [refreshRooms, refreshTeacher]);
+  const opening = useRef(0);
+  /** Reads a room of the list with its lesson, then shows it; the last one picked wins. */
+  const openFromList = (selected: RoomLite, show: (full: Room) => void) => { const turn = ++opening.current; void action(async () => { const full = await openRoom(supabase, selected.id); if (turn === opening.current) show(full); }); };
   const presenting = role === 'teacher' && room?.lesson_mode === 'presentation';
   useEffect(() => {
     if (!presenting) return;
@@ -189,9 +194,10 @@ function ClassroomContent() {
       .on('postgres_changes', { event: '*', schema: 'public', table: 'classroom_teams', filter: `classroom_id=eq.${room.id}` }, onChange)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'classrooms', filter: `id=eq.${room.id}` }, onChange).subscribe();
     const poll = window.setInterval(onChange, 2000);
-    window.addEventListener('focus', onChange);
-    return () => { window.clearInterval(poll); window.removeEventListener('focus', onChange); void supabase.removeChannel(channel); };
-  }, [room?.id, user, refreshTeacher]);
+    const onFocus = () => { onChange(); void refreshRooms().catch(() => {}); };
+    window.addEventListener('focus', onFocus);
+    return () => { window.clearInterval(poll); window.removeEventListener('focus', onFocus); void supabase.removeChannel(channel); };
+  }, [room?.id, user, refreshTeacher, refreshRooms]);
   useEffect(() => {
     if (!access) return;
     // Capability-only students cannot subscribe to private table rows; fetch sanitized state periodically.
@@ -201,10 +207,19 @@ function ClassroomContent() {
   useEffect(() => { if (!access) return; const t = window.setInterval(() => setNow(Date.now()), 250); return () => window.clearInterval(t); }, [access]);
   useEffect(() => {
     if (!lecture) return;
-    const poll = window.setInterval(() => { void fetchLecture({ data: { code: lecture.code } }).catch(() => { setLecture(null); setEntered(false); setJoinInfo(null); setError('Lớp học đã đóng'); }); }, 1000);
+    const poll = window.setInterval(() => { void checkLecture({ data: { code: lecture.code } }).catch(() => { setLecture(null); setEntered(false); setJoinInfo(null); setError('Lớp học đã đóng'); }); }, 1000);
     return () => window.clearInterval(poll);
-  }, [lecture?.code, fetchLecture]);
-  async function refresh(a: Access) { const d = await fetchStudent({ data: a }); setOffset(d.serverNow - Date.now()); setStudent(d); return d; }
+  }, [lecture?.code, checkLecture]);
+  // The lesson of the room this phone is in, kept from the first answer: the later ones leave it out.
+  const lessonHere = useRef<{ room: string; content: unknown } | null>(null);
+  async function refresh(a: Access) {
+    const had = lessonHere.current;
+    const d = await fetchStudent({ data: { ...a, have: had?.room } });
+    const content = d.room.lesson_content ?? (had?.room === d.room.id ? had.content : {});
+    if (d.room.lesson_content !== null) lessonHere.current = { room: d.room.id, content };
+    const full: StudentData = { ...d, room: { ...d.room, lesson_content: content } };
+    setOffset(d.serverNow - Date.now()); setStudent(full); return full;
+  }
   async function ensureStarted(a: Access, d: StudentData, step: number) {
     if (!assignmentStarted(d.room.activity2_started_at, d.serverNow) || d.team.submitted_at || d.room.closed || timingAt(d.team.timings, step).started_at || !canStart(d.team.timings, step)) return d;
     await start({ data: { ...a, step } }); return refresh(a);
@@ -409,7 +424,8 @@ function ClassroomContent() {
     return <TeacherDashboard user={user} rooms={rooms}
       onOpenLesson={(key, title, content) => previewLesson(key, title, content)}
       onOpenLessons={() => { setRole('teacher'); setEntered(true); }}
-      onOpenRoom={selected => { if (selected.lesson_mode === 'presentation') enterPresentationFullscreen(); setLessonKey(selected.lesson_key); setLessonTitle(selected.lesson_title); setLessonContent(selected.lesson_content); setInitialLast(false); setSlideStep(0); setCubeAccess(null); setAccess(null); setStudent(null); setLecture(null); setRoom(selected); setActivity(toActivity(selected.current_activity)); setInvitations([]); setRole('teacher'); setEntered(true); }}
+      error={error}
+      onOpenRoom={item => { if (item.lesson_mode === 'presentation') enterPresentationFullscreen(); openFromList(item, selected => { setLessonKey(selected.lesson_key); setLessonTitle(selected.lesson_title); setLessonContent(selected.lesson_content); setInitialLast(false); setSlideStep(0); setCubeAccess(null); setAccess(null); setStudent(null); setLecture(null); setRoom(selected); setActivity(toActivity(selected.current_activity)); setInvitations([]); setRole('teacher'); setEntered(true); }); }}
       onCreateClass={() => { setRoom(null); setRole('teacher'); setEntered(true); setTitle(defaultClassroomTitle(activeLessonTitle, new Date())); setDialog('create'); }} />;
   }
   return <>
@@ -421,7 +437,7 @@ function ClassroomContent() {
     <main className={`workspace ${presenting ? 'teacher-presentation' : ''} ${presentingFullscreen ? 'presenting-fullscreen' : ''} ${presentingFullscreen && section ? 'has-section' : ''}`}><div className="eyebrow flex items-center gap-2"><BookOpen size={13} />Bài học <span className="text-muted-foreground">/</span> Toán học 11 <span className="text-muted-foreground">/</span> Hình học không gian</div>
       <div className="lesson-heading"><div><h1>{activeLessonTitle}</h1><p>Khám phá vị trí tương đối trong không gian</p></div>{user && <div className="role-switch"><Button variant="ghost" className={role === 'student' ? 'active' : ''} onClick={() => setRole('student')}><Users />Học sinh</Button><Button variant="ghost" className={role === 'teacher' ? 'active' : ''} onClick={() => setRole('teacher')}><GraduationCap />Giáo viên</Button></div>}</div>
       {!cubeAccess && <LessonCatalogue userId={role === 'teacher' ? user?.id : undefined} value={activeLessonKey} disabled={Boolean(access || cubeAccess || lecture || room)} onChange={(key, name, content) => { setLessonKey(key); setLessonTitle(name); setLessonContent(content); setActivity(1); setSlideStep(0); }} />}
-      {role === 'teacher' ? <div className="teacher-strip"><strong>{room ? `${room.title} · Mã lớp ${room.code}` : 'Lớp học của bạn'}</strong>{!user ? <Button onClick={() => { void navigate({ to: '/auth' }); }}>Đăng nhập để tạo lớp<ArrowRight /></Button> : <><select aria-label="Chọn lớp" className="bg-background border border-input rounded-md p-2 text-xs" value={room?.id ?? ''} onChange={e => { e.target.blur(); setInitialLast(false); setSlideStep(0); const selected = rooms.find(r => r.id === e.target.value) ?? null; if (selected?.lesson_mode === 'presentation') enterPresentationFullscreen(); else exitPresentationFullscreen(); setRoom(selected); setActivity(toActivity(selected?.current_activity)); setInvitations([]); }}><option value="">Chọn lớp học</option>{rooms.map(r => <option key={r.id} value={r.id}>{r.title} · {r.code}</option>)}</select><Button onClick={() => { setTitle(defaultClassroomTitle(activeLessonTitle, new Date())); setDialog('create'); }} size="sm"><Plus />Tạo lớp</Button>{room && <Button size="sm" variant="outline" disabled={busy} onClick={() => setConfirmDelete(true)}><Trash2 />Xóa lớp</Button>}{room && <><select aria-label="Chế độ lớp học" className="entry-select" value={room.lesson_mode} onChange={e => { e.target.blur(); if (e.target.value === 'presentation') enterPresentationFullscreen(); else exitPresentationFullscreen(); setSlideStep(0); setInitialLast(false); void updateRoom({ lesson_mode: e.target.value, presentation_step: 0, presentation_review: false }); }}><option value="default">Thông thường</option><option value="lecture">Bài giảng</option><option value="presentation">Trình chiếu</option></select>{['11', '12', '11.1', '12.1'].includes(activeLessonKey) && !isPresentationPart(activity) && room.lesson_mode !== 'lecture' && <>{needsAssignmentStart(activity) && (individualLesson ? <CubeReleaseControls startedAt={room.started_at} closed={room.closed} busy={busy} onReleaseNow={() => { void releaseAssignment(); }} onSchedule={scheduleRelease} partName={soloLesson ? 'Luyện tập 3' : 'Luyện tập 1'} /> : <Button size="sm" disabled={busy || room.closed || teacherReleased} onClick={() => { void releaseAssignment(); }}><Play />{teacherReleased ? `Đã giao bài ${activityName(activity)}` : `Bắt đầu giao bài ${activityName(activity)}`}</Button>)}<Button size="sm" variant="outline" disabled={busy} onClick={toggleAnswers}>{results ? <EyeOff /> : <Eye />}{results ? 'Ẩn bài làm' : 'SHOW ANSWER'}</Button></>}<Button size="sm" variant="outline" onClick={() => { void updateRoom({ closed: !room.closed }); }}>{room.closed ? 'Mở lại lớp' : 'Đóng lớp'}</Button></>}</>}</div> : <div className="flex justify-end mb-4"><Button variant="outline" size="sm" onClick={() => setDialog('join')}><Users />{cubeAccess ? `${cubeAccess.code} · ${studentName}` : student ? `${student.room.code} · Tổ ${student.team.number}` : 'Tham gia lớp học'}<ArrowRight /></Button></div>}
+      {role === 'teacher' ? <div className="teacher-strip"><strong>{room ? `${room.title} · Mã lớp ${room.code}` : 'Lớp học của bạn'}</strong>{!user ? <Button onClick={() => { void navigate({ to: '/auth' }); }}>Đăng nhập để tạo lớp<ArrowRight /></Button> : <><select aria-label="Chọn lớp" className="bg-background border border-input rounded-md p-2 text-xs" value={room?.id ?? ''} onChange={e => { e.target.blur(); const picked = rooms.find(r => r.id === e.target.value) ?? null; if (picked?.lesson_mode === 'presentation') enterPresentationFullscreen(); else exitPresentationFullscreen(); const show = (selected: Room | null) => { setInitialLast(false); setSlideStep(0); setRoom(selected); setActivity(toActivity(selected?.current_activity)); setInvitations([]); }; if (picked) openFromList(picked, show); else { opening.current++; show(null); } }}><option value="">Chọn lớp học</option>{rooms.map(r => <option key={r.id} value={r.id}>{r.title} · {r.code}</option>)}</select><Button onClick={() => { setTitle(defaultClassroomTitle(activeLessonTitle, new Date())); setDialog('create'); }} size="sm"><Plus />Tạo lớp</Button>{room && <Button size="sm" variant="outline" disabled={busy} onClick={() => setConfirmDelete(true)}><Trash2 />Xóa lớp</Button>}{room && <><select aria-label="Chế độ lớp học" className="entry-select" value={room.lesson_mode} onChange={e => { e.target.blur(); if (e.target.value === 'presentation') enterPresentationFullscreen(); else exitPresentationFullscreen(); setSlideStep(0); setInitialLast(false); void updateRoom({ lesson_mode: e.target.value, presentation_step: 0, presentation_review: false }); }}><option value="default">Thông thường</option><option value="lecture">Bài giảng</option><option value="presentation">Trình chiếu</option></select>{['11', '12', '11.1', '12.1'].includes(activeLessonKey) && !isPresentationPart(activity) && room.lesson_mode !== 'lecture' && <>{needsAssignmentStart(activity) && (individualLesson ? <CubeReleaseControls startedAt={room.started_at} closed={room.closed} busy={busy} onReleaseNow={() => { void releaseAssignment(); }} onSchedule={scheduleRelease} partName={soloLesson ? 'Luyện tập 3' : 'Luyện tập 1'} /> : <Button size="sm" disabled={busy || room.closed || teacherReleased} onClick={() => { void releaseAssignment(); }}><Play />{teacherReleased ? `Đã giao bài ${activityName(activity)}` : `Bắt đầu giao bài ${activityName(activity)}`}</Button>)}<Button size="sm" variant="outline" disabled={busy} onClick={toggleAnswers}>{results ? <EyeOff /> : <Eye />}{results ? 'Ẩn bài làm' : 'SHOW ANSWER'}</Button></>}<Button size="sm" variant="outline" onClick={() => { void updateRoom({ closed: !room.closed }); }}>{room.closed ? 'Mở lại lớp' : 'Đóng lớp'}</Button></>}</>}</div> : <div className="flex justify-end mb-4"><Button variant="outline" size="sm" onClick={() => setDialog('join')}><Users />{cubeAccess ? `${cubeAccess.code} · ${studentName}` : student ? `${student.room.code} · Tổ ${student.team.number}` : 'Tham gia lớp học'}<ArrowRight /></Button></div>}
       {error && <p role="alert" className="error-note mb-4">{error}</p>}
       {!(individualLesson && role === 'student') && !slideLesson && <nav className="activity-switch" aria-label="Các hoạt động trong bài học">{(legacyLesson ? LESSON_PARTS : [{ item: 1 as const, badge: '1', title: cubeLesson ? 'Luyện tập 1' : soloLesson ? 'Luyện tập 3' : 'Hoạt động 1', detail: cubeLesson ? 'Hình lập phương · 6 câu hỏi' : soloLesson ? 'Trò chơi · AI NHANH HƠN · từng học sinh' : 'Hai đường thẳng trong không gian' }]).map(({ item, badge, title: partTitle, detail }) => <Button key={item} variant="ghost" title={detail} className={currentActivity === item ? 'active' : ''} aria-current={currentActivity === item ? 'step' : undefined} disabled={role === 'student' && Boolean(access) && currentActivity !== item} onClick={() => { void selectActivity(item); }}><span>{badge}</span><div><strong>{partTitle}</strong><small>{detail}</small></div>{role === 'student' && access && currentActivity !== item && <LockKeyhole size={14} />}</Button>)}</nav>}
       <div ref={partTop} aria-hidden />

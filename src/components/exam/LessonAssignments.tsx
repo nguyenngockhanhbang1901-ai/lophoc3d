@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { listExamClasses, type ExamClassSummary } from "@/lib/exam/classes.functions";
 import { giveLesson, listLessonAssignments, takeBackLesson } from "@/lib/exam/lessons.functions";
 import type { TeacherLessonAssignment } from "@/lib/exam/lessons.server";
-import { listSlideLessons, type SlideLessonRow } from "@/lib/slides/storage";
+import { listSlideTitles } from "@/lib/slides/storage";
 
 function message(e: unknown): string {
   return e instanceof Error ? e.message : "Có lỗi, hãy thử lại";
@@ -32,7 +32,7 @@ export function LessonAssignments({ ownerId }: { ownerId: string }) {
   const give = useServerFn(giveLesson);
   const takeBack = useServerFn(takeBackLesson);
   const [classes, setClasses] = useState<ExamClassSummary[]>([]);
-  const [lessons, setLessons] = useState<SlideLessonRow[]>([]);
+  const [lessons, setLessons] = useState<{ lesson_key: string; title: string }[]>([]);
   const [items, setItems] = useState<TeacherLessonAssignment[] | null>(null);
   const [classId, setClassId] = useState("");
   const [lessonKey, setLessonKey] = useState("");
@@ -52,8 +52,8 @@ export function LessonAssignments({ ownerId }: { ownerId: string }) {
     loadClasses()
       .then(setClasses)
       .catch(() => undefined);
-    listSlideLessons(supabase, ownerId)
-      .then((r) => setLessons(r.lessons))
+    listSlideTitles(supabase, ownerId)
+      .then(setLessons)
       .catch(() => undefined);
   }, [refresh, loadClasses, ownerId]);
 

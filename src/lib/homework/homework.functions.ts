@@ -309,9 +309,11 @@ export const addMyHomeworkPhoto = createServerFn({ method: "POST" })
       id: uuid,
       questionId: z.string().min(1).max(60),
       dataUrl: z.string().max(Math.ceil((MAX_PHOTO_BYTES * 4) / 3) + 64),
+      /** the same photo in small, for lists */
+      smallUrl: z.string().max(200_000).optional(),
     }),
   )
-  .handler(async ({ data }): Promise<{ id: string; url: string }> => {
+  .handler(async ({ data }): Promise<{ id: string; url: string; small?: string }> => {
     const m = await import("./homework.server");
     return m.addMyPhoto(await student(data.token), data);
   });
