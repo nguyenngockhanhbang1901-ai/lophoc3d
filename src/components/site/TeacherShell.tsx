@@ -44,6 +44,7 @@ import {
   FileCheck2,
   Dumbbell,
   Sparkles,
+  Upload,
 } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -61,6 +62,7 @@ import { RecordsWaiting } from "../gradebook/RecordsWaiting";
 import { AuthorCredit, SiteLogo } from "./brand";
 import { GlobalSearch } from "./GlobalSearch";
 import { ProfileDialog, TeacherAvatar } from "./ProfileDialog";
+import { STANDBY } from "@/lib/standby/standby";
 import { displayAvatar, displayName } from "@/lib/teacher-profile";
 
 export type TeacherNavKey =
@@ -90,6 +92,7 @@ export type TeacherNavKey =
   | "accounts"
   | "devices"
   | "backup"
+  | "restore"
   | "stats"
   | "gradebook"
   | "hr-overview"
@@ -195,6 +198,9 @@ const GROUPS: { title?: string; items: Item[] }[] = [
       { key: "accounts", label: "Tài khoản học sinh", icon: BookOpenCheck, href: "/lop-thi" },
       { key: "devices", label: "Quản lý thiết bị", icon: Smartphone, href: "/thiet-bi" },
       { key: "backup", label: "Sao lưu", icon: HardDriveDownload, href: "/sao-luu" },
+      ...(STANDBY
+        ? [{ key: "restore" as const, label: "Nạp bản sao lưu", icon: Upload, href: "/khoi-phuc" }]
+        : []),
     ],
   },
 ];

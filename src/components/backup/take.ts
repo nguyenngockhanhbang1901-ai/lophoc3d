@@ -23,7 +23,7 @@ export interface Job {
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 /** Asks again after a moment when the line or the server falters; what is refused stays refused. */
-async function again<T>(job: Job, fn: () => Promise<T>, tries = 4): Promise<T> {
+export async function again<T>(job: Job, fn: () => Promise<T>, tries = 4): Promise<T> {
   for (let n = 1; ; n++) {
     if (job.stopped()) throw new StoppedError("Đã dừng");
     try {

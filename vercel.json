@@ -1,0 +1,6 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "installCommand": "bun install --frozen-lockfile && cd du-phong && bun install --frozen-lockfile",
+  "buildCommand": "node du-phong/csdl.mjs && bun run build"
+}

@@ -158,11 +158,19 @@ const u16 = (b: DataView, at: number) => b.getUint16(at, true);
 const u32 = (b: DataView, at: number) => b.getUint32(at, true);
 const BROKEN = "Tệp này bị hỏng hoặc chưa tải xong";
 
+interface ZipEntry {
+  size: number;
+  packed: number;
+  /** 0 as it is, 8 deflated */
+  method: number;
+  at: number;
+}
+
 /**
- * The names and sizes inside a .zip, read from the list at its end only: a part of 60 MB is
- * checked without opening it. A download that was cut off has no such list.
+ * What a .zip holds, read from the list at its end only: a part of 60 MB is looked through without
+ * opening it. A download that was cut off has no such list.
  */
-export async function namesInZip(file: Blob): Promise<Map<string, number>> {
+export async function entriesInZip(file: Blob): Promise<Map<string, ZipEntry>> {
   const tailFrom = Math.max(0, file.size - 65_557);
   const tail = new DataView(await file.slice(tailFrom).arrayBuffer());
   let end = tail.byteLength - 22;
@@ -173,17 +181,38 @@ export async function namesInZip(file: Blob): Promise<Map<string, number>> {
   const from = u32(tail, end + 16);
   if (from + length > file.size) throw new Error(BROKEN);
   const list = new DataView(await file.slice(from, from + length).arrayBuffer());
-  const out = new Map<string, number>();
+  const out = new Map<string, ZipEntry>();
   const text = new TextDecoder();
   let at = 0;
   for (let i = 0; i < count; i++) {
     if (at + 46 > list.byteLength || u32(list, at) !== 0x02014b50) throw new Error(BROKEN);
     const nameLength = u16(list, at + 28);
     const name = new Uint8Array(list.buffer, at + 46, nameLength);
-    out.set(text.decode(name), u32(list, at + 24));
+    out.set(text.decode(name), {
+      size: u32(list, at + 24),
+      packed: u32(list, at + 20),
+      method: u16(list, at + 10),
+      at: u32(list, at + 42),
+    });
     at += 46 + nameLength + u16(list, at + 30) + u16(list, at + 32);
   }
   return out;
+}
+
+export async function namesInZip(file: Blob): Promise<Map<string, number>> {
+  return new Map([...(await entriesInZip(file))].map(([name, e]) => [name, e.size]));
+}
+
+/** One file out of a .zip; only its own bytes are read. */
+export async function readEntry(file: Blob, e: ZipEntry): Promise<Uint8Array> {
+  const head = new DataView(await file.slice(e.at, e.at + 30).arrayBuffer());
+  if (head.byteLength < 30 || u32(head, 0) !== 0x04034b50) throw new Error(BROKEN);
+  const from = e.at + 30 + u16(head, 26) + u16(head, 28);
+  const packed = new Uint8Array(await file.slice(from, from + e.packed).arrayBuffer());
+  const { inflateSync } = await import("fflate");
+  const bytes = e.method === 0 ? packed : inflateSync(packed, { out: new Uint8Array(e.size) });
+  if (bytes.byteLength !== e.size) throw new Error(BROKEN);
+  return bytes;
 }
 
 export interface CheckResult {

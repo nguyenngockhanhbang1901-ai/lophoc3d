@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable";
+import { STANDBY } from "@/lib/standby/standby";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -523,18 +524,23 @@ function TeacherForm() {
       </form>
       {mode !== "forgot" && (
         <>
-          <p className="divider-or">Hoặc</p>
-          <Button
-            type="button"
-            variant="outline"
-            className="h-11 rounded-[10px] font-semibold"
-            onClick={() => {
-              void google();
-            }}
-          >
-            <GoogleIcon />
-            {mode === "signup" ? "Đăng ký bằng Google" : "Tiếp tục với Google"}
-          </Button>
+          {/* Google sign-in goes through Lovable, so the standby site has none */}
+          {!STANDBY && (
+            <>
+              <p className="divider-or">Hoặc</p>
+              <Button
+                type="button"
+                variant="outline"
+                className="h-11 rounded-[10px] font-semibold"
+                onClick={() => {
+                  void google();
+                }}
+              >
+                <GoogleIcon />
+                {mode === "signup" ? "Đăng ký bằng Google" : "Tiếp tục với Google"}
+              </Button>
+            </>
+          )}
           {mode === "login" && (
             <p className="text-center text-xs text-muted-foreground">
               Website cá nhân: chỉ chủ website đăng nhập quản trị. Học sinh chọn thẻ Học sinh.

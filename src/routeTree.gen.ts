@@ -23,6 +23,7 @@ import { Route as GiaiBaiRouteImport } from './routes/giai-bai'
 import { Route as GiaoBaiRouteImport } from './routes/giao-bai'
 import { Route as GoiTenRouteImport } from './routes/goi-ten'
 import { Route as HocSinhRouteImport } from './routes/hoc-sinh'
+import { Route as KhoiPhucRouteImport } from './routes/khoi-phuc'
 import { Route as LopThiRouteImport } from './routes/lop-thi'
 import { Route as LuyenThiRouteImport } from './routes/luyen-thi'
 import { Route as MaTranDeRouteImport } from './routes/ma-tran-de'
@@ -36,6 +37,7 @@ import { Route as SoDoTuDuyRouteImport } from './routes/so-do-tu-duy'
 import { Route as SoanBaiRouteImport } from './routes/soan-bai'
 import { Route as SuaBaiRouteImport } from './routes/sua-bai'
 import { Route as ThietBiRouteImport } from './routes/thiet-bi'
+import { Route as ThietLapRouteImport } from './routes/thiet-lap'
 import { Route as ThongKeRouteImport } from './routes/thong-ke'
 import { Route as TrinhChieuRouteImport } from './routes/trinh-chieu'
 import { Route as TroChoiRouteImport } from './routes/tro-choi'
@@ -56,6 +58,7 @@ import { Route as ChuNhiemThiDuaRouteImport } from './routes/chu-nhiem.thi-dua'
 import { Route as ChuNhiemThongTinRouteImport } from './routes/chu-nhiem.thong-tin'
 import { Route as ChuNhiemThuChiRouteImport } from './routes/chu-nhiem.thu-chi'
 import { Route as ApiPublicChamBaiRouteImport } from './routes/api/public/cham-bai'
+import { Route as ApiPublicConSongRouteImport } from './routes/api/public/con-song'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -127,6 +130,11 @@ const HocSinhRoute = HocSinhRouteImport.update({
   path: '/hoc-sinh',
   getParentRoute: () => rootRouteImport,
 } as any)
+const KhoiPhucRoute = KhoiPhucRouteImport.update({
+  id: '/khoi-phuc',
+  path: '/khoi-phuc',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LopThiRoute = LopThiRouteImport.update({
   id: '/lop-thi',
   path: '/lop-thi',
@@ -190,6 +198,11 @@ const SuaBaiRoute = SuaBaiRouteImport.update({
 const ThietBiRoute = ThietBiRouteImport.update({
   id: '/thiet-bi',
   path: '/thiet-bi',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ThietLapRoute = ThietLapRouteImport.update({
+  id: '/thiet-lap',
+  path: '/thiet-lap',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ThongKeRoute = ThongKeRouteImport.update({
@@ -292,6 +305,11 @@ const ApiPublicChamBaiRoute = ApiPublicChamBaiRouteImport.update({
   path: '/api/public/cham-bai',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicConSongRoute = ApiPublicConSongRouteImport.update({
+  id: '/api/public/con-song',
+  path: '/api/public/con-song',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -308,6 +326,7 @@ export interface FileRoutesByFullPath {
   '/giao-bai': typeof GiaoBaiRoute
   '/goi-ten': typeof GoiTenRoute
   '/hoc-sinh': typeof HocSinhRoute
+  '/khoi-phuc': typeof KhoiPhucRoute
   '/lop-thi': typeof LopThiRoute
   '/luyen-thi': typeof LuyenThiRoute
   '/ma-tran-de': typeof MaTranDeRoute
@@ -321,6 +340,7 @@ export interface FileRoutesByFullPath {
   '/soan-bai': typeof SoanBaiRoute
   '/sua-bai': typeof SuaBaiRoute
   '/thiet-bi': typeof ThietBiRoute
+  '/thiet-lap': typeof ThietLapRoute
   '/thong-ke': typeof ThongKeRoute
   '/trinh-chieu': typeof TrinhChieuRoute
   '/tro-choi': typeof TroChoiRoute
@@ -341,6 +361,7 @@ export interface FileRoutesByFullPath {
   '/chu-nhiem/thu-chi': typeof ChuNhiemThuChiRoute
   '/chu-nhiem/': typeof ChuNhiemIndexRoute
   '/api/public/cham-bai': typeof ApiPublicChamBaiRoute
+  '/api/public/con-song': typeof ApiPublicConSongRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -357,6 +378,7 @@ export interface FileRoutesByTo {
   '/giao-bai': typeof GiaoBaiRoute
   '/goi-ten': typeof GoiTenRoute
   '/hoc-sinh': typeof HocSinhRoute
+  '/khoi-phuc': typeof KhoiPhucRoute
   '/lop-thi': typeof LopThiRoute
   '/luyen-thi': typeof LuyenThiRoute
   '/ma-tran-de': typeof MaTranDeRoute
@@ -370,6 +392,7 @@ export interface FileRoutesByTo {
   '/soan-bai': typeof SoanBaiRoute
   '/sua-bai': typeof SuaBaiRoute
   '/thiet-bi': typeof ThietBiRoute
+  '/thiet-lap': typeof ThietLapRoute
   '/thong-ke': typeof ThongKeRoute
   '/trinh-chieu': typeof TrinhChieuRoute
   '/tro-choi': typeof TroChoiRoute
@@ -390,6 +413,7 @@ export interface FileRoutesByTo {
   '/chu-nhiem/thu-chi': typeof ChuNhiemThuChiRoute
   '/chu-nhiem': typeof ChuNhiemIndexRoute
   '/api/public/cham-bai': typeof ApiPublicChamBaiRoute
+  '/api/public/con-song': typeof ApiPublicConSongRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -407,6 +431,7 @@ export interface FileRoutesById {
   '/giao-bai': typeof GiaoBaiRoute
   '/goi-ten': typeof GoiTenRoute
   '/hoc-sinh': typeof HocSinhRoute
+  '/khoi-phuc': typeof KhoiPhucRoute
   '/lop-thi': typeof LopThiRoute
   '/luyen-thi': typeof LuyenThiRoute
   '/ma-tran-de': typeof MaTranDeRoute
@@ -420,6 +445,7 @@ export interface FileRoutesById {
   '/soan-bai': typeof SoanBaiRoute
   '/sua-bai': typeof SuaBaiRoute
   '/thiet-bi': typeof ThietBiRoute
+  '/thiet-lap': typeof ThietLapRoute
   '/thong-ke': typeof ThongKeRoute
   '/trinh-chieu': typeof TrinhChieuRoute
   '/tro-choi': typeof TroChoiRoute
@@ -440,6 +466,7 @@ export interface FileRoutesById {
   '/chu-nhiem/thu-chi': typeof ChuNhiemThuChiRoute
   '/chu-nhiem/': typeof ChuNhiemIndexRoute
   '/api/public/cham-bai': typeof ApiPublicChamBaiRoute
+  '/api/public/con-song': typeof ApiPublicConSongRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -458,6 +485,7 @@ export interface FileRouteTypes {
     | '/giao-bai'
     | '/goi-ten'
     | '/hoc-sinh'
+    | '/khoi-phuc'
     | '/lop-thi'
     | '/luyen-thi'
     | '/ma-tran-de'
@@ -471,6 +499,7 @@ export interface FileRouteTypes {
     | '/soan-bai'
     | '/sua-bai'
     | '/thiet-bi'
+    | '/thiet-lap'
     | '/thong-ke'
     | '/trinh-chieu'
     | '/tro-choi'
@@ -491,6 +520,7 @@ export interface FileRouteTypes {
     | '/chu-nhiem/thu-chi'
     | '/chu-nhiem/'
     | '/api/public/cham-bai'
+    | '/api/public/con-song'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -507,6 +537,7 @@ export interface FileRouteTypes {
     | '/giao-bai'
     | '/goi-ten'
     | '/hoc-sinh'
+    | '/khoi-phuc'
     | '/lop-thi'
     | '/luyen-thi'
     | '/ma-tran-de'
@@ -520,6 +551,7 @@ export interface FileRouteTypes {
     | '/soan-bai'
     | '/sua-bai'
     | '/thiet-bi'
+    | '/thiet-lap'
     | '/thong-ke'
     | '/trinh-chieu'
     | '/tro-choi'
@@ -540,6 +572,7 @@ export interface FileRouteTypes {
     | '/chu-nhiem/thu-chi'
     | '/chu-nhiem'
     | '/api/public/cham-bai'
+    | '/api/public/con-song'
   id:
     | '__root__'
     | '/'
@@ -556,6 +589,7 @@ export interface FileRouteTypes {
     | '/giao-bai'
     | '/goi-ten'
     | '/hoc-sinh'
+    | '/khoi-phuc'
     | '/lop-thi'
     | '/luyen-thi'
     | '/ma-tran-de'
@@ -569,6 +603,7 @@ export interface FileRouteTypes {
     | '/soan-bai'
     | '/sua-bai'
     | '/thiet-bi'
+    | '/thiet-lap'
     | '/thong-ke'
     | '/trinh-chieu'
     | '/tro-choi'
@@ -589,6 +624,7 @@ export interface FileRouteTypes {
     | '/chu-nhiem/thu-chi'
     | '/chu-nhiem/'
     | '/api/public/cham-bai'
+    | '/api/public/con-song'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -606,6 +642,7 @@ export interface RootRouteChildren {
   GiaoBaiRoute: typeof GiaoBaiRoute
   GoiTenRoute: typeof GoiTenRoute
   HocSinhRoute: typeof HocSinhRoute
+  KhoiPhucRoute: typeof KhoiPhucRoute
   LopThiRoute: typeof LopThiRoute
   LuyenThiRoute: typeof LuyenThiRoute
   MaTranDeRoute: typeof MaTranDeRoute
@@ -619,6 +656,7 @@ export interface RootRouteChildren {
   SoanBaiRoute: typeof SoanBaiRoute
   SuaBaiRoute: typeof SuaBaiRoute
   ThietBiRoute: typeof ThietBiRoute
+  ThietLapRoute: typeof ThietLapRoute
   ThongKeRoute: typeof ThongKeRoute
   TrinhChieuRoute: typeof TrinhChieuRoute
   TroChoiRoute: typeof TroChoiRoute
@@ -639,6 +677,7 @@ export interface RootRouteChildren {
   ChuNhiemThuChiRoute: typeof ChuNhiemThuChiRoute
   ChuNhiemIndexRoute: typeof ChuNhiemIndexRoute
   ApiPublicChamBaiRoute: typeof ApiPublicChamBaiRoute
+  ApiPublicConSongRoute: typeof ApiPublicConSongRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -741,6 +780,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof HocSinhRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/khoi-phuc': {
+      id: '/khoi-phuc'
+      path: '/khoi-phuc'
+      fullPath: '/khoi-phuc'
+      preLoaderRoute: typeof KhoiPhucRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/lop-thi': {
       id: '/lop-thi'
       path: '/lop-thi'
@@ -830,6 +876,13 @@ declare module '@tanstack/react-router' {
       path: '/thiet-bi'
       fullPath: '/thiet-bi'
       preLoaderRoute: typeof ThietBiRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/thiet-lap': {
+      id: '/thiet-lap'
+      path: '/thiet-lap'
+      fullPath: '/thiet-lap'
+      preLoaderRoute: typeof ThietLapRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/thong-ke': {
@@ -972,6 +1025,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicChamBaiRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/con-song': {
+      id: '/api/public/con-song'
+      path: '/api/public/con-song'
+      fullPath: '/api/public/con-song'
+      preLoaderRoute: typeof ApiPublicConSongRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -990,6 +1050,7 @@ const rootRouteChildren: RootRouteChildren = {
   GiaoBaiRoute: GiaoBaiRoute,
   GoiTenRoute: GoiTenRoute,
   HocSinhRoute: HocSinhRoute,
+  KhoiPhucRoute: KhoiPhucRoute,
   LopThiRoute: LopThiRoute,
   LuyenThiRoute: LuyenThiRoute,
   MaTranDeRoute: MaTranDeRoute,
@@ -1003,6 +1064,7 @@ const rootRouteChildren: RootRouteChildren = {
   SoanBaiRoute: SoanBaiRoute,
   SuaBaiRoute: SuaBaiRoute,
   ThietBiRoute: ThietBiRoute,
+  ThietLapRoute: ThietLapRoute,
   ThongKeRoute: ThongKeRoute,
   TrinhChieuRoute: TrinhChieuRoute,
   TroChoiRoute: TroChoiRoute,
@@ -1023,6 +1085,7 @@ const rootRouteChildren: RootRouteChildren = {
   ChuNhiemThuChiRoute: ChuNhiemThuChiRoute,
   ChuNhiemIndexRoute: ChuNhiemIndexRoute,
   ApiPublicChamBaiRoute: ApiPublicChamBaiRoute,
+  ApiPublicConSongRoute: ApiPublicConSongRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

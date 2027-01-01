@@ -14,6 +14,7 @@ import { forgetAll } from "@/lib/remembered";
 import latin400 from "@/assets/fonts/be-vietnam-pro-latin-400-normal.woff2?url";
 import vietnamese400 from "@/assets/fonts/be-vietnam-pro-vietnamese-400-normal.woff2?url";
 import appCss from "../styles.css?url";
+import { STANDBY } from "../lib/standby/standby";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { supabase } from '@/integrations/supabase/client';
 import { TAB_ALIVE_KEY, TEMP_SESSION_KEY } from '@/lib/session-keys';
@@ -95,6 +96,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:site", content: "@Lovable" },
+      // the standby copy must not turn up in searches beside the live site
+      ...(STANDBY ? [{ name: "robots", content: "noindex" }] : []),
     ],
     links: [
       // the two files the first screen needs, asked for before the stylesheet is read
@@ -125,6 +128,11 @@ function RootShell({ children }: { children: ReactNode }) {
         <HeadContent />
       </head>
       <body>
+        {STANDBY && (
+          <p className="pointer-events-none fixed bottom-1 left-1 z-50 rounded bg-amber-100 px-2 py-0.5 text-xs text-amber-950">
+            Web dự phòng, chưa dùng chính thức
+          </p>
+        )}
         {children}
         <Scripts />
       </body>

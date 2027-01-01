@@ -1,0 +1,9 @@
+{
+  "name": "lophoc3d-du-phong",
+  "private": true,
+  "type": "module",
+  "description": "Chỉ dùng khi dựng web dự phòng trên Vercel: tạo cơ sở dữ liệu trống. Lovable không dùng thư mục này.",
+  "dependencies": {
+    "postgres": "3.4.7"
+  }
+}
